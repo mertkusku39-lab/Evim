@@ -545,6 +545,8 @@ const FAVORITES = [
   "bahce yol aydınlatması",
   "spot ışıklar",
   "kümes tarafı lambalar",
+  "müşteminat",
+  "müşteminat 2",
 ];
 // kucuk harf + Turkce harfleri sadelestir (bahce = bahçe, isik = ışık)
 const lowTr = t => (t || "").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, c => ({ç:"c",ğ:"g",ı:"i",ö:"o",ş:"s",ü:"u"})[c]).replace(/\s+/g, " ");
@@ -600,7 +602,12 @@ function render() {
         const n = d => lowTr(d.name).trim(), ex = gridDevs.filter(d => n(d) === f);
         if (ex.length) return ex;
         const inc = gridDevs.filter(d => n(d).includes(f));
-        return inc.length ? inc : gridDevs.filter(d => f.includes(n(d))); }))];
+        if (inc.length) return inc;
+        const con = gridDevs.filter(d => f.includes(n(d)));
+        if (con.length) return con;
+        // son care: her kelimenin ilk 4 harfi cihaz adinda bir kelimenin basinda geciyor mu (lambalar ~ lamba 1)
+        const stems = f.split(" ").filter(Boolean).map(w => w.slice(0, 4));
+        return gridDevs.filter(d => { const ws = n(d).split(" "); return stems.every(st => ws.some(w => w.startsWith(st))); }); }))];
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) {
     grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : "Cihaz bulunamadı"}</div>`; return;
