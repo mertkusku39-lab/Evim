@@ -87,6 +87,8 @@ DEMO_DEVICES = [
      "status": [{"code": "temp_current", "value": 184}, {"code": "humidity_value", "value": 58}]},
     {"id": "t4", "name": "Balkon", "category": "wsdcg", "online": True,
      "status": [{"code": "va_temperature", "value": 72}, {"code": "va_humidity", "value": 81}]},
+    {"id": "b5", "name": "Garaj Kapı Sensörü", "category": "mcs", "online": True,
+     "status": [{"code": "doorcontact_state", "value": True}, {"code": "battery_percentage", "value": 91}]},
     {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True,
      "status": [{"code": "movement_detect_pic", "value": "0"}]},
     {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
@@ -148,6 +150,7 @@ def simplify(dev):
             out["battery_text"] = {"low": "Düşük", "middle": "Orta", "high": "Dolu"}[state]
     if isinstance(st.get("doorcontact_state"), bool):
         out["info"].append("Açık" if st["doorcontact_state"] else "Kapalı")
+        out["door_open"] = st["doorcontact_state"]
     # Hareket / insan varlik sensorleri
     motion = None
     if st.get("pir") in ("pir", "none"):

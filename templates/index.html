@@ -67,6 +67,17 @@
   .gbtn.open .ghint { color:var(--on); }
   .gbtn.offline { opacity:.45; }
 
+  .door { border:1px solid var(--line); background:var(--card); border-radius:20px; padding:16px; display:flex; align-items:center; gap:14px; }
+  .door .dico { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; flex:none; }
+  .door .dico svg { width:28px; height:28px; }
+  .door .dname { font-size:15px; font-weight:600; }
+  .door .dstate { font-size:20px; font-weight:700; margin-top:2px; }
+  .door.closed { border-color:rgba(62,207,142,.5); } .door.closed .dico { background:rgba(62,207,142,.18); color:var(--ok); } .door.closed .dstate { color:var(--ok); }
+  .door.open { border-color:rgba(239,68,68,.7); background:linear-gradient(160deg, rgba(239,68,68,.16), transparent 70%), var(--card); }
+  .door.open .dico { background:var(--err); color:#fff; box-shadow:0 0 20px rgba(239,68,68,.5); } .door.open .dstate { color:var(--err); }
+  .door.offline { opacity:.45; }
+  .door .dbat { font-size:11px; margin-left:6px; font-weight:600; }
+
   /* kameralar */
   .cams { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; margin-bottom:16px; }
   .cam { background:#05070a; border:1px solid var(--line); border-radius:20px; overflow:hidden; position:relative; aspect-ratio:16/9; }
@@ -327,6 +338,22 @@ function renderAlert() {
 const isGarage = d => !!d.garage;
 const GARAGE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg>';
 const garageEls = {};
+const isDoor = d => d.door_open !== undefined && !d.garage;
+const DOOR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V3h12v18"/><circle cx="14.5" cy="12" r="1"/></svg>';
+const doorEls = {};
+function renderDoors() {
+  const box = $("garages");
+  for (const d of devices.filter(isDoor)) {
+    let el = doorEls[d.id];
+    if (!el) { el = doorEls[d.id] = document.createElement("div"); box.appendChild(el); }
+    const cls = !d.online ? "offline" : d.door_open ? "open" : "closed";
+    el.className = "door " + cls;
+    const bat = d.battery !== undefined ? `<span class="dbat c-${bLevel(d.battery)}">${d.battery_text || "%" + d.battery}</span>` : "";
+    el.innerHTML = `<span class="dico">${DOOR_ICON}</span><span><div class="dname">${esc(d.name)}${bat}</div>
+      <div class="dstate">${!d.online ? "Çevrim dışı" : d.door_open ? "AÇIK" : "Kapalı"}</div></span>`;
+  }
+}
+
 let rfGarages = [];
 async function loadRfGarages() {
   try { const d = await (await fetch("/api/garaj-rf")).json(); rfGarages = d.buttons || []; renderGarages(); } catch (e) {}
@@ -479,9 +506,10 @@ function render() {
   renderAlert();
   renderEnergy();
   renderGarages();
+  renderDoors();
   renderCams();
   renderBatteries();
-  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d)).map(d => d.type))];
+  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)).map(d => d.type))];
   if (!types.includes(filter)) filter = "Tümü";
   $("tabs").innerHTML = types.map(t => `<button class="tab ${t === filter ? "active" : ""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
@@ -495,7 +523,7 @@ function render() {
   $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
-  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && (filter === "Tümü" || d.type === filter));
+  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d) && (filter === "Tümü" || d.type === filter));
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
   for (const d of list) {
