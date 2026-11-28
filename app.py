@@ -16,7 +16,7 @@ import threading
 import time
 from functools import wraps
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from tuya_cloud import TuyaCloud, TuyaError
 
@@ -464,6 +464,56 @@ def api_energy_year():
                        "kwh": round(sum(x["kwh"] for x in have), 2), "tl": round(sum(x["tl"] for x in have), 2),
                        "source": "tuya" if tuya else "evim"})
     return jsonify(year=int(year), devices=result)
+
+
+# --- sulama krokisi: fotograf + tiklanabilir bolgeler --------------------------
+# Fotograf ve bolgeler sadece tablette durur (veri/ klasoru, GitHub'a gitmez).
+DATA_DIR = os.path.join(HERE, "veri")
+SULAMA_PATH = os.path.join(DATA_DIR, "sulama.json")
+SULAMA_PHOTO = os.path.join(DATA_DIR, "sulama.jpg")
+# Koy evinin drone fotografina gore hazir bolgeler (yuzde koordinat, sol-ust 0,0)
+DEFAULT_ZONES = [
+    {"id": "z1", "name": "Çim", "points": [[40, 46], [50, 43], [57, 50], [63, 100], [43, 100], [40, 70]]},
+    {"id": "z2", "name": "Ağaç sırası", "points": [[57, 50], [61, 52], [70, 92], [72, 100], [63, 100]]},
+    {"id": "z3", "name": "Çit boyu", "points": [[22, 45], [29, 44], [29, 78], [21, 88]]},
+    {"id": "z4", "name": "Ev önü", "points": [[29.5, 38], [39.5, 38], [40, 46], [40, 50], [29.5, 52]]},
+    {"id": "z5", "name": "Çardak", "points": [[21, 78], [42.5, 77], [43, 100], [20.5, 100]]},
+]
+
+
+@app.route("/api/sulama", methods=["GET", "POST"])
+@login_required
+def api_sulama():
+    if request.method == "POST":
+        zones = (request.get_json(silent=True) or {}).get("zones")
+        if not isinstance(zones, list):
+            return jsonify(error="Bölgeler okunamadı"), 400
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(SULAMA_PATH, {"zones": zones})
+        return jsonify(ok=True)
+    data = _load_json(SULAMA_PATH)
+    return jsonify(zones=data.get("zones") or DEFAULT_ZONES, photo=os.path.exists(SULAMA_PHOTO),
+                   photo_ver=int(os.path.getmtime(SULAMA_PHOTO)) if os.path.exists(SULAMA_PHOTO) else 0)
+
+
+@app.route("/api/sulama/foto", methods=["POST"])
+@login_required
+def api_sulama_photo():
+    raw = request.get_data()
+    if not raw or len(raw) > 8 * 1024 * 1024 or raw[:3] != b"\xff\xd8\xff":
+        return jsonify(error="JPEG fotoğraf gönder (en fazla 8 MB)"), 400
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(SULAMA_PHOTO, "wb") as f:
+        f.write(raw)
+    return jsonify(ok=True)
+
+
+@app.route("/sulama/foto")
+@login_required
+def sulama_photo():
+    if not os.path.exists(SULAMA_PHOTO):
+        return "", 404
+    return send_file(SULAMA_PHOTO, mimetype="image/jpeg", max_age=0)
 
 
 @app.route("/api/kilit", methods=["POST"])

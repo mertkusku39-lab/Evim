@@ -54,6 +54,29 @@
   .ecard .use .k { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
   .ecard .use .tl { font-size:15px; color:var(--on); font-weight:600; font-variant-numeric:tabular-nums; }
   .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
+  /* sulama krokisi */
+  .smap { margin-bottom:14px; }
+  .smap .sbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .smap .sbar span { display:flex; gap:8px; }
+  .smap .sbar label.btn { cursor:pointer; }
+  .sview { perspective:1400px; border-radius:20px; overflow:hidden; background:#000; border:1px solid var(--line); }
+  .sstage { position:relative; transform:rotateX(14deg) scale(1.04); transform-origin:50% 100%; transition:transform .4s; }
+  .smap.edit .sstage { transform:none; }
+  .sstage img { width:100%; display:block; min-height:180px; background:var(--bg2); }
+  .sstage svg { position:absolute; inset:0; width:100%; height:100%; }
+  .sstage polygon { fill:rgba(92,200,255,.14); stroke:rgba(255,255,255,.85); stroke-width:2; vector-effect:non-scaling-stroke; cursor:pointer; transition:fill .3s; }
+  .sstage polygon.none { stroke-dasharray:4 3; fill:rgba(255,255,255,.06); }
+  .sstage polygon.on { fill:rgba(56,160,255,.45); stroke:#5cc8ff; animation:water 1.6s ease-in-out infinite; }
+  .sstage polygon.offline { fill:rgba(120,120,120,.25); }
+  .sstage polygon.draft { fill:rgba(255,182,72,.25); stroke:var(--on); stroke-dasharray:none; }
+  @keyframes water { 50% { fill:rgba(56,160,255,.22); } }
+  #slabels > div { position:absolute; transform:translate(-50%,-50%); pointer-events:none; text-align:center; color:#fff;
+                   background:rgba(0,0,0,.55); border-radius:10px; padding:4px 8px; font-size:13px; font-weight:600; white-space:nowrap; }
+  #slabels > div small { display:block; font-weight:400; font-size:11px; opacity:.85; }
+  #slabels > div.on { background:rgba(30,120,220,.85); }
+  #slabels > i { position:absolute; width:10px; height:10px; margin:-5px; border-radius:50%; background:var(--on); pointer-events:none; }
+  .shint { color:var(--muted); font-size:13px; margin-top:6px; }
+  .ask select { width:100%; padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--bg2); color:var(--text); font:inherit; font-size:16px; margin-bottom:14px; }
   .yearbtn { width:100%; margin:-4px 0 16px; padding:12px; font-size:16px; }
   .ask.year .box { max-width:720px; max-height:88vh; overflow:auto; text-align:left; }
   .year h4 { margin:14px 0 6px; font-size:16px; }
@@ -237,6 +260,14 @@
   </div>
 </div>
 <div class="tabs" id="tabs"></div>
+<div class="smap" id="smap" style="display:none">
+  <div class="sbar"><b>💧 Köy bahçesi</b><span>
+    <button class="btn" id="sEdit" onclick="toggleSEdit()">✎ Bölgeleri düzenle</button>
+    <label class="btn">📷 Fotoğraf<input type="file" accept="image/*" id="sPhoto" hidden></label></span></div>
+  <div class="sview" id="sview"><div class="sstage" id="sstage">
+    <img id="simg" alt=""><svg id="ssvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div id="slabels"></div></div></div>
+  <div class="shint" id="shint">Bir bölgeye dokun: suyu açar ya da kapatır.</div>
+</div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
 
 <footer>
@@ -245,6 +276,10 @@
 <div class="toast" id="toast"></div>
 <div class="ask year" id="yearAsk"><div class="box"><div class="q" id="yearQ">Bu yıl</div><div id="yearBody">Yükleniyor…</div>
   <div class="row" style="margin-top:16px"><button id="yearClose">Kapat</button></div></div></div>
+<div class="ask" id="zoneAsk"><div class="box"><div class="q">Bölge ayarı</div>
+  <input id="zoneName" placeholder="Bölge adı" style="letter-spacing:0;font-size:18px;margin-bottom:10px">
+  <select id="zoneDev"></select><div class="err" id="zoneErr"></div>
+  <div class="row"><button id="zoneDel">Sil</button><button id="zoneNo">Vazgeç</button><button class="yes" id="zoneYes">Kaydet</button></div></div></div>
 <div class="ask" id="priceAsk"><div class="box"><div class="q" id="priceQ"></div><div class="s">1 kWh elektriğin fiyatı (TL). Boş bırakırsan mesken tarifesi (240 kWh'ye kadar 3,24, üstü 4,86) kullanılır.</div>
   <input id="priceIn" inputmode="decimal" autocomplete="off" placeholder="örnek 2,59" style="letter-spacing:1px"><div class="err" id="priceErr"></div>
   <div class="row"><button id="priceNo">Vazgeç</button><button class="yes" id="priceYes">Kaydet</button></div></div></div>
@@ -634,6 +669,120 @@ function cardHTML(d) {
     <div class="name">${esc(d.name)}</div><div class="state">${state}</div></div>${body}`;
 }
 
+/* ---- sulama krokisi ---- */
+let sZones = [], sLoaded = false, sEdit = false, sDraft = null;
+async function loadSulama() {
+  try {
+    const r = await (await fetch("/api/sulama")).json();
+    sZones = r.zones || []; sLoaded = true;
+    $("simg").src = r.photo ? "/sulama/foto?v=" + r.photo_ver : "";
+    $("simg").alt = r.photo ? "" : "Fotoğraf yok";
+    if (!r.photo) $("shint").textContent = "Önce 📷 Fotoğraf tuşuyla evin yukarıdan fotoğrafını yükle.";
+    renderSulama();
+  } catch (e) {}
+}
+const zoneCtl = z => {   // bolgenin bagli oldugu cihaz ve anahtar kodu
+  const d = devices.find(x => x.id === z.device_id); if (!d) return null;
+  const g = d.gangs && z.code ? d.gangs.find(x => x.code === z.code) : null;
+  return { d, code: z.code || d.switch_code, on: g ? g.on : d.on };
+};
+function renderSulama() {
+  const show = section === "sulama";
+  $("smap").style.display = show ? "" : "none";
+  if (!show) return;
+  if (!sLoaded) { loadSulama(); return; }
+  $("smap").classList.toggle("edit", sEdit);
+  const svg = $("ssvg"), labels = $("slabels");
+  svg.innerHTML = ""; labels.innerHTML = "";
+  for (const z of sZones) {
+    const c = zoneCtl(z);
+    const cls = !c ? "none" : !c.d.online ? "offline" : c.on ? "on" : "";
+    const pg = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    pg.setAttribute("points", z.points.map(p => p.join(",")).join(" "));
+    pg.setAttribute("class", cls);
+    pg.onclick = () => zoneTap(z);
+    svg.appendChild(pg);
+    const cx = z.points.reduce((a, p) => a + p[0], 0) / z.points.length, cy = z.points.reduce((a, p) => a + p[1], 0) / z.points.length;
+    const lb = document.createElement("div");
+    lb.className = cls; lb.style.left = cx + "%"; lb.style.top = cy + "%";
+    lb.innerHTML = `${c && c.on ? "💧 " : ""}${esc(z.name)}<small>${!c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı"}</small>`;
+    labels.appendChild(lb);
+  }
+  if (sDraft) {
+    const pg = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    pg.setAttribute("points", sDraft.map(p => p.join(",")).join(" ")); pg.setAttribute("class", "draft");
+    svg.appendChild(pg);
+    sDraft.forEach(p => { const i = document.createElement("i"); i.style.left = p[0] + "%"; i.style.top = p[1] + "%"; labels.appendChild(i); });
+  }
+  $("shint").textContent = sEdit
+    ? (sDraft ? `Yeni bölge: köşelere dokun (${sDraft.length} nokta). Bitirince "✓ Bölgeyi bitir"e bas.` : "Ayarlamak için bir bölgeye dokun. Yeni bölge için boş bir yere dokunarak köşeleri işaretle.")
+    : ($("simg").getAttribute("src") ? "Bir bölgeye dokun: suyu açar ya da kapatır." : $("shint").textContent);
+  $("sEdit").textContent = sEdit ? (sDraft && sDraft.length >= 3 ? "✓ Bölgeyi bitir" : "✓ Bitti") : "✎ Bölgeleri düzenle";
+}
+async function zoneTap(z) {
+  if (sDraft) return;
+  if (sEdit) { editZone(z); return; }
+  const c = zoneCtl(z);
+  if (!c) { toast("Bu bölgeye vana atanmadı. ✎ Bölgeleri düzenle'den seç."); return; }
+  if (!c.d.online) { toast(c.d.name + " çevrim dışı"); return; }
+  const v = !c.on;
+  const setOn = x => { const g = c.d.gangs && c.d.gangs.find(g => g.code === c.code); if (g) { g.on = x; c.d.on = c.d.gangs.some(g => g.on); } else c.d.on = x; };
+  setOn(v); render();
+  if (await send(c.d, c.code, v)) toast(`${z.name}: ${v ? "su açıldı 💧" : "su kapandı"}`, true);
+  else { setOn(!v); render(); }
+}
+$("ssvg").addEventListener("click", e => {   // duzenleme: bos yere dokununca yeni bolge koselerini ekle
+  if (!sEdit || (e.target.tagName === "polygon" && !sDraft)) return;
+  const r = $("ssvg").getBoundingClientRect();
+  const p = [+((e.clientX - r.left) / r.width * 100).toFixed(1), +((e.clientY - r.top) / r.height * 100).toFixed(1)];
+  (sDraft = sDraft || []).push(p); renderSulama();
+});
+async function saveZones() {
+  try { const r = await (await fetch("/api/sulama", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ zones: sZones }) })).json();
+    if (r.error) toast(r.error); } catch (e) { toast("Kaydedilemedi: " + e.message); }
+}
+function toggleSEdit() {
+  if (sDraft) {
+    if (sDraft.length >= 3) { const z = { id: "z" + Date.now(), name: "Yeni bölge", points: sDraft }; sZones.push(z); sDraft = null; saveZones(); renderSulama(); editZone(z); return; }
+    sDraft = null;
+  }
+  sEdit = !sEdit; renderSulama();
+}
+function editZone(z) {
+  const m = $("zoneAsk"), sel = $("zoneDev");
+  $("zoneName").value = z.name; $("zoneErr").textContent = "";
+  const opts = ['<option value="">— vana yok —</option>'];
+  for (const d of devices.filter(d => d.switch_code || d.gangs)) {
+    if (d.gangs) d.gangs.forEach((g, i) => opts.push(`<option value="${d.id}|${g.code}">${esc(d.name)} · ${i + 1}</option>`));
+    else opts.push(`<option value="${d.id}|">${esc(d.name)}</option>`);
+  }
+  sel.innerHTML = opts.join(""); sel.value = z.device_id ? z.device_id + "|" + (z.code || "") : "";
+  m.classList.add("show");
+  const close = () => m.classList.remove("show");
+  $("zoneNo").onclick = close;
+  $("zoneDel").onclick = () => { sZones = sZones.filter(x => x !== z); close(); saveZones(); renderSulama(); };
+  $("zoneYes").onclick = () => {
+    z.name = $("zoneName").value.trim() || z.name;
+    const [id, code] = sel.value.split("|"); z.device_id = id || undefined; z.code = code || undefined;
+    close(); saveZones(); renderSulama();
+  };
+}
+$("sPhoto").onchange = async e => {   // fotografi kucult (tablet hafizasi icin) ve yukle
+  const f = e.target.files[0]; if (!f) return;
+  toast("Fotoğraf yükleniyor…", true);
+  try {
+    const img = await createImageBitmap(f);
+    const sc = Math.min(1, 1600 / img.width), cv = document.createElement("canvas");
+    cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85));
+    const r = await (await fetch("/api/sulama/foto", { method:"POST", headers:{ "Content-Type":"image/jpeg" }, body: blob })).json();
+    if (r.error) throw new Error(r.error);
+    toast("Fotoğraf kaydedildi", true); sLoaded = false; loadSulama();
+  } catch (err) { toast("Yüklenemedi: " + err.message); }
+  e.target.value = "";
+};
+
 /* ---- alt bolum: Favoriler / Tum cihazlar (sifreli) ---- */
 // Favoriler: Mert'in verdigi cihaz adlari, bu sirayla gosterilir
 const FAVORITES = [
@@ -688,6 +837,7 @@ function render() {
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
+  renderSulama();
 
   const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
   const offline = devices.filter(d => !d.online).length;
