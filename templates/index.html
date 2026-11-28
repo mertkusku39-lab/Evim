@@ -253,6 +253,9 @@ function spark(hist) {
 
 /* ---- kameralar ---- */
 const CAM_CATS = ["sp"];
+// Ana ekranda GOSTERILMEYECEK kameralar (adinda bu kelime gecen)
+const HIDE_CAM_WORDS = ["salon"];
+const camHidden = d => HIDE_CAM_WORDS.some(w => (d.name || "").toLocaleLowerCase("tr").includes(w));
 const isCam = d => CAM_CATS.includes(d.category);
 const camState = {};  // id -> {el, video, hls, timer}
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -302,7 +305,7 @@ async function playCam(id) {
 }
 
 function renderCams() {
-  const list = devices.filter(isCam);
+  const list = devices.filter(d => isCam(d) && !camHidden(d));
   const box = $("cams");
   for (const d of list) {
     let st = camState[d.id];
