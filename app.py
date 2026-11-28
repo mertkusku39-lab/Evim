@@ -506,7 +506,13 @@ def restart_soon():
 @app.route("/api/surum")
 @login_required
 def api_version():
-    return jsonify(version=current_version())
+    """Surum bilgisi. ?kontrol=1 ile GitHub'da yeni surum var mi bakar."""
+    out = {"version": current_version(), "new": False}
+    if request.args.get("kontrol") and os.path.isdir(os.path.join(HERE, ".git")):
+        if git("fetch", "-q", "origin").returncode == 0:
+            behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()
+            out["new"] = behind.isdigit() and int(behind) > 0
+    return jsonify(out)
 
 
 @app.route("/api/guncelle", methods=["POST"])

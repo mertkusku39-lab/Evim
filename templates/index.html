@@ -126,6 +126,9 @@
   .cam .mot { display:none; color:#fff; background:var(--err); border-radius:6px; padding:2px 6px; font-size:11px; font-weight:700; margin-left:6px; }
   .cam.motion .mot { display:inline-block; }
 
+  .btn.upd { font-size:13px; padding:8px 12px; color:var(--muted); }
+  .btn.upd.new { color:#06210f; background:var(--ok); border-color:var(--ok); font-weight:700; animation:pulse 1.6s infinite; }
+
   .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
   .demo a { color:inherit; font-weight:600; }
 
@@ -178,7 +181,10 @@
     <div class="clock" id="clock">--:--</div>
     <div class="date" id="date"></div>
   </div>
-  <div class="weather" id="climate"></div>
+  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px">
+    <button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button>
+    <div class="weather" id="climate"></div>
+  </div>
 </div>
 
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
@@ -201,7 +207,6 @@
 
 <footer>
   <span id="ver">Sürüm: …</span>
-  <button class="btn" id="updBtn" onclick="update()">Güncelle</button>
 </footer>
 <div class="toast" id="toast"></div>
 
@@ -549,8 +554,12 @@ function render() {
   }
 }
 
-async function loadVersion() {
-  try { const d = await (await fetch("/api/surum")).json(); $("ver").textContent = "Sürüm: " + d.version; } catch (e) {}
+async function loadVersion(check) {
+  try {
+    const d = await (await fetch("/api/surum" + (check ? "?kontrol=1" : ""))).json();
+    $("ver").textContent = "Sürüm: " + d.version;
+    if (check) { const b = $("updBtn"); b.classList.toggle("new", !!d.new); b.textContent = d.new ? "⟳ Yeni sürüm var – Güncelle" : "⟳ Güncelle"; }
+  } catch (e) {}
 }
 
 async function update() {
@@ -562,11 +571,12 @@ async function update() {
     else if (!d.updated) toast("Zaten en yeni sürüm.", true);
     else { toast("Yeni sürüm yüklendi, yeniden başlıyor…", true); setTimeout(() => location.reload(), 8000); return; }
   } catch (e) { toast("Güncelleme başarısız: " + e.message); }
-  b.disabled = false; b.textContent = "Güncelle";
+  b.disabled = false; b.textContent = "⟳ Güncelle"; loadVersion(true);
 }
 
 load();
-loadVersion();
+loadVersion(true);
+setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);  // 10 sn'de bir tazele (enerji grafigi icin)
