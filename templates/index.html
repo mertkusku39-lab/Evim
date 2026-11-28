@@ -227,7 +227,7 @@
   <span id="ver">Sürüm: …</span>
 </footer>
 <div class="toast" id="toast"></div>
-<div class="ask" id="priceAsk"><div class="box"><div class="q" id="priceQ"></div><div class="s">1 kWh elektriğin fiyatı (TL)</div>
+<div class="ask" id="priceAsk"><div class="box"><div class="q" id="priceQ"></div><div class="s">1 kWh elektriğin fiyatı (TL). Boş bırakırsan mesken tarifesi (240 kWh'ye kadar 3,24, üstü 4,86) kullanılır.</div>
   <input id="priceIn" inputmode="decimal" autocomplete="off" placeholder="örnek 2,59" style="letter-spacing:1px"><div class="err" id="priceErr"></div>
   <div class="row"><button id="priceNo">Vazgeç</button><button class="yes" id="priceYes">Kaydet</button></div></div></div>
 <div class="ask" id="pinAsk"><div class="box"><div class="q">🔒 Tüm cihazlar</div><div class="s">Şifreyi gir</div>
@@ -462,19 +462,26 @@ function useHTML(d) {
       <div><div class="l">Bugün</div><div class="k">${fmtK(d.kwh_today)} kWh</div>${tl(d.kwh_today)}</div>
       <div><div class="l">Bu ay</div><div class="k">${fmtK(d.kwh_month)} kWh</div>${tl(d.kwh_month)}</div>
     </div>
-    <button class="price" onclick="setPrice('${d.id}')">${d.price ? "Fiyat: " + d.price.toLocaleString("tr-TR") + " ₺/kWh · değiştir" : "₺ Elektrik fiyatını gir"}</button>`;
+    <button class="price" onclick="setPrice('${d.id}')">${priceText(d)}</button>`;
+}
+function priceText(d) {
+  if (!d.price) return "₺ Elektrik fiyatını gir";
+  const p = d.price.toLocaleString("tr-TR", { minimumFractionDigits: 2 }) + " ₺/kWh";
+  if (!d.tariff) return "Fiyat: " + p + " · değiştir";
+  return d.tariff.low ? `Mesken ${p} · ${d.tariff.limit} kWh'ye ${fmtK(d.tariff.left)} kWh kaldı`
+                      : `Mesken ${p} (ayda ${d.tariff.limit} kWh aşıldı)`;
 }
 async function setPrice(id) {
   const d = devices.find(x => x.id === id); if (!d) return;
   const m = $("priceAsk"), inp = $("priceIn");
-  $("priceQ").textContent = "⚡ " + d.name; inp.value = d.price ? String(d.price).replace(".", ",") : ""; $("priceErr").textContent = "";
+  $("priceQ").textContent = "⚡ " + d.name; inp.value = d.price && !d.tariff ? String(d.price).replace(".", ",") : ""; $("priceErr").textContent = "";
   m.classList.add("show"); setTimeout(() => inp.focus(), 50);
   const close = () => { m.classList.remove("show"); $("priceYes").onclick = $("priceNo").onclick = m.onclick = inp.onkeydown = null; };
   const save = async () => {
     try {
       const r = await (await fetch("/api/fiyat/" + encodeURIComponent(id), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ fiyat: inp.value }) })).json();
       if (r.error) { $("priceErr").textContent = r.error; return; }
-      d.price = r.fiyat; close(); render(); toast("Fiyat kaydedildi", true);
+      close(); toast("Fiyat kaydedildi", true); load();
     } catch (e) { $("priceErr").textContent = "Bağlantı yok"; }
   };
   $("priceYes").onclick = save; $("priceNo").onclick = close;

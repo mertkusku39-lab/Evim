@@ -238,6 +238,8 @@ ENERGY_LOG_PATH = os.path.join(HERE, "energy_log.json")
 PRICE_PATH = os.path.join(HERE, "fiyat.json")
 _energy_lock = threading.Lock()
 ENERGY_CATS = ("zndb", "dlq")   # enerji analizorleri
+# Mert'in verdigi mesken fiyatlari (TL/kWh). Cihaza ozel fiyat girilirse o kullanilir.
+TARIFF = {"limit": 240, "low": 3.24, "high": 4.86}
 
 
 def _load_json(path):
@@ -297,6 +299,12 @@ def track_energy(d, now):
             d["kwh_yesterday"] = e["yesterday"]
         if d["id"] in _prices:
             d["price"] = _prices[d["id"]]
+        else:
+            # Mesken tarifesi: ayda 240 kWh'ye kadar dusuk, ustu yuksek fiyat
+            low = e["month_kwh"] <= TARIFF["limit"]
+            d["price"] = TARIFF["low"] if low else TARIFF["high"]
+            d["tariff"] = {"limit": TARIFF["limit"], "left": round(max(TARIFF["limit"] - e["month_kwh"], 0), 1),
+                           "low": low}
         if now - _energy_saved[0] > 60:
             _energy_saved[0] = now
             try:
@@ -380,6 +388,11 @@ def login_required(fn):
 def api_price(device_id):
     """Bir enerji cihazi icin elektrik birim fiyati (TL/kWh)."""
     raw = str((request.get_json(silent=True) or {}).get("fiyat", "")).replace(",", ".").strip()
+    if raw == "":   # bos birakilirsa mesken tarifesine don
+        _prices.pop(device_id, None)
+        _save_json(PRICE_PATH, _prices)
+        _cache["devs"] = None
+        return jsonify(ok=True, fiyat=None)
     try:
         price = float(raw)
         if not 0 < price < 1000:
