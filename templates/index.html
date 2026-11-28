@@ -88,6 +88,18 @@
   .card.still .big { color:var(--muted); }
   .badge { position:absolute; top:12px; right:28px; font-size:11px; font-weight:600; }
 
+  /* hareket uyarisi */
+  .alert { display:none; align-items:center; gap:12px; background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.6); color:#fecaca;
+           border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
+  .alert.show { display:flex; }
+  .alert b { color:#fff; }
+  .alert .pulse { width:12px; height:12px; border-radius:50%; background:var(--err); flex:none; animation:pulse 1.2s infinite; }
+  .alert .recent { display:block; font-size:12px; color:#fca5a5; margin-top:3px; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(239,68,68,.7); } 100% { box-shadow:0 0 0 12px rgba(239,68,68,0); } }
+  .cam.motion { border-color:var(--err); box-shadow:0 0 0 2px rgba(239,68,68,.5); }
+  .cam .mot { display:none; color:#fff; background:var(--err); border-radius:6px; padding:2px 6px; font-size:11px; font-weight:700; margin-left:6px; }
+  .cam.motion .mot { display:inline-block; }
+
   .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
   .demo a { color:inherit; font-weight:600; }
 
@@ -143,6 +155,7 @@
   <div class="weather" id="climate"></div>
 </div>
 
+<div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="energy" id="energy"></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
@@ -266,7 +279,7 @@ function renderCams() {
       el.className = "cam";
       el.innerHTML = `<video muted playsinline></video>
         <div class="cover">${ICONS.camera}<span class="ctext">Görüntü kapalı</span></div>
-        <div class="ctop"><span class="cname"></span><span class="live">CANLI</span></div>
+        <div class="ctop"><span><span class="cname"></span><span class="mot">HAREKET</span></span><span class="live">CANLI</span></div>
         <div class="cbot"><label><input type="checkbox" class="always"> Sürekli açık</label><button class="play">▶ Canlı izle</button></div>`;
       el.querySelector(".cname").textContent = d.name;
       box.appendChild(el);
@@ -277,7 +290,21 @@ function renderCams() {
       if (st.always && d.online) playCam(d.id);
     }
     st.el.classList.toggle("offline", !d.online);
+    st.el.classList.toggle("motion", !!d.motion_now);
   }
+}
+
+/* ---- hareket uyarisi ---- */
+function ago(t) { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "az önce" : m + " dk önce"; }
+function renderAlert() {
+  const now = devices.filter(d => d.motion_now);
+  const recent = devices.filter(d => !d.motion_now && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
+                        .sort((a, b) => b.last_motion - a.last_motion);
+  $("alert").classList.toggle("show", now.length > 0);
+  $("alertText").innerHTML = now.length
+    ? `<b>Hareket var:</b> ${now.map(d => esc(d.name) + (isCam(d) ? " (kamera)" : "")).join(", ")}`
+      + (recent.length ? `<span class="recent">Son hareket: ${recent.slice(0, 3).map(d => esc(d.name) + " " + ago(d.last_motion)).join(" · ")}</span>` : "")
+    : "";
 }
 
 const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
@@ -389,6 +416,7 @@ function cardHTML(d) {
 }
 
 function render() {
+  renderAlert();
   renderEnergy();
   renderCams();
   renderBatteries();

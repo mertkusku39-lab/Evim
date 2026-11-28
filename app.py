@@ -87,7 +87,8 @@ DEMO_DEVICES = [
      "status": [{"code": "temp_current", "value": 184}, {"code": "humidity_value", "value": 58}]},
     {"id": "t4", "name": "Balkon", "category": "wsdcg", "online": True,
      "status": [{"code": "va_temperature", "value": 72}, {"code": "va_humidity", "value": 81}]},
-    {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True, "status": []},
+    {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True,
+     "status": [{"code": "movement_detect_pic", "value": "0"}]},
     {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
      "status": [{"code": "switch_1", "value": False}]},
@@ -158,6 +159,9 @@ def simplify(dev):
     if motion is not None:
         out["motion"] = motion
         out["info"].append("Hareket var" if motion else "Hareket yok")
+    # Kamera hareket olaylari: bu degerler her yeni harekette degisir
+    out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic")
+                      if st.get(c) not in (None, "")}
     out.update(parse_power(st))
     return out
 
@@ -199,12 +203,17 @@ CACHE_SECONDS = 8          # tablet ve telefonlar ayni anda bakinca Tuya'ya tek 
 HISTORY_POINTS = 360       # enerji grafigi icin son ~1 saat (10 sn'de bir)
 _cache = {"time": 0, "devs": None}
 _history = collections.defaultdict(lambda: collections.deque(maxlen=HISTORY_POINTS))
+_last_motion = {}          # cihaz id -> son hareket zamani
+_last_events = {}          # kamera id -> son olay degerleri
+CAMERA_MOTION_SECONDS = 90 # kamera hareketi bu kadar sure "hareket var" sayilir
 
 
 def demo_tick():
     """Demo modunda enerji analizorlerinin degerlerini oynat."""
     for d in DEMO_DEVICES:
         st = {s_["code"]: s_ for s_ in d["status"]}
+        if "movement_detect_pic" in st and random.random() < 0.3:
+            st["movement_detect_pic"]["value"] = str(time.time())
         if "cur_power" in st and "cur_current" in st:
             w = max(50, st["cur_power"]["value"] / 10 + random.randint(-250, 250))
             st["cur_power"]["value"] = int(w * 10)
@@ -221,6 +230,20 @@ def get_devices(force=False):
     devs = [simplify(d) for d in raw]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
+        ev = d.pop("_events", {})
+        if ev:
+            if d["id"] in _last_events and ev != _last_events[d["id"]]:
+                _last_motion[d["id"]] = now
+                d["camera_event"] = True
+            _last_events[d["id"]] = ev
+        if d.get("motion") and d["online"]:
+            _last_motion[d["id"]] = now
+        if d["id"] in _last_motion:
+            d["last_motion"] = int(_last_motion[d["id"]])
+            if d.get("motion") is None and now - _last_motion[d["id"]] < CAMERA_MOTION_SECONDS:
+                d["motion_now"] = True
+        if d.get("motion") and d["online"]:
+            d["motion_now"] = True
         if ("current" in d or "power" in d) and d["online"]:
             _history[d["id"]].append([int(now), d.get("current"), d.get("power")])
         if d["id"] in _history:
