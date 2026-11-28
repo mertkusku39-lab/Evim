@@ -92,3 +92,17 @@ class TuyaCloud:
     def send(self, device_id, code, value):
         return self.request("POST", f"/v1.0/iot-03/devices/{device_id}/commands",
                             {"commands": [{"code": code, "value": value}]})
+
+    def stream_url(self, device_id, uid=None, kind="hls"):
+        """Tuya kamerasi icin canli yayin adresi (HLS). Projede 'IoT Video Live Stream' servisi gerekir."""
+        paths = [f"/v1.0/devices/{device_id}/stream/actions/allocate"]
+        if uid:
+            paths.append(f"/v1.0/users/{uid}/devices/{device_id}/stream/actions/allocate")
+        last = None
+        for path in paths:
+            try:
+                res = self.request("POST", path, {"type": kind})
+                return res.get("url") if isinstance(res, dict) else None
+            except TuyaError as e:
+                last = e
+        raise last

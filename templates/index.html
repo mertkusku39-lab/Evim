@@ -8,64 +8,327 @@
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Evim">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#0d1117">
 <style>
-  :root { --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280; --on:#f59e0b; --off:#d1d5db; --err:#dc2626; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0b0f17; --card:#161b26; --text:#f3f4f6; --muted:#9ca3af; --off:#374151; }
+  :root {
+    --bg:#0d1117; --bg2:#151b24; --card:#1a212c; --card-hi:#222b38; --text:#eef1f5; --muted:#8b95a5; --line:#2a3340;
+    --on:#ffb648; --on-soft:rgba(255,182,72,.14); --cool:#5cc8ff; --ok:#3ecf8e; --err:#ef4444;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text);
-         padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); }
-  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-  h1 { font-size:26px; margin:0; }
-  .refresh { border:0; background:var(--card); color:var(--text); border-radius:12px; padding:10px 14px; font-size:15px; }
-  .demo { background:#fef3c7; color:#92400e; padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
-  .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; }
-  .tab { border:0; background:var(--card); color:var(--text); border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
-  .tab.active { background:var(--text); color:var(--bg); }
-  .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; }
-  @media (min-width:640px) { .grid { grid-template-columns:repeat(3, 1fr); } }
-  .card { background:var(--card); border-radius:18px; padding:14px; min-height:120px; display:flex; flex-direction:column;
-          justify-content:space-between; border:2px solid transparent; transition:border-color .15s; user-select:none; }
-  .card.on { border-color:var(--on); }
-  .card.offline { opacity:.5; }
-  .card .type { font-size:12px; color:var(--muted); }
-  .card .name { font-size:16px; font-weight:600; margin:4px 0 10px; line-height:1.25; }
-  .card .info { font-size:20px; font-weight:600; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .state { font-size:13px; color:var(--muted); }
-  .switch { width:52px; height:30px; border-radius:999px; background:var(--off); position:relative; border:0; flex:none; }
-  .switch::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
-  .switch.on { background:var(--on); }
-  .switch.on::after { left:25px; }
-  input[type=range] { width:100%; margin-top:10px; accent-color:var(--on); }
-  footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:28px; font-size:13px; color:var(--muted); }
+  html, body { margin:0; background:var(--bg); color:var(--text); }
+  body { font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+         padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 24px);
+         background:radial-gradient(1200px 500px at 10% -10%, #1b2636 0%, transparent 60%), var(--bg); min-height:100vh; }
+
+  /* ust bilgi */
+  .top { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .clock { font-size:64px; font-weight:300; letter-spacing:-2px; line-height:1; font-variant-numeric:tabular-nums; }
+  .date { color:var(--muted); font-size:16px; margin-top:6px; }
+  .greet { font-size:15px; color:var(--muted); margin-bottom:4px; }
+  .weather { display:flex; gap:10px; flex-wrap:wrap; }
+  .pill { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; min-width:110px; }
+  .pill b { display:block; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .pill span { font-size:12px; color:var(--muted); }
+
+  /* ozet satiri */
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:6px 0 14px; flex-wrap:wrap; }
+  .summary { font-size:15px; color:var(--muted); }
+  .summary b { color:var(--on); }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:12px; padding:10px 14px; font-size:14px; }
+  .btn:active { transform:scale(.97); }
+  .btn.warn { color:var(--on); border-color:rgba(255,182,72,.4); }
+
+  /* enerji */
+  .energy { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-bottom:16px; }
+  .ecard { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px 16px 10px; position:relative; overflow:hidden; }
+  .ecard .ehead { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .ecard .ename { font-size:14px; color:var(--muted); }
+  .ecard .ekwh { font-size:12px; color:var(--muted); }
+  .ecard .watt { font-size:42px; font-weight:600; letter-spacing:-1px; font-variant-numeric:tabular-nums; margin:4px 0 2px; }
+  .ecard .watt small { font-size:16px; color:var(--muted); font-weight:400; margin-left:4px; }
+  .ecard .emeta { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .ecard svg.spark { display:block; width:100%; height:70px; margin-top:8px; }
+  .ecard .span { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:2px; }
+  .ecard.offline { opacity:.45; }
+  .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
+
+  /* kameralar */
+  .cams { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; margin-bottom:16px; }
+  .cam { background:#05070a; border:1px solid var(--line); border-radius:20px; overflow:hidden; position:relative; aspect-ratio:16/9; }
+  .cam video { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
+  .cam .cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); }
+  .cam .cover svg { width:34px; height:34px; }
+  .cam .ctop { position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:center; padding:10px 12px;
+               background:linear-gradient(180deg, rgba(0,0,0,.6), transparent); font-size:13px; }
+  .cam .live { color:#fff; background:var(--err); border-radius:6px; padding:2px 6px; font-size:11px; font-weight:700; display:none; }
+  .cam.playing .live { display:inline-block; }
+  .cam.playing .cover { display:none; }
+  .cam .cbot { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;
+               background:linear-gradient(0deg, rgba(0,0,0,.6), transparent); font-size:12px; color:#cfd6e0; }
+  .cam .cbot label { display:flex; gap:6px; align-items:center; }
+  .cam .cbot button { border:0; background:rgba(255,255,255,.15); color:#fff; border-radius:8px; padding:6px 10px; font-size:12px; }
+  .cam.offline { opacity:.5; }
+
+  /* piller */
+  .batt { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:14px 16px; margin-bottom:16px; }
+  .batt h3 { margin:0 0 10px; font-size:14px; font-weight:500; color:var(--muted); }
+  .blist { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px 18px; }
+  .bitem { display:grid; grid-template-columns:1fr auto; gap:4px 8px; align-items:center; font-size:13px; }
+  .bitem .bn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bitem .bp { font-weight:600; font-variant-numeric:tabular-nums; }
+  .bbar { grid-column:1/-1; height:6px; border-radius:6px; background:var(--line); overflow:hidden; }
+  .bbar i { display:block; height:100%; border-radius:6px; }
+  .c-ok { color:var(--ok); } .c-mid { color:var(--on); } .c-low { color:var(--err); }
+  .b-ok { background:var(--ok); } .b-mid { background:var(--on); } .b-low { background:var(--err); }
+  .card.motion { background:linear-gradient(160deg, rgba(62,207,142,.22), transparent 75%), var(--card-hi); border-color:rgba(62,207,142,.55); }
+  .card.motion .ico { background:var(--ok); color:#06210f; box-shadow:0 0 22px rgba(62,207,142,.5); }
+  .card.motion .state, .card.motion .big { color:var(--ok); }
+  .card.motion .big, .card.still .big { font-size:19px; }
+  .card.still { background:#12171f; }
+  .card.still .big { color:var(--muted); }
+  .badge { position:absolute; top:12px; right:28px; font-size:11px; font-weight:600; }
+
+  .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
+  .demo a { color:inherit; font-weight:600; }
+
+  .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; scrollbar-width:none; }
+  .tab { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
+  .tab.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+
+  /* kartlar */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:14px; min-height:150px;
+          display:flex; flex-direction:column; justify-content:space-between; position:relative; user-select:none;
+          transition:background .2s, border-color .2s, transform .1s; }
+  .card.tap:active { transform:scale(.97); }
+  .card.on { background:linear-gradient(160deg, var(--on-soft), transparent 70%), var(--card-hi); border-color:rgba(255,182,72,.45); }
+  .card.offline { opacity:.45; }
+  .ico { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; background:var(--bg2); color:var(--muted); }
+  .ico svg { width:24px; height:24px; }
+  .card.on .ico { background:var(--on); color:#1a1205; box-shadow:0 0 22px rgba(255,182,72,.45); }
+  .card.sensor .ico { color:var(--cool); }
+  .name { font-size:15px; font-weight:600; line-height:1.25; margin-top:12px; }
+  .state { font-size:13px; color:var(--muted); margin-top:3px; }
+  .card.on .state { color:var(--on); }
+  .big { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:26px; font-weight:600; margin-top:8px; font-variant-numeric:tabular-nums; }
+  .big small { font-size:14px; color:var(--muted); font-weight:400; margin-left:6px; }
+  .dot { position:absolute; top:16px; right:16px; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .offline .dot { background:var(--muted); }
+
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:6px; margin-top:12px;
+                      background:linear-gradient(90deg, var(--on) var(--p,50%), var(--line) var(--p,50%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:#fff; border:0; }
+  input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:#fff; border:0; }
+
+  .gangs { display:flex; gap:6px; margin-top:10px; }
+  .gang { flex:1; border:1px solid var(--line); background:var(--bg2); color:var(--muted); border-radius:12px; padding:10px 0; font-size:13px; }
+  .gang.on { background:var(--on); color:#1a1205; border-color:var(--on); font-weight:600; }
+
+  .msg { text-align:center; color:var(--muted); padding:40px 0; grid-column:1/-1; }
+  footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:28px; font-size:12px; color:var(--muted); }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 18px); max-width:calc(100% - 32px);
+           background:var(--err); color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; display:none; z-index:5; }
   .toast.ok { background:#15803d; }
-  .msg { text-align:center; color:var(--muted); padding:40px 0; }
-  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 16px); background:var(--err); color:#fff;
-           padding:12px; border-radius:12px; font-size:14px; display:none; }
+
+  @media (max-width:520px) { .clock { font-size:48px; } .grid { grid-template-columns:repeat(2, 1fr); } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Evim</h1>
-  <button class="refresh" onclick="load()">Yenile</button>
-</header>
-{% if demo %}<div class="demo">Demo modu: Gerçek cihazlar değil, örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum" style="color:inherit;font-weight:600">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
+<div class="top">
+  <div>
+    <div class="greet" id="greet">Evim</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+  </div>
+  <div class="weather" id="climate"></div>
+</div>
+
+<div class="energy" id="energy"></div>
+<div class="cams" id="cams"></div>
+<div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
+
+{% if demo %}<div class="demo">Demo modu: örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
+
+<div class="bar">
+  <div class="summary" id="summary"></div>
+  <div style="display:flex; gap:8px">
+    <button class="btn warn" id="allOff" onclick="allLightsOff()">Tüm ışıkları kapat</button>
+    <button class="btn" onclick="load()">Yenile</button>
+  </div>
+</div>
 <div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
+
 <footer>
   <span id="ver">Sürüm: …</span>
-  <button class="refresh" id="updBtn" onclick="update()">Güncelle</button>
+  <button class="btn" id="updBtn" onclick="update()">Güncelle</button>
 </footer>
 <div class="toast" id="toast"></div>
 
 <script>
-let devices = [], filter = "Tümü";
+const ICONS = {
+  light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
+  strip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12c3-6 6 6 9 0s6 6 9 0"/></svg>',
+  plug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8zM12 18v4"/></svg>',
+  switch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 7v5"/></svg>',
+  temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>',
+  remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01"/></svg>',
+  curtain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3h18M5 3v18M19 3v18M5 3c2 6 2 12 0 18M19 3c-2 6-2 12 0 18"/></svg>',
+  fan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7s3 4-2 7M14 12c4 0 7 1 7 4s-4 3-7-2M12 14c0 4-1 7-4 7s-3-4 2-7M10 12c-4 0-7-1-7-4s4-3 7 2"/></svg>',
+  motion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M8 22l3-7 3 3v6M7 12l3-4 4 1 3 4M10 8l-1 6"/></svg>',
+  sensor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="1"/><path d="M12 13v8"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+  other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="2"/></svg>',
+};
+const CAT_ICON = { dj:"light", xdd:"light", fwd:"light", dd:"strip", cz:"plug", pc:"plug", kg:"switch", tdq:"switch",
+  wsdcg:"temp", wk:"temp", hjjcy:"temp", wnykq:"remote", cl:"curtain", fs:"fan", kt:"fan", qn:"fan", znrb:"fan",
+  mcs:"sensor", pir:"motion", hps:"motion", ywbj:"sensor", rqbj:"sensor", sp:"camera" };
+const LIGHT_CATS = ["dj", "xdd", "fwd", "dd"];
+const ENERGY_CATS = ["zndb", "dlq"];
+const isEnergy = d => ENERGY_CATS.includes(d.category) && (d.current !== undefined || d.power !== undefined);
+const fmtA = a => a.toFixed(a < 10 ? 2 : 1).replace(".", ",");
 
-function toast(t, ok) { const el = document.getElementById("toast"); el.textContent = t; el.style.display = "block";
-  el.className = "toast" + (ok ? " ok" : "");
+function fmtW(w) { return w >= 1000 ? [(w / 1000).toFixed(2).replace(".", ","), "kW"] : [Math.round(w), "W"]; }
+
+function spark(hist) {
+  if (!hist || hist.length < 2) return `<svg class="spark" viewBox="0 0 300 70"></svg>`;
+  hist = hist.filter(h => h[1] !== null && h[1] !== undefined);
+  if (hist.length < 2) return `<svg class="spark" viewBox="0 0 300 70"></svg>`;
+  const vals = hist.map(h => h[1]), max = Math.max(...vals) * 1.1 || 1, min = 0;
+  const W = 300, H = 66, n = hist.length;
+  const pts = hist.map((h, i) => [i / (n - 1) * W, H - (h[1] - min) / (max - min) * (H - 4) + 2]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const last = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb648" stop-opacity=".35"/><stop offset="1" stop-color="#ffb648" stop-opacity="0"/></linearGradient></defs>
+    <path d="${line} L${W} ${H + 4} L0 ${H + 4} Z" fill="url(#g)"/>
+    <path d="${line}" fill="none" stroke="#ffb648" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="#ffb648"/></svg>`;
+}
+
+/* ---- kameralar ---- */
+const CAM_CATS = ["sp"];
+const isCam = d => CAM_CATS.includes(d.category);
+const camState = {};  // id -> {el, video, hls, timer}
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let hlsLib = null;
+function loadHls() {
+  if (hlsLib) return hlsLib;
+  hlsLib = new Promise((res, rej) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"; sc.onload = () => res(window.Hls); sc.onerror = rej;
+    document.head.appendChild(sc); });
+  return hlsLib;
+}
+
+function stopCam(id) {
+  const st = camState[id]; if (!st) return;
+  clearTimeout(st.timer);
+  if (st.hls) { st.hls.destroy(); st.hls = null; }
+  st.video.removeAttribute("src"); st.video.load();
+  st.el.classList.remove("playing");
+  st.el.querySelector(".play").textContent = "▶ Canlı izle";
+}
+
+async function playCam(id) {
+  const st = camState[id];
+  st.el.querySelector(".cover .ctext").textContent = "Bağlanıyor…";
+  try {
+    const d = await (await fetch(`/api/kamera/${id}`)).json();
+    if (d.error) throw new Error(d.error);
+    const v = st.video;
+    if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = d.url; }
+    else {
+      const Hls = await loadHls();
+      st.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 });
+      st.hls.loadSource(d.url); st.hls.attachMedia(v);
+      st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always) setTimeout(() => playCam(id), 5000); } });
+    }
+    await v.play().catch(() => {});
+    st.el.classList.add("playing");
+    st.el.querySelector(".play").textContent = "■ Durdur";
+    // Tuya adresleri ~10 dk gecerli: surekli acik ise yenile, degilse 3 dk sonra kapat (tablet yorulmasin)
+    clearTimeout(st.timer);
+    st.timer = setTimeout(() => { stopCam(id); if (st.always) playCam(id); }, st.always ? 9 * 60000 : 3 * 60000);
+  } catch (e) {
+    st.el.querySelector(".cover .ctext").textContent = "Açılamadı";
+    toast(e.message);
+  }
+}
+
+function renderCams() {
+  const list = devices.filter(isCam);
+  const box = $("cams");
+  for (const d of list) {
+    let st = camState[d.id];
+    if (!st) {
+      const el = document.createElement("div");
+      el.className = "cam";
+      el.innerHTML = `<video muted playsinline></video>
+        <div class="cover">${ICONS.camera}<span class="ctext">Görüntü kapalı</span></div>
+        <div class="ctop"><span class="cname"></span><span class="live">CANLI</span></div>
+        <div class="cbot"><label><input type="checkbox" class="always"> Sürekli açık</label><button class="play">▶ Canlı izle</button></div>`;
+      el.querySelector(".cname").textContent = d.name;
+      box.appendChild(el);
+      st = camState[d.id] = { el, video: el.querySelector("video"), always: store.get("cam-always-" + d.id) === "1" };
+      const cb = el.querySelector(".always"); cb.checked = st.always;
+      cb.onchange = () => { st.always = cb.checked; store.set("cam-always-" + d.id, cb.checked ? "1" : "0"); if (cb.checked && !el.classList.contains("playing")) playCam(d.id); };
+      el.querySelector(".play").onclick = () => el.classList.contains("playing") ? stopCam(d.id) : playCam(d.id);
+      if (st.always && d.online) playCam(d.id);
+    }
+    st.el.classList.toggle("offline", !d.online);
+  }
+}
+
+const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
+
+function renderBatteries() {
+  const list = devices.filter(d => d.battery !== undefined).sort((a, b) => a.battery - b.battery);
+  $("batt").style.display = list.length ? "" : "none";
+  $("blist").innerHTML = list.map(d => {
+    const l = bLevel(d.battery);
+    return `<div class="bitem"><span class="bn">${esc(d.name)}</span>
+      <span class="bp c-${l}">${d.battery_text ? esc(d.battery_text) : "%" + d.battery}</span>
+      <div class="bbar"><i class="b-${l}" style="width:${Math.max(4, d.battery)}%"></i></div></div>`;
+  }).join("");
+}
+
+function renderEnergy() {
+  const list = devices.filter(isEnergy);
+  $("energy").innerHTML = list.map(d => {
+    const a = d.current;
+    const lvl = a === undefined ? "" : a < 5 ? "lvl-low" : a < 15 ? "lvl-mid" : "lvl-high";
+    const meta = [d.power !== undefined ? fmtW(d.power).join(" ") : "",
+                  d.voltage !== undefined ? d.voltage.toFixed(1).replace(".", ",") + " V" : ""].filter(Boolean).join(" · ");
+    const h = (d.history || []).filter(x => x[1] !== null && x[1] !== undefined);
+    const mins = h.length > 1 ? Math.max(1, Math.round((h[h.length - 1][0] - h[0][0]) / 60)) : 0;
+    const peak = h.length ? fmtA(Math.max(...h.map(x => x[1]))) + " A" : "";
+    return `<div class="ecard ${d.online ? "" : "offline"}">
+      <div class="ehead"><span class="ename">⚡ ${esc(d.name)}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
+      <div class="watt ${lvl}">${a !== undefined ? fmtA(a) : "–"}<small>A</small></div>
+      <div class="emeta">${d.online ? meta : "Çevrim dışı"}</div>
+      ${spark(h)}
+      <div class="span"><span>${mins ? "son " + mins + " dk" : "grafik doluyor…"}</span><span>${peak ? "en yüksek " + peak : ""}</span></div>
+    </div>`;
+  }).join("");
+}
+
+let devices = [], filter = "Tümü";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+/* saat */
+const DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function tick() {
+  const d = new Date(), h = d.getHours();
+  $("clock").textContent = String(h).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  $("date").textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`;
+  $("greet").textContent = h < 6 ? "İyi geceler" : h < 12 ? "Günaydın" : h < 18 ? "İyi günler" : h < 22 ? "İyi akşamlar" : "İyi geceler";
+}
+tick(); setInterval(tick, 10000);
+
+function toast(t, ok) { const el = $("toast"); el.textContent = t; el.className = "toast" + (ok ? " ok" : ""); el.style.display = "block";
   clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 3500); }
 
 async function load() {
@@ -75,81 +338,119 @@ async function load() {
     const d = await r.json();
     if (d.error) throw new Error(d.error);
     devices = d.devices; render();
-  } catch (e) { document.getElementById("grid").innerHTML = `<div class="msg">${e.message}</div>`; }
+  } catch (e) { $("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
 }
 
 async function send(dev, code, value) {
-  const r = await fetch(`/api/devices/${dev.id}`, { method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({ code, value }) });
-  const d = await r.json();
-  if (d.error) { toast(d.error); return false; }
-  return true;
+  try {
+    const r = await fetch(`/api/devices/${dev.id}`, { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ code, value }) });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return false; }
+    return true;
+  } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
+}
+
+async function toggle(d) {
+  if (!d.online || !d.switch_code) return;
+  const v = !d.on; d.on = v; render();
+  if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
+}
+
+async function allLightsOff() {
+  const lights = devices.filter(d => d.online && d.on && d.switch_code && LIGHT_CATS.includes(d.category));
+  if (!lights.length) { toast("Açık ışık yok.", true); return; }
+  lights.forEach(d => d.on = false); render();
+  const res = await Promise.all(lights.map(d => send(d, d.switch_code, false)));
+  if (res.every(Boolean)) toast(`${lights.length} ışık kapatıldı.`, true);
+  else load();
+}
+
+function cardHTML(d) {
+  const icon = ICONS[CAT_ICON[d.category]] || ICONS.other;
+  let body = "";
+  if (d.gangs) {
+    body = `<div class="gangs">${d.gangs.map((g, i) => `<button class="gang ${g.on ? "on" : ""}" data-i="${i}">${i + 1}</button>`).join("")}</div>`;
+  } else if (d.info.length) {
+    const [main, ...rest] = d.info;
+    body = `<div class="big">${esc(main)}</div>${rest.length ? `<div class="state">${esc(rest.join(" · "))}</div>` : ""}`;
+  }
+  if (d.bright_code && d.on && d.online) {
+    const p = Math.round((d.bright - d.bright_min) / (d.bright_max - d.bright_min) * 100);
+    body += `<input type="range" min="${d.bright_min}" max="${d.bright_max}" value="${d.bright}" style="--p:${p}%">`;
+  }
+  let state = !d.online ? "Çevrim dışı" : d.gangs ? (d.on ? "Açık" : "Kapalı")
+            : d.switch_code && d.on && d.power !== undefined ? `Açık · ${fmtW(d.power).join(" ")}`
+            : d.switch_code ? (d.on ? (d.bright_code ? `Açık · %${Math.round((d.bright - d.bright_min) / (d.bright_max - d.bright_min) * 100)}` : "Açık") : "Kapalı")
+            : d.info.length ? esc(d.type) : "Bağlı";
+  const badge = d.battery !== undefined ? `<span class="badge c-${bLevel(d.battery)}">${d.battery_text || "%" + d.battery}</span>` : "";
+  return `<div class="dot"></div>${badge}<div><div class="ico">${icon}</div>
+    <div class="name">${esc(d.name)}</div><div class="state">${state}</div></div>${body}`;
 }
 
 function render() {
-  const types = ["Tümü", ...new Set(devices.map(d => d.type))];
-  document.getElementById("tabs").innerHTML = types.map(t =>
-    `<button class="tab ${t === filter ? "active" : ""}" data-t="${t}">${t}</button>`).join("");
+  renderEnergy();
+  renderCams();
+  renderBatteries();
+  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d)).map(d => d.type))];
+  if (!types.includes(filter)) filter = "Tümü";
+  $("tabs").innerHTML = types.map(t => `<button class="tab ${t === filter ? "active" : ""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
 
-  const list = devices.filter(d => filter === "Tümü" || d.type === filter);
-  const grid = document.getElementById("grid");
-  grid.innerHTML = "";
+  const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d)).length;
+  const offline = devices.filter(d => !d.online).length;
+  $("summary").innerHTML = `<b>${onCount}</b> cihaz açık · ${devices.length} cihaz` + (offline ? ` · ${offline} çevrim dışı` : "");
+  $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
+
+  // sicaklik ozetleri
+  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0])).slice(0, 3)
+    .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
+
+  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && (filter === "Tümü" || d.type === filter));
+  const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
   for (const d of list) {
     const c = document.createElement("div");
-    c.className = "card" + (d.on ? " on" : "") + (d.online ? "" : " offline");
-    let body = "";
-    if (d.gangs) body += d.gangs.map((g, i) => `<div class="row" style="margin-top:6px"><span class="state">${d.online ? g.label + ": " + (g.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
-      <button class="switch gang ${g.on ? "on" : ""}" data-i="${i}" aria-label="${g.label}"></button></div>`).join("");
-    else if (d.switch_code) body += `<div class="row"><span class="state">${d.online ? (d.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
-      <button class="switch ${d.on ? "on" : ""}" aria-label="Aç/Kapa"></button></div>`;
-    else if (d.info.length) body += `<div class="info">${d.info.join(" · ")}</div>`;
-    else body += `<span class="state">${d.online ? "Çevrim içi" : "Çevrim dışı"}</span>`;
-    if (d.bright_code && d.on) body += `<input type="range" min="${d.bright_min}" max="${d.bright_max}" value="${d.bright}">`;
-    c.innerHTML = `<div><div class="type">${d.type}</div><div class="name"></div></div>${body}`;
-    c.querySelector(".name").textContent = d.name;
-
-    c.querySelectorAll(".switch.gang").forEach(b => { if (d.online) b.onclick = async () => {
+    const sensor = !d.switch_code && !d.gangs && d.info.length;
+    const mot = d.motion === undefined ? "" : (d.online && d.motion ? " motion" : " still");
+    c.className = "card" + mot + (d.on ? " on" : "") + (d.online ? "" : " offline") + (sensor ? " sensor" : "") + (d.switch_code && !d.gangs ? " tap" : "");
+    c.innerHTML = cardHTML(d);
+    if (d.switch_code && !d.gangs) c.onclick = e => { if (e.target.tagName !== "INPUT") toggle(d); };
+    c.querySelectorAll(".gang").forEach(b => b.onclick = async e => {
+      e.stopPropagation(); if (!d.online) return;
       const g = d.gangs[+b.dataset.i], v = !g.on;
       g.on = v; d.on = d.gangs.some(x => x.on); render();
       if (!(await send(d, g.code, v))) { g.on = !v; d.on = d.gangs.some(x => x.on); render(); }
-    }; });
-    const sw = d.gangs ? null : c.querySelector(".switch");
-    if (sw && d.online) sw.onclick = async () => {
-      const v = !d.on;
-      d.on = v; render();              // hemen goster
-      if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
-    };
+    });
     const rg = c.querySelector("input[type=range]");
-    if (rg) rg.onchange = async () => { d.bright = +rg.value; await send(d, d.bright_code, d.bright); };
+    if (rg) {
+      rg.onclick = e => e.stopPropagation();
+      rg.oninput = () => rg.style.setProperty("--p", Math.round((rg.value - d.bright_min) / (d.bright_max - d.bright_min) * 100) + "%");
+      rg.onchange = async () => { d.bright = +rg.value; render(); await send(d, d.bright_code, d.bright); };
+    }
     grid.appendChild(c);
   }
 }
 
 async function loadVersion() {
-  try { const d = await (await fetch("/api/surum")).json(); document.getElementById("ver").textContent = "Sürüm: " + d.version; } catch (e) {}
+  try { const d = await (await fetch("/api/surum")).json(); $("ver").textContent = "Sürüm: " + d.version; } catch (e) {}
 }
 
 async function update() {
-  const b = document.getElementById("updBtn");
+  const b = $("updBtn");
   b.disabled = true; b.textContent = "Kontrol ediliyor…";
   try {
     const d = await (await fetch("/api/guncelle", { method:"POST" })).json();
-    if (d.error) { toast(d.error); }
-    else if (!d.updated) { toast("Zaten en yeni sürüm.", true); }
-    else {
-      toast("Yeni sürüm yüklendi, yeniden başlıyor…", true);
-      setTimeout(() => location.reload(), 8000);
-      return;
-    }
+    if (d.error) toast(d.error);
+    else if (!d.updated) toast("Zaten en yeni sürüm.", true);
+    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…", true); setTimeout(() => location.reload(), 8000); return; }
   } catch (e) { toast("Güncelleme başarısız: " + e.message); }
   b.disabled = false; b.textContent = "Güncelle";
 }
 
 load();
 loadVersion();
-setInterval(load, 15000);  // 15 sn'de bir durumlari tazele
+setInterval(load, 10000);  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 </body>

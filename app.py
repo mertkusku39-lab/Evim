@@ -3,7 +3,10 @@
 Calistirma:  python app.py
 Sonra telefondan (ayni WiFi'da):  http://<bilgisayarin-IP-adresi>:5000
 """
+import base64
+import collections
 import json
+import random
 import os
 import socket
 import subprocess
@@ -48,8 +51,9 @@ CATEGORY_NAMES = {
     "dj": "Lamba", "dd": "Şerit LED", "xdd": "Tavan lambası", "fwd": "Ortam ışığı",
     "cz": "Priz", "pc": "Çoklu priz", "kg": "Anahtar", "tdq": "Anahtar",
     "cl": "Perde", "kt": "Klima", "fs": "Vantilatör", "qn": "Isıtıcı",
-    "wsdcg": "Sıcaklık/nem", "mcs": "Kapı sensörü", "pir": "Hareket sensörü",
+    "wsdcg": "Sıcaklık/nem", "mcs": "Kapı sensörü", "pir": "Hareket sensörü", "hps": "Hareket sensörü",
     "sp": "Kamera", "ywbj": "Duman dedektörü", "rqbj": "Gaz dedektörü",
+    "zndb": "Enerji", "dlq": "Enerji", "wnykq": "Kumanda", "wk": "Termostat", "hjjcy": "Hava kalitesi", "znrb": "Isıtıcı",
 }
 
 # --- demo verisi -----------------------------------------------------------
@@ -64,6 +68,23 @@ DEMO_DEVICES = [
      "status": [{"code": "switch_led", "value": True}, {"code": "bright_value", "value": 200}]},
     {"id": "d7", "name": "WC Anahtarı", "category": "kg", "online": True,
      "status": [{"code": "switch_1", "value": True}, {"code": "switch_2", "value": False}]},
+    {"id": "e1", "name": "Ana Hat Enerji", "category": "zndb", "online": True,
+     "status": [{"code": "cur_power", "value": 18500}, {"code": "cur_voltage", "value": 2284},
+                {"code": "cur_current", "value": 8100}, {"code": "add_ele", "value": 1532400}]},
+    {"id": "e2", "name": "Mutfak Enerji", "category": "zndb", "online": True,
+     "status": [{"code": "cur_power", "value": 4200}, {"code": "cur_voltage", "value": 2281},
+                {"code": "cur_current", "value": 1840}, {"code": "add_ele", "value": 412800}]},
+    {"id": "b1", "name": "Yatak Odası Derece", "category": "wsdcg", "online": True,
+     "status": [{"code": "va_temperature", "value": 211}, {"code": "va_humidity", "value": 52},
+                {"code": "battery_percentage", "value": 78}]},
+    {"id": "b2", "name": "Kapı Sensörü", "category": "mcs", "online": True,
+     "status": [{"code": "doorcontact_state", "value": False}, {"code": "battery_percentage", "value": 34}]},
+    {"id": "b3", "name": "Banyo Hareket", "category": "pir", "online": True,
+     "status": [{"code": "pir", "value": "none"}, {"code": "battery_state", "value": "low"}]},
+    {"id": "b4", "name": "Salon İnsan Sensörü", "category": "hps", "online": True,
+     "status": [{"code": "presence_state", "value": "presence"}]},
+    {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True, "status": []},
+    {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
      "status": [{"code": "switch_1", "value": False}]},
     {"id": "d6", "name": "Salon Sıcaklık", "category": "wsdcg", "online": True,
@@ -83,6 +104,7 @@ def simplify(dev):
         "switch_code": next((c for c in SWITCH_CODES if isinstance(st.get(c), bool)), None),
         "bright_code": None,
         "info": [],
+        "uid": dev.get("uid"),
     }
     if out["switch_code"]:
         out["on"] = st[out["switch_code"]]
@@ -99,17 +121,103 @@ def simplify(dev):
             break
     if "va_temperature" in st:
         out["info"].append(f"{st['va_temperature'] / 10:.1f} °C")
+    elif isinstance(st.get("temp_current"), (int, float)):
+        out["info"].append(f"{st['temp_current'] / 10:.1f} °C")
     if "va_humidity" in st:
         out["info"].append(f"%{st['va_humidity']} nem")
-    if "battery_percentage" in st:
-        out["info"].append(f"Pil %{st['battery_percentage']}")
+    elif isinstance(st.get("humidity_value"), (int, float)):
+        out["info"].append(f"%{st['humidity_value']} nem")
+    # Pil: yuzde ya da low/middle/high
+    for code in ("battery_percentage", "va_battery", "battery_value", "residual_electricity"):
+        if isinstance(st.get(code), (int, float)):
+            out["battery"] = max(0, min(100, int(st[code])))
+            break
+    else:
+        state = st.get("battery_state")
+        if state in ("low", "middle", "high"):
+            out["battery"] = {"low": 10, "middle": 50, "high": 90}[state]
+            out["battery_text"] = {"low": "Düşük", "middle": "Orta", "high": "Dolu"}[state]
+    if isinstance(st.get("doorcontact_state"), bool):
+        out["info"].append("Açık" if st["doorcontact_state"] else "Kapalı")
+    # Hareket / insan varlik sensorleri
+    motion = None
+    if st.get("pir") in ("pir", "none"):
+        motion = st["pir"] == "pir"
+    elif st.get("presence_state") in ("presence", "none", "peaceful", "small_move", "large_move"):
+        motion = st["presence_state"] != "none"
+    elif isinstance(st.get("motion_state"), bool):
+        motion = st["motion_state"]
+    if motion is not None:
+        out["motion"] = motion
+        out["info"].append("Hareket var" if motion else "Hareket yok")
+    out.update(parse_power(st))
     return out
 
 
-def get_devices():
+def parse_phase(raw):
+    """Tuya enerji olcer 'phase_a' verisi: base64 icinde gerilim, akim, guc."""
+    try:
+        b = base64.b64decode(raw)
+        if len(b) < 8:
+            return {}
+        return {"voltage": int.from_bytes(b[0:2], "big") / 10,
+                "current": int.from_bytes(b[2:5], "big") / 1000,
+                "power": int.from_bytes(b[5:8], "big")}  # W
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def parse_power(st):
+    """Priz ve enerji analizorlerinden anlik guc (W), gerilim, akim ve toplam kWh."""
+    p = {}
+    if isinstance(st.get("cur_power"), (int, float)):
+        p["power"] = st["cur_power"] / 10
+    if isinstance(st.get("cur_voltage"), (int, float)):
+        p["voltage"] = st["cur_voltage"] / 10
+    if isinstance(st.get("cur_current"), (int, float)):
+        p["current"] = st["cur_current"] / 1000
+    if isinstance(st.get("add_ele"), (int, float)):
+        p["energy"] = st["add_ele"] / 1000
+    if isinstance(st.get("phase_a"), str):
+        p.update({k: v for k, v in parse_phase(st["phase_a"]).items() if k not in p or k == "power"})
+    if isinstance(st.get("total_power"), (int, float)) and "power" not in p:
+        p["power"] = st["total_power"] / 1000
+    if isinstance(st.get("forward_energy_total"), (int, float)):
+        p["energy"] = st["forward_energy_total"] / 100
+    return p
+
+
+CACHE_SECONDS = 8          # tablet ve telefonlar ayni anda bakinca Tuya'ya tek istek gitsin
+HISTORY_POINTS = 360       # enerji grafigi icin son ~1 saat (10 sn'de bir)
+_cache = {"time": 0, "devs": None}
+_history = collections.defaultdict(lambda: collections.deque(maxlen=HISTORY_POINTS))
+
+
+def demo_tick():
+    """Demo modunda enerji analizorlerinin degerlerini oynat."""
+    for d in DEMO_DEVICES:
+        st = {s_["code"]: s_ for s_ in d["status"]}
+        if "cur_power" in st and "cur_current" in st:
+            w = max(50, st["cur_power"]["value"] / 10 + random.randint(-250, 250))
+            st["cur_power"]["value"] = int(w * 10)
+            st["cur_current"]["value"] = int(w / 228 * 1000)
+
+
+def get_devices(force=False):
+    now = time.time()
+    if not force and _cache["devs"] is not None and now - _cache["time"] < CACHE_SECONDS:
+        return _cache["devs"]
+    if DEMO:
+        demo_tick()
     raw = DEMO_DEVICES if DEMO else cloud.list_devices()
     devs = [simplify(d) for d in raw]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
+    for d in devs:
+        if ("current" in d or "power" in d) and d["online"]:
+            _history[d["id"]].append([int(now), d.get("current"), d.get("power")])
+        if d["id"] in _history:
+            d["history"] = list(_history[d["id"]])
+    _cache.update(time=now, devs=devs)
     return devs
 
 
@@ -120,8 +228,10 @@ def send_command(device_id, code, value):
                 for s in d["status"]:
                     if s["code"] == code:
                         s["value"] = value
+        _cache["devs"] = None
         return
     cloud.send(device_id, code, value)
+    _cache["devs"] = None
 
 
 # --- giris (PIN) -----------------------------------------------------------
@@ -202,6 +312,21 @@ def api_devices():
         return jsonify(devices=get_devices())
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
+
+
+@app.route("/api/kamera/<device_id>")
+@login_required
+def api_camera(device_id):
+    if DEMO:
+        return jsonify(error="Demo modunda kamera görüntüsü yok."), 400
+    dev = next((d for d in get_devices() if d["id"] == device_id), None)
+    try:
+        url = cloud.stream_url(device_id, dev.get("uid") if dev else None)
+        if not url:
+            raise TuyaError("adres boş geldi")
+        return jsonify(url=url)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Kamera açılamadı: {e}. Tuya projesine 'IoT Video Live Stream' servisi ekli mi?"), 502
 
 
 @app.route("/api/devices/<device_id>", methods=["POST"])
