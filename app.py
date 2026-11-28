@@ -83,6 +83,10 @@ DEMO_DEVICES = [
      "status": [{"code": "pir", "value": "none"}, {"code": "battery_state", "value": "low"}]},
     {"id": "b4", "name": "Salon İnsan Sensörü", "category": "hps", "online": True,
      "status": [{"code": "presence_state", "value": "presence"}]},
+    {"id": "t3", "name": "Çocuk Odası", "category": "wsdcg", "online": True,
+     "status": [{"code": "temp_current", "value": 184}, {"code": "humidity_value", "value": 58}]},
+    {"id": "t4", "name": "Balkon", "category": "wsdcg", "online": True,
+     "status": [{"code": "va_temperature", "value": 72}, {"code": "va_humidity", "value": 81}]},
     {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True, "status": []},
     {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
@@ -119,14 +123,18 @@ def simplify(dev):
             out["bright_code"], out["bright_min"], out["bright_max"] = code, lo, hi
             out["bright"] = st[code]
             break
-    if "va_temperature" in st:
-        out["info"].append(f"{st['va_temperature'] / 10:.1f} °C")
-    elif isinstance(st.get("temp_current"), (int, float)):
-        out["info"].append(f"{st['temp_current'] / 10:.1f} °C")
-    if "va_humidity" in st:
-        out["info"].append(f"%{st['va_humidity']} nem")
-    elif isinstance(st.get("humidity_value"), (int, float)):
-        out["info"].append(f"%{st['humidity_value']} nem")
+    for code in ("va_temperature", "temp_current", "temp_indoor", "temperature"):
+        if isinstance(st.get(code), (int, float)):
+            v = st[code]
+            out["temp"] = round(v / 10, 1) if abs(v) > 60 else float(v)  # cogu cihaz 0.1 C biriminde gonderir
+            out["info"].append(f"{out['temp']:.1f} °C")
+            break
+    for code in ("va_humidity", "humidity_value", "humidity_indoor", "humidity"):
+        if isinstance(st.get(code), (int, float)):
+            v = st[code]
+            out["humidity"] = round(v / 10) if v > 100 else int(v)
+            out["info"].append(f"%{out['humidity']} nem")
+            break
     # Pil: yuzde ya da low/middle/high
     for code in ("battery_percentage", "va_battery", "battery_value", "residual_electricity"):
         if isinstance(st.get(code), (int, float)):
