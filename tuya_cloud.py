@@ -106,3 +106,22 @@ class TuyaCloud:
             except TuyaError as e:
                 last = e
         raise last
+
+    # --- IR/RF kumanda merkezi (ogrenilmis tuslar) ---------------------------
+    def hub_learned_keys(self, hub_id):
+        """Kumanda merkezindeki tum ogrenilmis tuslar: [{remote_id, remote_name, name, code}]"""
+        keys = []
+        remotes = self.request("GET", f"/v1.0/infrareds/{hub_id}/remotes") or []
+        for r in remotes:
+            rid = r.get("remote_id")
+            try:
+                codes = self.request("GET", f"/v1.0/infrareds/{hub_id}/remotes/{rid}/learning-codes") or []
+            except TuyaError:
+                continue
+            for c in codes:
+                keys.append({"remote_id": rid, "remote_name": r.get("remote_name", ""),
+                             "name": c.get("name") or c.get("key_name") or "Tuş", "code": c.get("code")})
+        return keys
+
+    def hub_send_learned(self, hub_id, remote_id, code):
+        return self.request("POST", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/learning-codes", {"code": code})

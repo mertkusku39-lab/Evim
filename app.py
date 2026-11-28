@@ -53,7 +53,7 @@ CATEGORY_NAMES = {
     "cl": "Perde", "kt": "Klima", "fs": "Vantilatör", "qn": "Isıtıcı",
     "wsdcg": "Sıcaklık/nem", "mcs": "Kapı sensörü", "pir": "Hareket sensörü", "hps": "Hareket sensörü",
     "sp": "Kamera", "ywbj": "Duman dedektörü", "rqbj": "Gaz dedektörü",
-    "zndb": "Enerji", "dlq": "Enerji", "wnykq": "Kumanda", "wk": "Termostat", "hjjcy": "Hava kalitesi", "znrb": "Isıtıcı",
+    "ckmkzq": "Garaj kapısı", "zndb": "Enerji", "dlq": "Enerji", "wnykq": "Kumanda", "wk": "Termostat", "hjjcy": "Hava kalitesi", "znrb": "Isıtıcı",
 }
 
 # --- demo verisi -----------------------------------------------------------
@@ -163,6 +163,13 @@ def simplify(dev):
     out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic")
                       if st.get(c) not in (None, "")}
     out.update(parse_power(st))
+    # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
+    name_l = out["name"].lower().replace("İ", "i")
+    if dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l:
+        out["garage"] = True
+        out["type"] = "Garaj kapısı"
+        if isinstance(st.get("doorcontact_state"), bool):
+            out["door_open"] = st["doorcontact_state"]
     return out
 
 
@@ -343,6 +350,101 @@ def api_devices():
         return jsonify(devices=get_devices())
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
+
+
+# --- RF kumanda uzerinden garaj ---------------------------------------------
+_rf_cache = {"time": 0, "keys": None, "error": None}
+GARAGE_WORDS = ("garaj", "garage", "kepenk")
+
+
+def rf_keys(force=False):
+    """Kumanda merkezlerindeki ogrenilmis tuslar (10 dk onbellek)."""
+    if DEMO:
+        return [{"hub": "d8", "remote_id": "r1", "remote_name": "Garaj Kumandası", "name": "Garaj Aç/Kapa", "code": "x"},
+                {"hub": "d8", "remote_id": "r1", "remote_name": "Garaj Kumandası", "name": "Arka Garaj", "code": "y"}]
+    if not force and _rf_cache["keys"] is not None and time.time() - _rf_cache["time"] < 600:
+        return _rf_cache["keys"]
+    keys, err = [], None
+    for d in get_devices():
+        if d["category"] == "wnykq":
+            try:
+                for k in cloud.hub_learned_keys(d["id"]):
+                    k["hub"] = d["id"]
+                    keys.append(k)
+            except Exception as e:  # noqa: BLE001
+                err = str(e)
+    _rf_cache.update(time=time.time(), keys=keys, error=err)
+    return keys
+
+
+def lower_tr(t):
+    return (t or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def rf_garage_buttons():
+    out = []
+    for i, k in enumerate(rf_keys()):
+        text = lower_tr(k["remote_name"] + " " + k["name"])
+        if any(w in text for w in GARAGE_WORDS):
+            name = k["name"] if any(w in lower_tr(k["name"]) for w in GARAGE_WORDS) else f'{k["remote_name"]} · {k["name"]}'
+            out.append({"id": f"rf{i}", "name": name, "online": True, "garage": True, "rf": True})
+    return out
+
+
+@app.route("/api/garaj-rf")
+@login_required
+def api_rf_garages():
+    try:
+        return jsonify(buttons=rf_garage_buttons())
+    except Exception as e:  # noqa: BLE001
+        return jsonify(buttons=[], error=str(e))
+
+
+@app.route("/api/garaj-rf/<key_id>", methods=["POST"])
+@login_required
+def api_rf_press(key_id):
+    try:
+        k = rf_keys()[int(key_id.replace("rf", ""))]
+        if not DEMO:
+            cloud.hub_send_learned(k["hub"], k["remote_id"], k["code"])
+        return jsonify(ok=True)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Kumanda sinyali gönderilemedi: {e}"), 502
+
+
+@app.route("/kumanda-tuslari")
+@login_required
+def page_rf_keys():
+    """Teshis: kumanda merkezinde hangi ogrenilmis tuslar bulundu?"""
+    keys = rf_keys(force=True)
+    rows = "".join(f"<li><b>{k['remote_name']}</b> · {k['name']}</li>" for k in keys) or "<li>Hiç öğrenilmiş tuş bulunamadı.</li>"
+    err = f"<p style='color:#f87171'>Hata: {_rf_cache['error']}</p>" if _rf_cache.get("error") else ""
+    return (f"<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:16px'>"
+            f"<h2>Kumanda tuşları</h2>{err}<ul>{rows}</ul><p>Adında 'garaj' geçen tuşlar ana ekranda garaj düğmesi olur.</p>"
+            f"<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
+
+
+@app.route("/api/garaj/<device_id>", methods=["POST"])
+@login_required
+def api_garage(device_id):
+    """Garaj kapisi: kisa bir 'bas-birak' sinyali gonder."""
+    dev = next((d for d in get_devices() if d["id"] == device_id and d.get("garage")), None)
+    if not dev or not dev.get("switch_code"):
+        return jsonify(error="Garaj cihazı bulunamadı."), 404
+    try:
+        send_command(device_id, dev["switch_code"], True)
+        if dev["category"] != "ckmkzq":
+            # Normal role: kumanda dugmesine basmak gibi 1 sn sonra birak
+            def release():
+                time.sleep(1)
+                try:
+                    send_command(device_id, dev["switch_code"], False)
+                except Exception:  # noqa: BLE001
+                    pass
+            threading.Thread(target=release, daemon=True).start()
+        return jsonify(ok=True)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Garaj komutu gönderilemedi: {e}"), 502
 
 
 @app.route("/api/kamera/<device_id>")

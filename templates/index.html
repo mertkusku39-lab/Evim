@@ -52,6 +52,21 @@
   .ecard.offline { opacity:.45; }
   .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
 
+  /* garaj */
+  .garages { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; margin-bottom:16px; }
+  .gbtn { position:relative; overflow:hidden; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:20px;
+          padding:16px; display:flex; align-items:center; gap:14px; text-align:left; font:inherit; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .gbtn .gico { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; background:var(--bg2); color:var(--cool); flex:none; position:relative; z-index:1; }
+  .gbtn .gico svg { width:30px; height:30px; }
+  .gbtn .gtx { position:relative; z-index:1; }
+  .gbtn .gname { font-size:17px; font-weight:600; }
+  .gbtn .ghint { font-size:12px; color:var(--muted); margin-top:3px; }
+  .gbtn .gfill { position:absolute; inset:0; width:0; background:rgba(92,200,255,.18); }
+  .gbtn.holding .gfill { width:100%; transition:width 1s linear; }
+  .gbtn.sent { border-color:var(--ok); } .gbtn.sent .gico { background:var(--ok); color:#06210f; }
+  .gbtn.open .ghint { color:var(--on); }
+  .gbtn.offline { opacity:.45; }
+
   /* kameralar */
   .cams { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; margin-bottom:16px; }
   .cam { background:#05070a; border:1px solid var(--line); border-radius:20px; overflow:hidden; position:relative; aspect-ratio:16/9; }
@@ -157,6 +172,7 @@
 
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="energy" id="energy"></div>
+<div class="garages" id="garages"></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
 
@@ -307,6 +323,50 @@ function renderAlert() {
     : "";
 }
 
+/* ---- garaj kapilari: 1 sn basili tut ---- */
+const isGarage = d => !!d.garage;
+const GARAGE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg>';
+const garageEls = {};
+let rfGarages = [];
+async function loadRfGarages() {
+  try { const d = await (await fetch("/api/garaj-rf")).json(); rfGarages = d.buttons || []; renderGarages(); } catch (e) {}
+}
+function renderGarages() {
+  const list = [...devices.filter(isGarage), ...rfGarages];
+  const box = $("garages");
+  for (const d of list) {
+    let el = garageEls[d.id];
+    if (!el) {
+      el = garageEls[d.id] = document.createElement("button");
+      el.className = "gbtn";
+      el.innerHTML = `<span class="gfill"></span><span class="gico">${GARAGE_ICON}</span><span class="gtx"><div class="gname"></div><div class="ghint"></div></span>`;
+      el.querySelector(".gname").textContent = d.name;
+      let timer = null;
+      const start = e => { e.preventDefault(); if (!el._dev.online) return; el.classList.add("holding");
+        timer = setTimeout(async () => { el.classList.remove("holding"); timer = null;
+          el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
+          try { const r = await (await fetch(d.rf ? `/api/garaj-rf/${d.id}` : `/api/garaj/${d.id}`, { method:"POST" })).json();
+            if (r.error) throw new Error(r.error);
+            el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
+            setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);
+          } catch (err) { toast(err.message); setHint(el, el._dev); } }, 1000); };
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } el.classList.remove("holding"); };
+      el.addEventListener("pointerdown", start);
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => el.addEventListener(ev, cancel));
+      el.addEventListener("contextmenu", e => e.preventDefault());
+      box.appendChild(el);
+    }
+    el._dev = d;
+    el.classList.toggle("offline", !d.online);
+    el.classList.toggle("open", d.door_open === true);
+    if (!el.classList.contains("sent")) setHint(el, d);
+  }
+}
+function setHint(el, d) {
+  el.querySelector(".ghint").textContent = !d.online ? "Çevrim dışı"
+    : (d.door_open === true ? "Kapı AÇIK · " : d.door_open === false ? "Kapı kapalı · " : "") + "Açmak/kapatmak için basılı tut";
+}
+
 const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
 
 function renderBatteries() {
@@ -418,14 +478,15 @@ function cardHTML(d) {
 function render() {
   renderAlert();
   renderEnergy();
+  renderGarages();
   renderCams();
   renderBatteries();
-  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d)).map(d => d.type))];
+  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d)).map(d => d.type))];
   if (!types.includes(filter)) filter = "Tümü";
   $("tabs").innerHTML = types.map(t => `<button class="tab ${t === filter ? "active" : ""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
 
-  const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d)).length;
+  const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
   const offline = devices.filter(d => !d.online).length;
   $("summary").innerHTML = `<b>${onCount}</b> cihaz açık · ${devices.length} cihaz` + (offline ? ` · ${offline} çevrim dışı` : "");
   $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
@@ -434,7 +495,7 @@ function render() {
   $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
-  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && (filter === "Tümü" || d.type === filter));
+  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && (filter === "Tümü" || d.type === filter));
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
   for (const d of list) {
@@ -478,6 +539,8 @@ async function update() {
 
 load();
 loadVersion();
+loadRfGarages();
+setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
