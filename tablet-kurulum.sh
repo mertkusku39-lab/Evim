@@ -27,7 +27,8 @@ mkdir -p ~/.termux/boot
 cat > ~/.termux/boot/evim.sh <<'BOOT'
 #!/data/data/com.termux/files/usr/bin/bash
 termux-wake-lock
-cd ~/evim && python app.py >> ~/evim.log 2>&1
+cd ~/evim
+while true; do python app.py >> ~/evim.log 2>&1; sleep 3; done
 BOOT
 chmod +x ~/.termux/boot/evim.sh
 
@@ -35,7 +36,9 @@ cat > ~/evim-baslat.sh <<'RUN'
 #!/data/data/com.termux/files/usr/bin/bash
 termux-wake-lock
 pkill -f "python app.py" 2>/dev/null || true
-cd ~/evim && python app.py
+cd ~/evim
+# Evim kapanirsa 3 saniye sonra kendiliginden yeniden baslar (durdurmak icin CTRL+C iki kez)
+while true; do python app.py; echo "Evim durdu, yeniden baslatiliyor..."; sleep 3; done
 RUN
 chmod +x ~/evim-baslat.sh
 
