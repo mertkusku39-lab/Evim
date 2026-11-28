@@ -168,7 +168,7 @@ def simplify(dev):
     out.update(parse_power(st))
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
-    if dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l:
+    if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and "burgaz" not in name_l:
         out["garage"] = True
         out["type"] = "Garaj kapısı"
         if isinstance(st.get("doorcontact_state"), bool):
@@ -358,6 +358,13 @@ def api_devices():
 # --- RF kumanda uzerinden garaj ---------------------------------------------
 _rf_cache = {"time": 0, "keys": None, "error": None}
 GARAGE_WORDS = ("garaj", "garage", "kepenk")
+# Ana ekranda garaj kisayolu olarak GOSTERILMEYECEKLER (Mert istegi: Burgaz ev garaji)
+GARAGE_HIDE_WORDS = ("burgaz",)
+
+
+def garage_hidden(name):
+    n = lower_tr(name)
+    return any(w in n for w in GARAGE_HIDE_WORDS)
 
 
 def rf_keys(force=False):
@@ -388,7 +395,7 @@ def rf_garage_buttons():
     out = []
     for i, k in enumerate(rf_keys()):
         text = lower_tr(k["remote_name"] + " " + k["name"])
-        if any(w in text for w in GARAGE_WORDS):
+        if any(w in text for w in GARAGE_WORDS) and not garage_hidden(text):
             name = k["name"] if any(w in lower_tr(k["name"]) for w in GARAGE_WORDS) else f'{k["remote_name"]} · {k["name"]}'
             out.append({"id": f"rf{i}", "name": name, "online": True, "garage": True, "rf": True})
     return out
