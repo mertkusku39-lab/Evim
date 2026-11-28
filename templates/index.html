@@ -143,6 +143,10 @@
   .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; scrollbar-width:none; }
   .tab { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
   .tab.active { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .tab { font-size:16px; padding:10px 18px; }
+  .ask input { width:100%; padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--bg2); color:var(--text);
+               font:inherit; font-size:24px; text-align:center; letter-spacing:6px; margin-bottom:16px; }
+  .ask .err { color:var(--err); font-size:14px; min-height:18px; margin:-8px 0 10px; }
 
   /* kartlar */
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:12px; }
@@ -217,6 +221,9 @@
   <span id="ver">Sürüm: …</span>
 </footer>
 <div class="toast" id="toast"></div>
+<div class="ask" id="pinAsk"><div class="box"><div class="q">🔒 Tüm cihazlar</div><div class="s">Şifreyi gir</div>
+  <input id="pinIn" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="pinErr"></div>
+  <div class="row"><button id="pinNo">Vazgeç</button><button class="yes" id="pinYes">Aç</button></div></div></div>
 <div class="ask" id="ask"><div class="box"><div class="q" id="askQ"></div><div class="s">Emin misin?</div>
   <div class="row"><button id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 
@@ -531,6 +538,36 @@ function cardHTML(d) {
     <div class="name">${esc(d.name)}</div><div class="state">${state}</div></div>${body}`;
 }
 
+/* ---- alt bolum: Favoriler / Tum cihazlar (sifreli) ---- */
+// Favoriler: Mert'in verdigi cihaz adlari, bu sirayla gosterilir
+const FAVORITES = [
+];
+const lowTr = t => (t || "").toLocaleLowerCase("tr");
+let section = "fav";
+let unlockedUntil = 0;                 // Tum cihazlar acik kalma suresi
+const UNLOCK_MS = 5 * 60000;           // 5 dk sonra tekrar kilitlenir
+async function openSection(s) {
+  if (s === "all" && unlockedUntil <= Date.now()) { if (!(await askPin())) return; unlockedUntil = Date.now() + UNLOCK_MS; }
+  section = s; render();
+}
+setInterval(() => { if (section === "all" && unlockedUntil <= Date.now()) { section = "fav"; render(); } }, 30000);
+function askPin() {
+  return new Promise(res => {
+    const m = $("pinAsk"), inp = $("pinIn"); inp.value = ""; $("pinErr").textContent = ""; m.classList.add("show"); setTimeout(() => inp.focus(), 50);
+    const done = v => { m.classList.remove("show"); $("pinYes").onclick = $("pinNo").onclick = inp.onkeydown = m.onclick = null; res(v); };
+    const tryIt = async () => {
+      try {
+        const r = await fetch("/api/kilit", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ pin: inp.value }) });
+        if (r.ok) return done(true);
+        $("pinErr").textContent = "Şifre yanlış"; inp.value = ""; inp.focus();
+      } catch (e) { $("pinErr").textContent = "Bağlantı yok"; }
+    };
+    $("pinYes").onclick = tryIt; $("pinNo").onclick = () => done(false);
+    inp.onkeydown = e => { if (e.key === "Enter") tryIt(); };
+    m.onclick = e => { if (e.target === m) done(false); };
+  });
+}
+
 function render() {
   renderAlert();
   renderEnergy();
@@ -538,10 +575,10 @@ function render() {
   renderDoors();
   renderCams();
   renderBatteries();
-  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)).map(d => d.type))];
-  if (!types.includes(filter)) filter = "Tümü";
-  $("tabs").innerHTML = types.map(t => `<button class="tab ${t === filter ? "active" : ""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
-  document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
+  $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">★ Favoriler</button>
+    <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
+  document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
+  if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
 
   const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
   const offline = devices.filter(d => !d.online).length;
@@ -552,9 +589,14 @@ function render() {
   $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
-  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d) && (filter === "Tümü" || d.type === filter));
+  const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
+  const list = section === "all" ? gridDevs
+    : [...new Set(FAVORITES.map(f => { f = lowTr(f).trim();   // once tam ad, yoksa adin icinde gecen
+        return gridDevs.find(d => lowTr(d.name).trim() === f) || gridDevs.find(d => lowTr(d.name).includes(f)); }).filter(Boolean))];
   const grid = $("grid"); grid.innerHTML = "";
-  if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
+  if (!list.length) {
+    grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : "Cihaz bulunamadı"}</div>`; return;
+  }
   for (const d of list) {
     const c = document.createElement("div");
     const sensor = !d.switch_code && !d.gangs && d.info.length;

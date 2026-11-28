@@ -288,6 +288,17 @@ def login_required(fn):
     return wrapper
 
 
+@app.route("/api/kilit", methods=["POST"])
+@login_required
+def api_unlock():
+    """'Tum cihazlar' bolumunun sifresi. config.json'da 'kilit_pin' yoksa giris PIN'i kullanilir."""
+    code = str(CONFIG.get("kilit_pin") or PIN or "").strip()
+    given = str((request.get_json(silent=True) or {}).get("pin", "")).strip()
+    if not code or given == code:
+        return jsonify(ok=True)
+    return jsonify(ok=False, error="Şifre yanlış"), 403
+
+
 @app.route("/giris", methods=["GET", "POST"])
 def login():
     error = None
