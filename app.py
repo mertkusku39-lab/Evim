@@ -229,6 +229,91 @@ def demo_tick():
             w = max(50, st["cur_power"]["value"] / 10 + random.randint(-250, 250))
             st["cur_power"]["value"] = int(w * 10)
             st["cur_current"]["value"] = int(w / 228 * 1000)
+            if "add_ele" in st:   # 10 sn'lik tuketim (Wh -> sayac birimi: 1/1000 kWh)
+                st["add_ele"]["value"] += max(1, round(w * 10 / 3600))
+
+
+# --- gunluk / aylik tuketim (kWh) ve fiyat (TL) ------------------------------
+ENERGY_LOG_PATH = os.path.join(HERE, "energy_log.json")
+PRICE_PATH = os.path.join(HERE, "fiyat.json")
+_energy_lock = threading.Lock()
+ENERGY_CATS = ("zndb", "dlq")   # enerji analizorleri
+
+
+def _load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+_energy_log = _load_json(ENERGY_LOG_PATH)
+_prices = _load_json(PRICE_PATH)        # cihaz id -> TL/kWh
+_energy_saved = [0.0]
+
+
+def track_energy(d, now):
+    """Sayac (toplam kWh) artisini gune ve aya ekler. Sayac yoksa anlik gucten hesaplar."""
+    if d.get("category") not in ENERGY_CATS:
+        return
+    lt = time.localtime(now)
+    day, month = time.strftime("%Y-%m-%d", lt), time.strftime("%Y-%m", lt)
+    with _energy_lock:
+        e = _energy_log.setdefault(d["id"], {"day": day, "month": month, "today": 0.0, "month_kwh": 0.0})
+        if e.get("day") != day:
+            e["yesterday"] = round(e.get("today", 0.0), 3)
+            e.update(day=day, today=0.0)
+        if e.get("month") != month:
+            e["last_month"] = round(e.get("month_kwh", 0.0), 3)
+            e.update(month=month, month_kwh=0.0)
+        delta = 0.0
+        total = d.get("energy")
+        if isinstance(total, (int, float)):
+            last = e.get("last_total")
+            if isinstance(last, (int, float)):
+                delta = total - last if total >= last else total   # sayac sifirlandiysa
+                if delta > 100:                                    # mantiksiz sicrama: yok say
+                    delta = 0.0
+            e["last_total"] = total
+        elif d.get("online") and isinstance(d.get("power"), (int, float)):
+            last_t = e.get("last_t")
+            if last_t:
+                dt = min(now - last_t, 300)                        # uzun bosluklari sayma
+                delta = max(d["power"], 0) * dt / 3600000
+        e["last_t"] = now
+        e["today"] = e.get("today", 0.0) + delta
+        e["month_kwh"] = e.get("month_kwh", 0.0) + delta
+        d["kwh_today"] = round(e["today"], 2)
+        d["kwh_month"] = round(e["month_kwh"], 2)
+        if "yesterday" in e:
+            d["kwh_yesterday"] = e["yesterday"]
+        if d["id"] in _prices:
+            d["price"] = _prices[d["id"]]
+        if now - _energy_saved[0] > 60:
+            _energy_saved[0] = now
+            try:
+                _save_json(ENERGY_LOG_PATH, _energy_log)
+            except OSError:
+                pass
+
+
+def _energy_poller():
+    """Ekran kapali olsa da tuketim sayilsin diye dakikada bir cihazlari oku."""
+    while True:
+        time.sleep(60)
+        try:
+            if time.time() - _cache["time"] > 50:
+                get_devices()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def get_devices(force=False):
@@ -257,6 +342,8 @@ def get_devices(force=False):
             d["motion_now"] = True
         if ("current" in d or "power" in d) and d["online"]:
             _history[d["id"]].append([int(now), d.get("current"), d.get("power")])
+        if d.get("energy") is not None or "current" in d or "power" in d:
+            track_energy(d, now)
         if d["id"] in _history:
             d["history"] = list(_history[d["id"]])
     _cache.update(time=now, devs=devs)
@@ -286,6 +373,23 @@ def login_required(fn):
             return redirect(url_for("login"))
         return fn(*a, **kw)
     return wrapper
+
+
+@app.route("/api/fiyat/<device_id>", methods=["POST"])
+@login_required
+def api_price(device_id):
+    """Bir enerji cihazi icin elektrik birim fiyati (TL/kWh)."""
+    raw = str((request.get_json(silent=True) or {}).get("fiyat", "")).replace(",", ".").strip()
+    try:
+        price = float(raw)
+        if not 0 < price < 1000:
+            raise ValueError
+    except ValueError:
+        return jsonify(error="Geçerli bir fiyat yaz (örnek 2,59)"), 400
+    _prices[device_id] = price
+    _save_json(PRICE_PATH, _prices)
+    _cache["devs"] = None
+    return jsonify(ok=True, fiyat=price)
 
 
 @app.route("/api/kilit", methods=["POST"])
@@ -571,6 +675,7 @@ if __name__ == "__main__":
                 if probe.connect_ex(("127.0.0.1", port)) != 0:
                     break
             time.sleep(0.5)
+    threading.Thread(target=_energy_poller, daemon=True).start()
     print("\n=== Akıllı Ev paneli çalışıyor ===")
     print("Mod:", "DEMO (gerçek cihaz yok)" if DEMO else "Tuya Cloud")
     print(f"Telefondan aç:  http://{local_ip()}:{port}\n")

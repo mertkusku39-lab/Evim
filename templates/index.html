@@ -48,6 +48,12 @@
   .ecard .watt small { font-size:16px; color:var(--muted); font-weight:400; margin-left:4px; }
   .ecard .emeta { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .ecard svg.spark { display:block; width:100%; height:70px; margin-top:8px; }
+  .ecard .use { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .ecard .use div { background:var(--bg2); border-radius:12px; padding:8px 10px; }
+  .ecard .use .l { font-size:11px; color:var(--muted); }
+  .ecard .use .k { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .ecard .use .tl { font-size:15px; color:var(--on); font-weight:600; font-variant-numeric:tabular-nums; }
+  .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
   .ecard .span { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:2px; }
   .ecard.offline { opacity:.45; }
   .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
@@ -221,6 +227,9 @@
   <span id="ver">Sürüm: …</span>
 </footer>
 <div class="toast" id="toast"></div>
+<div class="ask" id="priceAsk"><div class="box"><div class="q" id="priceQ"></div><div class="s">1 kWh elektriğin fiyatı (TL)</div>
+  <input id="priceIn" inputmode="decimal" autocomplete="off" placeholder="örnek 2,59" style="letter-spacing:1px"><div class="err" id="priceErr"></div>
+  <div class="row"><button id="priceNo">Vazgeç</button><button class="yes" id="priceYes">Kaydet</button></div></div></div>
 <div class="ask" id="pinAsk"><div class="box"><div class="q">🔒 Tüm cihazlar</div><div class="s">Şifreyi gir</div>
   <input id="pinIn" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="pinErr"></div>
   <div class="row"><button id="pinNo">Vazgeç</button><button class="yes" id="pinYes">Aç</button></div></div></div>
@@ -443,6 +452,36 @@ function renderBatteries() {
   }).join("");
 }
 
+/* gunluk / aylik tuketim ve TL */
+const fmtK = v => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 2 : 1 });
+const fmtTL = v => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+function useHTML(d) {
+  if (d.kwh_today === undefined) return "";
+  const tl = v => d.price ? `<div class="tl">${fmtTL(v * d.price)}</div>` : "";
+  return `<div class="use">
+      <div><div class="l">Bugün</div><div class="k">${fmtK(d.kwh_today)} kWh</div>${tl(d.kwh_today)}</div>
+      <div><div class="l">Bu ay</div><div class="k">${fmtK(d.kwh_month)} kWh</div>${tl(d.kwh_month)}</div>
+    </div>
+    <button class="price" onclick="setPrice('${d.id}')">${d.price ? "Fiyat: " + d.price.toLocaleString("tr-TR") + " ₺/kWh · değiştir" : "₺ Elektrik fiyatını gir"}</button>`;
+}
+async function setPrice(id) {
+  const d = devices.find(x => x.id === id); if (!d) return;
+  const m = $("priceAsk"), inp = $("priceIn");
+  $("priceQ").textContent = "⚡ " + d.name; inp.value = d.price ? String(d.price).replace(".", ",") : ""; $("priceErr").textContent = "";
+  m.classList.add("show"); setTimeout(() => inp.focus(), 50);
+  const close = () => { m.classList.remove("show"); $("priceYes").onclick = $("priceNo").onclick = m.onclick = inp.onkeydown = null; };
+  const save = async () => {
+    try {
+      const r = await (await fetch("/api/fiyat/" + encodeURIComponent(id), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ fiyat: inp.value }) })).json();
+      if (r.error) { $("priceErr").textContent = r.error; return; }
+      d.price = r.fiyat; close(); render(); toast("Fiyat kaydedildi", true);
+    } catch (e) { $("priceErr").textContent = "Bağlantı yok"; }
+  };
+  $("priceYes").onclick = save; $("priceNo").onclick = close;
+  inp.onkeydown = e => { if (e.key === "Enter") save(); };
+  m.onclick = e => { if (e.target === m) close(); };
+}
+
 function renderEnergy() {
   const list = devices.filter(isEnergy);
   $("energy").innerHTML = list.map(d => {
@@ -457,6 +496,7 @@ function renderEnergy() {
       <div class="ehead"><span class="ename">⚡ ${esc(d.name)}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
       <div class="watt ${lvl}">${a !== undefined ? fmtA(a) : "–"}<small>A</small></div>
       <div class="emeta">${d.online ? meta : "Çevrim dışı"}</div>
+      ${useHTML(d)}
       ${spark(h)}
       <div class="span"><span>${mins ? "son " + mins + " dk" : "grafik doluyor…"}</span><span>${peak ? "en yüksek " + peak : ""}</span></div>
     </div>`;
