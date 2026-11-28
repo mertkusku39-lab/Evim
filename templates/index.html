@@ -586,7 +586,7 @@ function render() {
   renderDoors();
   renderCams();
   renderBatteries();
-  $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">★ Favoriler</button>
+  $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar</button>
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
@@ -615,7 +615,7 @@ function render() {
         return gridDevs.filter(d => { const ws = n(d).split(" "); return stems.every(st => ws.some(w => w.startsWith(st))); }); }))];
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) {
-    grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : section === "sulama" ? "Henüz sulama cihazı eklenmedi." : "Cihaz bulunamadı"}</div>`; return;
+    grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz ışık eklenmedi." : section === "sulama" ? "Henüz sulama cihazı eklenmedi." : "Cihaz bulunamadı"}</div>`; return;
   }
   for (const d of list) {
     const c = document.createElement("div");
