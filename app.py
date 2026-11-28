@@ -496,6 +496,9 @@ def current_version():
 def restart_soon():
     def _go():
         time.sleep(1.5)
+        if os.environ.get("EVIM_LOOP"):
+            # evim-baslat.sh dongusu bizi 3 sn icinde yeniden baslatir
+            os._exit(0)
         env = dict(os.environ, EVIM_RESTART="1")
         subprocess.Popen([sys.executable, os.path.join(HERE, "app.py")], cwd=HERE, env=env,
                          start_new_session=True)
