@@ -63,7 +63,17 @@ class TuyaCloud:
         self._token_expire = time.time() + data["result"]["expire_time"]
         return self._token
 
+    @staticmethod
+    def _sorted_path(path):
+        """Tuya imzasi, adresteki parametrelerin alfabetik sirada olmasini ister."""
+        if "?" not in path:
+            return path
+        base, query = path.split("?", 1)
+        parts = sorted((p for p in query.split("&") if p), key=lambda p: p.split("=", 1)[0])
+        return base + "?" + "&".join(parts)
+
     def request(self, method, path, body=None):
+        path = self._sorted_path(path)
         token = self._get_token()
         body_str = json.dumps(body) if body is not None else ""
         headers = self._sign(method, path, body_str, token)
