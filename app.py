@@ -530,8 +530,9 @@ def api_update():
     after = git("rev-parse", "HEAD").stdout.strip()
     if before == after:
         return jsonify(updated=False, version=current_version())
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", os.path.join(HERE, "requirements.txt")],
-                   capture_output=True, timeout=600)
+    if "requirements.txt" in git("diff", "--name-only", before, after).stdout:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", os.path.join(HERE, "requirements.txt")],
+                       capture_output=True, timeout=600)
     restart_soon()
     return jsonify(updated=True, version=current_version())
 

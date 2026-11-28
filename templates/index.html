@@ -569,9 +569,23 @@ async function update() {
     const d = await (await fetch("/api/guncelle", { method:"POST" })).json();
     if (d.error) toast(d.error);
     else if (!d.updated) toast("Zaten en yeni sürüm.", true);
-    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…", true); setTimeout(() => location.reload(), 8000); return; }
-  } catch (e) { toast("Güncelleme başarısız: " + e.message); }
+    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…", true); waitForServer(); return; }
+  } catch (e) {
+    // Baglanti koptu: Evim buyuk ihtimalle yeniden basliyor. Geri gelmesini bekle.
+    toast("Evim yeniden başlıyor, bekleniyor…", true); waitForServer(); return;
+  }
   b.disabled = false; b.textContent = "⟳ Güncelle"; loadVersion(true);
+}
+
+async function waitForServer() {
+  const b = $("updBtn"); b.disabled = true; b.textContent = "Yeniden başlıyor…";
+  await new Promise(r => setTimeout(r, 4000));
+  for (let i = 0; i < 40; i++) {          // en fazla ~2 dakika
+    try { if ((await fetch("/api/surum", { cache:"no-store" })).ok) { location.reload(); return; } } catch (e) {}
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  toast("Evim geri açılmadı. Termux'u aç ve ~/evim-baslat.sh yaz.");
+  b.disabled = false; b.textContent = "⟳ Güncelle";
 }
 
 load();
