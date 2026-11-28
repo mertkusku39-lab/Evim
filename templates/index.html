@@ -116,6 +116,13 @@
   .cam .cbot label { display:flex; gap:6px; align-items:center; }
   .cam .cbot button { border:0; background:rgba(255,255,255,.15); color:#fff; border-radius:8px; padding:6px 10px; font-size:12px; }
   .cam.offline { opacity:.5; }
+  .cam .cbot .btns { display:flex; gap:6px; }
+  /* buyutulmus kamera: tam ekran */
+  .cam.big { position:fixed; inset:0; margin:0; z-index:60; border-radius:0; border:0; aspect-ratio:auto; box-shadow:none; }
+  .cam.big video { object-fit:contain; }
+  .cam.big .ctop, .cam.big .cbot { font-size:16px; padding:14px 18px; }
+  .cam.big .cbot button { font-size:16px; padding:10px 16px; }
+  body.has-big { overflow:hidden; }
 
   /* piller */
   .batt { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:14px 16px; margin-bottom:16px; }
@@ -352,13 +359,25 @@ function renderCams() {
       el.innerHTML = `<video muted playsinline></video>
         <div class="cover">${ICONS.camera}<span class="ctext">Görüntü kapalı</span></div>
         <div class="ctop"><span><span class="cname"></span><span class="mot">HAREKET</span></span><span class="live">CANLI</span></div>
-        <div class="cbot"><label><input type="checkbox" class="always"> Sürekli açık</label><button class="play">▶ Canlı izle</button></div>`;
+        <div class="cbot"><label><input type="checkbox" class="always"> Sürekli açık</label><span class="btns"><button class="play">▶ Canlı izle</button><button class="zoom">⛶ Büyüt</button></span></div>`;
       el.querySelector(".cname").textContent = d.name;
       box.appendChild(el);
       st = camState[d.id] = { el, video: el.querySelector("video"), always: store.get("cam-always-" + d.id) === "1" };
       const cb = el.querySelector(".always"); cb.checked = st.always;
       cb.onchange = () => { st.always = cb.checked; store.set("cam-always-" + d.id, cb.checked ? "1" : "0"); if (cb.checked && !el.classList.contains("playing")) playCam(d.id); };
       el.querySelector(".play").onclick = () => el.classList.contains("playing") ? stopCam(d.id) : playCam(d.id);
+      // Buyut / kucult: tusla ya da goruntuye dokunarak
+      const zoom = el.querySelector(".zoom");
+      const toggleBig = () => {
+        const big = !el.classList.contains("big");
+        document.querySelectorAll(".cam.big").forEach(c => { c.classList.remove("big"); c.querySelector(".zoom").textContent = "⛶ Büyüt"; });
+        el.classList.toggle("big", big); document.body.classList.toggle("has-big", big);
+        zoom.textContent = big ? "✕ Küçült" : "⛶ Büyüt";
+        if (big && !el.classList.contains("playing")) playCam(d.id);
+      };
+      zoom.onclick = e => { e.stopPropagation(); toggleBig(); };
+      st.video.onclick = toggleBig;
+      el.querySelector(".cover").onclick = toggleBig;
       if (st.always && d.online) playCam(d.id);
     }
     st.el.classList.toggle("offline", !d.online);
