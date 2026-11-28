@@ -52,18 +52,26 @@
   .ecard.offline { opacity:.45; }
   .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
 
+  /* onay penceresi */
+  .ask { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; place-items:center; z-index:50; padding:16px; }
+  .ask.show { display:grid; }
+  .ask .box { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:24px; width:100%; max-width:380px; text-align:center; }
+  .ask .q { font-size:20px; font-weight:600; margin-bottom:6px; }
+  .ask .s { color:var(--muted); font-size:14px; margin-bottom:20px; }
+  .ask .row { display:flex; gap:12px; }
+  .ask button { flex:1; padding:16px; border-radius:16px; font:inherit; font-size:18px; font-weight:600; border:1px solid var(--line); background:var(--bg2); color:var(--text); }
+  .ask button.yes { background:var(--ok); color:#06210f; border-color:transparent; }
   /* garaj */
   .garages { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; margin-bottom:16px; }
   .gbtn { position:relative; overflow:hidden; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:20px;
-          padding:16px; display:flex; align-items:center; gap:14px; text-align:left; font:inherit; user-select:none; -webkit-user-select:none; touch-action:none; }
+          padding:16px; display:flex; align-items:center; gap:14px; text-align:left; font:inherit; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
   .gbtn .gico { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; background:var(--bg2); color:var(--cool); flex:none; position:relative; z-index:1; }
   .gbtn .gico svg { width:30px; height:30px; }
   .gbtn .gtx { position:relative; z-index:1; }
   .gbtn .gname { font-size:17px; font-weight:600; }
   .gbtn .ghint { font-size:12px; color:var(--muted); margin-top:3px; }
   .gbtn .gfill { position:absolute; inset:0; width:0; background:rgba(92,200,255,.18); }
-  .gbtn.holding .gfill { width:100%; transition:width 1s linear; }
-  .gbtn.sent { border-color:var(--ok); } .gbtn.sent .gico { background:var(--ok); color:#06210f; }
+    .gbtn.sent { border-color:var(--ok); } .gbtn.sent .gico { background:var(--ok); color:#06210f; }
   .gbtn.open .ghint { color:var(--on); }
   .gbtn.offline { opacity:.45; }
 
@@ -209,6 +217,8 @@
   <span id="ver">Sürüm: …</span>
 </footer>
 <div class="toast" id="toast"></div>
+<div class="ask" id="ask"><div class="box"><div class="q" id="askQ"></div><div class="s">Emin misin?</div>
+  <div class="row"><button id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 
 <script>
 const ICONS = {
@@ -376,18 +386,19 @@ function renderGarages() {
       el.className = "gbtn";
       el.innerHTML = `<span class="gfill"></span><span class="gico">${GARAGE_ICON}</span><span class="gtx"><div class="gname"></div><div class="ghint"></div></span>`;
       el.querySelector(".gname").textContent = d.name;
-      let timer = null;
-      const start = e => { e.preventDefault(); if (!el._dev.online) return; el.classList.add("holding");
-        timer = setTimeout(async () => { el.classList.remove("holding"); timer = null;
-          el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
-          try { const r = await (await fetch(d.rf ? `/api/garaj-rf/${d.id}` : `/api/garaj/${d.id}`, { method:"POST" })).json();
-            if (r.error) throw new Error(r.error);
-            el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
-            setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);
-          } catch (err) { toast(err.message); setHint(el, el._dev); } }, 1000); };
-      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } el.classList.remove("holding"); };
-      el.addEventListener("pointerdown", start);
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => el.addEventListener(ev, cancel));
+      // Dokununca "Emin misin?" sorar, Evet'e basinca sinyal gider
+      el.addEventListener("click", async e => {
+        e.preventDefault();
+        const dev = el._dev;
+        if (!dev.online) return;
+        if (!(await askConfirm(`${dev.name} açılsın/kapansın mı?`))) return;
+        el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
+        try { const r = await (await fetch(dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`, { method:"POST" })).json();
+          if (r.error) throw new Error(r.error);
+          el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
+          setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);
+        } catch (err) { toast(err.message); setHint(el, el._dev); }
+      });
       el.addEventListener("contextmenu", e => e.preventDefault());
       box.appendChild(el);
     }
@@ -397,9 +408,19 @@ function renderGarages() {
     if (!el.classList.contains("sent")) setHint(el, d);
   }
 }
+function askConfirm(q) {
+  return new Promise(res => {
+    const m = $("ask"); $("askQ").textContent = q; m.classList.add("show");
+    const done = v => { m.classList.remove("show"); $("askYes").onclick = $("askNo").onclick = m.onclick = null; clearTimeout(t); res(v); };
+    const t = setTimeout(() => done(false), 15000);   // 15 sn cevap yoksa vazgec
+    $("askYes").onclick = e => { e.stopPropagation(); done(true); };
+    $("askNo").onclick = e => { e.stopPropagation(); done(false); };
+    m.onclick = e => { if (e.target === m) done(false); };
+  });
+}
 function setHint(el, d) {
   el.querySelector(".ghint").textContent = !d.online ? "Çevrim dışı"
-    : (d.door_open === true ? "Kapı AÇIK · " : d.door_open === false ? "Kapı kapalı · " : "") + "Açmak/kapatmak için basılı tut";
+    : (d.door_open === true ? "Kapı AÇIK · " : d.door_open === false ? "Kapı kapalı · " : "") + "Açmak/kapatmak için dokun";
 }
 
 const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
