@@ -20,24 +20,6 @@
          padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 24px);
          background:radial-gradient(1200px 500px at 10% -10%, #1b2636 0%, transparent 60%), var(--bg); min-height:100vh; }
 
-  /* yerlesim: ana alan + sag panel */
-  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 250px; gap:16px; align-items:start; }
-  .side { position:sticky; top:18px; display:flex; flex-direction:column; gap:12px; }
-  @media (max-width:900px) { .layout { grid-template-columns:1fr; } .side { position:static; order:-1; } }
-  .temps { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:14px; }
-  .temps h3 { margin:0 0 8px; font-size:14px; font-weight:500; color:var(--muted); }
-  .temp { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
-  .temp:first-of-type { border-top:0; }
-  .temp .tv { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; min-width:76px; }
-  .temp .tn { font-size:14px; line-height:1.2; }
-  .temp .th { grid-column:2; font-size:12px; color:var(--muted); }
-  .temp .tbar { grid-column:1/-1; height:4px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:6px; }
-  .temp .tbar i { display:block; height:100%; }
-  .temp.off { opacity:.45; }
-  .t-cold { color:var(--cool); } .t-ok { color:var(--ok); } .t-warm { color:var(--on); } .t-hot { color:var(--err); }
-  .tb-cold { background:var(--cool); } .tb-ok { background:var(--ok); } .tb-warm { background:var(--on); } .tb-hot { background:var(--err); }
-  .tavg { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:6px; padding-top:8px; border-top:1px solid var(--line); }
-
   /* ust bilgi */
   .top { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
   .clock { font-size:64px; font-weight:300; letter-spacing:-2px; line-height:1; font-variant-numeric:tabular-nums; }
@@ -158,9 +140,9 @@
     <div class="clock" id="clock">--:--</div>
     <div class="date" id="date"></div>
   </div>
+  <div class="weather" id="climate"></div>
 </div>
 
-<div class="layout"><main>
 <div class="energy" id="energy"></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
@@ -176,10 +158,6 @@
 </div>
 <div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
-
-</main>
-<aside class="side"><div class="temps" id="temps" style="display:none"><h3>🌡️ Ev dereceleri</h3><div id="tlist"></div></div></aside>
-</div>
 
 <footer>
   <span id="ver">Sürüm: …</span>
@@ -302,24 +280,6 @@ function renderCams() {
   }
 }
 
-/* ---- ev dereceleri ---- */
-const isTemp = d => d.temp !== undefined && !d.switch_code;
-const tLevel = t => t < 18 ? "cold" : t < 24 ? "ok" : t < 28 ? "warm" : "hot";
-function renderTemps() {
-  const list = devices.filter(isTemp).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name, "tr"));
-  $("temps").style.display = list.length ? "" : "none";
-  const on = list.filter(d => d.online);
-  const avg = on.length ? on.reduce((s, d) => s + d.temp, 0) / on.length : null;
-  $("tlist").innerHTML = list.map(d => {
-    const l = tLevel(d.temp), pct = Math.max(4, Math.min(100, (d.temp - 5) / 30 * 100));
-    return `<div class="temp ${d.online ? "" : "off"}">
-      <span class="tv t-${l}">${d.temp.toFixed(1).replace(".", ",")}°</span>
-      <span class="tn">${esc(d.name)}</span><span>${d.battery !== undefined ? `<span class="c-${bLevel(d.battery)}" style="font-size:11px">${d.battery_text || "%" + d.battery}</span>` : ""}</span>
-      <span class="th">${d.online ? (d.humidity !== undefined ? "%" + d.humidity + " nem" : "") : "Çevrim dışı"}</span>
-      <div class="tbar"><i class="tb-${l}" style="width:${pct}%"></i></div></div>`;
-  }).join("") + (avg !== null && on.length > 1 ? `<div class="tavg"><span>Ortalama</span><span>${avg.toFixed(1).replace(".", ",")}°</span></div>` : "");
-}
-
 const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
 
 function renderBatteries() {
@@ -432,7 +392,7 @@ function render() {
   renderEnergy();
   renderCams();
   renderBatteries();
-  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d) && !isTemp(d)).map(d => d.type))];
+  const types = ["Tümü", ...new Set(devices.filter(d => !isEnergy(d) && !isCam(d)).map(d => d.type))];
   if (!types.includes(filter)) filter = "Tümü";
   $("tabs").innerHTML = types.map(t => `<button class="tab ${t === filter ? "active" : ""}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
@@ -442,9 +402,11 @@ function render() {
   $("summary").innerHTML = `<b>${onCount}</b> cihaz açık · ${devices.length} cihaz` + (offline ? ` · ${offline} çevrim dışı` : "");
   $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
 
-  renderTemps();
+  // sicaklik ozetleri
+  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
+    .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
-  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && !isTemp(d) && (filter === "Tümü" || d.type === filter));
+  const list = devices.filter(d => !isEnergy(d) && !isCam(d) && (filter === "Tümü" || d.type === filter));
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
   for (const d of list) {
