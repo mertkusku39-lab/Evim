@@ -551,6 +551,9 @@ const FAVORITES = [
 ];
 // kucuk harf + Turkce harfleri sadelestir (bahce = bahçe, isik = ışık)
 const lowTr = t => (t || "").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, c => ({ç:"c",ğ:"g",ı:"i",ö:"o",ş:"s",ü:"u"})[c]).replace(/\s+/g, " ");
+// Koy sulama bolumu (sifresiz): Mert'in verecegi cihaz adlari
+const SULAMA = [
+];
 let section = "fav";
 let unlockedUntil = 0;                 // Tum cihazlar acik kalma suresi
 const UNLOCK_MS = 5 * 60000;           // 5 dk sonra tekrar kilitlenir
@@ -584,6 +587,7 @@ function render() {
   renderCams();
   renderBatteries();
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">★ Favoriler</button>
+    <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
@@ -599,7 +603,7 @@ function render() {
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
   const list = section === "all" ? gridDevs
-    : [...new Set(FAVORITES.flatMap(f => { f = lowTr(f).trim();   // once tam ad; yoksa adinda gecenlerin hepsi
+    : [...new Set((section === "sulama" ? SULAMA : FAVORITES).flatMap(f => { f = lowTr(f).trim();   // once tam ad; yoksa adinda gecenlerin hepsi
         const n = d => lowTr(d.name).trim(), ex = gridDevs.filter(d => n(d) === f);
         if (ex.length) return ex;
         const inc = gridDevs.filter(d => n(d).includes(f));
@@ -611,7 +615,7 @@ function render() {
         return gridDevs.filter(d => { const ws = n(d).split(" "); return stems.every(st => ws.some(w => w.startsWith(st))); }); }))];
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) {
-    grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : "Cihaz bulunamadı"}</div>`; return;
+    grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : section === "sulama" ? "Henüz sulama cihazı eklenmedi." : "Cihaz bulunamadı"}</div>`; return;
   }
   for (const d of list) {
     const c = document.createElement("div");
