@@ -7,6 +7,7 @@ import base64
 import collections
 import json
 import random
+import re
 import os
 import socket
 import subprocess
@@ -168,7 +169,7 @@ def simplify(dev):
     out.update(parse_power(st))
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
-    if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and "burgaz" not in name_l:
+    if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
         out["garage"] = True
         out["type"] = "Garaj kapısı"
         if isinstance(st.get("doorcontact_state"), bool):
@@ -364,7 +365,9 @@ GARAGE_HIDE_WORDS = ("burgaz",)
 
 def garage_hidden(name):
     n = lower_tr(name)
-    return any(w in n for w in GARAGE_HIDE_WORDS)
+    words = re.findall(r"\w+", n)
+    # "burgaz" gecen ya da ayri kelime olarak "ev" gecen (ornek: "Ev garaj") gizlenir
+    return any(w in n for w in GARAGE_HIDE_WORDS) or "ev" in words
 
 
 def rf_keys(force=False):
