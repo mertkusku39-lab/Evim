@@ -471,13 +471,14 @@ def api_energy_year():
 DATA_DIR = os.path.join(HERE, "veri")
 SULAMA_PATH = os.path.join(DATA_DIR, "sulama.json")
 SULAMA_PHOTO = os.path.join(DATA_DIR, "sulama.jpg")
-# Koy evinin drone fotografina gore hazir bolgeler (yuzde koordinat, sol-ust 0,0)
+# Koy bahcesi 3B cizimindeki hazir bolgeler (plan koordinati, metre: x soldan saga, y evden cardaga)
+SULAMA_VERSION = 2
 DEFAULT_ZONES = [
-    {"id": "z1", "name": "Çim", "points": [[40, 46], [50, 43], [57, 50], [63, 100], [43, 100], [40, 70]]},
-    {"id": "z2", "name": "Ağaç sırası", "points": [[57, 50], [61, 52], [70, 92], [72, 100], [63, 100]]},
-    {"id": "z3", "name": "Çit boyu", "points": [[22, 45], [29, 44], [29, 78], [21, 88]]},
-    {"id": "z4", "name": "Ev önü", "points": [[29.5, 38], [39.5, 38], [40, 46], [40, 50], [29.5, 52]]},
-    {"id": "z5", "name": "Çardak", "points": [[21, 78], [42.5, 77], [43, 100], [20.5, 100]]},
+    {"id": "z1", "name": "Çim", "points": [[11, 16], [21, 16], [21, 42], [11, 42]]},
+    {"id": "z2", "name": "Ağaç sırası", "points": [[21, 16], [24, 16], [24, 42], [21, 42]]},
+    {"id": "z3", "name": "Çit boyu", "points": [[4.6, 15], [6.2, 15], [6.2, 34], [4.6, 34]]},
+    {"id": "z4", "name": "Ev önü", "points": [[6.5, 11], [14, 11], [14, 16], [6.5, 16]]},
+    {"id": "z5", "name": "Çardak", "points": [[6, 32], [13, 32], [13, 42], [6, 42]]},
 ]
 
 
@@ -489,10 +490,11 @@ def api_sulama():
         if not isinstance(zones, list):
             return jsonify(error="Bölgeler okunamadı"), 400
         os.makedirs(DATA_DIR, exist_ok=True)
-        _save_json(SULAMA_PATH, {"zones": zones})
+        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones})
         return jsonify(ok=True)
     data = _load_json(SULAMA_PATH)
-    return jsonify(zones=data.get("zones") or DEFAULT_ZONES, photo=os.path.exists(SULAMA_PHOTO),
+    zones = data.get("zones") if data.get("v") == SULAMA_VERSION else None
+    return jsonify(zones=zones or DEFAULT_ZONES, photo=os.path.exists(SULAMA_PHOTO),
                    photo_ver=int(os.path.getmtime(SULAMA_PHOTO)) if os.path.exists(SULAMA_PHOTO) else 0)
 
 
