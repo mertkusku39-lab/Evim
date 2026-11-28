@@ -541,6 +541,7 @@ function cardHTML(d) {
 /* ---- alt bolum: Favoriler / Tum cihazlar (sifreli) ---- */
 // Favoriler: Mert'in verdigi cihaz adlari, bu sirayla gosterilir
 const FAVORITES = [
+  "bahçe ışık aç",
 ];
 const lowTr = t => (t || "").toLocaleLowerCase("tr");
 let section = "fav";
@@ -592,7 +593,8 @@ function render() {
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
   const list = section === "all" ? gridDevs
     : [...new Set(FAVORITES.map(f => { f = lowTr(f).trim();   // once tam ad, yoksa adin icinde gecen
-        return gridDevs.find(d => lowTr(d.name).trim() === f) || gridDevs.find(d => lowTr(d.name).includes(f)); }).filter(Boolean))];
+        return gridDevs.find(d => lowTr(d.name).trim() === f) || gridDevs.find(d => lowTr(d.name).includes(f))
+          || gridDevs.find(d => f.includes(lowTr(d.name).trim())); }).filter(Boolean))];
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) {
     grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz favori yok." : "Cihaz bulunamadı"}</div>`; return;
