@@ -626,6 +626,40 @@ def page_rf_keys():
             f"<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
 
 
+@app.route("/enerji-test")
+@login_required
+def page_energy_test():
+    """Teshis: Tuya enerji analizorlerinin gecmis (istatistik) verisini veriyor mu?"""
+    import html
+    year = time.strftime("%Y")
+    out = []
+    for d in get_devices():
+        if d.get("category") not in ENERGY_CATS:
+            continue
+        rows = []
+        tries = [("İstatistik türleri", f"/v1.0/devices/{d['id']}/all-statistic-type")]
+        for code in ("add_ele", "forward_energy_total"):
+            tries.append((f"Aylık ({code})", f"/v1.0/devices/{d['id']}/statistics/months?code={code}"
+                                              f"&start_month={year}01&end_month={year}12"))
+        for label, path in tries:
+            if DEMO or cloud is None:
+                res = "demo modu"
+            else:
+                try:
+                    res = json.dumps(cloud.request("GET", path), ensure_ascii=False)[:600]
+                except Exception as e:  # noqa: BLE001
+                    res = "HATA: " + str(e)
+            rows.append(f"<li><b>{label}</b>: <code>{html.escape(res)}</code></li>")
+        codes = ", ".join(sorted(k for k in d if k in ("energy", "power", "current", "voltage")))
+        out.append(f"<h3>{html.escape(d['name'])} <small>({d.get('category')})</small></h3>"
+                   f"<p>Okunan değerler: {codes}</p><ul>{''.join(rows)}</ul>")
+    _tuya_stats.clear()
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
+            "color:#eee;padding:16px;word-break:break-all'><h2>Enerji geçmişi testi</h2>"
+            + ("".join(out) or "<p>Enerji analizörü bulunamadı.</p>")
+            + "<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
+
+
 @app.route("/api/garaj/<device_id>", methods=["POST"])
 @login_required
 def api_garage(device_id):
