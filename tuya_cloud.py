@@ -1,0 +1,94 @@
+"""Tuya Cloud (IoT Platform) ile konusan kucuk istemci.
+
+Tuya OpenAPI imzalama kurallarini uygular; ekstra kutuphane gerektirmez.
+"""
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+import requests
+
+REGIONS = {
+    "eu": "https://openapi.tuyaeu.com",   # Central Europe (Turkiye icin genelde bu)
+    "weu": "https://openapi-weaz.tuyaeu.com",  # Western Europe
+    "us": "https://openapi.tuyaus.com",
+    "cn": "https://openapi.tuyacn.com",
+    "in": "https://openapi.tuyain.com",
+}
+
+
+class TuyaError(Exception):
+    pass
+
+
+class TuyaCloud:
+    def __init__(self, access_id, access_secret, region="eu"):
+        self.access_id = access_id
+        self.access_secret = access_secret
+        self.base = REGIONS.get(region, region)
+        self._token = None
+        self._token_expire = 0
+
+    # --- imzalama ---------------------------------------------------------
+    def _sign(self, method, path, body, token=""):
+        t = str(int(time.time() * 1000))
+        nonce = uuid.uuid4().hex
+        body_hash = hashlib.sha256((body or "").encode()).hexdigest()
+        string_to_sign = "\n".join([method, body_hash, "", path])
+        msg = self.access_id + token + t + nonce + string_to_sign
+        sign = hmac.new(self.access_secret.encode(), msg.encode(), hashlib.sha256).hexdigest().upper()
+        headers = {
+            "client_id": self.access_id,
+            "sign": sign,
+            "t": t,
+            "nonce": nonce,
+            "sign_method": "HMAC-SHA256",
+            "Content-Type": "application/json",
+        }
+        if token:
+            headers["access_token"] = token
+        return headers
+
+    def _get_token(self):
+        if self._token and time.time() < self._token_expire - 60:
+            return self._token
+        path = "/v1.0/token?grant_type=1"
+        r = requests.get(self.base + path, headers=self._sign("GET", path, ""), timeout=10)
+        data = r.json()
+        if not data.get("success"):
+            raise TuyaError(data.get("msg", "Token alinamadi"))
+        self._token = data["result"]["access_token"]
+        self._token_expire = time.time() + data["result"]["expire_time"]
+        return self._token
+
+    def request(self, method, path, body=None):
+        token = self._get_token()
+        body_str = json.dumps(body) if body is not None else ""
+        headers = self._sign(method, path, body_str, token)
+        r = requests.request(method, self.base + path, headers=headers,
+                             data=body_str or None, timeout=10)
+        data = r.json()
+        if not data.get("success"):
+            raise TuyaError(data.get("msg", "Tuya hatasi"))
+        return data["result"]
+
+    # --- cihazlar ---------------------------------------------------------
+    def list_devices(self):
+        """Projeye bagli uygulama hesabindaki tum cihazlar."""
+        devices, last_key = [], ""
+        while True:
+            path = "/v1.0/iot-01/associated-users/devices?size=100"
+            if last_key:
+                path += "&last_row_key=" + last_key
+            res = self.request("GET", path)
+            devices.extend(res.get("devices", []))
+            if not res.get("has_more"):
+                break
+            last_key = res.get("last_row_key", "")
+        return devices
+
+    def send(self, device_id, code, value):
+        return self.request("POST", f"/v1.0/iot-03/devices/{device_id}/commands",
+                            {"commands": [{"code": code, "value": value}]})

@@ -1,0 +1,8 @@
+{
+  "access_id": "BURAYA_ACCESS_ID",
+  "access_secret": "BURAYA_ACCESS_SECRET",
+  "region": "eu",
+  "pin": "1234",
+  "secret_key": "rastgele-uzun-bir-yazi-yaz",
+  "port": 5000
+}

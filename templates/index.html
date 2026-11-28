@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evim</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Evim">
+<meta name="theme-color" content="#111827">
+<style>
+  :root { --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280; --on:#f59e0b; --off:#d1d5db; --err:#dc2626; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0b0f17; --card:#161b26; --text:#f3f4f6; --muted:#9ca3af; --off:#374151; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text);
+         padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  h1 { font-size:26px; margin:0; }
+  .refresh { border:0; background:var(--card); color:var(--text); border-radius:12px; padding:10px 14px; font-size:15px; }
+  .demo { background:#fef3c7; color:#92400e; padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; }
+  .tab { border:0; background:var(--card); color:var(--text); border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
+  .tab.active { background:var(--text); color:var(--bg); }
+  .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; }
+  @media (min-width:640px) { .grid { grid-template-columns:repeat(3, 1fr); } }
+  .card { background:var(--card); border-radius:18px; padding:14px; min-height:120px; display:flex; flex-direction:column;
+          justify-content:space-between; border:2px solid transparent; transition:border-color .15s; user-select:none; }
+  .card.on { border-color:var(--on); }
+  .card.offline { opacity:.5; }
+  .card .type { font-size:12px; color:var(--muted); }
+  .card .name { font-size:16px; font-weight:600; margin:4px 0 10px; line-height:1.25; }
+  .card .info { font-size:20px; font-weight:600; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .state { font-size:13px; color:var(--muted); }
+  .switch { width:52px; height:30px; border-radius:999px; background:var(--off); position:relative; border:0; flex:none; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
+  .switch.on { background:var(--on); }
+  .switch.on::after { left:25px; }
+  input[type=range] { width:100%; margin-top:10px; accent-color:var(--on); }
+  footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:28px; font-size:13px; color:var(--muted); }
+  .toast.ok { background:#15803d; }
+  .msg { text-align:center; color:var(--muted); padding:40px 0; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 16px); background:var(--err); color:#fff;
+           padding:12px; border-radius:12px; font-size:14px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Evim</h1>
+  <button class="refresh" onclick="load()">Yenile</button>
+</header>
+{% if demo %}<div class="demo">Demo modu: Gerçek cihazlar değil, örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum" style="color:inherit;font-weight:600">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
+<div class="tabs" id="tabs"></div>
+<div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
+<footer>
+  <span id="ver">Sürüm: …</span>
+  <button class="refresh" id="updBtn" onclick="update()">Güncelle</button>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+let devices = [], filter = "Tümü";
+
+function toast(t, ok) { const el = document.getElementById("toast"); el.textContent = t; el.style.display = "block";
+  el.className = "toast" + (ok ? " ok" : "");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 3500); }
+
+async function load() {
+  try {
+    const r = await fetch("/api/devices");
+    if (r.status === 401) { location.href = "/giris"; return; }
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    devices = d.devices; render();
+  } catch (e) { document.getElementById("grid").innerHTML = `<div class="msg">${e.message}</div>`; }
+}
+
+async function send(dev, code, value) {
+  const r = await fetch(`/api/devices/${dev.id}`, { method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ code, value }) });
+  const d = await r.json();
+  if (d.error) { toast(d.error); return false; }
+  return true;
+}
+
+function render() {
+  const types = ["Tümü", ...new Set(devices.map(d => d.type))];
+  document.getElementById("tabs").innerHTML = types.map(t =>
+    `<button class="tab ${t === filter ? "active" : ""}" data-t="${t}">${t}</button>`).join("");
+  document.querySelectorAll(".tab").forEach(b => b.onclick = () => { filter = b.dataset.t; render(); });
+
+  const list = devices.filter(d => filter === "Tümü" || d.type === filter);
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  if (!list.length) { grid.innerHTML = `<div class="msg">Cihaz bulunamadı</div>`; return; }
+  for (const d of list) {
+    const c = document.createElement("div");
+    c.className = "card" + (d.on ? " on" : "") + (d.online ? "" : " offline");
+    let body = "";
+    if (d.switch_code) body += `<div class="row"><span class="state">${d.online ? (d.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
+      <button class="switch ${d.on ? "on" : ""}" aria-label="Aç/Kapa"></button></div>`;
+    else if (d.info.length) body += `<div class="info">${d.info.join(" · ")}</div>`;
+    else body += `<span class="state">${d.online ? "Çevrim içi" : "Çevrim dışı"}</span>`;
+    if (d.bright_code && d.on) body += `<input type="range" min="${d.bright_min}" max="${d.bright_max}" value="${d.bright}">`;
+    c.innerHTML = `<div><div class="type">${d.type}</div><div class="name"></div></div>${body}`;
+    c.querySelector(".name").textContent = d.name;
+
+    const sw = c.querySelector(".switch");
+    if (sw && d.online) sw.onclick = async () => {
+      const v = !d.on;
+      d.on = v; render();              // hemen goster
+      if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
+    };
+    const rg = c.querySelector("input[type=range]");
+    if (rg) rg.onchange = async () => { d.bright = +rg.value; await send(d, d.bright_code, d.bright); };
+    grid.appendChild(c);
+  }
+}
+
+async function loadVersion() {
+  try { const d = await (await fetch("/api/surum")).json(); document.getElementById("ver").textContent = "Sürüm: " + d.version; } catch (e) {}
+}
+
+async function update() {
+  const b = document.getElementById("updBtn");
+  b.disabled = true; b.textContent = "Kontrol ediliyor…";
+  try {
+    const d = await (await fetch("/api/guncelle", { method:"POST" })).json();
+    if (d.error) { toast(d.error); }
+    else if (!d.updated) { toast("Zaten en yeni sürüm.", true); }
+    else {
+      toast("Yeni sürüm yüklendi, yeniden başlıyor…", true);
+      setTimeout(() => location.reload(), 8000);
+      return;
+    }
+  } catch (e) { toast("Güncelleme başarısız: " + e.message); }
+  b.disabled = false; b.textContent = "Güncelle";
+}
+
+load();
+loadVersion();
+setInterval(load, 15000);  // 15 sn'de bir durumlari tazele
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

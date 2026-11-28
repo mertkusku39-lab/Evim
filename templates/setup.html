@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evim · Kurulum</title>
+<style>
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#111827; color:#f3f4f6; padding:24px 16px; }
+  .box { max-width:460px; margin:0 auto; }
+  label { display:block; margin:16px 0 6px; font-size:15px; }
+  input, select { width:100%; font-size:18px; padding:12px; border-radius:12px; border:0; box-sizing:border-box; }
+  button, a.btn { display:block; width:100%; margin-top:22px; font-size:18px; padding:14px; border-radius:12px; border:0;
+                  background:#f59e0b; color:#111; font-weight:600; text-align:center; text-decoration:none; }
+  .hint { font-size:13px; color:#9ca3af; }
+  .err { background:#7f1d1d; padding:12px; border-radius:12px; margin-top:12px; }
+</style>
+</head>
+<body><div class="box">
+<h1>Evim kurulumu</h1>
+{% if done %}
+  <p>Bağlantı başarılı. Tuya hesabında <b>{{ count }}</b> cihaz bulundu.</p>
+  <a class="btn" href="/">Evim'i aç</a>
+{% else %}
+  <p class="hint">Bu bilgiler sadece bu tablette saklanır.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label>Access ID</label>
+    <input name="access_id" value="{{ form.get('access_id','') }}" autocomplete="off" autocapitalize="off">
+    <label>Access Secret</label>
+    <input name="access_secret" type="password" autocomplete="off" autocapitalize="off">
+    <label>Bölge (Data Center)</label>
+    <select name="region">
+      <option value="eu">Central Europe</option>
+      <option value="weu">Western Europe</option>
+      <option value="us">Western America</option>
+      <option value="in">India</option>
+      <option value="cn">China</option>
+    </select>
+    <label>Telefonlar için PIN</label>
+    <input name="pin" inputmode="numeric" value="{{ form.get('pin','') }}">
+    <div class="hint">Telefondan ilk açışta sorulur. Boş bırakırsan PIN sorulmaz.</div>
+    <button type="submit">Kaydet ve bağlan</button>
+  </form>
+{% endif %}
+</div></body>
+</html>
