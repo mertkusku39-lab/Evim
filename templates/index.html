@@ -100,7 +100,9 @@ function render() {
     const c = document.createElement("div");
     c.className = "card" + (d.on ? " on" : "") + (d.online ? "" : " offline");
     let body = "";
-    if (d.switch_code) body += `<div class="row"><span class="state">${d.online ? (d.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
+    if (d.gangs) body += d.gangs.map((g, i) => `<div class="row" style="margin-top:6px"><span class="state">${d.online ? g.label + ": " + (g.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
+      <button class="switch gang ${g.on ? "on" : ""}" data-i="${i}" aria-label="${g.label}"></button></div>`).join("");
+    else if (d.switch_code) body += `<div class="row"><span class="state">${d.online ? (d.on ? "Açık" : "Kapalı") : "Çevrim dışı"}</span>
       <button class="switch ${d.on ? "on" : ""}" aria-label="Aç/Kapa"></button></div>`;
     else if (d.info.length) body += `<div class="info">${d.info.join(" · ")}</div>`;
     else body += `<span class="state">${d.online ? "Çevrim içi" : "Çevrim dışı"}</span>`;
@@ -108,7 +110,12 @@ function render() {
     c.innerHTML = `<div><div class="type">${d.type}</div><div class="name"></div></div>${body}`;
     c.querySelector(".name").textContent = d.name;
 
-    const sw = c.querySelector(".switch");
+    c.querySelectorAll(".switch.gang").forEach(b => { if (d.online) b.onclick = async () => {
+      const g = d.gangs[+b.dataset.i], v = !g.on;
+      g.on = v; d.on = d.gangs.some(x => x.on); render();
+      if (!(await send(d, g.code, v))) { g.on = !v; d.on = d.gangs.some(x => x.on); render(); }
+    }; });
+    const sw = d.gangs ? null : c.querySelector(".switch");
     if (sw && d.online) sw.onclick = async () => {
       const v = !d.on;
       d.on = v; render();              // hemen goster

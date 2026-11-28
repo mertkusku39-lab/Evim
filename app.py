@@ -62,6 +62,8 @@ DEMO_DEVICES = [
      "status": [{"code": "switch_1", "value": False}]},
     {"id": "d4", "name": "Mutfak Şerit LED", "category": "dd", "online": True,
      "status": [{"code": "switch_led", "value": True}, {"code": "bright_value", "value": 200}]},
+    {"id": "d7", "name": "WC Anahtarı", "category": "kg", "online": True,
+     "status": [{"code": "switch_1", "value": True}, {"code": "switch_2", "value": False}]},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
      "status": [{"code": "switch_1", "value": False}]},
     {"id": "d6", "name": "Salon Sıcaklık", "category": "wsdcg", "online": True,
@@ -84,6 +86,12 @@ def simplify(dev):
     }
     if out["switch_code"]:
         out["on"] = st[out["switch_code"]]
+    # Cok tuslu anahtar/priz: switch_1, switch_2 ... hepsini ayri goster
+    gangs = [c for c in ("switch_1", "switch_2", "switch_3", "switch_4", "switch_5", "switch_6")
+             if isinstance(st.get(c), bool)]
+    if len(gangs) > 1:
+        out["gangs"] = [{"code": c, "label": f"Tuş {i + 1}", "on": st[c]} for i, c in enumerate(gangs)]
+        out["on"] = any(g["on"] for g in out["gangs"])
     for code, (lo, hi) in BRIGHT_CODES.items():
         if code in st:
             out["bright_code"], out["bright_min"], out["bright_max"] = code, lo, hi
