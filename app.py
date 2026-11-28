@@ -720,15 +720,25 @@ def current_version():
 
 
 def restart_soon():
+    """Guncellemeden sonra ayni surec yerinde yeniden baslar (os.execv).
+
+    Surec numarasi degismedigi icin evim-baslat.sh / acilis dongusu bir sey fark etmez,
+    iki kopyanin yarismasi ya da kimsenin baslatmamasi olmaz.
+    """
     def _go():
         time.sleep(1.5)
-        if os.environ.get("EVIM_LOOP"):
-            # evim-baslat.sh dongusu bizi 3 sn icinde yeniden baslatir
-            os._exit(0)
+        # Werkzeug dinleme soketini miras birakilir yapiyor; kapat ki yeni surum portu alabilsin
+        fd = os.environ.pop("WERKZEUG_SERVER_FD", None)
+        if fd and fd.isdigit():
+            try:
+                os.close(int(fd))
+            except OSError:
+                pass
         env = dict(os.environ, EVIM_RESTART="1")
-        subprocess.Popen([sys.executable, os.path.join(HERE, "app.py")], cwd=HERE, env=env,
-                         start_new_session=True)
-        os._exit(0)
+        try:
+            os.execve(sys.executable, [sys.executable, os.path.join(HERE, "app.py")], env)
+        except OSError:
+            os._exit(1)   # olmazsa en azindan cik; dongu yeniden baslatir
     threading.Thread(target=_go, daemon=True).start()
 
 
@@ -787,4 +797,10 @@ if __name__ == "__main__":
     print("\n=== Akıllı Ev paneli çalışıyor ===")
     print("Mod:", "DEMO (gerçek cihaz yok)" if DEMO else "Tuya Cloud")
     print(f"Telefondan aç:  http://{local_ip()}:{port}\n")
-    app.run(host="0.0.0.0", port=port)
+    for attempt in range(30):
+        try:
+            app.run(host="0.0.0.0", port=port)
+            break
+        except OSError as e:   # port hala doluysa biraz bekle, tekrar dene
+            print("Port dolu, tekrar deneniyor:", e)
+            time.sleep(2)
