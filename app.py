@@ -293,6 +293,7 @@ def track_energy(d, now):
         e["last_t"] = now
         e["today"] = e.get("today", 0.0) + delta
         e["month_kwh"] = e.get("month_kwh", 0.0) + delta
+        e.setdefault("months", {})[month] = round(e["month_kwh"], 3)   # ay ay arsiv (yillik ekran icin)
         d["kwh_today"] = round(e["today"], 2)
         d["kwh_month"] = round(e["month_kwh"], 2)
         if "yesterday" in e:
@@ -311,6 +312,42 @@ def track_energy(d, now):
                 _save_json(ENERGY_LOG_PATH, _energy_log)
             except OSError:
                 pass
+
+
+def month_cost(device_id, kwh):
+    """Bir ayin TL tutari: cihaza ozel fiyat ya da mesken kademesi (240 kWh ustu tamami yuksek fiyat)."""
+    if device_id in _prices:
+        return kwh * _prices[device_id]
+    return kwh * (TARIFF["low"] if kwh <= TARIFF["limit"] else TARIFF["high"])
+
+
+_tuya_stats = {}   # cihaz id -> (zaman, {"2026-01": kWh})
+
+
+def tuya_month_stats(device_id, year):
+    """Tuya'nin kendi aylik istatistigi (varsa). Yoksa bos doner, bizim kaydimiz kullanilir."""
+    if DEMO or cloud is None:
+        return {}
+    hit = _tuya_stats.get((device_id, year))
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    out = {}
+    for code in ("add_ele", "forward_energy_total"):
+        try:
+            res = cloud.request("GET", f"/v1.0/devices/{device_id}/statistics/months?code={code}"
+                                       f"&start_month={year}01&end_month={year}12")
+        except Exception:  # noqa: BLE001
+            continue
+        months = (res or {}).get("months") or {}
+        for k, v in months.items():
+            try:
+                out[f"{k[:4]}-{k[4:6]}"] = float(v)
+            except (TypeError, ValueError):
+                pass
+        if out:
+            break
+    _tuya_stats[(device_id, year)] = (time.time(), out)
+    return out
 
 
 def _energy_poller():
@@ -403,6 +440,30 @@ def api_price(device_id):
     _save_json(PRICE_PATH, _prices)
     _cache["devs"] = None
     return jsonify(ok=True, fiyat=price)
+
+
+@app.route("/api/enerji-yil")
+@login_required
+def api_energy_year():
+    """Bu yil ay ay kWh ve TL, enerji cihazi basina."""
+    year = time.strftime("%Y")
+    result = []
+    for d in get_devices():
+        if d.get("category") not in ENERGY_CATS:
+            continue
+        mine = {k: v for k, v in (_energy_log.get(d["id"], {}).get("months") or {}).items() if k.startswith(year)}
+        tuya = tuya_month_stats(d["id"], year)
+        months = []
+        for m in range(1, 13):
+            key = f"{year}-{m:02d}"
+            kwh = max(tuya.get(key, 0.0), mine.get(key, 0.0)) if (key in tuya or key in mine) else None
+            months.append({"month": m, "kwh": None if kwh is None else round(kwh, 2),
+                           "tl": None if kwh is None else round(month_cost(d["id"], kwh), 2)})
+        have = [x for x in months if x["kwh"] is not None]
+        result.append({"id": d["id"], "name": d["name"], "months": months,
+                       "kwh": round(sum(x["kwh"] for x in have), 2), "tl": round(sum(x["tl"] for x in have), 2),
+                       "source": "tuya" if tuya else "evim"})
+    return jsonify(year=int(year), devices=result)
 
 
 @app.route("/api/kilit", methods=["POST"])

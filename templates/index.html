@@ -54,6 +54,14 @@
   .ecard .use .k { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
   .ecard .use .tl { font-size:15px; color:var(--on); font-weight:600; font-variant-numeric:tabular-nums; }
   .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
+  .yearbtn { width:100%; margin:-4px 0 16px; padding:12px; font-size:16px; }
+  .year .box { max-width:720px; max-height:88vh; overflow:auto; text-align:left; }
+  .year h4 { margin:14px 0 6px; font-size:16px; }
+  .year table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+  .year td { padding:6px 4px; border-bottom:1px solid var(--line); }
+  .year td.r { text-align:right; } .year tr.cur td { color:var(--on); font-weight:600; }
+  .year tr.tot td { font-weight:700; border-bottom:0; font-size:16px; }
+  .year .note { color:var(--muted); font-size:12px; margin-top:6px; }
   .ecard .span { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:2px; }
   .ecard.offline { opacity:.45; }
   .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
@@ -207,6 +215,7 @@
 
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="energy" id="energy"></div>
+<button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
 <div class="garages" id="garages"></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
@@ -227,6 +236,8 @@
   <span id="ver">Sürüm: …</span>
 </footer>
 <div class="toast" id="toast"></div>
+<div class="ask year" id="yearAsk"><div class="box"><div class="q" id="yearQ">Bu yıl</div><div id="yearBody">Yükleniyor…</div>
+  <div class="row" style="margin-top:16px"><button id="yearClose">Kapat</button></div></div></div>
 <div class="ask" id="priceAsk"><div class="box"><div class="q" id="priceQ"></div><div class="s">1 kWh elektriğin fiyatı (TL). Boş bırakırsan mesken tarifesi (240 kWh'ye kadar 3,24, üstü 4,86) kullanılır.</div>
   <input id="priceIn" inputmode="decimal" autocomplete="off" placeholder="örnek 2,59" style="letter-spacing:1px"><div class="err" id="priceErr"></div>
   <div class="row"><button id="priceNo">Vazgeç</button><button class="yes" id="priceYes">Kaydet</button></div></div></div>
@@ -489,8 +500,27 @@ async function setPrice(id) {
   m.onclick = e => { if (e.target === m) close(); };
 }
 
+async function showYear() {
+  const m = $("yearAsk"); m.classList.add("show"); $("yearBody").textContent = "Yükleniyor…";
+  const close = () => m.classList.remove("show");
+  $("yearClose").onclick = close; m.onclick = e => { if (e.target === m) close(); };
+  try {
+    const r = await (await fetch("/api/enerji-yil")).json();
+    const nowM = new Date().getMonth() + 1;
+    $("yearQ").textContent = "📊 " + r.year + " tüketimi";
+    const all = r.devices.reduce((a, d) => [a[0] + d.kwh, a[1] + d.tl], [0, 0]);
+    $("yearBody").innerHTML = r.devices.map(d => `<h4>⚡ ${esc(d.name)}</h4><table>
+      ${d.months.filter(x => x.month <= nowM).map(x => `<tr class="${x.month === nowM ? "cur" : ""}"><td>${MONTHS[x.month - 1]}</td>
+        <td class="r">${x.kwh === null ? "–" : fmtK(x.kwh) + " kWh"}</td><td class="r">${x.tl === null ? "" : fmtTL(x.tl)}</td></tr>`).join("")}
+      <tr class="tot"><td>Yıl toplamı</td><td class="r">${fmtK(d.kwh)} kWh</td><td class="r">${fmtTL(d.tl)}</td></tr></table>
+      ${d.source === "evim" ? `<div class="note">Evim'in kurulduğu günden itibaren sayılıyor. "–" olan aylarda kayıt yok.</div>` : ""}`).join("")
+      + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "");
+  } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
+}
+
 function renderEnergy() {
   const list = devices.filter(isEnergy);
+  $("yearBtn").style.display = list.length ? "" : "none";
   $("energy").innerHTML = list.map(d => {
     const a = d.current;
     const lvl = a === undefined ? "" : a < 5 ? "lvl-low" : a < 15 ? "lvl-mid" : "lvl-high";
