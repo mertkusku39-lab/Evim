@@ -736,12 +736,12 @@ function hedge() {
   return s;
 }
 function veggies() {   // en ondeki sebze bahcesi: toprak siralar ve fideler
-  const x = 6, y = 43, w = 17, d = 6;
+  const x = 13, y = 43, w = 10, d = 6;   // cardagin bittigi yerden baslar
   let s = flat(x - .3, y - .3, w + .6, d + .6, "#8a6d4c") + flat(x, y, w, d, "#6e4f33");
   for (let i = 0; i < 6; i++) {
     s += flat(x + .3, y + .35 + i, w - .6, .45, "#7d5c3d");                    // sira (tumsek)
-    for (let j = 0; j < 16; j++) {
-      const [px, py] = P(x + .8 + j * 1.02, y + .58 + i, .1), big = (i + j) % 3 === 0;
+    for (let j = 0; j < 9; j++) {
+      const [px, py] = P(x + .8 + j * 1.05, y + .58 + i, .1), big = (i + j) % 3 === 0;
       const c = i % 3 === 0 ? "#7fc25a" : i % 3 === 1 ? "#5aa846" : "#9ccf63";
       s += `<ellipse cx="${px.toFixed(1)}" cy="${(py - 2).toFixed(1)}" rx="${big ? 4.2 : 3.2}" ry="${big ? 3 : 2.3}" fill="${c}"/>`;
       if (i === 2 && j % 3 === 1) s += `<circle cx="${(px + 1.5).toFixed(1)}" cy="${(py - 3).toFixed(1)}" r="1.4" fill="#e0533d"/>`;   // domates

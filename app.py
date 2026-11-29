@@ -478,7 +478,7 @@ DEFAULT_ZONES = [
     {"id": "z2", "name": "Ağaç sırası", "points": [[21, 16], [24, 16], [24, 42], [21, 42]]},
     {"id": "z3", "name": "Çit boyu", "points": [[4.6, 15], [6.2, 15], [6.2, 34], [4.6, 34]]},
     {"id": "z5", "name": "Çardak", "points": [[6, 32], [13, 32], [13, 42], [6, 42]]},
-    {"id": "z6", "name": "Sebze bahçesi", "points": [[6, 43], [23, 43], [23, 49], [6, 49]]},
+    {"id": "z6", "name": "Sebze bahçesi", "points": [[13, 43], [23, 43], [23, 49], [13, 49]]},
 ]
 
 
@@ -490,7 +490,7 @@ def api_sulama():
         if not isinstance(zones, list):
             return jsonify(error="Bölgeler okunamadı"), 400
         os.makedirs(DATA_DIR, exist_ok=True)
-        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z4gone": True})
+        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True})
         return jsonify(ok=True)
     data = _load_json(SULAMA_PATH)
     zones = data.get("zones") if data.get("v") == SULAMA_VERSION else None
@@ -498,9 +498,15 @@ def api_sulama():
         zones = [z for z in zones if z.get("id") != "z4"]
         data["z4gone"] = True
         _save_json(SULAMA_PATH, {**data, "zones": zones})
+    if zones is not None and data.get("z6") and not data.get("z6b"):   # sebze bahcesi cardaga kadar kisaltildi
+        for z in zones:
+            if z.get("id") == "z6" and z.get("points") == [[6, 43], [23, 43], [23, 49], [6, 49]]:
+                z["points"] = [[13, 43], [23, 43], [23, 49], [13, 49]]
+        data["z6b"] = True
+        _save_json(SULAMA_PATH, {**data, "zones": zones})
     if zones is not None and not data.get("z6"):   # sonradan eklenen sebze bahcesi bolgesi
         zones.append(dict(next(z for z in DEFAULT_ZONES if z["id"] == "z6")))
-        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z4gone": True})
+        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True})
     return jsonify(zones=zones or DEFAULT_ZONES, photo=os.path.exists(SULAMA_PHOTO),
                    photo_ver=int(os.path.getmtime(SULAMA_PHOTO)) if os.path.exists(SULAMA_PHOTO) else 0)
 
