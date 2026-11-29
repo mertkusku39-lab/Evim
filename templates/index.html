@@ -831,11 +831,26 @@ async function toggle(d) {
   if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
 }
 
+// Verilen ad listesindeki cihazlari bul (once tam ad, yoksa adinda gecenler, son care kelime koku)
+function matchNames(names, gridDevs) {
+  return [...new Set(names.flatMap(f => { f = lowTr(f).trim();   // once tam ad; yoksa adinda gecenlerin hepsi
+        const n = d => lowTr(d.name).trim(), ex = gridDevs.filter(d => n(d) === f);
+        if (ex.length) return ex;
+        const inc = gridDevs.filter(d => n(d).includes(f));
+        if (inc.length) return inc;
+        const con = gridDevs.filter(d => f.includes(n(d)));
+        if (con.length) return con;
+        // son care: her kelimenin ilk 4 harfi cihaz adinda bir kelimenin basinda geciyor mu (lambalar ~ lamba 1)
+        const stems = f.split(" ").filter(Boolean).map(w => w.slice(0, 4));
+        return gridDevs.filter(d => { const ws = n(d).split(" "); return stems.every(st => ws.some(w => w.startsWith(st))); }); }))];
+}
 async function allLightsOff() {
-  const lights = devices.filter(d => d.online && d.on && d.switch_code && LIGHT_CATS.includes(d.category));
+  // sadece Isiklar menusundeki (Mert'in ekledigi) cihazlar
+  const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
+  const lights = matchNames(FAVORITES, gridDevs).filter(d => d.online && d.on && (d.switch_code || d.gangs));
   if (!lights.length) { toast("Açık ışık yok.", true); return; }
-  lights.forEach(d => d.on = false); render();
-  const res = await Promise.all(lights.map(d => send(d, d.switch_code, false)));
+  lights.forEach(d => { d.on = false; (d.gangs || []).forEach(g => g.on = false); }); render();
+  const res = await Promise.all(lights.flatMap(d => d.gangs ? d.gangs.filter(g => g.on).map(g => send(d, g.code, false)) : [send(d, d.switch_code, false)]));
   if (res.every(Boolean)) toast(`${lights.length} ışık kapatıldı.`, true);
   else load();
 }
@@ -1185,7 +1200,7 @@ function render() {
   const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
   const offline = devices.filter(d => !d.online).length;
   $("summary").innerHTML = `<b>${onCount}</b> cihaz açık · ${devices.length} cihaz` + (offline ? ` · ${offline} çevrim dışı` : "");
-  $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
+  $("allOff").style.display = FAVORITES.length ? "" : "none";
 
   // sicaklik ozetleri (en basta Luleburgaz dis hava)
   renderOutWeather();
@@ -1194,16 +1209,7 @@ function render() {
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
   const list = section === "all" ? gridDevs
-    : [...new Set((section === "sulama" ? SULAMA : FAVORITES).flatMap(f => { f = lowTr(f).trim();   // once tam ad; yoksa adinda gecenlerin hepsi
-        const n = d => lowTr(d.name).trim(), ex = gridDevs.filter(d => n(d) === f);
-        if (ex.length) return ex;
-        const inc = gridDevs.filter(d => n(d).includes(f));
-        if (inc.length) return inc;
-        const con = gridDevs.filter(d => f.includes(n(d)));
-        if (con.length) return con;
-        // son care: her kelimenin ilk 4 harfi cihaz adinda bir kelimenin basinda geciyor mu (lambalar ~ lamba 1)
-        const stems = f.split(" ").filter(Boolean).map(w => w.slice(0, 4));
-        return gridDevs.filter(d => { const ws = n(d).split(" "); return stems.every(st => ws.some(w => w.startsWith(st))); }); }))];
+    : matchNames(section === "sulama" ? SULAMA : FAVORITES, gridDevs);
   const grid = $("grid"); grid.innerHTML = "";
   if (!list.length) {
     grid.innerHTML = `<div class="msg">${section === "fav" ? "Henüz ışık eklenmedi." : section === "sulama" ? "Henüz sulama cihazı eklenmedi." : "Cihaz bulunamadı"}</div>`; return;
