@@ -71,6 +71,7 @@
   @keyframes drop { 0% { transform:translateY(0); opacity:0; } 20% { opacity:1; } 100% { transform:translateY(-14px); opacity:0; } }
   #ssvg .lbl rect { fill:rgba(8,12,18,.78); }
   #ssvg .lbl.on rect { fill:rgba(30,120,220,.92); }
+  #ssvg .lbl.full rect { fill:rgba(30,150,80,.92); }
   #ssvg .lbl text { fill:#fff; font:600 13px Inter, system-ui, sans-serif; text-anchor:middle; }
   #ssvg .lbl text.sub { font-weight:400; font-size:10.5px; opacity:.85; }
   #ssvg .lbl { pointer-events:none; }
@@ -434,7 +435,7 @@ function renderAlert() {
 const isGarage = d => !!d.garage;
 const GARAGE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg>';
 const garageEls = {};
-const isDoor = d => d.door_open !== undefined && !d.garage;
+const isDoor = d => d.door_open !== undefined && !d.garage && !d.tank;
 const DOOR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V3h12v18"/><circle cx="14.5" cy="12" r="1"/></svg>';
 const doorEls = {};
 function renderDoors() {
@@ -749,6 +750,23 @@ function veggies() {   // en ondeki sebze bahcesi: toprak siralar ve fideler
   }
   return s;
 }
+function waterTank(x, y) {   // su deposu: silindir + ustunde samandiraya bagli lamba (tiklanmaz, sadece gosterir)
+  const t = devices.find(d => d.tank), full = t && t.online ? t.tank.full : null;
+  const [bx, by] = P(x, y), r = 2.1 * ISO_U * .95, ry = r * .55, h = 4.2 * ISO_U, ty = by - h;
+  const lamp = full === true ? "#3ee07a" : full === false ? "#59626d" : "#e0a03e";
+  let s = `<ellipse cx="${bx}" cy="${by}" rx="${r + 4}" ry="${ry + 3}" fill="rgba(0,0,0,.3)"/>`
+    + `<path d="M${bx - r} ${ty} L${bx - r} ${by} A${r} ${ry} 0 0 0 ${bx + r} ${by} L${bx + r} ${ty} Z" fill="#3f7fb8"/>`
+    + `<path d="M${bx} ${ty + ry} L${bx} ${by + ry} A${r} ${ry} 0 0 0 ${bx + r} ${by} L${bx + r} ${ty} Z" fill="#336a9b"/>`;
+  for (const k of [.3, .6]) s += `<path d="M${bx - r} ${ty + h * k} A${r} ${ry} 0 0 0 ${bx + r} ${ty + h * k}" stroke="#5a9bd0" stroke-width="2" fill="none"/>`;
+  s += `<ellipse cx="${bx}" cy="${ty}" rx="${r}" ry="${ry}" fill="#6aa9de"/><ellipse cx="${bx}" cy="${ty}" rx="${r * .45}" ry="${ry * .45}" fill="#4d8cc2"/>`;
+  if (full === true) s += `<circle cx="${bx}" cy="${ty - 12}" r="16" fill="#3ee07a" opacity=".35"><animate attributeName="opacity" values=".35;.1;.35" dur="2s" repeatCount="indefinite"/></circle>`;
+  s += `<rect x="${bx - 2}" y="${ty - 8}" width="4" height="8" fill="#ccc"/><circle cx="${bx}" cy="${ty - 12}" r="7" fill="${lamp}" stroke="#fff" stroke-width="1.5"/>`;
+  const txt = !t ? "Şamandıra yok" : !t.online ? "Çevrim dışı" : full === true ? "Dolu" : full === false ? "Dolu değil" : "Bilinmiyor";
+  const w = 110;
+  s += `<g class="lbl ${full === true ? "full" : ""}"><rect x="${bx - w / 2}" y="${ty - 62}" width="${w}" height="34" rx="9"/>`
+     + `<text x="${bx}" y="${ty - 46}">Su deposu</text><text class="sub" x="${bx}" y="${ty - 33}">${txt}${t && t.tank.pct != null ? " · %" + t.tank.pct : ""}</text></g>`;
+  return s;
+}
 function valve(x, y) {   // yesil vana kutusu, mavi kapak
   const [cx, cy] = P(x, y, 1.2);
   return box(x - .7, y - .55, 1.4, 1.1, .5, "#2f7d3e") + box(x - .3, y - .25, .6, .5, .35, "#4fb0e8", .5)
@@ -769,6 +787,7 @@ function gardenScene() {
   s += house();
   s += hedge();
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
+  s += waterTank(23.2, 3.6);
   for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3]]) s += valve(vx, vy);   // cimdeki 2 vana
   s += car();
   s += pergola();

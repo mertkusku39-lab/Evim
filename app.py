@@ -75,6 +75,8 @@ DEMO_DEVICES = [
     {"id": "e2", "name": "Burgaz Ev", "category": "zndb", "online": True,
      "status": [{"code": "cur_power", "value": 4200}, {"code": "cur_voltage", "value": 2281},
                 {"code": "cur_current", "value": 1840}, {"code": "add_ele", "value": 412800}]},
+    {"id": "f1", "name": "Depo Şamandıra", "category": "mcs", "online": True,
+     "status": [{"code": "doorcontact_state", "value": False}, {"code": "battery_percentage", "value": 80}]},
     {"id": "b1", "name": "Yatak Odası Derece", "category": "wsdcg", "online": True,
      "status": [{"code": "va_temperature", "value": 211}, {"code": "va_humidity", "value": 52},
                 {"code": "battery_percentage", "value": 78}]},
@@ -167,6 +169,9 @@ def simplify(dev):
     out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic")
                       if st.get(c) not in (None, "")}
     out.update(parse_power(st))
+    # Su deposu samandirasi: adinda samandira/depo/float gecen ya da sivi seviye sensoru (ywcgq)
+    if dev.get("category") == "ywcgq" or any(w in lower_tr(out["name"]) for w in TANK_WORDS):
+        out["tank"] = tank_state(st)
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
     if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
@@ -188,6 +193,39 @@ def parse_phase(raw):
                 "power": int.from_bytes(b[5:8], "big")}  # W
     except Exception:  # noqa: BLE001
         return {}
+
+
+TANK_WORDS = ("şamandıra", "samandira", "şamandra", "float", "depo", "tank")
+
+
+def tank_state(st):
+    """Samandira / seviye sensorunden 'dolu mu' bilgisi. full: True / False / None (bilinmiyor)."""
+    full, pct = None, None
+    for code in ("liquid_level_percent", "liquid_level", "level_percent"):
+        if isinstance(st.get(code), (int, float)):
+            pct = max(0, min(100, int(st[code])))
+            full = pct >= 90
+            break
+    if full is None:
+        ls = st.get("liquid_state")
+        if ls in ("upper_alarm", "full", "high"):
+            full = True
+        elif ls in ("lower_alarm", "normal", "low", "empty"):
+            full = False
+        elif st.get("watersensor_state") in ("alarm", "normal"):
+            full = st["watersensor_state"] == "alarm"
+        elif isinstance(st.get("doorcontact_state"), bool):
+            # Reed'li samandira: su yukselince miknatis yaklasir, kontak kapanir (False) = dolu
+            full = not st["doorcontact_state"]
+            if CONFIG.get("samandira_ters"):
+                full = not full
+        else:
+            for code in ("switch", "switch_1", "float_state"):
+                if isinstance(st.get(code), bool):
+                    full = st[code]
+                    break
+    raw = ", ".join(f"{k}={v}" for k, v in st.items() if not isinstance(v, (dict, list)))[:200]
+    return {"full": full, "pct": pct, "raw": raw}
 
 
 def parse_power(st):
