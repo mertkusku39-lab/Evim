@@ -25,6 +25,11 @@
   .clock { font-size:64px; font-weight:300; letter-spacing:-2px; line-height:1; font-variant-numeric:tabular-nums; }
   .date { color:var(--muted); font-size:16px; margin-top:6px; }
   .greet { font-size:15px; color:var(--muted); margin-bottom:4px; }
+  .outw { display:none; align-items:center; gap:10px; padding:0 0 2px 22px; border-left:1px solid var(--line); }
+  .outw.show { display:flex; }
+  .outw .ic { font-size:40px; line-height:1; }
+  .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
+  .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
   .weather { display:flex; gap:10px; flex-wrap:wrap; }
   .pill { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; min-width:110px; }
   .pill b { display:block; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
@@ -243,10 +248,13 @@
 </head>
 <body>
 <div class="top">
-  <div>
-    <div class="greet" id="greet">Evim</div>
-    <div class="clock" id="clock">--:--</div>
-    <div class="date" id="date"></div>
+  <div style="display:flex; align-items:flex-end; gap:26px; flex-wrap:wrap">
+    <div>
+      <div class="greet" id="greet">Evim</div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="outw" id="outw"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px">
     <button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button>
@@ -610,9 +618,11 @@ function wIcon(c, day) {
   if (c <= 77 || c === 85 || c === 86) return "❄️";
   return "⛈️";
 }
-function weatherPill() {
-  if (!weather || weather.error) return "";
-  return `<div class="pill"><b>${wIcon(weather.code, weather.day)} ${weather.temp.toFixed(1)} °C</b><span>${esc(weather.place)}${weather.hum != null ? " · %" + weather.hum + " nem" : ""}</span></div>`;
+function renderOutWeather() {   // saatin yaninda, ayri: Luleburgaz dis hava
+  const ok = weather && !weather.error;
+  $("outw").classList.toggle("show", !!ok);
+  if (ok) $("outw").innerHTML = `<span class="ic">${wIcon(weather.code, weather.day)}</span><div><div class="t">${weather.temp.toFixed(1)}°</div>`
+    + `<div class="p">${esc(weather.place)}${weather.hum != null ? " · %" + weather.hum + " nem" : ""}</div></div>`;
 }
 async function loadWeather() {
   try { weather = await (await fetch("/api/hava")).json(); render(); } catch (e) {}
@@ -1068,7 +1078,8 @@ function render() {
   $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
 
   // sicaklik ozetleri (en basta Luleburgaz dis hava)
-  $("climate").innerHTML = weatherPill() + devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
+  renderOutWeather();
+  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
