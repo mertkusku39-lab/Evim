@@ -779,10 +779,18 @@ function pumpLamp(x, y) {   // hidrofor: kucuk pompa kutusu + calisiyor lambasi 
      + `<text x="${lx + 20}" y="${ty - 1}">Hidrofor</text><text class="sub" x="${lx + 20}" y="${ty + 11}">${txt}</text></g>`;
   return s;
 }
-function valve(x, y) {   // yesil vana kutusu, mavi kapak
-  const [cx, cy] = P(x, y, 1.2);
-  return box(x - .7, y - .55, 1.4, 1.1, .5, "#2f7d3e") + box(x - .3, y - .25, .6, .5, .35, "#4fb0e8", .5)
-       + `<text x="${cx}" y="${cy - 4}" font-size="15" text-anchor="middle">🚿</text>`;
+function valve(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
+  const [bx, by] = P(x, y), t = by - 30, pipe = "#b9c2cc", dark = "#7d8792";
+  return `<ellipse cx="${bx}" cy="${by}" rx="11" ry="4.5" fill="rgba(0,0,0,.28)"/>`
+       + `<rect x="${bx - 3.5}" y="${t}" width="7" height="${by - t}" rx="2" fill="${pipe}" stroke="${dark}" stroke-width="1"/>`      // dik boru
+       + `<rect x="${bx - 6}" y="${t - 2}" width="12" height="9" rx="2.5" fill="#c9a24a" stroke="#8a6a24" stroke-width="1"/>`        // pirinc govde
+       + `<path d="M${bx + 5} ${t + 3} H${bx + 13} Q${bx + 17} ${t + 3} ${bx + 17} ${t + 7} V${t + 11}" fill="none" stroke="#c9a24a" stroke-width="5" stroke-linecap="round"/>`   // agiz
+       + `<path d="M${bx + 5} ${t + 3} H${bx + 13} Q${bx + 17} ${t + 3} ${bx + 17} ${t + 7} V${t + 11}" fill="none" stroke="#e3c46e" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`
+       + `<path d="M${bx + 17} ${t + 15} q-2 3 0 4.5 q2 -1.5 0 -4.5z" fill="#4fb0e8"/>`                                              // damla
+       + `<rect x="${bx - 1.2}" y="${t - 7}" width="2.4" height="6" fill="${dark}"/>`                                                    // mil
+       + `<ellipse cx="${bx}" cy="${t - 8}" rx="9" ry="3.6" fill="#d23c3c" stroke="#8e1f1f" stroke-width="1.2"/>`                       // volan
+       + `<path d="M${bx - 8} ${t - 8} H${bx + 8} M${bx} ${t - 11.4} V${t - 4.6}" stroke="#8e1f1f" stroke-width="1.2"/>`
+       + `<circle cx="${bx}" cy="${t - 8}" r="1.8" fill="#f2f2f2"/>`;
 }
 function gardenScene() {
   let s = "";
