@@ -357,6 +357,8 @@ function stopCam(id) {
 
 async function playCam(id) {
   const st = camState[id];
+  if (st.busy) return;
+  st.busy = true;
   st.el.querySelector(".cover .ctext").textContent = "Bağlanıyor…";
   try {
     const d = await (await fetch(`/api/kamera/${id}`)).json();
@@ -377,8 +379,8 @@ async function playCam(id) {
     st.timer = setTimeout(() => { stopCam(id); if (st.always) playCam(id); }, st.always ? 9 * 60000 : 3 * 60000);
   } catch (e) {
     st.el.querySelector(".cover .ctext").textContent = "Açılamadı";
-    toast(e.message);
-  }
+    if (st.auto) { st.auto = false; st.noAutoUntil = Date.now() + 120000; } else toast(e.message);
+  } finally { st.busy = false; }
 }
 
 function renderCams() {
@@ -398,7 +400,7 @@ function renderCams() {
       st = camState[d.id] = { el, video: el.querySelector("video"), always: store.get("cam-always-" + d.id) === "1" };
       const cb = el.querySelector(".always"); cb.checked = st.always;
       cb.onchange = () => { st.always = cb.checked; store.set("cam-always-" + d.id, cb.checked ? "1" : "0"); if (cb.checked && !el.classList.contains("playing")) playCam(d.id); };
-      el.querySelector(".play").onclick = () => el.classList.contains("playing") ? stopCam(d.id) : playCam(d.id);
+      el.querySelector(".play").onclick = () => { st.auto = false; el.classList.contains("playing") ? stopCam(d.id) : playCam(d.id); };
       // Buyut / kucult: tusla ya da goruntuye dokunarak
       const zoom = el.querySelector(".zoom");
       const toggleBig = () => {
@@ -415,6 +417,19 @@ function renderCams() {
     }
     st.el.classList.toggle("offline", !d.online);
     st.el.classList.toggle("motion", !!d.motion_now);
+  }
+  // Hicbir kamera "Surekli acik" degilse: hareket goren kamera kendiliginden canli acilir,
+  // hareket bitince kapanir. Tablet yorulmasin diye ayni anda tek kamera.
+  const anyAlways = list.some(d => camState[d.id] && camState[d.id].always);
+  for (const d of list) {
+    const st = camState[d.id], playing = st.el.classList.contains("playing");
+    if (!st.auto) continue;
+    if (!d.motion_now || anyAlways || !d.online) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
+    else if (!playing && !st.busy) playCam(d.id);   // 3 dk sinirina takildiysa ve hareket suruyorsa yeniden ac
+  }
+  if (!anyAlways && !list.some(d => camState[d.id].auto)) {
+    const m = list.find(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); });
+    if (m) { camState[m.id].auto = true; playCam(m.id); }
   }
 }
 
