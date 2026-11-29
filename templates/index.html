@@ -407,7 +407,7 @@ function loadHls() {
 
 function stopCam(id) {
   const st = camState[id]; if (!st) return;
-  clearTimeout(st.timer);
+  clearTimeout(st.timer); clearTimeout(st.watch);
   if (st.hls) { st.hls.destroy(); st.hls = null; }
   st.video.removeAttribute("src"); st.video.load();
   st.el.classList.remove("playing");
@@ -423,16 +423,27 @@ async function playCam(id) {
     const d = await (await fetch(`/api/kamera/${id}`)).json();
     if (d.error) throw new Error(d.error);
     const v = st.video;
-    if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = d.url; }
+    // Once hls.js (Android/Chrome'un yeni yerlesik HLS oynaticisi Tuya yayininda siyah kalabiliyor); yoksa yerlesik (iPhone/iPad)
+    const Hls = await loadHls().catch(() => null);
+    if (!(Hls && Hls.isSupported()) && v.canPlayType("application/vnd.apple.mpegurl")) { v.src = d.url; }
     else {
-      const Hls = await loadHls();
+      if (!Hls) throw new Error("Görüntü oynatıcısı yüklenemedi (internet?)");
       st.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 });
       st.hls.loadSource(d.url); st.hls.attachMedia(v);
       st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always) setTimeout(() => playCam(id), 5000); } });
     }
-    await v.play().catch(() => {});
+    v.play().catch(() => {});
     st.el.classList.add("playing");
     st.el.querySelector(".play").textContent = "■ Durdur";
+    // 20 sn icinde goruntu gelmezse siyah ekranda kalmasin: kapat, bir kez yeni adresle tekrar dene
+    clearTimeout(st.watch);
+    st.watch = setTimeout(() => {
+      if (!st.el.classList.contains("playing") || v.currentTime > 0) { st.retried = false; return; }
+      stopCam(id);
+      if (!st.retried) { st.retried = true; st.el.querySelector(".cover .ctext").textContent = "Görüntü gelmedi, tekrar deneniyor…"; playCam(id); }
+      else { st.retried = false; st.el.querySelector(".cover .ctext").textContent = "Görüntü gelmiyor";
+             if (!st.auto) toast(st.el.querySelector(".cname").textContent + ": görüntü gelmiyor. Kamera Smart Life'ta açılıyor mu?"); }
+    }, 20000);
     // Tuya adresleri ~10 dk gecerli: surekli acik ise yenile, degilse 3 dk sonra kapat (tablet yorulmasin)
     clearTimeout(st.timer);
     st.timer = setTimeout(() => { stopCam(id); if (st.always) playCam(id); }, st.always ? 9 * 60000 : 3 * 60000);
