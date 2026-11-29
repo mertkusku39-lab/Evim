@@ -77,6 +77,8 @@ DEMO_DEVICES = [
                 {"code": "cur_current", "value": 1840}, {"code": "add_ele", "value": 412800}]},
     {"id": "p1", "name": "Hidrofor", "category": "cz", "online": True,
      "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 7500}]},
+    {"id": "k1", "name": "Kuyu Pompası", "category": "cz", "online": True,
+     "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 11000}]},
     {"id": "f1", "name": "Depo Şamandıra", "category": "mcs", "online": True,
      "status": [{"code": "doorcontact_state", "value": False}, {"code": "battery_percentage", "value": 80}]},
     {"id": "b1", "name": "Yatak Odası Derece", "category": "wsdcg", "online": True,
@@ -183,6 +185,10 @@ def simplify(dev):
         p = out.get("power")
         out["pump"] = {"on": bool(out.get("on")),
                        "running": (p > 20) if isinstance(p, (int, float)) else None}
+    # Kuyu: adinda "kuyu" gecen cihaz. Calisiyor: guc olcuyorsa > 20 W, yoksa anahtar acik
+    if any(w in lower_tr(out["name"]) for w in WELL_WORDS):
+        p = out.get("power")
+        out["well"] = {"running": (p > 20) if isinstance(p, (int, float)) else bool(out.get("on"))}
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
     if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
@@ -206,6 +212,7 @@ def parse_phase(raw):
         return {}
 
 
+WELL_WORDS = ("kuyu", "dalgic", "dalgıç")
 PUMP_WORDS = ("hidrofor", "hidrafor", "hydrophore", "pompa", "pump")
 TANK_WORDS = ("şamandıra", "samandira", "şamandra", "float", "depo", "tank")
 
@@ -411,6 +418,37 @@ def _energy_poller():
             pass
 
 
+# --- kuyu calisma kaydi: son 7 gun, veri/kuyu.json -----------------------------
+WELL_KEEP_DAYS = 7
+
+
+def _well_path():
+    return os.path.join(DATA_DIR, "kuyu.json")
+
+
+def track_well(d, now):
+    """Kuyu calismaya basladiginda/durdugunda kaydet. d'ye 'well_since' (calisiyorsa baslama zamani) ekler."""
+    log = _load_json(_well_path())
+    runs, cur = log.get("runs", []), log.get("cur", {})
+    running = bool(d["online"] and d["well"]["running"])
+    start = cur.get(d["id"])
+    changed = False
+    if running and not start:
+        cur[d["id"]] = start = int(now)
+        changed = True
+    elif not running and start:
+        runs.append({"id": d["id"], "name": d["name"], "start": start, "end": int(now)})
+        cur.pop(d["id"], None)
+        start, changed = None, True
+    if changed:
+        cutoff = now - WELL_KEEP_DAYS * 86400
+        log = {"runs": [r for r in runs if r["end"] >= cutoff], "cur": cur}
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_well_path(), log)
+    if start:
+        d["well_since"] = start
+
+
 def get_devices(force=False):
     now = time.time()
     if not force and _cache["devs"] is not None and now - _cache["time"] < CACHE_SECONDS:
@@ -441,6 +479,8 @@ def get_devices(force=False):
             track_energy(d, now)
         if d["id"] in _history:
             d["history"] = list(_history[d["id"]])
+        if "well" in d:
+            track_well(d, now)
     _cache.update(time=now, devs=devs)
     return devs
 
@@ -669,6 +709,19 @@ def setup():
 @login_required
 def index():
     return render_template("index.html", demo=DEMO, local=is_local())
+
+
+@app.route("/api/kuyu")
+@login_required
+def api_well():
+    log = _load_json(_well_path())
+    cutoff = time.time() - WELL_KEEP_DAYS * 86400
+    runs = [r for r in log.get("runs", []) if r["end"] >= cutoff]
+    now = int(time.time())
+    for dev_id, start in log.get("cur", {}).items():
+        runs.append({"id": dev_id, "start": start, "end": now, "running": True})
+    runs.sort(key=lambda r: r["start"], reverse=True)
+    return jsonify(runs=runs)
 
 
 @app.route("/api/devices")
