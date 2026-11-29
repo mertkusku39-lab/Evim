@@ -1002,6 +1002,7 @@ def rf_keys(force=False):
             try:
                 for k in cloud.hub_learned_keys(d["id"]):
                     k["hub"] = d["id"]
+                    k["hub_name"] = d["name"]
                     keys.append(k)
             except Exception as e:  # noqa: BLE001
                 err = str(e)
@@ -1017,7 +1018,8 @@ def rf_garage_buttons():
     out = []
     for i, k in enumerate(rf_keys()):
         text = lower_tr(k["remote_name"] + " " + k["name"])
-        if any(w in text for w in GARAGE_WORDS) and not garage_hidden(text):
+        # evdeki (Burgaz) garaj gizli: tusun, kumandanin ya da kumanda merkezinin adinda "ev"/"burgaz" geciyorsa
+        if any(w in text for w in GARAGE_WORDS) and not garage_hidden(text) and not garage_hidden(k.get("hub_name", "")):
             name = k["name"] if any(w in lower_tr(k["name"]) for w in GARAGE_WORDS) else f'{k["remote_name"]} · {k["name"]}'
             out.append({"id": f"rf{i}", "name": name, "online": True, "garage": True, "rf": True})
     return out
