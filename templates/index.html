@@ -599,6 +599,24 @@ async function showYear() {
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
 }
 
+/* ---- dis hava (Luleburgaz) ---- */
+let weather = null;
+function wIcon(c, day) {
+  if (c === 0) return day ? "☀️" : "🌙";
+  if (c <= 2) return day ? "🌤️" : "☁️";
+  if (c === 3) return "☁️";
+  if (c <= 48) return "🌫️";
+  if (c <= 67 || (c >= 80 && c <= 82)) return "🌧️";
+  if (c <= 77 || c === 85 || c === 86) return "❄️";
+  return "⛈️";
+}
+function weatherPill() {
+  if (!weather || weather.error) return "";
+  return `<div class="pill"><b>${wIcon(weather.code, weather.day)} ${weather.temp.toFixed(1)} °C</b><span>${esc(weather.place)}${weather.hum != null ? " · %" + weather.hum + " nem" : ""}</span></div>`;
+}
+async function loadWeather() {
+  try { weather = await (await fetch("/api/hava")).json(); render(); } catch (e) {}
+}
 /* ---- kuyu: calisiyor seridi + 1 haftalik kayit ---- */
 const fmtMin = sec => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " dk" : Math.floor(m / 60) + " sa " + (m % 60 ? m % 60 + " dk" : ""); };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -1049,8 +1067,8 @@ function render() {
   $("summary").innerHTML = `<b>${onCount}</b> cihaz açık · ${devices.length} cihaz` + (offline ? ` · ${offline} çevrim dışı` : "");
   $("allOff").style.display = devices.some(d => LIGHT_CATS.includes(d.category)) ? "" : "none";
 
-  // sicaklik ozetleri
-  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
+  // sicaklik ozetleri (en basta Luleburgaz dis hava)
+  $("climate").innerHTML = weatherPill() + devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
@@ -1131,7 +1149,8 @@ loadVersion(true);
 setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
 setInterval(loadRfGarages, 10 * 60000);
-setInterval(load, 10000);  // 10 sn'de bir tazele (enerji grafigi icin)
+setInterval(load, 10000);
+loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 </body>

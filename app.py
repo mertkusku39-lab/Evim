@@ -724,6 +724,30 @@ def api_well():
     return jsonify(runs=runs)
 
 
+# --- dis hava: Luleburgaz anlik (Open-Meteo, anahtar gerekmez), 10 dk onbellek ----
+WEATHER_PLACE = ("Lüleburgaz", 41.4039, 27.3567)
+_weather = {"time": 0, "data": None}
+
+
+@app.route("/api/hava")
+@login_required
+def api_weather():
+    if _weather["data"] is None or time.time() - _weather["time"] > 600:
+        name, lat, lon = WEATHER_PLACE
+        try:
+            import requests
+            r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
+                "latitude": lat, "longitude": lon, "timezone": "Europe/Istanbul",
+                "current": "temperature_2m,relative_humidity_2m,weather_code,is_day"}).json()["current"]
+            _weather["data"] = {"place": name, "temp": r["temperature_2m"], "hum": r.get("relative_humidity_2m"),
+                                "code": r.get("weather_code"), "day": r.get("is_day", 1)}
+            _weather["time"] = time.time()
+        except Exception as e:  # noqa: BLE001
+            if _weather["data"] is None:
+                return jsonify(error=f"Hava durumu alınamadı: {e}"), 502
+    return jsonify(_weather["data"])
+
+
 @app.route("/api/devices")
 @login_required
 def api_devices():
