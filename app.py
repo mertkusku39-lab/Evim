@@ -193,7 +193,7 @@ def simplify(dev):
         out["well"] = {"running": (p > 20) if isinstance(p, (int, float)) else bool(out.get("on"))}
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
-    if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
+    if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]) and is_koy(out["name"]):
         out["garage"] = True
         out["type"] = "Garaj kapısı"
         if isinstance(st.get("doorcontact_state"), bool):
@@ -982,6 +982,12 @@ GARAGE_WORDS = ("garaj", "garage", "kepenk")
 GARAGE_HIDE_WORDS = ("burgaz",)
 
 
+def is_koy(*names):
+    """Mert istegi: ana ekranda sadece koy garaji kalsin."""
+    t = lower_tr(" ".join(n or "" for n in names))
+    return "köy" in t or "koy" in t
+
+
 def garage_hidden(name):
     n = lower_tr(name)
     words = re.findall(r"\w+", n)
@@ -1019,7 +1025,8 @@ def rf_garage_buttons():
     for i, k in enumerate(rf_keys()):
         text = lower_tr(k["remote_name"] + " " + k["name"])
         # evdeki (Burgaz) garaj gizli: tusun, kumandanin ya da kumanda merkezinin adinda "ev"/"burgaz" geciyorsa
-        if any(w in text for w in GARAGE_WORDS) and not garage_hidden(text) and not garage_hidden(k.get("hub_name", "")):
+        if any(w in text for w in GARAGE_WORDS) and not garage_hidden(text) and not garage_hidden(k.get("hub_name", "")) \
+                and is_koy(k["remote_name"], k["name"], k.get("hub_name", "")):
             name = k["name"] if any(w in lower_tr(k["name"]) for w in GARAGE_WORDS) else f'{k["remote_name"]} · {k["name"]}'
             out.append({"id": f"rf{i}", "name": name, "online": True, "garage": True, "rf": True})
     return out
