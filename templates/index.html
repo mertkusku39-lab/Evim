@@ -805,7 +805,8 @@ function renderSulama() {
       const px = cx + Math.sin(k * 2.4) * 2.2, py = cy + Math.cos(k * 1.7) * 3.2, [dx, dy] = P(px, py, .2);
       s += `<circle class="drop" cx="${dx}" cy="${dy}" r="2.2" style="animation-delay:${(k * .15).toFixed(2)}s"/>`;
     }
-    const [lx, ly] = P(cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
+    const xs = z.points.map(p => p[0]), wide = Math.max(...xs) - Math.min(...xs) > 8;   // genis bolgede etiketi sola al (vanalar sagda)
+    const [lx, ly] = P(wide ? cx - 2.8 : cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
     const wd = Math.max(z.name.length * 8 + 20, sub.length * 6.5 + 16);
     labels += `<g class="lbl ${c && c.on ? "on" : ""}"><rect x="${lx - wd / 2}" y="${ly - 18}" width="${wd}" height="34" rx="9"/>`
             + `<text x="${lx}" y="${ly - 2}">${c && c.on ? "💧 " : ""}${esc(z.name)}</text><text class="sub" x="${lx}" y="${ly + 11}">${sub}</text></g>`;
