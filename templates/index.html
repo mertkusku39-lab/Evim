@@ -662,7 +662,7 @@ const f1 = v => v == null ? "–" : (+v).toFixed(1).replace(".", ",");
 function renderKlima() {
   const show = section === "klima";
   $("klima").style.display = show ? "" : "none";
-  $("grid").style.display = show ? "none" : "";
+  $("grid").style.display = show || !section ? "none" : "";   // hicbir sekme acik degilse liste de gizli
   if (show && !kShown) { loadKlima(); clearInterval(kTimer); kTimer = setInterval(loadKlima, 30000); }
   if (!show && kShown) clearInterval(kTimer);
   kShown = show;
@@ -1136,14 +1136,18 @@ const lowTr = t => (t || "").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, 
 // Koy sulama bolumu (sifresiz): Mert'in verecegi cihaz adlari
 const SULAMA = [
 ];
-let section = "fav";
+let section = "";        // bos = hicbir sekme acik degil; dokununca acilir, 5 dk dokunulmazsa kapanir
+let lastTouch = Date.now();
+const CLOSE_MS = 5 * 60000;
+["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+setInterval(() => { if (section && Date.now() - lastTouch > CLOSE_MS) { section = ""; render(); } }, 15000);
 let unlockedUntil = 0;                 // Tum cihazlar acik kalma suresi
 const UNLOCK_MS = 5 * 60000;           // 5 dk sonra tekrar kilitlenir
 async function openSection(s) {
   if (s === "all" && unlockedUntil <= Date.now()) { if (!(await askPin())) return; unlockedUntil = Date.now() + UNLOCK_MS; }
-  section = s; render();
+  section = section === s ? "" : s; render();   // ayni sekmeye tekrar basinca kapanir
 }
-setInterval(() => { if (section === "all" && unlockedUntil <= Date.now()) { section = "fav"; render(); } }, 30000);
+setInterval(() => { if (section === "all" && unlockedUntil <= Date.now()) { section = ""; render(); } }, 30000);
 function askPin() {
   return new Promise(res => {
     const m = $("pinAsk"), inp = $("pinIn"); inp.value = ""; $("pinErr").textContent = ""; m.classList.add("show"); setTimeout(() => inp.focus(), 50);
@@ -1174,7 +1178,7 @@ function render() {
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
-  if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
+  if (section === "all" && unlockedUntil <= Date.now()) section = "";
   renderSulama();
   renderKlima();
 
