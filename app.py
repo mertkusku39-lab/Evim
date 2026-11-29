@@ -732,6 +732,7 @@ def api_well():
 
 # --- iklimlendirme: kumanda merkezindeki klima + koy ev sicakligina gore termostat ----
 AC_WORDS = ("klima", "air", "condition", "split")
+IR_HUB_CATS = ("wnykq", "hwktwkq", "wsdykq", "qt")
 AC_MODES = {"cool": 0, "heat": 1}
 AC_HYST = 0.5            # hedefin +-0.5 derece etrafinda ac/kapa (surekli ac-kapa olmasin)
 AC_MIN_GAP = 180         # iki otomatik komut arasi en az 3 dk
@@ -769,9 +770,11 @@ def ac_remotes(force=False):
     if not force and _ac_cache["list"] is not None and time.time() - _ac_cache["time"] < 600:
         return _ac_cache["list"]
     out, err = [], None
-    for d in get_devices():
-        if d["category"] != "wnykq":
-            continue
+    devs = get_devices()
+    hubs = [d for d in devs if d["category"] in IR_HUB_CATS
+            or any(w in lower_tr(d["name"]) for w in ("kumanda", " ir", "ir ", "rf ", " rf"))
+            and not d["category"].startswith("infrared")]
+    for d in hubs:
         try:
             for r in cloud.hub_remotes(d["id"]):
                 name = r.get("remote_name", "") or ""
@@ -790,7 +793,22 @@ def ac_remotes(force=False):
                 out.append(item)
         except Exception as e:  # noqa: BLE001
             err = str(e)
-    _ac_cache.update(time=time.time(), list=out, error=err)
+    # Smart Life'ta kumanda merkezine eklenen klima ayri bir cihaz olarak da gorunur (kategori infrared_ac).
+    # Listede yoksa: hangi kumanda merkezine bagli oldugunu klima durumunu sorarak bul.
+    known = {r["remote_id"] for r in out}
+    for d in devs:
+        if d["id"] in known or not (d["category"].startswith("infrared_ac")
+                                     or (d["category"].startswith("infrared") and any(w in lower_tr(d["name"]) for w in AC_WORDS))):
+            continue
+        for h in hubs:
+            try:
+                cloud.ac_status(h["id"], d["id"])
+            except Exception as e:  # noqa: BLE001
+                err = err or f"{d['name']}: {e}"
+                continue
+            out.append({"hub": h["id"], "hub_name": h["name"], "remote_id": d["id"], "name": d["name"], "kind": "std", "keys": []})
+            break
+    _ac_cache.update(time=time.time(), list=out, error=None if out else err)
     return out
 
 
@@ -1031,13 +1049,25 @@ def page_rf_keys():
     """Teshis: kumanda merkezinde hangi ogrenilmis tuslar ve klimalar bulundu?"""
     import html
     keys = rf_keys(force=True)
+    raw = []
+    if not DEMO:
+        for d in get_devices():
+            if d["category"] in IR_HUB_CATS or d["category"].startswith("infrared") or "kumanda" in lower_tr(d["name"]):
+                line = f"{html.escape(d['name'])} <small>({html.escape(d['category'])}, id …{html.escape(d['id'][-6:])})</small>"
+                if d["category"] in IR_HUB_CATS:
+                    try:
+                        rs = cloud.hub_remotes(d["id"])
+                        line += ": " + html.escape(", ".join(f"{r.get('remote_name')} [tür {r.get('category_id')}]" for r in rs) or "kumanda yok")
+                    except Exception as e:  # noqa: BLE001
+                        line += ": HATA " + html.escape(str(e))
+                raw.append(f"<li>{line}</li>")
     acs = "".join(f"<li><b>{html.escape(r['hub_name'])}</b> · {html.escape(r['name'])} "
                   f"({'standart klima' if r['kind'] == 'std' else 'öğrenilmiş tuşlar: ' + html.escape(', '.join(k['name'] for k in r['keys']))})</li>"
                   for r in ac_remotes(force=True)) or "<li>Klima kumandası bulunamadı.</li>"
     rows = "".join(f"<li><b>{k['remote_name']}</b> · {k['name']}</li>" for k in keys) or "<li>Hiç öğrenilmiş tuş bulunamadı.</li>"
     err = f"<p style='color:#f87171'>Hata: {_rf_cache['error']}</p>" if _rf_cache.get("error") else ""
     return (f"<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:16px'>"
-            f"<h2>Klima</h2><ul>{acs}</ul><h2>Kumanda tuşları</h2>{err}<ul>{rows}</ul><p>Adında 'garaj' geçen tuşlar ana ekranda garaj düğmesi olur.</p>"
+            f"<h2>Klima</h2><ul>{acs}</ul><h3>Kumanda merkezleri</h3><ul>{''.join(raw) or '<li>-</li>'}</ul><h2>Kumanda tuşları</h2>{err}<ul>{rows}</ul><p>Adında 'garaj' geçen tuşlar ana ekranda garaj düğmesi olur.</p>"
             f"<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
 
 
