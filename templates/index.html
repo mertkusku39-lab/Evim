@@ -567,11 +567,11 @@ function renderGarages() {
         e.preventDefault();
         const dev = el._dev;
         if (!dev.online) return;
-        if (!(await askConfirm(`${dev.name} açılsın/kapansın mı?`))) return;
+        if (!(await askConfirm(`${dev.name} açılsın mı? (kendi kapanır)`))) return;
         el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
         try { const r = await (await fetch(dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`, { method:"POST" })).json();
           if (r.error) throw new Error(r.error);
-          el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
+          el.classList.add("sent"); el.querySelector(".ghint").textContent = "Açılıyor ✓ · birazdan kendi kapanır";
           setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);
         } catch (err) { toast(err.message); setHint(el, el._dev); }
       });
@@ -596,7 +596,7 @@ function askConfirm(q) {
 }
 function setHint(el, d) {
   el.querySelector(".ghint").textContent = !d.online ? "Çevrim dışı"
-    : (d.door_open === true ? "Kapı AÇIK · " : d.door_open === false ? "Kapı kapalı · " : "") + "Açmak/kapatmak için dokun";
+    : (d.door_open === true ? "Kapı AÇIK · birazdan kendi kapanır" : (d.door_open === false ? "Kapı kapalı · " : "") + "Açmak için dokun");
 }
 
 const bLevel = p => p >= 50 ? "ok" : p >= 20 ? "mid" : "low";
