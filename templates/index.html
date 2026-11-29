@@ -60,6 +60,27 @@
   .ecard .use .tl { font-size:15px; color:var(--on); font-weight:600; font-variant-numeric:tabular-nums; }
   .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
   /* sulama krokisi (3B cizim) */
+  .klima { margin-bottom:14px; }
+  .krow2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+  .kcard { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .kl { color:var(--muted); font-size:13px; }
+  .kbig { font-size:40px; font-weight:300; margin:4px 0 8px; font-variant-numeric:tabular-nums; }
+  .kbig.on { color:#7cc4ff; } .kbig.heat { color:#ffb648; }
+  .ksel { background:#0f141b; color:var(--text, #e6edf3); border:1px solid var(--line); border-radius:10px; padding:6px 8px; font-size:13px; max-width:100%; }
+  .kline { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:16px; }
+  .kline:last-child { border-bottom:none; }
+  .kpow { min-width:110px; padding:10px 16px; border-radius:12px; border:1px solid var(--line); background:#232b36; color:#cfd6de; font-size:16px; font-weight:600; }
+  .kpow.on { background:#1f8f4e; border-color:#2fb566; color:#fff; }
+  .kseg { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .kseg button { padding:9px 12px; border-radius:12px; border:1px solid var(--line); background:#1a212b; color:#cfd6de; font-size:14px; }
+  .kseg button.sel { background:#2a3a52; border-color:#4a7bd0; color:#fff; }
+  .ktgt { display:flex; align-items:center; gap:12px; }
+  .ktgt b { font-size:26px; font-weight:600; min-width:74px; text-align:center; font-variant-numeric:tabular-nums; }
+  .ktgt button { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:#1a212b; color:#fff; font-size:22px; }
+  .khint { color:var(--muted); font-size:13px; padding:8px 0 4px; }
+  .kerr { color:#f87171; font-size:14px; margin:8px 2px; }
+  .klog { color:var(--muted); font-size:12px; margin:8px 2px; line-height:1.7; }
+  @media (max-width:520px) { .krow2 { grid-template-columns:1fr; } }
   .smap { margin-bottom:14px; }
   .smap .sbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
   .sview { border-radius:20px; overflow:hidden; border:1px solid var(--line);
@@ -285,6 +306,22 @@
   <div class="sbar"><b>💧 Köy bahçesi</b><span><button class="btn" id="sEdit" onclick="toggleSEdit()">✎ Bölgeleri düzenle</button></span></div>
   <div class="sview"><svg id="ssvg"></svg></div>
   <div class="shint" id="shint"></div>
+</div>
+<div class="klima" id="klima" style="display:none">
+  <div class="krow2">
+    <div class="kcard"><div class="kl">Köy ev şu an</div><div class="kbig" id="kTemp">–</div>
+      <select id="kSensor" class="ksel"></select></div>
+    <div class="kcard"><div class="kl">Klima</div><div class="kbig" id="kAc">–</div><div class="kl" id="kAcSub"></div></div>
+  </div>
+  <div class="kcard">
+    <div class="kline"><span>Klima kontrolü</span><button class="kpow" id="kPow">Kapalı</button></div>
+    <div class="kline"><span>Mevsim</span><span class="kseg"><button data-m="cool">❄️ Yaz · Soğutma</button><button data-m="heat">🔥 Kış · Isıtma</button></span></div>
+    <div class="kline"><span>İstenen sıcaklık</span><span class="ktgt"><button id="kMinus">−</button><b id="kTgt">–</b><button id="kPlus">+</button></span></div>
+    <div class="khint" id="kHint"></div>
+    <div class="kline" id="kRemRow" style="display:none"><span>Kumanda</span><select id="kRemote" class="ksel"></select></div>
+  </div>
+  <div class="kerr" id="kErr"></div>
+  <div class="klog" id="kLog"></div>
 </div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
 
@@ -605,6 +642,60 @@ async function showYear() {
       ${d.source === "evim" ? `<div class="note">Evim'in kurulduğu günden itibaren sayılıyor. "–" olan aylarda kayıt yok.</div>` : ""}`).join("")
       + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "");
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
+}
+
+/* ---- iklimlendirme: koy klimasi + termostat ---- */
+let klima = null, kTimer = null, kSaveT = null, kShown = false;
+const f1 = v => v == null ? "–" : (+v).toFixed(1).replace(".", ",");
+function renderKlima() {
+  const show = section === "klima";
+  $("klima").style.display = show ? "" : "none";
+  $("grid").style.display = show ? "none" : "";
+  if (show && !kShown) { loadKlima(); clearInterval(kTimer); kTimer = setInterval(loadKlima, 30000); }
+  if (!show && kShown) clearInterval(kTimer);
+  kShown = show;
+}
+async function loadKlima() {
+  try { klima = await (await fetch("/api/klima")).json(); drawKlima(); } catch (e) { $("kErr").textContent = "Yüklenemedi: " + e.message; }
+}
+async function saveKlima(patch) {
+  Object.assign(klima, patch); drawKlima();
+  try {
+    const r = await (await fetch("/api/klima", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) })).json();
+    if (r.error && !r.remotes) throw new Error(r.error);
+    klima = r; drawKlima();
+  } catch (e) { $("kErr").textContent = "Kaydedilemedi: " + e.message; }
+}
+function drawKlima() {
+  const k = klima; if (!k) return;
+  $("kTemp").textContent = k.temp == null ? "–" : f1(k.temp) + "°";
+  $("kSensor").innerHTML = (k.sensors.length ? "" : `<option value="">Sıcaklık sensörü yok</option>`)
+    + k.sensors.map(x => `<option value="${esc(x.id)}" ${x.id === k.sensor ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  $("kSensor").onchange = e => saveKlima({ sensor: e.target.value });
+  const heat = k.mode === "heat";
+  $("kAc").textContent = !k.remotes.length ? "Bulunamadı" : k.ac_on ? (heat ? "🔥 Isıtıyor" : "❄️ Soğutuyor") : "Kapalı";
+  $("kAc").className = "kbig " + (k.ac_on ? (heat ? "heat" : "on") : "");
+  $("kAcSub").textContent = !k.remotes.length ? "Köydeki kumanda merkezinde klima görünmüyor" : !k.enabled ? "Kontrol kapalı, otomatik açılmaz" : k.ac_on ? `oda ${f1(heat ? k.target + 0.5 : k.target - 0.5)}° olunca kapanacak` : "Gerekince kendisi açılacak";
+  $("kPow").textContent = k.enabled ? "Açık" : "Kapalı";
+  $("kPow").classList.toggle("on", k.enabled);
+  $("kPow").onclick = () => saveKlima({ enabled: !k.enabled });
+  document.querySelectorAll(".kseg button").forEach(b => { b.classList.toggle("sel", b.dataset.m === k.mode); b.onclick = () => saveKlima({ mode: b.dataset.m }); });
+  $("kTgt").textContent = f1(k.target) + "°";
+  const step = d => { k.target = Math.max(10, Math.min(32, k.target + d)); $("kTgt").textContent = f1(k.target) + "°"; drawHint();
+                      clearTimeout(kSaveT); kSaveT = setTimeout(() => saveKlima({ target: k.target }), 900); };
+  $("kMinus").onclick = () => step(-0.5); $("kPlus").onclick = () => step(0.5);
+  drawHint();
+  $("kRemRow").style.display = k.remotes.length > 1 ? "" : "none";
+  $("kRemote").innerHTML = k.remotes.map((r, i) => `<option value="${i}" ${k.remote && r.hub === k.remote.hub && r.remote_id === k.remote.remote_id ? "selected" : ""}>${esc(r.hub_name)} · ${esc(r.name)}</option>`).join("");
+  $("kRemote").onchange = e => { const r = k.remotes[+e.target.value]; saveKlima({ remote: { hub: r.hub, remote_id: r.remote_id } }); };
+  $("kErr").textContent = k.error ? "⚠️ " + k.error : (!k.remotes.length && k.remote_error ? "⚠️ " + k.remote_error : "");
+  $("kLog").innerHTML = k.log.length ? "<b>Son komutlar</b><br>" + k.log.map(x => `${new Date(x.t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${x.on ? (x.mode === "heat" ? "🔥 ısıtma açıldı" : "❄️ soğutma açıldı") : "kapatıldı"} <span style="opacity:.7">(${esc(x.why)})</span>`).join("<br>") : "";
+}
+function drawHint() {
+  const k = klima, lo = f1(k.target - 0.5), hi = f1(k.target + 0.5);
+  $("kHint").textContent = k.mode === "heat"
+    ? `Kış: oda ${lo}°'ye düşünce klima ısıtmada açılır, ${hi}°'ye çıkınca kapanır.`
+    : `Yaz: oda ${hi}°'ye çıkınca klima soğutmada açılır, ${lo}°'ye düşünce kapanır.`;
 }
 
 /* ---- dis hava (Luleburgaz) ---- */
@@ -1067,10 +1158,12 @@ function render() {
   renderBatteries();
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar</button>
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
+    <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
   renderSulama();
+  renderKlima();
 
   const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
   const offline = devices.filter(d => !d.online).length;

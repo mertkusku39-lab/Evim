@@ -133,5 +133,24 @@ class TuyaCloud:
                              "name": c.get("name") or c.get("key_name") or "Tuş", "code": c.get("code")})
         return keys
 
+    def hub_remotes(self, hub_id):
+        """Kumanda merkezine ekli sanal kumandalar: [{remote_id, remote_name, category_id, ...}]"""
+        return self.request("GET", f"/v1.0/infrareds/{hub_id}/remotes") or []
+
+    # --- IR klima (marka sablonlu standart klima kumandasi) -------------------
+    def ac_status(self, hub_id, remote_id):
+        """{power, mode, temp, wind} -- mode: 0 sogutma, 1 isitma, 2 otomatik, 3 fan, 4 nem alma"""
+        return self.request("GET", f"/v2.0/infrareds/{hub_id}/remotes/{remote_id}/ac/status")
+
+    def ac_scene(self, hub_id, remote_id, power, mode=None, temp=None, wind=0):
+        body = {"power": int(power)}
+        if mode is not None:
+            body["mode"] = int(mode)
+        if temp is not None:
+            body["temp"] = int(round(temp))
+        if wind is not None:
+            body["wind"] = int(wind)
+        return self.request("POST", f"/v2.0/infrareds/{hub_id}/air-conditioners/{remote_id}/scenes/command", body)
+
     def hub_send_learned(self, hub_id, remote_id, code):
         return self.request("POST", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/learning-codes", {"code": code})

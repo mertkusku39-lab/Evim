@@ -77,6 +77,8 @@ DEMO_DEVICES = [
                 {"code": "cur_current", "value": 1840}, {"code": "add_ele", "value": 412800}]},
     {"id": "p1", "name": "Hidrofor", "category": "cz", "online": True,
      "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 7500}]},
+    {"id": "t9", "name": "Köy Ev Sıcaklık", "category": "wsdcg", "online": True,
+     "status": [{"code": "va_temperature", "value": 196}, {"code": "va_humidity", "value": 55}]},
     {"id": "k1", "name": "Kuyu Pompası", "category": "cz", "online": True,
      "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 11000}]},
     {"id": "f1", "name": "Depo Şamandıra", "category": "mcs", "online": True,
@@ -416,6 +418,10 @@ def _energy_poller():
                 get_devices()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            klima_tick()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 # --- kuyu calisma kaydi: son 7 gun, veri/kuyu.json -----------------------------
@@ -724,6 +730,199 @@ def api_well():
     return jsonify(runs=runs)
 
 
+# --- iklimlendirme: kumanda merkezindeki klima + koy ev sicakligina gore termostat ----
+AC_WORDS = ("klima", "air", "condition", "split")
+AC_MODES = {"cool": 0, "heat": 1}
+AC_HYST = 0.5            # hedefin +-0.5 derece etrafinda ac/kapa (surekli ac-kapa olmasin)
+AC_MIN_GAP = 180         # iki otomatik komut arasi en az 3 dk
+_ac_lock = threading.Lock()
+_ac_cache = {"time": 0, "list": None, "error": None}
+
+
+def _klima_path():
+    return os.path.join(DATA_DIR, "klima.json")
+
+
+def klima_settings():
+    st = _load_json(_klima_path())
+    st.setdefault("enabled", False)        # Mert acarsa termostat devrede
+    st.setdefault("mode", "heat")          # heat = kis (isitma), cool = yaz (sogutma)
+    st.setdefault("target", 22.0)
+    st.setdefault("sensor", None)          # sicaklik okunacak cihaz id
+    st.setdefault("remote", None)          # {"hub":..., "remote_id":...}
+    st.setdefault("ac_on", False)          # klimaya en son ne gonderdik (IR geri bildirim vermez)
+    st.setdefault("last_cmd", 0)
+    st.setdefault("log", [])
+    return st
+
+
+def klima_save(st):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    st["log"] = st.get("log", [])[-30:]
+    _save_json(_klima_path(), st)
+
+
+def ac_remotes(force=False):
+    """Kumanda merkezlerindeki klima kumandalari: [{hub, hub_name, remote_id, name, kind, keys}]"""
+    if DEMO:
+        return [{"hub": "d8", "hub_name": "Köy IR Kumanda", "remote_id": "ac1", "name": "Klima", "kind": "std", "keys": []}]
+    if not force and _ac_cache["list"] is not None and time.time() - _ac_cache["time"] < 600:
+        return _ac_cache["list"]
+    out, err = [], None
+    for d in get_devices():
+        if d["category"] != "wnykq":
+            continue
+        try:
+            for r in cloud.hub_remotes(d["id"]):
+                name = r.get("remote_name", "") or ""
+                is_ac = str(r.get("category_id")) == "5" or any(w in lower_tr(name) for w in AC_WORDS)
+                if not is_ac:
+                    continue
+                item = {"hub": d["id"], "hub_name": d["name"], "remote_id": r.get("remote_id"), "name": name or "Klima",
+                        "kind": "std", "keys": [], "raw_category": r.get("category_id")}
+                try:   # ogrenilmis (DIY) kumanda mi? tuslari varsa onlari kullan
+                    codes = cloud.request("GET", f"/v1.0/infrareds/{d['id']}/remotes/{item['remote_id']}/learning-codes") or []
+                    if codes:
+                        item["kind"] = "learned"
+                        item["keys"] = [{"name": c.get("name") or c.get("key_name") or "Tuş", "code": c.get("code")} for c in codes]
+                except Exception:  # noqa: BLE001
+                    pass
+                out.append(item)
+        except Exception as e:  # noqa: BLE001
+            err = str(e)
+    _ac_cache.update(time=time.time(), list=out, error=err)
+    return out
+
+
+def _pick_remote(st):
+    rems = ac_remotes()
+    want = st.get("remote") or {}
+    for r in rems:
+        if r["hub"] == want.get("hub") and r["remote_id"] == want.get("remote_id"):
+            return r
+    return rems[0] if rems else None
+
+
+def _learned_key(rem, kind):
+    words = {"heat": ("sıcak", "sicak", "ısıt", "isit", "heat", "kış", "kis"),
+             "cool": ("soğuk", "soguk", "soğut", "sogut", "cool", "yaz"),
+             "off": ("kapat", "kapa", "off", "güç", "guc", "power", "aç/kapa")}[kind]
+    for k in rem["keys"]:
+        if any(w in lower_tr(k["name"]) for w in words):
+            return k
+    return None
+
+
+def ac_send(st, power, why):
+    """Klimaya komut gonder. power True ise st['mode'] ve st['target'] ile acar."""
+    rem = _pick_remote(st)
+    if not rem:
+        raise TuyaError("Kumanda merkezinde klima bulunamadı")
+    mode = st.get("mode", "heat")
+    if not DEMO:
+        if rem["kind"] == "std":
+            if power:
+                cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], max(16, min(30, st["target"])), 0)
+            else:
+                cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
+        else:
+            k = _learned_key(rem, mode if power else "off")
+            if not k:
+                raise TuyaError("Klima kumandasında uygun tuş bulunamadı ("
+                                + ("sıcak/ısıtma" if power and mode == "heat" else "soğuk/soğutma" if power else "kapat") + ")")
+            cloud.hub_send_learned(rem["hub"], rem["remote_id"], k["code"])
+    st["ac_on"] = bool(power)
+    st["last_cmd"] = int(time.time())
+    st.setdefault("log", []).append({"t": int(time.time()), "on": bool(power), "mode": mode, "why": why})
+
+
+def klima_sensor_temp(st, devs=None):
+    devs = devs if devs is not None else get_devices()
+    temps = [d for d in devs if isinstance(d.get("temp"), (int, float))]
+    sid = st.get("sensor")
+    d = next((x for x in temps if x["id"] == sid), None)
+    if d is None:   # secilmediyse adinda "koy" gecen ilk sicaklik sensoru
+        d = next((x for x in temps if "köy" in lower_tr(x["name"]) or "koy" in lower_tr(x["name"])), None)
+    return d
+
+
+def klima_tick():
+    """Dakikada bir: Mert klimayi 'acik' yaptiysa koy ev sicakligina gore klimayi ac/kapa."""
+    with _ac_lock:
+        st = klima_settings()
+        if not st["enabled"]:
+            return
+        d = klima_sensor_temp(st)
+        if not d or not d["online"]:
+            return
+        t, tgt, now = d["temp"], float(st["target"]), time.time()
+        if now - st.get("last_cmd", 0) < AC_MIN_GAP:
+            return
+        if st["mode"] == "heat":
+            want = True if t <= tgt - AC_HYST else False if t >= tgt + AC_HYST else None
+        else:
+            want = True if t >= tgt + AC_HYST else False if t <= tgt - AC_HYST else None
+        if want is None or want == st["ac_on"]:
+            return
+        try:
+            ac_send(st, want, f"oda {t:.1f}°, hedef {tgt:.1f}°")
+        except Exception as e:  # noqa: BLE001
+            st["error"] = str(e)
+        else:
+            st.pop("error", None)
+        klima_save(st)
+
+
+@app.route("/api/klima", methods=["GET", "POST"])
+@login_required
+def api_klima():
+    with _ac_lock:
+        st = klima_settings()
+        if request.method == "POST":
+            data = request.get_json(force=True) or {}
+            was_enabled = st["enabled"]
+            if data.get("mode") in AC_MODES:
+                st["mode"] = data["mode"]
+            if isinstance(data.get("target"), (int, float)):
+                st["target"] = max(10.0, min(32.0, round(float(data["target"]) * 2) / 2))
+            if "sensor" in data:
+                st["sensor"] = data["sensor"] or None
+            if isinstance(data.get("remote"), dict):
+                st["remote"] = {"hub": data["remote"].get("hub"), "remote_id": data["remote"].get("remote_id")}
+            if "enabled" in data:
+                st["enabled"] = bool(data["enabled"])
+            try:
+                if was_enabled and not st["enabled"]:
+                    ac_send(st, False, "elle kapatıldı")      # Mert kapattiysa klimayi da kapat
+                elif st["enabled"] and not was_enabled:
+                    st["last_cmd"], st["ac_on"] = 0, False    # hemen degerlendir
+                elif st["enabled"] and st["ac_on"] and ("mode" in data or "target" in data):
+                    ac_send(st, True, "ayar değişti")        # calisirken mod/derece degistiyse klimaya bildir
+                elif st["enabled"]:
+                    st["last_cmd"] = 0
+                st.pop("error", None)
+            except Exception as e:  # noqa: BLE001
+                st["error"] = str(e)
+            klima_save(st)
+    if request.method == "POST":
+        klima_tick()
+        st = klima_settings()
+    devs = get_devices()
+    d = klima_sensor_temp(st, devs)
+    try:
+        rems = ac_remotes()
+    except Exception as e:  # noqa: BLE001
+        rems, st["error"] = [], str(e)
+    return jsonify(
+        enabled=st["enabled"], mode=st["mode"], target=st["target"], ac_on=st["ac_on"], error=st.get("error"),
+        sensor=d["id"] if d else None, temp=d["temp"] if d else None, sensor_name=d["name"] if d else None,
+        sensors=[{"id": x["id"], "name": x["name"]} for x in devs if isinstance(x.get("temp"), (int, float))],
+        remotes=[{"hub": r["hub"], "remote_id": r["remote_id"], "name": r["name"], "hub_name": r["hub_name"], "kind": r["kind"],
+                  "keys": [k["name"] for k in r["keys"]]} for r in rems],
+        remote=(lambda r: {"hub": r["hub"], "remote_id": r["remote_id"]} if r else None)(_pick_remote(st) if rems else None),
+        log=st.get("log", [])[-8:][::-1], remote_error=_ac_cache.get("error"))
+
+
 # --- dis hava: Luleburgaz anlik (Open-Meteo, anahtar gerekmez), 10 dk onbellek ----
 WEATHER_PLACE = ("Lüleburgaz", 41.4039, 27.3567)
 _weather = {"time": 0, "data": None}
@@ -829,12 +1028,16 @@ def api_rf_press(key_id):
 @app.route("/kumanda-tuslari")
 @login_required
 def page_rf_keys():
-    """Teshis: kumanda merkezinde hangi ogrenilmis tuslar bulundu?"""
+    """Teshis: kumanda merkezinde hangi ogrenilmis tuslar ve klimalar bulundu?"""
+    import html
     keys = rf_keys(force=True)
+    acs = "".join(f"<li><b>{html.escape(r['hub_name'])}</b> · {html.escape(r['name'])} "
+                  f"({'standart klima' if r['kind'] == 'std' else 'öğrenilmiş tuşlar: ' + html.escape(', '.join(k['name'] for k in r['keys']))})</li>"
+                  for r in ac_remotes(force=True)) or "<li>Klima kumandası bulunamadı.</li>"
     rows = "".join(f"<li><b>{k['remote_name']}</b> · {k['name']}</li>" for k in keys) or "<li>Hiç öğrenilmiş tuş bulunamadı.</li>"
     err = f"<p style='color:#f87171'>Hata: {_rf_cache['error']}</p>" if _rf_cache.get("error") else ""
     return (f"<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:16px'>"
-            f"<h2>Kumanda tuşları</h2>{err}<ul>{rows}</ul><p>Adında 'garaj' geçen tuşlar ana ekranda garaj düğmesi olur.</p>"
+            f"<h2>Klima</h2><ul>{acs}</ul><h2>Kumanda tuşları</h2>{err}<ul>{rows}</ul><p>Adında 'garaj' geçen tuşlar ana ekranda garaj düğmesi olur.</p>"
             f"<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
 
 
