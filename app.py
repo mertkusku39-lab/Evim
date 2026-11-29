@@ -113,7 +113,10 @@ def simplify(dev):
         "type": CATEGORY_NAMES.get(dev.get("category"), "Cihaz"),
         "category": dev.get("category", ""),
         "online": dev.get("online", False),
-        "switch_code": next((c for c in SWITCH_CODES if isinstance(st.get(c), bool)), None),
+        "switch_code": next((c for c in SWITCH_CODES if isinstance(st.get(c), bool)), None)
+                       # bilinmeyen adli anahtarlar (switch_led_1, led_switch ...): adinda switch gecen ilk acik/kapali
+                       or next((c for c, v in st.items() if isinstance(v, bool) and "switch" in c
+                                and not any(w in c for w in ("alarm", "child", "lock", "backlight", "indicator", "inching"))), None),
         "bright_code": None,
         "info": [],
         "uid": dev.get("uid"),
@@ -787,6 +790,37 @@ def page_energy_test():
     return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
             "color:#eee;padding:16px;word-break:break-all'><h2>Enerji geçmişi testi</h2>"
             + ("".join(out) or "<p>Enerji analizörü bulunamadı.</p>")
+            + "<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
+
+
+@app.route("/cihaz-test")
+@login_required
+def page_device_test():
+    """Teshis: adinda verilen kelime gecen cihazlarin Tuya'dan gelen ham durum kodlari ve komutlari."""
+    import html
+    q = lower_tr(request.args.get("ad", ""))
+    out = []
+    raw = DEMO_DEVICES if DEMO else cloud.list_devices()
+    for d in raw:
+        if q and q not in lower_tr(d.get("name", "")):
+            continue
+        funcs = "demo modu"
+        if not DEMO:
+            try:
+                res = cloud.request("GET", f"/v1.0/iot-03/devices/{d['id']}/functions")
+                funcs = ", ".join(f"{f.get('code')} ({f.get('type')})" for f in res.get("functions", [])) or "yok"
+            except Exception as e:  # noqa: BLE001
+                funcs = "HATA: " + str(e)
+        st = ", ".join(f"{x.get('code')}={x.get('value')}" for x in d.get("status", [])) or "boş"
+        sw = simplify(d).get("switch_code")
+        out.append(f"<h3>{html.escape(d.get('name', ''))} <small>({html.escape(str(d.get('category')))}, "
+                   f"{'çevrim içi' if d.get('online') else 'ÇEVRİM DIŞI'})</small></h3>"
+                   f"<p><b>Durum:</b> <code>{html.escape(st)}</code></p>"
+                   f"<p><b>Komutlar:</b> <code>{html.escape(funcs)}</code></p>"
+                   f"<p><b>Evim'in kullandığı:</b> <code>{html.escape(str(sw))}</code></p>")
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
+            "color:#eee;padding:16px;word-break:break-all'><h2>Cihaz testi</h2>"
+            + ("".join(out) or "<p>Bu adda cihaz bulunamadı.</p>")
             + "<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
 
 

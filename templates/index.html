@@ -646,7 +646,8 @@ async function send(dev, code, value) {
 }
 
 async function toggle(d) {
-  if (!d.online || !d.switch_code) return;
+  if (!d.online) { toast(d.name + " çevrim dışı"); return; }
+  if (!d.switch_code) { toast(d.name + ": aç/kapa komutu bulunamadı"); return; }
   const v = !d.on; d.on = v; render();
   if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
 }
