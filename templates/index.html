@@ -620,10 +620,17 @@ function priceText(d) {
   return d.tariff.low ? `Mesken ${p} · ${d.tariff.limit} kWh'ye ${fmtK(d.tariff.left)} kWh kaldı`
                       : `Mesken ${p} (ayda ${d.tariff.limit} kWh aşıldı)`;
 }
+// Mert'in istedigi gorunen adlar: "evim"/"ev"/"burgaz" gecen -> Luleburgaz ev, digeri (koy / "enerji analizoru") -> Koy enerji
+function energyLabel(n) {
+  const t = lowTr(n), ws = t.split(/[^a-z0-9]+/);
+  if (t.includes("evim") || t.includes("burgaz") || ws.includes("ev")) return "Lüleburgaz ev analizörü";
+  if (t.includes("koy") || t.includes("enerji analiz")) return "Köy enerji analizörü";
+  return n;
+}
 async function setPrice(id) {
   const d = devices.find(x => x.id === id); if (!d) return;
   const m = $("priceAsk"), inp = $("priceIn");
-  $("priceQ").textContent = "⚡ " + d.name; inp.value = d.price && !d.tariff ? String(d.price).replace(".", ",") : ""; $("priceErr").textContent = "";
+  $("priceQ").textContent = "⚡ " + energyLabel(d.name); inp.value = d.price && !d.tariff ? String(d.price).replace(".", ",") : ""; $("priceErr").textContent = "";
   m.classList.add("show"); setTimeout(() => inp.focus(), 50);
   const close = () => { m.classList.remove("show"); $("priceYes").onclick = $("priceNo").onclick = m.onclick = inp.onkeydown = null; };
   const save = async () => {
@@ -647,7 +654,7 @@ async function showYear() {
     const nowM = new Date().getMonth() + 1;
     $("yearQ").textContent = "📊 " + r.year + " tüketimi";
     const all = r.devices.reduce((a, d) => [a[0] + d.kwh, a[1] + d.tl], [0, 0]);
-    $("yearBody").innerHTML = r.devices.map(d => `<h4>⚡ ${esc(d.name)}</h4><table>
+    $("yearBody").innerHTML = r.devices.map(d => `<h4>⚡ ${esc(energyLabel(d.name))}</h4><table>
       ${d.months.filter(x => x.month <= nowM).map(x => `<tr class="${x.month === nowM ? "cur" : ""}"><td>${MONTHS[x.month - 1]}</td>
         <td class="r">${x.kwh === null ? "–" : fmtK(x.kwh) + " kWh"}</td><td class="r">${x.tl === null ? "" : fmtTL(x.tl)}</td></tr>`).join("")}
       <tr class="tot"><td>Yıl toplamı</td><td class="r">${fmtK(d.kwh)} kWh</td><td class="r">${fmtTL(d.tl)}</td></tr></table>
@@ -776,7 +783,7 @@ function renderEnergy() {
     const mins = h.length > 1 ? Math.max(1, Math.round((h[h.length - 1][0] - h[0][0]) / 60)) : 0;
     const peak = h.length ? fmtA(Math.max(...h.map(x => x[1]))) + " A" : "";
     return `<div class="ecard ${d.online ? "" : "offline"}">
-      <div class="ehead"><span class="ename">⚡ ${esc(d.name)}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
+      <div class="ehead"><span class="ename">⚡ ${esc(energyLabel(d.name))}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
       <div class="watt ${lvl}">${a !== undefined ? fmtA(a) : "–"}<small>A</small></div>
       <div class="emeta">${d.online ? meta : "Çevrim dışı"}</div>
       ${useHTML(d)}
