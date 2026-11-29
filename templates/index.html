@@ -692,7 +692,7 @@ function cypress(x, y) {
        + `<path d="M${bx - 6} ${by - 10} Q${bx - 8} ${by - 50} ${bx} ${by - 88}" stroke="#467a45" stroke-width="5" fill="none" opacity=".6"/>`;
 }
 function house() {
-  const x = 10, y = 2, w = 10, d = 9, h = 6.5, o = .6, H = h + 3.4, c = "#a8e6d2";
+  const x = 10, y = 7, w = 10, d = 9, h = 6.5, o = .6, H = h + 3.4, c = "#a8e6d2";   // on yuzu cime dayali
   let s = `<ellipse cx="${P(x + w, y + d)[0]}" cy="${P(x + w, y + d)[1] + 4}" rx="0" ry="0"/>` + box(x, y, w, d, h, c);
   // pencereler (on yuz y+d ve sag yuz x+w)
   for (const [wx, wz] of [[1.5, 1], [4.2, 1], [1.5, 4], [4.2, 4], [6.8, 4]])
@@ -758,12 +758,10 @@ function gardenScene() {
   s += flat(11, 16, 10, 26, "#58b04f");                  // cim
   for (let i = 0; i < 13; i++) s += flat(11, 16 + i * 2, 10, 1, "#61bb57");   // cim seritleri
   s += flat(21, 16, 3, 26, "#6b8f45");                   // agac sirasi zemini
-  s += flat(6.5, 11, 7.5, 5, "#d4d2cb");                 // ev onu beton
   s += veggies();
   // nesneler: uzaktan yakina
   s += shed();
   s += house();
-  s += tree(8, 13, 1.4, "#8aa36a") + tree(20.5, 13, 1.2, "#9db07a");
   s += hedge();
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
   s += car();
