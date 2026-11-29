@@ -474,7 +474,8 @@ SULAMA_PHOTO = os.path.join(DATA_DIR, "sulama.jpg")
 # Koy bahcesi 3B cizimindeki hazir bolgeler (plan koordinati, metre: x soldan saga, y evden cardaga)
 SULAMA_VERSION = 2
 DEFAULT_ZONES = [
-    {"id": "z1", "name": "Çim", "points": [[11, 16], [21, 16], [21, 42], [11, 42]]},
+    {"id": "z1", "name": "Çim 1", "points": [[11, 16], [21, 16], [21, 27], [11, 27]]},
+    {"id": "z7", "name": "Çim 2", "points": [[11, 27], [21, 27], [21, 42], [11, 42]]},
     {"id": "z2", "name": "Ağaç sırası", "points": [[21, 16], [24, 16], [24, 42], [21, 42]]},
     {"id": "z3", "name": "Çit boyu", "points": [[4.6, 15], [6.2, 15], [6.2, 34], [4.6, 34]]},
     {"id": "z5", "name": "Çardak", "points": [[6, 32], [13, 32], [13, 42], [6, 42]]},
@@ -490,10 +491,21 @@ def api_sulama():
         if not isinstance(zones, list):
             return jsonify(error="Bölgeler okunamadı"), 400
         os.makedirs(DATA_DIR, exist_ok=True)
-        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True})
+        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True, "z1split": True})
         return jsonify(ok=True)
     data = _load_json(SULAMA_PATH)
     zones = data.get("zones") if data.get("v") == SULAMA_VERSION else None
+    if zones is not None and not data.get("z1split"):   # cimde 2 vana var: cim ikiye bolundu
+        out = []
+        for z in zones:
+            if z.get("id") == "z1" and z.get("points") == [[11, 16], [21, 16], [21, 42], [11, 42]]:
+                out.append({**z, "name": "Çim 1", "points": [[11, 16], [21, 16], [21, 27], [11, 27]]})
+                out.append(dict(next(d for d in DEFAULT_ZONES if d["id"] == "z7")))
+            else:
+                out.append(z)
+        zones = out
+        data["z1split"] = True
+        _save_json(SULAMA_PATH, {**data, "zones": zones})
     if zones is not None and not data.get("z4gone"):   # Mert istegi: ev onu bolgesi kaldirildi
         zones = [z for z in zones if z.get("id") != "z4"]
         data["z4gone"] = True
@@ -506,7 +518,7 @@ def api_sulama():
         _save_json(SULAMA_PATH, {**data, "zones": zones})
     if zones is not None and not data.get("z6"):   # sonradan eklenen sebze bahcesi bolgesi
         zones.append(dict(next(z for z in DEFAULT_ZONES if z["id"] == "z6")))
-        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True})
+        _save_json(SULAMA_PATH, {"v": SULAMA_VERSION, "zones": zones, "z6": True, "z6b": True, "z4gone": True, "z1split": True})
     return jsonify(zones=zones or DEFAULT_ZONES, photo=os.path.exists(SULAMA_PHOTO),
                    photo_ver=int(os.path.getmtime(SULAMA_PHOTO)) if os.path.exists(SULAMA_PHOTO) else 0)
 

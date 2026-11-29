@@ -749,6 +749,11 @@ function veggies() {   // en ondeki sebze bahcesi: toprak siralar ve fideler
   }
   return s;
 }
+function valve(x, y) {   // yesil vana kutusu, mavi kapak
+  const [cx, cy] = P(x, y, 1.2);
+  return box(x - .7, y - .55, 1.4, 1.1, .5, "#2f7d3e") + box(x - .3, y - .25, .6, .5, .35, "#4fb0e8", .5)
+       + `<text x="${cx}" y="${cy - 4}" font-size="15" text-anchor="middle">🚿</text>`;
+}
 function gardenScene() {
   let s = "";
   s += flat(-3, -4, 38, 57, "#3b4a37");                  // cevre arazi
@@ -764,6 +769,7 @@ function gardenScene() {
   s += house();
   s += hedge();
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
+  for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3]]) s += valve(vx, vy);   // cimdeki 2 vana
   s += car();
   s += pergola();
   s += cypress(23, 38.5);
