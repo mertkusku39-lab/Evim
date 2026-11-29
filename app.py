@@ -818,7 +818,8 @@ def _pick_remote(st):
     for r in rems:
         if r["hub"] == want.get("hub") and r["remote_id"] == want.get("remote_id"):
             return r
-    return rems[0] if rems else None
+    # secilmediyse adinda "koy" gecen klima (Burgaz klimasi da listede olabilir)
+    return next((r for r in rems if "köy" in lower_tr(r["name"]) or "koy" in lower_tr(r["name"])), rems[0] if rems else None)
 
 
 def _learned_key(rem, kind):
