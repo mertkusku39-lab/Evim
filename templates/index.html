@@ -779,7 +779,12 @@ function pumpLamp(x, y) {   // hidrofor: kucuk pompa kutusu + calisiyor lambasi 
      + `<text x="${lx + 20}" y="${ty - 1}">Hidrofor</text><text class="sub" x="${lx + 20}" y="${ty + 11}">${txt}</text></g>`;
   return s;
 }
-function valve(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
+function valve(x, y) {   // yesil vana kutusu, mavi kapak
+  const [cx, cy] = P(x, y, 1.2);
+  return box(x - .7, y - .55, 1.4, 1.1, .5, "#2f7d3e") + box(x - .3, y - .25, .6, .5, .35, "#4fb0e8", .5)
+       + `<text x="${cx}" y="${cy - 4}" font-size="15" text-anchor="middle">🚿</text>`;
+}
+function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
   const [bx, by] = P(x, y), t = by - 30, pipe = "#b9c2cc", dark = "#7d8792";
   return `<ellipse cx="${bx}" cy="${by}" rx="11" ry="4.5" fill="rgba(0,0,0,.28)"/>`
        + `<rect x="${bx - 3.5}" y="${t}" width="7" height="${by - t}" rx="2" fill="${pipe}" stroke="${dark}" stroke-width="1"/>`      // dik boru
@@ -809,7 +814,8 @@ function gardenScene() {
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
   s += waterTank(23.2, 3.6);
   s += pumpLamp(21.3, 9.7);
-  for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3], [21.3, 14.6]]) s += valve(vx, vy);   // cimdeki 2 vana + ev kosesi
+  for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3]]) s += valve(vx, vy);   // cimdeki 2 vana
+  s += faucet(21.3, 14.6);   // ev kosesindeki musluk (z8 bolgesi)
   s += car();
   s += pergola();
   s += cypress(23, 38.5);
@@ -841,12 +847,14 @@ function renderSulama() {
     const cls = !c ? "" : !c.d.online ? "set offline" : c.on ? "set on" : "set";
     s += `<polygon class="zone ${cls}" data-i="${i}" points="${pts(z.points.map(p => [p[0], p[1], .05]))}"/>`;
     const cx = z.points.reduce((a, p) => a + p[0], 0) / z.points.length, cy = z.points.reduce((a, p) => a + p[1], 0) / z.points.length;
+    const xs = z.points.map(p => p[0]), ys = z.points.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs) > 8;   // genis bolgede etiketi sola al (vanalar sagda)
+    const small = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) < 8;   // musluk gibi kucuk nokta
+    if (small) { const [hx, hy] = P(cx, cy, 1.6); s += `<circle class="zone-hit" data-i="${i}" cx="${hx}" cy="${hy}" r="24" fill="transparent"/>`; }
     if (c && c.on) for (let k = 0; k < 8; k++) {
-      const px = cx + Math.sin(k * 2.4) * 2.2, py = cy + Math.cos(k * 1.7) * 3.2, [dx, dy] = P(px, py, .2);
+      const px = cx + Math.sin(k * 2.4) * (small ? .8 : 2.2), py = cy + Math.cos(k * 1.7) * (small ? .8 : 3.2), [dx, dy] = P(px, py, .2);
       s += `<circle class="drop" cx="${dx}" cy="${dy}" r="2.2" style="animation-delay:${(k * .15).toFixed(2)}s"/>`;
     }
-    const xs = z.points.map(p => p[0]), wide = Math.max(...xs) - Math.min(...xs) > 8;   // genis bolgede etiketi sola al (vanalar sagda)
-    const [lx, ly] = P(wide ? cx - 2.8 : cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
+    const [lx, ly] = small ? P(cx, cy, 6.2) : P(wide ? cx - 2.8 : cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
     const wd = Math.max(z.name.length * 8 + 20, sub.length * 6.5 + 16);
     labels += `<g class="lbl ${c && c.on ? "on" : ""}"><rect x="${lx - wd / 2}" y="${ly - 18}" width="${wd}" height="34" rx="9"/>`
             + `<text x="${lx}" y="${ly - 2}">${c && c.on ? "💧 " : ""}${esc(z.name)}</text><text class="sub" x="${lx}" y="${ly + 11}">${sub}</text></g>`;
@@ -856,7 +864,7 @@ function renderSulama() {
     sDraft.forEach(p => { const [dx, dy] = P(p[0], p[1]); s += `<circle class="dot" cx="${dx}" cy="${dy}" r="5"/>`; });
   }
   svg.innerHTML = s + labels;
-  svg.querySelectorAll(".zone[data-i]").forEach(pg => pg.onclick = e => { if (sDraft) return; e.stopPropagation(); zoneTap(sZones[+pg.dataset.i]); });
+  svg.querySelectorAll("[data-i]").forEach(pg => pg.onclick = e => { if (sDraft) return; e.stopPropagation(); zoneTap(sZones[+pg.dataset.i]); });
   $("shint").textContent = sEdit
     ? (sDraft ? `Yeni bölge: köşelere sırayla dokun (${sDraft.length} nokta). Bitirince "✓ Bölgeyi bitir"e bas.`
               : "Ayarlamak için bir bölgeye dokun. Yeni bölge için boş bir yere dokunarak köşelerini işaretle.")
