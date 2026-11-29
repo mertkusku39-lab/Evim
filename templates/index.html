@@ -1204,7 +1204,9 @@ function render() {
 
   // sicaklik ozetleri (en basta Luleburgaz dis hava)
   renderOutWeather();
-  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]))
+  // Mert istegi: salon derece ekrani ve yatak odasi derece ustte gosterilmez
+  const HIDE_TEMP = ["salon derece ekran", "yatak odasi derece"];
+  $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]) && !HIDE_TEMP.some(h => lowTr(d.name).includes(h)))
     .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
