@@ -179,8 +179,8 @@ def simplify(dev):
         out["tank"] = tank_state(st)
     # Hidrofor: adinda hidrofor/pompa gecen cihaz. Calisiyor mu: guc olcuyorsa > 20 W, yoksa anahtar acik mi
     if any(w in lower_tr(out["name"]) for w in PUMP_WORDS):
-        p = out.get("power")
-        out["pump"] = {"running": (p > 20) if isinstance(p, (int, float)) else out.get("on")}
+        p = out.get("power")   # anahtari aciksa ya da 20 W ustu cekiyorsa calisiyor say
+        out["pump"] = {"running": bool(out.get("on")) or (isinstance(p, (int, float)) and p > 20)}
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
     if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
