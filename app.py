@@ -124,6 +124,8 @@ def simplify(dev):
         "bright_code": None,
         "info": [],
         "uid": dev.get("uid"),
+        "ip": dev.get("ip"),            # ayni evdeki cihazlar ayni dis IP'yi paylasir (kesinti takibi icin)
+        "home": dev.get("owner_id"),
     }
     if out["switch_code"]:
         out["on"] = st[out["switch_code"]]
@@ -424,6 +426,70 @@ def _energy_poller():
             pass
 
 
+# --- elektrik / internet kesintisi: ev ev (koy, Luleburgaz) cihazlarin toplu cevrim disi olmasi ----
+OUTAGE_CONFIRM = 120      # 2 dk surerse kesinti say (tek tuk kopmalar sayilmasin)
+_outage_pending = {}
+
+
+def _outage_path():
+    return os.path.join(DATA_DIR, "kesinti.json")
+
+
+def outage_sites(devs):
+    """Cihazlari bulunduklari eve gore grupla: ayni dis IP = ayni ev. {anahtar: (ad, [cihazlar])}"""
+    groups = collections.defaultdict(list)
+    for d in devs:
+        key = d.get("ip") or d.get("home")
+        if key:
+            groups[key].append(d)
+    out = {}
+    for key, ds in groups.items():
+        if len(ds) < 3:
+            continue
+        koy = sum(1 for d in ds if is_koy(d["name"]))
+        name = "Köy" if koy and koy >= len(ds) / 4 else "Lüleburgaz ev"
+        out[key] = (name, ds)
+    return out
+
+
+def track_outages(devs, now):
+    log = _load_json(_outage_path())
+    open_, events = log.get("open", {}), log.get("log", [])
+    changed = False
+    for key, (name, ds) in outage_sites(devs).items():
+        mains = [d for d in ds if "battery" not in d]          # prize bagli cihazlar
+        batt = [d for d in ds if "battery" in d]               # pilli sensorler (elektrik gitse de internet varsa cevrimici)
+        if len(mains) < 2:
+            continue
+        off = sum(1 for d in mains if not d["online"]) / len(mains)
+        if key in open_:
+            if off < 0.5:   # geri geldi
+                ev = open_.pop(key)
+                events.append({**ev, "end": int(now)})
+                changed = True
+            elif open_[key]["kind"] == "power" and not any(d["online"] for d in batt):
+                open_[key]["kind"] = "unknown"   # pilliler de dustu: internet de gitti
+                changed = True
+            continue
+        if off >= 0.8:
+            first = _outage_pending.setdefault(key, now)
+            if now - first >= OUTAGE_CONFIRM:
+                kind = "power" if any(d["online"] for d in batt) else "unknown"
+                open_[key] = {"site": name, "start": int(first), "kind": kind}
+                _outage_pending.pop(key, None)
+                changed = True
+        else:
+            _outage_pending.pop(key, None)
+    if changed:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_outage_path(), {"open": open_, "log": events[-50:]})
+
+
+def outage_info():
+    log = _load_json(_outage_path())
+    return {"open": list(log.get("open", {}).values()), "log": log.get("log", [])[-50:][::-1]}
+
+
 # --- kuyu calisma kaydi: son 7 gun, veri/kuyu.json -----------------------------
 WELL_KEEP_DAYS = 7
 
@@ -487,6 +553,10 @@ def get_devices(force=False):
             d["history"] = list(_history[d["id"]])
         if "well" in d:
             track_well(d, now)
+    try:
+        track_outages(devs, now)
+    except Exception:  # noqa: BLE001
+        pass
     _cache.update(time=now, devs=devs)
     return devs
 
@@ -970,7 +1040,8 @@ def api_weather():
 @login_required
 def api_devices():
     try:
-        return jsonify(devices=get_devices())
+        devs = get_devices()
+        return jsonify(devices=devs, outages=outage_info())
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
 
