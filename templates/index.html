@@ -767,6 +767,18 @@ function waterTank(x, y) {   // su deposu: silindir + ustunde samandiraya bagli 
      + `<text x="${bx}" y="${ty - 46}">Su deposu</text><text class="sub" x="${bx}" y="${ty - 33}">${txt}${t && t.tank.pct != null ? " · %" + t.tank.pct : ""}</text></g>`;
   return s;
 }
+function pumpLamp(x, y) {   // hidrofor: kucuk pompa kutusu + calisiyor lambasi (tiklanmaz)
+  const pd = devices.find(d => d.pump), run = pd && pd.online ? pd.pump.running : null;
+  const [lx, ly] = P(x, y, 1.1), lamp = run === true ? "#3ee07a" : run === false ? "#59626d" : "#e0a03e";
+  let s = box(x - .55, y - .45, 1.1, .9, .8, "#4f5a66") + box(x - .3, y - .25, .6, .5, .25, "#3a7fc4", .8);
+  if (run === true) s += `<circle cx="${lx}" cy="${ly - 6}" r="11" fill="#3ee07a" opacity=".35"><animate attributeName="opacity" values=".4;.08;.4" dur="1s" repeatCount="indefinite"/></circle>`;
+  s += `<circle cx="${lx}" cy="${ly - 6}" r="5" fill="${lamp}" stroke="#fff" stroke-width="1.2"/>`;
+  const txt = !pd ? "bulunamadı" : !pd.online ? "çevrim dışı" : run ? "Çalışıyor" : "Çalışmıyor", w = 96;
+  const ty = ly + 34;   // etiket kutunun altinda, depoyu kapatmasin
+  s += `<g class="lbl ${run ? "full" : ""}"><rect x="${lx - w / 2 + 20}" y="${ty - 16}" width="${w}" height="32" rx="9"/>`
+     + `<text x="${lx + 20}" y="${ty - 1}">Hidrofor</text><text class="sub" x="${lx + 20}" y="${ty + 11}">${txt}</text></g>`;
+  return s;
+}
 function valve(x, y) {   // yesil vana kutusu, mavi kapak
   const [cx, cy] = P(x, y, 1.2);
   return box(x - .7, y - .55, 1.4, 1.1, .5, "#2f7d3e") + box(x - .3, y - .25, .6, .5, .35, "#4fb0e8", .5)
@@ -788,6 +800,7 @@ function gardenScene() {
   s += hedge();
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
   s += waterTank(23.2, 3.6);
+  s += pumpLamp(21.3, 9.7);
   for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3]]) s += valve(vx, vy);   // cimdeki 2 vana
   s += car();
   s += pergola();

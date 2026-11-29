@@ -75,6 +75,8 @@ DEMO_DEVICES = [
     {"id": "e2", "name": "Burgaz Ev", "category": "zndb", "online": True,
      "status": [{"code": "cur_power", "value": 4200}, {"code": "cur_voltage", "value": 2281},
                 {"code": "cur_current", "value": 1840}, {"code": "add_ele", "value": 412800}]},
+    {"id": "p1", "name": "Hidrofor", "category": "cz", "online": True,
+     "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 7500}]},
     {"id": "f1", "name": "Depo Şamandıra", "category": "mcs", "online": True,
      "status": [{"code": "doorcontact_state", "value": False}, {"code": "battery_percentage", "value": 80}]},
     {"id": "b1", "name": "Yatak Odası Derece", "category": "wsdcg", "online": True,
@@ -172,6 +174,10 @@ def simplify(dev):
     # Su deposu samandirasi: adinda samandira/depo/float gecen ya da sivi seviye sensoru (ywcgq)
     if dev.get("category") == "ywcgq" or any(w in lower_tr(out["name"]) for w in TANK_WORDS):
         out["tank"] = tank_state(st)
+    # Hidrofor: adinda hidrofor/pompa gecen cihaz. Calisiyor mu: guc olcuyorsa > 20 W, yoksa anahtar acik mi
+    if any(w in lower_tr(out["name"]) for w in PUMP_WORDS):
+        p = out.get("power")
+        out["pump"] = {"running": (p > 20) if isinstance(p, (int, float)) else out.get("on")}
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
     if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]):
@@ -195,6 +201,7 @@ def parse_phase(raw):
         return {}
 
 
+PUMP_WORDS = ("hidrofor", "hidrafor", "hydrophore", "pompa", "pump")
 TANK_WORDS = ("şamandıra", "samandira", "şamandra", "float", "depo", "tank")
 
 
