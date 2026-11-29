@@ -1206,8 +1206,9 @@ function render() {
   renderOutWeather();
   // Mert istegi: salon derece ekrani ve yatak odasi derece ustte gosterilmez
   const HIDE_TEMP = ["salon derece ekran", "yatak odasi derece"];
+  const tempLabel = n => lowTr(n).includes("kanarya") ? "Kanarya odası derecesi" : n;   // Mert'in istedigi gorunen ad
   $("climate").innerHTML = devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]) && !HIDE_TEMP.some(h => lowTr(d.name).includes(h)))
-    .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(d.name)}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
+    .map(d => `<div class="pill"><b>${esc(d.info[0])}</b><span>${esc(tempLabel(d.name))}${d.info[1] ? " · " + esc(d.info[1]) : ""}</span></div>`).join("");
 
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
   const list = section === "all" ? gridDevs
