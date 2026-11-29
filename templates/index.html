@@ -285,15 +285,6 @@
 
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
-<div class="energy" id="energy"></div>
-<button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
-<button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
-<div class="garages" id="garages"></div>
-<div class="cams" id="cams"></div>
-<div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
-
-{% if demo %}<div class="demo">Demo modu: örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
-
 <div class="bar">
   <div class="summary" id="summary"></div>
   <div style="display:flex; gap:8px">
@@ -324,6 +315,16 @@
   <div class="klog" id="kLog"></div>
 </div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
+<div style="height:10px"></div>
+<div class="energy" id="energy"></div>
+<button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
+<button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
+<div class="garages" id="garages"></div>
+<div class="cams" id="cams"></div>
+<div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
+
+{% if demo %}<div class="demo">Demo modu: örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
+
 
 <footer>
   <span id="ver">Sürüm: …</span>
@@ -1169,8 +1170,8 @@ function render() {
   renderCams();
   renderBatteries();
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar</button>
-    <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme</button>
+    <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "fav";
