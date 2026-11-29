@@ -79,6 +79,8 @@ DEMO_DEVICES = [
      "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 7500}]},
     {"id": "t9", "name": "Köy Ev Sıcaklık", "category": "wsdcg", "online": True,
      "status": [{"code": "va_temperature", "value": 196}, {"code": "va_humidity", "value": 55}]},
+    {"id": "h1", "name": "Termosifon", "category": "cz", "online": True,
+     "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 20000}]},
     {"id": "k1", "name": "Kuyu Pompası", "category": "cz", "online": True,
      "status": [{"code": "switch_1", "value": True}, {"code": "cur_power", "value": 11000}]},
     {"id": "f1", "name": "Depo Şamandıra", "category": "mcs", "online": True,
@@ -193,6 +195,11 @@ def simplify(dev):
     if any(w in lower_tr(out["name"]) for w in WELL_WORDS):
         p = out.get("power")
         out["well"] = {"running": (p > 20) if isinstance(p, (int, float)) else bool(out.get("on"))}
+    # Termosifon: acik mi, isitiyor mu (guc olcuyorsa > 100 W, yoksa anahtar acik)
+    if any(w in lower_tr(out["name"]) for w in HEATER_WORDS):
+        p = out.get("power")
+        out["heater"] = {"on": bool(out.get("on")),
+                         "heating": (p > 100) if isinstance(p, (int, float)) else bool(out.get("on"))}
     # Garaj kapisi: ozel kategori ya da adinda "garaj" gecen cihaz
     name_l = out["name"].lower().replace("İ", "i")
     if (dev.get("category") == "ckmkzq" or "garaj" in name_l or "garage" in name_l) and not garage_hidden(out["name"]) and is_koy(out["name"]):
@@ -217,6 +224,7 @@ def parse_phase(raw):
 
 
 WELL_WORDS = ("kuyu", "dalgic", "dalgıç")
+HEATER_WORDS = ("termosif", "termosıf", "thermosif", "thermosıf", "şofben", "sofben", "boyler")
 PUMP_WORDS = ("hidrofor", "hidrafor", "hydrophore", "pompa", "pump")
 TANK_WORDS = ("şamandıra", "samandira", "şamandra", "float", "depo", "tank")
 

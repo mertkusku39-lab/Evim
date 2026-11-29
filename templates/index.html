@@ -30,6 +30,25 @@
   .outw .ic { font-size:40px; line-height:1; }
   .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
   .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
+  /* termosifon */
+  .heater { display:none; align-items:center; gap:10px; padding:0 0 2px 22px; border-left:1px solid var(--line); cursor:pointer; }
+  .heater.show { display:flex; }
+  .heater svg { width:44px; height:58px; overflow:visible; }
+  .heater .hn { font-size:13px; color:var(--muted); }
+  .heater .hs { font-size:18px; font-weight:600; margin-top:2px; }
+  .heater .tank { fill:#2a3442; stroke:#5b6878; stroke-width:2; }
+  .heater .coil { fill:none; stroke:#5b6878; stroke-width:2.2; stroke-linecap:round; }
+  .heater .wave { fill:none; stroke:#ff7a3d; stroke-width:2.2; stroke-linecap:round; opacity:0; }
+  .heater.on .tank { stroke:#ff9a5a; }
+  .heater.on .hs { color:#ffb37a; }
+  .heater.hot .tank { fill:#5a2a17; stroke:#ff7a3d; filter:drop-shadow(0 0 8px rgba(255,110,40,.7)); animation:hglow 2s ease-in-out infinite; }
+  .heater.hot .coil { stroke:#ffcf6b; }
+  .heater.hot .hs { color:#ff8a4d; }
+  .heater.hot .wave { animation:hwave 1.8s ease-in infinite; }
+  .heater.hot .wave.w2 { animation-delay:.6s; } .heater.hot .wave.w3 { animation-delay:1.2s; }
+  .heater.off .hs { color:var(--muted); }
+  @keyframes hwave { 0% { opacity:0; transform:translateY(6px); } 30% { opacity:1; } 100% { opacity:0; transform:translateY(-10px); } }
+  @keyframes hglow { 50% { filter:drop-shadow(0 0 14px rgba(255,110,40,.95)); } }
   .weather { display:flex; gap:10px; flex-wrap:wrap; }
   .pill { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; min-width:110px; }
   .pill b { display:block; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
@@ -284,6 +303,7 @@
       <div class="date" id="date"></div>
     </div>
     <div class="outw" id="outw"></div>
+    <div class="heater" id="heater" onclick="heaterTap()"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px">
     <button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button>
@@ -874,6 +894,27 @@ async function send(dev, code, value) {
   } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
 }
 
+// Termosifon: saatin yaninda isitici simgesi; isitiyorsa kizarir ve ustunden sicak dalgalar cikar
+function renderHeater() {
+  const box = $("heater"), d = devices.find(x => x.heater);
+  box.classList.toggle("show", !!d);
+  if (!d) return;
+  const on = d.online && d.heater.on, hot = on && d.heater.heating;
+  box.className = "heater show " + (!d.online ? "off" : hot ? "hot" : on ? "on" : "off");
+  const st = !d.online ? "Çevrim dışı" : hot ? "Isıtıyor" : on ? "Açık · su sıcak" : "Kapalı";
+  box.innerHTML = `<svg viewBox="0 0 44 58">
+      <path class="wave" d="M12 12 q3 -4 0 -8"/><path class="wave w2" d="M22 12 q3 -4 0 -8"/><path class="wave w3" d="M32 12 q3 -4 0 -8"/>
+      <rect class="tank" x="6" y="16" width="32" height="40" rx="10"/>
+      <path class="coil" d="M14 46 v-16 q4 -5 8 0 v12 q4 5 8 0 v-12"/>
+    </svg><div><div class="hn">Termosifon</div><div class="hs">${st}</div></div>`;
+}
+async function heaterTap() {
+  const d = devices.find(x => x.heater);
+  if (!d || !d.online) return;
+  if (!(await askConfirm(`Termosifon ${d.on ? "kapatılsın" : "açılsın"} mı?`))) return;
+  toggle(d);
+}
+
 async function toggle(d) {
   if (!d.online) { toast(d.name + " çevrim dışı"); return; }
   if (!d.switch_code) { toast(d.name + ": aç/kapa komutu bulunamadı"); return; }
@@ -1232,6 +1273,7 @@ function askPin() {
 }
 
 function render() {
+  renderHeater();
   renderOutage();
   renderAlert();
   renderWell();
