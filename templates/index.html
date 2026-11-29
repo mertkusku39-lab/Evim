@@ -786,7 +786,8 @@ function valve(x, y) {   // yesil vana kutusu, mavi kapak
 }
 function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
   const [bx, by] = P(x, y), t = by - 30, pipe = "#b9c2cc", dark = "#7d8792";
-  return `<ellipse cx="${bx}" cy="${by}" rx="11" ry="4.5" fill="rgba(0,0,0,.28)"/>`
+  return `<g transform="translate(${bx} ${by}) scale(.65) translate(${-bx} ${-by})">`
+       + `<ellipse cx="${bx}" cy="${by}" rx="11" ry="4.5" fill="rgba(0,0,0,.28)"/>`
        + `<rect x="${bx - 3.5}" y="${t}" width="7" height="${by - t}" rx="2" fill="${pipe}" stroke="${dark}" stroke-width="1"/>`      // dik boru
        + `<rect x="${bx - 6}" y="${t - 2}" width="12" height="9" rx="2.5" fill="#c9a24a" stroke="#8a6a24" stroke-width="1"/>`        // pirinc govde
        + `<path d="M${bx + 5} ${t + 3} H${bx + 13} Q${bx + 17} ${t + 3} ${bx + 17} ${t + 7} V${t + 11}" fill="none" stroke="#c9a24a" stroke-width="5" stroke-linecap="round"/>`   // agiz
@@ -795,7 +796,7 @@ function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
        + `<rect x="${bx - 1.2}" y="${t - 7}" width="2.4" height="6" fill="${dark}"/>`                                                    // mil
        + `<ellipse cx="${bx}" cy="${t - 8}" rx="9" ry="3.6" fill="#d23c3c" stroke="#8e1f1f" stroke-width="1.2"/>`                       // volan
        + `<path d="M${bx - 8} ${t - 8} H${bx + 8} M${bx} ${t - 11.4} V${t - 4.6}" stroke="#8e1f1f" stroke-width="1.2"/>`
-       + `<circle cx="${bx}" cy="${t - 8}" r="1.8" fill="#f2f2f2"/>`;
+       + `<circle cx="${bx}" cy="${t - 8}" r="1.8" fill="#f2f2f2"/></g>`;
 }
 function gardenScene() {
   let s = "";
@@ -849,12 +850,12 @@ function renderSulama() {
     const cx = z.points.reduce((a, p) => a + p[0], 0) / z.points.length, cy = z.points.reduce((a, p) => a + p[1], 0) / z.points.length;
     const xs = z.points.map(p => p[0]), ys = z.points.map(p => p[1]), wide = Math.max(...xs) - Math.min(...xs) > 8;   // genis bolgede etiketi sola al (vanalar sagda)
     const small = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) < 8;   // musluk gibi kucuk nokta
-    if (small) { const [hx, hy] = P(cx, cy, 1.6); s += `<circle class="zone-hit" data-i="${i}" cx="${hx}" cy="${hy}" r="24" fill="transparent"/>`; }
+    if (small) { const [hx, hy] = P(cx, cy, 1.1); s += `<circle class="zone-hit" data-i="${i}" cx="${hx}" cy="${hy}" r="20" fill="transparent"/>`; }
     if (c && c.on) for (let k = 0; k < 8; k++) {
       const px = cx + Math.sin(k * 2.4) * (small ? .8 : 2.2), py = cy + Math.cos(k * 1.7) * (small ? .8 : 3.2), [dx, dy] = P(px, py, .2);
       s += `<circle class="drop" cx="${dx}" cy="${dy}" r="2.2" style="animation-delay:${(k * .15).toFixed(2)}s"/>`;
     }
-    const [lx, ly] = small ? P(cx, cy, 6.2) : P(wide ? cx - 2.8 : cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
+    const [lx, ly] = small ? P(cx, cy + 3, 7) : P(wide ? cx - 2.8 : cx, cy, .5), sub = !c ? (sEdit ? "vana seç" : "vana yok") : !c.d.online ? "çevrim dışı" : c.on ? "Sulanıyor" : "Kapalı";
     const wd = Math.max(z.name.length * 8 + 20, sub.length * 6.5 + 16);
     labels += `<g class="lbl ${c && c.on ? "on" : ""}"><rect x="${lx - wd / 2}" y="${ly - 18}" width="${wd}" height="34" rx="9"/>`
             + `<text x="${lx}" y="${ly - 2}">${c && c.on ? "💧 " : ""}${esc(z.name)}</text><text class="sub" x="${lx}" y="${ly + 11}">${sub}</text></g>`;
