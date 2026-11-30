@@ -219,6 +219,15 @@
   .alert b { color:#fff; }
   .alert .pulse { width:12px; height:12px; border-radius:50%; background:var(--err); flex:none; animation:pulse 1.2s infinite; }
   .alert .recent { display:block; font-size:12px; color:#fca5a5; margin-top:3px; }
+  /* don uyarisi */
+  .frost { display:none; align-items:center; gap:12px; background:rgba(56,189,248,.14); border:1px solid rgba(125,211,252,.7); color:#dbeafe;
+           border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; flex-wrap:wrap; }
+  .frost.show { display:flex; }
+  .frost b { color:#fff; }
+  .frost .fico { font-size:26px; }
+  .frost > div { flex:1; min-width:200px; }
+  .frost .fbtns { display:flex; gap:8px; }
+  .frost .fyes { background:#0ea5e9; border-color:#0ea5e9; color:#fff; font-weight:600; }
   /* elektrik / internet kesintisi seridi */
   .outage { display:none; align-items:center; gap:12px; background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.65); color:#fde7c2;
             border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; cursor:pointer; }
@@ -312,6 +321,8 @@
 </div>
 
 <div class="outage" id="outage" onclick="showOutages()"><span class="oico">⚡</span><div id="outageText"></div><span class="more">Geçmiş ›</span></div>
+<div class="frost" id="frost"><span class="fico">❄️</span><div id="frostText"></div>
+  <span class="fbtns"><button class="btn fyes" onclick="frostOff()">Kapat</button><button class="btn" onclick="frostLater()">Açık kalsın</button></span></div>
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
 <div class="bar">
@@ -771,6 +782,44 @@ async function loadWeather() {
 let outages = { open: [], log: [] }, failSince = 0;
 const OUT_KIND = { power: "elektrik gitti (internet var)", unknown: "elektrik ya da internet gitti" };
 const durTxt = sec => fmtMin(sec);
+// Don uyarisi: Luleburgaz hava 1 derece ve altindaysa acik kalan kuyu, hidrofor ve koy su vanalarini sor
+const FROST_TEMP = 1;
+let frostSnooze = 0;
+function frostDevs() {
+  const isValve = d => /vana|valf|valve/.test(lowTr(d.name));
+  const out = [];
+  for (const d of devices) {
+    if (!d.online || !d.switch_code) continue;
+    if (d.well && (d.on || d.well.running)) out.push({ d, code: d.switch_code });
+    else if (d.pump && d.pump.on) out.push({ d, code: d.switch_code });
+    else if (isValve(d) && d.on && !d.gangs) out.push({ d, code: d.switch_code });
+  }
+  for (const z of sZones) {   // sulama bolgelerine atanmis vanalar (cok tuslu anahtarlarin tek tusu da olabilir)
+    const c = zoneCtl(z);
+    if (c && c.d.online && c.on && c.code && !out.some(x => x.d.id === c.d.id && x.code === c.code))
+      out.push({ d: c.d, code: c.code, name: z.name });
+  }
+  return out;
+}
+function renderFrost() {
+  const el = $("frost"), cold = weather && typeof weather.temp === "number" && weather.temp <= FROST_TEMP;
+  const list = cold && Date.now() > frostSnooze ? frostDevs() : [];
+  el.classList.toggle("show", list.length > 0);
+  if (!list.length) return;
+  const names = [...new Set(list.map(x => x.name ? `${x.name} vanası` : x.d.name))];
+  $("frostText").innerHTML = `<b>Don riski: hava ${weather.temp.toFixed(1)}°</b><br>Açık olanlar: ${names.map(esc).join(", ")}. Borular donabilir, kapatılsın mı?`;
+}
+async function frostOff() {
+  const list = frostDevs();
+  if (!list.length) return;
+  $("frostText").textContent = "Kapatılıyor…";
+  let ok = 0;
+  for (const x of list) if (await send(x.d, x.code, false)) ok++;
+  toast(`${ok}/${list.length} cihaz kapatıldı`);
+  setTimeout(load, 1500);
+}
+function frostLater() { frostSnooze = Date.now() + 2 * 3600000; renderFrost(); }   // 2 saat sormaz
+
 function renderOutage() {
   const el = $("outage"), now = Date.now() / 1000, parts = [];
   // Evim'in calistigi evde internet yoksa Tuya'ya hic ulasilamaz
@@ -1274,6 +1323,7 @@ function askPin() {
 
 function render() {
   renderHeater();
+  renderFrost();
   renderOutage();
   renderAlert();
   renderWell();
@@ -1372,6 +1422,7 @@ load();
 loadVersion(true);
 setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
+loadSulama(); setInterval(loadSulama, 10 * 60000);   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);
 loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
