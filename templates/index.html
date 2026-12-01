@@ -607,7 +607,8 @@ function renderDoors() {   // kapi sensorleri: termosifonun yaninda ufak simgele
   box.classList.toggle("show", list.length > 0);
   box.innerHTML = `<div class="dhead">Kapılar</div>` + list.map(d => {
     const cls = !d.online ? "offline" : d.door_open ? "open" : "closed";
-    const nm = d.name.replace(/\s*(kapı\s*)?sens[öo]r[üu]?\s*/i, " ").trim() || d.name;
+    let nm = d.name.replace(/\s*(kapı\s*)?sens[öo]r[üu]?\s*/i, " ").trim() || d.name;
+    nm = nm.replace(/(^|\s)evim?(?=\s|$)/i, "$1Burgaz");   // Mert istegi: "Evim" yerine "Burgaz"
     return `<div class="dmini ${cls}" title="${esc(d.name)}"><span class="dico">${DOOR_ICON}</span>
       <span class="ds">${esc(nm)}</span></div>`;
   }).join("");
