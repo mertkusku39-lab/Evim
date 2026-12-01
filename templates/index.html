@@ -1025,10 +1025,14 @@ async function allLightsOff() {
   const gridDevs = devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d));
   const lights = matchNames(FAVORITES, gridDevs).filter(d => d.online && d.on && (d.switch_code || d.gangs));
   if (!lights.length) { toast("Açık ışık yok.", true); return; }
+  // Once hangi tuslara komut gidecegini belirle, SONRA ekranda kapali goster
+  // (eskiden once kapali isaretleniyordu, cok tuslu anahtarlara hic komut gitmiyordu)
+  const jobs = lights.flatMap(d => d.gangs ? d.gangs.filter(g => g.on).map(g => [d, g.code]) : [[d, d.switch_code]]);
   lights.forEach(d => { d.on = false; (d.gangs || []).forEach(g => g.on = false); }); render();
-  const res = await Promise.all(lights.flatMap(d => d.gangs ? d.gangs.filter(g => g.on).map(g => send(d, g.code, false)) : [send(d, d.switch_code, false)]));
-  if (res.every(Boolean)) toast(`${lights.length} ışık kapatıldı.`, true);
-  else load();
+  let ok = 0;
+  for (const [d, code] of jobs) if (await send(d, code, false)) ok++;   // tek tek gonder, Tuya'yi bogmasin
+  toast(ok === jobs.length ? `${lights.length} ışık kapatıldı.` : `${jobs.length - ok} ışık kapatılamadı.`, ok === jobs.length);
+  setTimeout(load, 2500);
 }
 
 function cardHTML(d) {
