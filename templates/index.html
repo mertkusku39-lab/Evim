@@ -30,6 +30,13 @@
   .outw .ic { font-size:40px; line-height:1; }
   .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
   .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
+  /* gram altin */
+  .gold { display:none; flex-direction:column; align-items:flex-end; line-height:1.15; }
+  .gold.show { display:flex; }
+  .gold .gl { font-size:11px; color:var(--muted); }
+  .gold .gv { font-size:17px; font-weight:700; color:#facc15; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .gold .gc { font-size:11px; font-weight:600; margin-left:4px; }
+  .gold .gc.up { color:#4ade80; } .gold .gc.down { color:#f87171; }
   /* tabletin sarji */
   .tbat { display:none; align-items:center; gap:6px; font-size:15px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; }
   .tbat.show { display:flex; }
@@ -280,7 +287,7 @@
   .cam .mot { display:none; color:#fff; background:var(--err); border-radius:6px; padding:2px 6px; font-size:11px; font-weight:700; margin-left:6px; }
   .cam.motion .mot { display:inline-block; }
 
-  .btn.upd { font-size:13px; padding:8px 12px; color:var(--muted); }
+  .btn.upd { font-size:13px; padding:8px 12px; color:var(--muted); white-space:nowrap; flex:none; }
   .btn.upd.new { color:#06210f; background:var(--ok); border-color:var(--ok); font-weight:700; animation:pulse 1.6s infinite; }
 
   .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
@@ -351,7 +358,7 @@
     <div class="doors" id="doors"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px; flex:1 1 320px; min-width:0">
-    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
+    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
   </div>
 </div>
@@ -978,6 +985,19 @@ async function send(dev, code, value) {
   } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
 }
 
+// Gram altin (24 ayar): 10 dakikada bir
+async function loadGold() {
+  let g = null;
+  try { g = (await (await fetch("/api/altin")).json()).gold; } catch (e) {}
+  const el = $("gold");
+  el.classList.toggle("show", !!(g && g.sell));
+  if (!g || !g.sell) return;
+  const tl = g.sell.toLocaleString("tr-TR", { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const ch = typeof g.change === "number" ? `<span class="gc ${g.change >= 0 ? "up" : "down"}">${g.change >= 0 ? "▲" : "▼"}%${Math.abs(g.change).toFixed(2).replace(".", ",")}</span>` : "";
+  el.innerHTML = `<span class="gl">Gram altın</span><span class="gv">${tl} ₺${ch}</span>`;
+  el.title = g.buy ? `Alış ${g.buy.toLocaleString("tr-TR")} ₺ · Satış ${tl} ₺` : "Gram altın (24 ayar)";
+}
+
 // Tabletin sarji: once Evim sunucusundan (tabletin kendisi), olmazsa Fully Kiosk ya da tarayicidan
 let tbat = null;
 async function loadBattery() {
@@ -1508,6 +1528,7 @@ loadRfGarages();
 loadSulama(); setInterval(loadSulama, 10 * 60000);
 loadMatches();
 loadBattery(); setInterval(loadBattery, 2 * 60000);
+loadGold(); setInterval(loadGold, 10 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);

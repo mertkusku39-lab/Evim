@@ -1044,6 +1044,54 @@ def api_weather():
     return jsonify(_weather["data"])
 
 
+# --- gram altin (24 ayar) fiyati ---------------------------------------------
+_gold = {"time": 0, "data": None}
+
+
+def _tr_num(v):
+    """'3.021,45' / '%0,45' / 3021.45 -> float"""
+    if isinstance(v, (int, float)):
+        return float(v)
+    t = str(v).replace("%", "").replace("₺", "").strip()
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    return float(t)
+
+
+def fetch_gold():
+    import requests
+    # 1) Truncgil finans (Kapalicarsi gram altin, anahtarsiz)
+    for url in ("https://finans.truncgil.com/v4/today.json", "https://finans.truncgil.com/today.json"):
+        try:
+            d = requests.get(url, timeout=10).json()
+            g = d.get("GRA") or d.get("gram-altin")
+            if g:
+                sell = g.get("Selling", g.get("Satış"))
+                buy = g.get("Buying", g.get("Alış"))
+                ch = g.get("Change", g.get("Değişim"))
+                return {"sell": _tr_num(sell), "buy": _tr_num(buy) if buy is not None else None,
+                        "change": _tr_num(ch) if ch not in (None, "") else None, "source": "truncgil"}
+        except Exception:  # noqa: BLE001
+            continue
+    # 2) Yedek: ons altin (USD) x dolar kuru / 31,1035
+    oz = requests.get("https://api.gold-api.com/price/XAU", timeout=10).json()["price"]
+    usd = requests.get("https://open.er-api.com/v6/latest/USD", timeout=10).json()["rates"]["TRY"]
+    return {"sell": round(oz * usd / 31.1035, 2), "buy": None, "change": None, "source": "ons"}
+
+
+@app.route("/api/altin")
+@login_required
+def api_gold():
+    if _gold["data"] is None or time.time() - _gold["time"] > 600:
+        try:
+            _gold["data"] = fetch_gold()
+            _gold["time"] = time.time()
+        except Exception as e:  # noqa: BLE001
+            if _gold["data"] is None:
+                return jsonify(gold=None, error=str(e))
+    return jsonify(gold=_gold["data"])
+
+
 # --- tabletin sarji (Evim'in calistigi cihaz) --------------------------------
 _batt = {"time": 0, "data": None}
 
