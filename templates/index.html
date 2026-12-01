@@ -257,8 +257,10 @@
   .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
   .demo a { color:inherit; font-weight:600; }
 
-  .ldots { display:inline-flex; gap:4px; margin-left:10px; vertical-align:middle; pointer-events:none; }
-  .ldots i { width:8px; height:8px; border-radius:50%; background:#3a4554; }
+  .ldots { display:inline-grid; grid-template-rows:repeat(2, 7px); grid-auto-flow:column; gap:3px; margin-left:9px; vertical-align:middle; pointer-events:none; }
+  .ldots.one { grid-template-rows:8px; }
+  .ldots i { width:7px; height:7px; border-radius:50%; background:#3a4554; }
+  .ldots.one i { width:8px; height:8px; }
   .ldots i.on { background:#22c55e; box-shadow:0 0 6px rgba(34,197,94,.8); }
   .ldots i.off { background:#7f1d1d; }
   .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; scrollbar-width:none; }
@@ -720,7 +722,7 @@ function renderKlima() {
   kShown = show;
 }
 async function loadKlima() {
-  try { klima = await (await fetch("/api/klima")).json(); drawKlima(); } catch (e) { $("kErr").textContent = "Yüklenemedi: " + e.message; }
+  try { klima = await (await fetch("/api/klima")).json(); drawKlima(); render(); } catch (e) { $("kErr").textContent = "Yüklenemedi: " + e.message; }
 }
 async function saveKlima(patch) {
   Object.assign(klima, patch); drawKlima();
@@ -1186,7 +1188,7 @@ const ISO_VIEW = (() => { const c = [P(-3, -4), P(35, -4), P(-3, 53), P(35, 53),
 
 let sZones = [], sLoaded = false, sEdit = false, sDraft = null;
 async function loadSulama() {
-  try { const r = await (await fetch("/api/sulama")).json(); sZones = r.zones || []; sLoaded = true; renderSulama(); } catch (e) {}
+  try { const r = await (await fetch("/api/sulama")).json(); sZones = r.zones || []; sLoaded = true; render(); } catch (e) {}
 }
 const zoneCtl = z => {   // bolgenin bagli oldugu vana ve anahtar kodu
   const d = devices.find(x => x.id === z.device_id); if (!d) return null;
@@ -1338,10 +1340,12 @@ function render() {
   renderBatteries();
   // Isiklar dugmesinin ustunde her lamba icin minik nokta: yanan yesil, sonen gri, cevrim disi kirmizi (tiklanmaz)
   const favDevs = matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)));
+  // sulama: vana atanmis her bolge icin nokta, sulaniyorsa yesil
+  const zDots = sZones.map(zoneCtl).filter(Boolean).map(c => `<i class="${!c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
   const dots = favDevs.map(d => `<i class="${!d.online ? "off" : d.on ? "on" : ""}"></i>`).join("");
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar${dots ? `<span class="ldots">${dots}</span>` : ""}</button>
-    <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme</button>
-    <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
+    <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme${klima && klima.remotes && klima.remotes.length ? `<span class="ldots one"><i class="${klima.ac_on ? "on" : ""}"></i></span>` : ""}</button>
+    <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama${zDots ? `<span class="ldots">${zDots}</span>` : ""}</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "";
@@ -1429,7 +1433,8 @@ load();
 loadVersion(true);
 setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
-loadSulama(); setInterval(loadSulama, 10 * 60000);   // don uyarisi icin sulama vanalarini da bil
+loadSulama(); setInterval(loadSulama, 10 * 60000);
+loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);
 loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
