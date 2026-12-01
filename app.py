@@ -142,6 +142,14 @@ def simplify(dev):
             out["bright_code"], out["bright_min"], out["bright_max"] = code, lo, hi
             out["bright"] = st[code]
             break
+    if not out["bright_code"]:   # dimmer anahtarlari: bright_value_1, bright_value_2 ... (genelde 10-1000)
+        for code in sorted(st):
+            if code.startswith("bright_value") and isinstance(st[code], (int, float)):
+                out["bright_code"], out["bright_min"], out["bright_max"] = code, 10, 1000
+                out["bright"] = st[code]
+                break
+    if out["bright_code"] == "bright_value" and isinstance(out.get("bright"), (int, float)) and out["bright"] > 255:
+        out["bright_min"], out["bright_max"] = 10, 1000
     for code in ("va_temperature", "temp_current", "temp_indoor", "temperature"):
         if isinstance(st.get(code), (int, float)):
             v = st[code]
