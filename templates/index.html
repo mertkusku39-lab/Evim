@@ -48,6 +48,7 @@
   /* kapi sensorleri (ufak) */
   .doors { display:none; flex-direction:column; gap:5px; padding:0 0 2px 16px; border-left:1px solid var(--line); }
   .doors.show { display:flex; }
+  .doors .dhead { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:-1px; }
   .dmini { display:flex; align-items:center; gap:8px; }
   .dmini .dico { width:24px; height:24px; border-radius:7px; display:grid; place-items:center; flex:none; }
   .dmini .dico svg { width:16px; height:16px; }
@@ -604,7 +605,7 @@ const doorEls = {};
 function renderDoors() {   // kapi sensorleri: termosifonun yaninda ufak simgeler (acik kirmizi, kapali yesil)
   const box = $("doors"), list = devices.filter(isDoor);
   box.classList.toggle("show", list.length > 0);
-  box.innerHTML = list.map(d => {
+  box.innerHTML = `<div class="dhead">Kapılar</div>` + list.map(d => {
     const cls = !d.online ? "offline" : d.door_open ? "open" : "closed";
     const nm = d.name.replace(/\s*(kapı\s*)?sens[öo]r[üu]?\s*/i, " ").trim() || d.name;
     return `<div class="dmini ${cls}" title="${esc(d.name)}"><span class="dico">${DOOR_ICON}</span>
