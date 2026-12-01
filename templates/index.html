@@ -257,6 +257,10 @@
   .demo { background:rgba(255,182,72,.12); color:var(--on); border:1px solid rgba(255,182,72,.3); padding:10px 12px; border-radius:12px; font-size:14px; margin-bottom:12px; }
   .demo a { color:inherit; font-weight:600; }
 
+  .ldots { display:inline-flex; gap:4px; margin-left:10px; vertical-align:middle; pointer-events:none; }
+  .ldots i { width:8px; height:8px; border-radius:50%; background:#3a4554; }
+  .ldots i.on { background:#22c55e; box-shadow:0 0 6px rgba(34,197,94,.8); }
+  .ldots i.off { background:#7f1d1d; }
   .tabs { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px; scrollbar-width:none; }
   .tab { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
   .tab.active { background:var(--text); color:var(--bg); border-color:var(--text); }
@@ -1332,7 +1336,10 @@ function render() {
   renderDoors();
   renderCams();
   renderBatteries();
-  $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar</button>
+  // Isiklar dugmesinin ustunde her lamba icin minik nokta: yanan yesil, sonen gri, cevrim disi kirmizi (tiklanmaz)
+  const favDevs = matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)));
+  const dots = favDevs.map(d => `<i class="${!d.online ? "off" : d.on ? "on" : ""}"></i>`).join("");
+  $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar${dots ? `<span class="ldots">${dots}</span>` : ""}</button>
     <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme</button>
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
