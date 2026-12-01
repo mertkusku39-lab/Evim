@@ -30,6 +30,13 @@
   .outw .ic { font-size:40px; line-height:1; }
   .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
   .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
+  /* tabletin sarji */
+  .tbat { display:none; align-items:center; gap:6px; font-size:15px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .tbat.show { display:flex; }
+  .tbat .bb { width:28px; height:14px; border:2px solid currentColor; border-radius:4px; position:relative; padding:1px; }
+  .tbat .bb::after { content:""; position:absolute; right:-5px; top:3px; width:3px; height:5px; background:currentColor; border-radius:0 2px 2px 0; }
+  .tbat .bf { height:100%; border-radius:1px; background:currentColor; }
+  .tbat.low { color:#f87171; } .tbat.mid { color:#fbbf24; } .tbat.ok { color:#4ade80; }
   /* canli mac */
   .match { display:none; flex-direction:column; align-items:flex-end; gap:3px; }
   .match.show { display:flex; }
@@ -331,7 +338,7 @@
     <div class="heater" id="heater" onclick="heaterTap()"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px">
-    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
+    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
   </div>
 </div>
@@ -959,6 +966,25 @@ async function send(dev, code, value) {
   } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
 }
 
+// Tabletin sarji: once Evim sunucusundan (tabletin kendisi), olmazsa Fully Kiosk ya da tarayicidan
+let tbat = null;
+async function loadBattery() {
+  let b = null;
+  try { b = (await (await fetch("/api/tablet-sarj")).json()).battery; } catch (e) {}
+  if (!b && window.fully && fully.getBatteryLevel) { try { b = { level: Math.round(fully.getBatteryLevel()), charging: !!fully.isPlugged() }; } catch (e) {} }
+  if (!b && navigator.getBattery) { try { const x = await navigator.getBattery(); b = { level: Math.round(x.level * 100), charging: x.charging }; } catch (e) {} }
+  tbat = b; renderBattery();
+}
+function renderBattery() {
+  const el = $("tbat");
+  el.classList.toggle("show", !!tbat);
+  if (!tbat) return;
+  const l = Math.max(0, Math.min(100, tbat.level));
+  el.className = "tbat show " + (l <= 20 ? "low" : l <= 50 ? "mid" : "ok");
+  el.title = "Tabletin şarjı";
+  el.innerHTML = `<span class="bb"><span class="bf" style="width:${l}%;display:block"></span></span>${tbat.charging ? "⚡" : ""}%${l}`;
+}
+
 // Canli mac: populer takimlarin bugunku maclari (canli skor, saat ya da bitti)
 let matches = [];
 async function loadMatches() {
@@ -1469,6 +1495,7 @@ setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni suru
 loadRfGarages();
 loadSulama(); setInterval(loadSulama, 10 * 60000);
 loadMatches();
+loadBattery(); setInterval(loadBattery, 2 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);

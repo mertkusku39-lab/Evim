@@ -1044,6 +1044,43 @@ def api_weather():
     return jsonify(_weather["data"])
 
 
+# --- tabletin sarji (Evim'in calistigi cihaz) --------------------------------
+_batt = {"time": 0, "data": None}
+
+
+def read_battery():
+    # 1) Android cekirdek dosyalari (cogu tablette root gerekmez)
+    for base in ("/sys/class/power_supply/battery", "/sys/class/power_supply/Battery", "/sys/class/power_supply/BAT0"):
+        try:
+            with open(base + "/capacity") as f:
+                level = int(f.read().strip())
+            status = ""
+            try:
+                with open(base + "/status") as f:
+                    status = f.read().strip().lower()
+            except OSError:
+                pass
+            return {"level": level, "charging": status in ("charging", "full")}
+        except (OSError, ValueError):
+            continue
+    # 2) Termux:API (pkg install termux-api + Termux:API uygulamasi)
+    try:
+        r = subprocess.run(["termux-battery-status"], capture_output=True, text=True, timeout=8)
+        d = json.loads(r.stdout)
+        return {"level": int(d["percentage"]), "charging": d.get("plugged", "UNPLUGGED") != "UNPLUGGED"}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@app.route("/api/tablet-sarj")
+@login_required
+def api_battery():
+    if time.time() - _batt["time"] > 60:
+        _batt["data"] = read_battery()
+        _batt["time"] = time.time()
+    return jsonify(battery=_batt["data"])
+
+
 # --- canli mac skorlari (ESPN, anahtarsiz) ----------------------------------
 # Turkiye ligi + kupa + Avrupa kupalari; sadece populer takimlarin bugunku maclari
 MATCH_LEAGUES = ("tur.1", "tur.cup", "uefa.champions", "uefa.europa", "uefa.europa.conf")
