@@ -1044,6 +1044,65 @@ def api_weather():
     return jsonify(_weather["data"])
 
 
+# --- canli mac skorlari (ESPN, anahtarsiz) ----------------------------------
+# Turkiye ligi + kupa + Avrupa kupalari; sadece populer takimlarin bugunku maclari
+MATCH_LEAGUES = ("tur.1", "tur.cup", "uefa.champions", "uefa.europa", "uefa.europa.conf")
+MATCH_TEAMS = ("galatasaray", "fenerbah", "besiktas", "beşiktaş", "trabzon")
+_matches = {"time": 0, "data": None}
+TEAM_TR = {"fenerbahce": "Fenerbahçe", "besiktas": "Beşiktaş", "istanbul basaksehir": "Başakşehir", "basaksehir": "Başakşehir",
+           "goztepe": "Göztepe", "kasimpasa": "Kasımpaşa", "eyupspor": "Eyüpspor", "caykur rizespor": "Rizespor",
+           "fatih karagumruk": "Karagümrük", "genclerbirligi": "Gençlerbirliği", "kocaelispor": "Kocaelispor"}
+
+
+def _ascii_low(t):
+    return lower_tr(t).replace("ç", "c").replace("ş", "s").replace("ğ", "g").replace("ü", "u").replace("ö", "o").replace("ı", "i")
+
+
+def fetch_matches():
+    import datetime
+    import requests
+    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=3)).strftime("%Y%m%d")
+    out = []
+    for lg in MATCH_LEAGUES:
+        try:
+            d = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard",
+                             params={"dates": today}, timeout=10).json()
+        except Exception:  # noqa: BLE001
+            continue
+        lname = ((d.get("leagues") or [{}])[0]).get("abbreviation") or lg
+        for e in d.get("events", []):
+            comp = (e.get("competitions") or [{}])[0]
+            teams = {c.get("homeAway"): c for c in comp.get("competitors", [])}
+            h, a = teams.get("home"), teams.get("away")
+            if not h or not a:
+                continue
+            names = [x["team"].get("shortDisplayName") or x["team"].get("displayName", "") for x in (h, a)]
+            names = [TEAM_TR.get(_ascii_low(n), n) for n in names]
+            if not any(w in _ascii_low(" ".join(names)) for w in map(_ascii_low, MATCH_TEAMS)):
+                continue
+            st = e.get("status", {})
+            out.append({"league": lname, "home": names[0], "away": names[1],
+                        "hs": h.get("score"), "as": a.get("score"), "start": e.get("date"),
+                        "state": st.get("type", {}).get("state"),          # pre / in / post
+                        "clock": st.get("displayClock"), "detail": st.get("type", {}).get("shortDetail")})
+    out.sort(key=lambda m: ({"in": 0, "pre": 1}.get(m["state"], 2), m["start"] or ""))
+    return out
+
+
+@app.route("/api/mac")
+@login_required
+def api_matches():
+    live = _matches["data"] and any(m["state"] == "in" for m in _matches["data"])
+    if _matches["data"] is None or time.time() - _matches["time"] > (60 if live else 600):
+        try:
+            _matches["data"] = fetch_matches()
+            _matches["time"] = time.time()
+        except Exception as e:  # noqa: BLE001
+            if _matches["data"] is None:
+                return jsonify(matches=[], error=str(e))
+    return jsonify(matches=_matches["data"])
+
+
 @app.route("/api/devices")
 @login_required
 def api_devices():

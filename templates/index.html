@@ -30,6 +30,14 @@
   .outw .ic { font-size:40px; line-height:1; }
   .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
   .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
+  /* canli mac */
+  .match { display:none; flex-direction:column; align-items:flex-end; gap:3px; }
+  .match.show { display:flex; }
+  .match .m { display:flex; align-items:center; gap:7px; font-size:14px; white-space:nowrap; }
+  .match .sc { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .match .mt { font-size:12px; color:var(--muted); }
+  .match .live { color:#f87171; font-weight:700; font-size:12px; display:flex; align-items:center; gap:4px; }
+  .match .live::before { content:""; width:7px; height:7px; border-radius:50%; background:#ef4444; animation:pulse 1.2s infinite; }
   /* termosifon */
   .heater { display:none; align-items:center; gap:10px; padding:0 0 2px 22px; border-left:1px solid var(--line); cursor:pointer; }
   .heater.show { display:flex; }
@@ -321,7 +329,7 @@
     <div class="heater" id="heater" onclick="heaterTap()"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px">
-    <button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button>
+    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
   </div>
 </div>
@@ -949,6 +957,26 @@ async function send(dev, code, value) {
   } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
 }
 
+// Canli mac: populer takimlarin bugunku maclari (canli skor, saat ya da bitti)
+let matches = [];
+async function loadMatches() {
+  try { matches = (await (await fetch("/api/mac")).json()).matches || []; } catch (e) { matches = []; }
+  renderMatches();
+  const live = matches.some(m => m.state === "in");
+  clearTimeout(loadMatches.t); loadMatches.t = setTimeout(loadMatches, live ? 60000 : 10 * 60000);
+}
+function renderMatches() {
+  const el = $("match"), list = matches.slice(0, 3);
+  el.classList.toggle("show", list.length > 0);
+  el.innerHTML = list.map(m => {
+    const t = m.start ? new Date(m.start).toLocaleTimeString("tr-TR", { hour:"2-digit", minute:"2-digit" }) : "";
+    const mid = m.state === "pre" ? `<span class="mt">${t}</span>` : `<span class="sc">${esc(m.hs ?? 0)}–${esc(m.as ?? 0)}</span>`;
+    const tail = m.state === "in" ? `<span class="live">${esc(m.detail === "HT" ? "Devre arası" : (m.clock || "Canlı"))}</span>`
+      : m.state === "post" ? `<span class="mt">Bitti</span>` : `<span class="mt">${esc(m.league)}</span>`;
+    return `<div class="m">⚽ ${esc(m.home)} ${mid} ${esc(m.away)} ${tail}</div>`;
+  }).join("");
+}
+
 // Termosifon: saatin yaninda isitici simgesi; isitiyorsa kizarir ve ustunden sicak dalgalar cikar
 function renderHeater() {
   const box = $("heater"), d = devices.find(x => x.heater);
@@ -1434,6 +1462,7 @@ loadVersion(true);
 setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
 loadSulama(); setInterval(loadSulama, 10 * 60000);
+loadMatches();
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);
