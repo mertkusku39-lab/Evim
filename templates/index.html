@@ -258,6 +258,17 @@
   .alert b { color:#fff; }
   .alert .pulse { width:12px; height:12px; border-radius:50%; background:var(--err); flex:none; animation:pulse 1.2s infinite; }
   .alert .recent { display:block; font-size:12px; color:#fca5a5; margin-top:3px; }
+  /* evden ayrilma geri sayimi */
+  .btn.leave { border-color:rgba(96,165,250,.6); color:#bfdbfe; }
+  .leavebox { display:none; position:relative; text-align:center; background:linear-gradient(160deg, rgba(37,99,235,.35), rgba(37,99,235,.12));
+              border:2px solid #60a5fa; border-radius:22px; padding:22px 16px 18px; margin-bottom:16px; }
+  .leavebox.show { display:block; }
+  .leavebox .lt { font-size:26px; font-weight:700; }
+  .leavebox .lc { font-size:84px; font-weight:300; line-height:1.05; font-variant-numeric:tabular-nums; letter-spacing:-2px; }
+  .leavebox .ls2 { font-size:17px; color:#dbeafe; }
+  .leavebox .lcancel { position:absolute; top:12px; right:12px; background:#ef4444; color:#fff; border:2px solid #fff; border-radius:14px;
+                       padding:10px 18px; font-size:18px; font-weight:700; cursor:pointer; }
+  .leavebox.donemsg .lc { font-size:30px; font-weight:600; letter-spacing:0; margin-top:6px; }
   /* kanarya uyarisi */
   .birds { display:none; align-items:center; gap:12px; background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.6); color:#fef3c7;
            border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
@@ -378,6 +389,8 @@
   </div>
 </div>
 
+<div class="leavebox" id="leavebox"><button class="lcancel" onclick="leaveCancel()">✕ İptal</button>
+  <div class="lt">🚪 Geri sayım başladı</div><div class="lc" id="leaveClock">15:00</div><div class="ls2">sonra Işıklar menüsündeki tüm ışıklar kapanacak</div></div>
 <div class="outage" id="outage" onclick="showOutages()"><span class="oico">⚡</span><div id="outageText"></div><span class="more">Geçmiş ›</span></div>
 <div class="frost" id="frost"><span class="fico">❄️</span><div id="frostText"></div>
   <span class="fbtns"><button class="btn fyes" onclick="frostOff()">Kapat</button><button class="btn" onclick="frostLater()">Açık kalsın</button></span></div>
@@ -387,6 +400,7 @@
 <div class="bar">
   <div class="summary" id="summary"></div>
   <div style="display:flex; gap:8px">
+    <button class="btn leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
     <button class="btn warn" id="allOff" onclick="allLightsOff()">Tüm ışıkları kapat</button>
     <button class="btn" onclick="load()">Yenile</button>
   </div>
@@ -1022,7 +1036,7 @@ async function load() {
     if (r.status === 401) { location.href = "/giris"; return; }
     const d = await r.json();
     if (d.error) throw new Error(d.error);
-    devices = d.devices; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
+    devices = d.devices; if (d.leave) leave = d.leave; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
   } catch (e) {
     $("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`;
     if (!failSince) failSince = Date.now();
@@ -1066,6 +1080,42 @@ function renderSpots() {
     el.querySelector(".sp").textContent = "%" + pct(d.bright);
   }
 }
+
+// Evden ayrilma: 15 dk geri sayim, sonra Isiklar menusundeki isiklar kapanir (sayac Evim'de tutulur, tum ekranlarda gorunur)
+let leave = { end: null, done: null }, leaveOffset = 0;
+function favLightIds() {
+  return matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)))
+    .filter(d => d.switch_code || d.gangs).map(d => d.id);
+}
+async function leavePost(body) {
+  try { leave = await (await fetch("/api/ayrilis", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) })).json(); }
+  catch (e) { toast("Bağlantı yok: " + e.message); }
+  renderLeave();
+}
+async function leaveStart() {
+  if (!(await askConfirm("Evden ayrılıyor musun? Işıklar 15 dakika sonra kapanacak."))) return;
+  leavePost({ action: "start", ids: favLightIds() });
+}
+function leaveCancel() { leavePost({ action: "cancel" }); toast("Geri sayım iptal edildi.", true); }
+function renderLeave() {
+  const box = $("leavebox"), now = Date.now() / 1000;
+  const doneRecent = !leave.end && leave.done && now - leave.done.time < 10 * 60;
+  box.classList.toggle("show", !!leave.end || !!doneRecent);
+  box.classList.toggle("donemsg", !leave.end && !!doneRecent);
+  $("leaveBtn").style.display = leave.end ? "none" : "";
+  box.querySelector(".lcancel").style.display = leave.end ? "" : "none";
+  if (leave.end) {
+    const left = Math.max(0, Math.round(leave.end - now));
+    box.querySelector(".lt").textContent = "🚪 Geri sayım başladı";
+    $("leaveClock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    box.querySelector(".ls2").textContent = "sonra Işıklar menüsündeki tüm ışıklar kapanacak";
+  } else if (doneRecent) {
+    box.querySelector(".lt").textContent = "🚪 İyi yolculuklar";
+    $("leaveClock").textContent = `${leave.done.count} ışık kapatıldı`;
+    box.querySelector(".ls2").textContent = hhmm(leave.done.time);
+  }
+}
+setInterval(() => { if (leave.end) renderLeave(); }, 1000);
 
 // Gram altin (24 ayar): 10 dakikada bir
 async function loadGold() {
@@ -1502,6 +1552,7 @@ function askPin() {
 }
 
 function render() {
+  renderLeave();
   renderHeater();
   renderSpots();
   renderFrost();

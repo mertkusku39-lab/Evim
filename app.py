@@ -1153,6 +1153,57 @@ def api_last_seen():
     return jsonify(sensors=data)
 
 
+# --- evden ayrilma: 15 dk sonra Isiklar menusundeki isiklari kapat -------------
+LEAVE_SECONDS = 15 * 60
+_leave = {"end": None, "ids": [], "timer": None, "done": None}
+_leave_lock = threading.Lock()
+
+
+def _leave_fire():
+    with _leave_lock:
+        ids, _leave["end"], _leave["timer"] = list(_leave["ids"]), None, None
+    n = 0
+    try:
+        devs = {d["id"]: d for d in get_devices(force=True)}
+        for i in ids:
+            d = devs.get(i)
+            if not d or not d.get("online"):
+                continue
+            if d.get("gangs"):
+                for g in d["gangs"]:
+                    if g["on"]:
+                        send_command(i, g["code"], False); n += 1
+            elif d.get("on") and d.get("switch_code"):
+                send_command(i, d["switch_code"], False); n += 1
+    except Exception:  # noqa: BLE001
+        pass
+    _leave["done"] = {"time": int(time.time()), "count": n}
+
+
+def leave_info():
+    return {"end": _leave["end"], "done": _leave["done"]}
+
+
+@app.route("/api/ayrilis", methods=["POST"])
+@login_required
+def api_leave():
+    data = request.get_json(force=True) or {}
+    with _leave_lock:
+        if _leave["timer"]:
+            _leave["timer"].cancel()
+            _leave["timer"] = None
+        _leave["end"] = None
+        if data.get("action") == "start":
+            _leave["ids"] = [str(x) for x in data.get("ids", [])]
+            _leave["end"] = int(time.time()) + LEAVE_SECONDS
+            _leave["done"] = None
+            t = threading.Timer(LEAVE_SECONDS, _leave_fire)
+            t.daemon = True
+            t.start()
+            _leave["timer"] = t
+    return jsonify(leave_info())
+
+
 # --- gram altin (24 ayar) fiyati ---------------------------------------------
 _gold = {"time": 0, "data": None}
 
@@ -1302,7 +1353,7 @@ def api_matches():
 def api_devices():
     try:
         devs = get_devices()
-        return jsonify(devices=devs, outages=outage_info())
+        return jsonify(devices=devs, outages=outage_info(), leave=leave_info())
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
 
