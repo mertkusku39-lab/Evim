@@ -1593,6 +1593,16 @@ def git(*args):
     return subprocess.run(["git", "-C", HERE, *args], capture_output=True, text=True, timeout=120)
 
 
+def _head():
+    try:
+        return subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+RUNNING_HEAD = _head()   # Evim acilirken hangi surumdeydi
+
+
 def current_version():
     r = git("log", "-1", "--format=%h · %cd", "--date=format:%d.%m.%Y %H:%M")
     return r.stdout.strip() if r.returncode == 0 else "bilinmiyor"
@@ -1643,8 +1653,12 @@ def api_update():
     if r.returncode != 0:
         return jsonify(error="Güncelleme indirilemedi: " + (r.stderr or r.stdout).strip()[-300:]), 502
     after = git("rev-parse", "HEAD").stdout.strip()
-    if before == after:
+    if before == after and after == RUNNING_HEAD:
         return jsonify(updated=False, version=current_version())
+    if before == after:
+        # Kod daha once indirilmis ama Evim eski surumle calismaya devam ediyor: sadece yeniden baslat
+        restart_soon()
+        return jsonify(updated=True, version=current_version())
     if "requirements.txt" in git("diff", "--name-only", before, after).stdout:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", os.path.join(HERE, "requirements.txt")],
                        capture_output=True, timeout=600)
