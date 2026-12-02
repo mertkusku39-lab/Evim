@@ -1635,7 +1635,7 @@ def restart_soon():
 @login_required
 def api_version():
     """Surum bilgisi. ?kontrol=1 ile GitHub'da yeni surum var mi bakar."""
-    out = {"version": current_version(), "new": False}
+    out = {"version": current_version(), "new": False, "running": RUNNING_HEAD}
     if request.args.get("kontrol") and os.path.isdir(os.path.join(HERE, ".git")):
         if git("fetch", "-q", "origin").returncode == 0:
             behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()

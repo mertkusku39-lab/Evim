@@ -1630,6 +1630,8 @@ async function loadVersion(check) {
   try {
     const d = await (await fetch("/api/surum" + (check ? "?kontrol=1" : ""))).json();
     $("ver").textContent = "Sürüm: " + d.version;
+    // Evim baska bir cihazdan (or. telefondan) guncellenip yeniden basladiysa bu ekrani da yenile
+    if (d.running) { if (loadVersion.seen && loadVersion.seen !== d.running) { location.reload(); return; } loadVersion.seen = d.running; }
     if (check) { const b = $("updBtn"); b.classList.toggle("new", !!d.new); b.textContent = d.new ? "⟳ Yeni sürüm var – Güncelle" : "⟳ Güncelle"; }
   } catch (e) {}
 }
@@ -1668,6 +1670,7 @@ loadSulama(); setInterval(loadSulama, 10 * 60000);
 loadMatches();
 loadBattery(); setInterval(loadBattery, 2 * 60000);
 loadGold(); setInterval(loadGold, 10 * 60000);
+setInterval(() => loadVersion(false), 60000);   // baska cihazdan guncelleme yapildiysa ekran kendini yenilesin
 loadLastSeen(); setInterval(loadLastSeen, 2 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
