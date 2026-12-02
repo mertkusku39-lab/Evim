@@ -1094,7 +1094,9 @@ def motion_last_seen():
     out = []
     for dev in raw:
         code = _motion_code(dev.get("status", []))
-        bird = any(w in lower_tr(dev.get("name", "")) for w in BIRD_WORDS)
+        # sadece kanarya KAMERASI (derece sensorleri vb. degil)
+        is_cam = dev.get("category") == "sp" or any(x.get("code") in CAM_MOTION_CODES.split(",") for x in dev.get("status", []))
+        bird = is_cam and any(w in lower_tr(dev.get("name", "")) for w in BIRD_WORDS)
         if bird and not code:   # kanarya kamerasi: hareket / insan algilama resimleri ve alarm mesajlari
             code = CAM_MOTION_CODES
         if not code or any(w in lower_tr(dev.get("name", "")) for w in LASTSEEN_HIDE):
