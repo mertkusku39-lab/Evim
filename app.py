@@ -297,8 +297,8 @@ _last_motion = {}          # cihaz id -> son hareket zamani
 _last_events = {}          # kamera id -> son olay degerleri
 CAMERA_MOTION_SECONDS = 90 # kamera hareketi bu kadar sure "hareket var" sayilir
 CAM_BURST_WINDOW = 300     # bu sure icinde
-CAM_BURST_COUNT = 2        # en az bu kadar kamera alarmi gelirse hareket say
-CAM_MUTE_WORDS = ("security",)   # bu kameralar hareket uyarisi vermez (goruntu yine izlenir)
+CAM_BURST_COUNT = 3        # filtreli kamerada en az bu kadar alarm gelirse hareket say
+CAM_FILTER_WORDS = ("security",)   # sadece bu kameraya filtre uygulanir
 _cam_alarms = collections.defaultdict(list)
 
 
@@ -556,11 +556,12 @@ def get_devices(force=False):
         ev = d.pop("_events", {})
         if ev:
             if d["id"] in _last_events and ev != _last_events[d["id"]]:
-                # Filtre: kameradan tek tuk gelen (yanlis) alarmlari sayma; 5 dk icinde en az 2 alarm gerekir.
-                # Adi CAM_MUTE_WORDS iceren kamera hic "hareket var" demez (Mert istegi: Security Camera surekli yanlis alarm).
+                # Filtre (sadece adi CAM_FILTER_WORDS iceren kamera, Mert istegi: Security Camera surekli yanlis alarm):
+                # tek tuk alarmlari sayma; 5 dk icinde en az 3 alarm gelirse hareket say. Diger kameralar eskisi gibi.
                 hist = [t for t in _cam_alarms[d["id"]] if now - t < CAM_BURST_WINDOW] + [now]
                 _cam_alarms[d["id"]] = hist
-                if len(hist) >= CAM_BURST_COUNT and not any(w in lower_tr(d["name"]) for w in CAM_MUTE_WORDS):
+                noisy = any(w in lower_tr(d["name"]) for w in CAM_FILTER_WORDS)
+                if not noisy or len(hist) >= CAM_BURST_COUNT:
                     _last_motion[d["id"]] = now
                     d["camera_event"] = True
             _last_events[d["id"]] = ev
