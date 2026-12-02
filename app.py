@@ -1056,7 +1056,7 @@ def api_weather():
 
 # --- hareket sensorleri: en son ne zaman hareket gordu (Tuya gecmisinden) ----
 _lastseen = {"time": 0, "data": None}
-LASTSEEN_HIDE = ("wc", "tuvalet")
+LASTSEEN_HIDE = ("wc", "tuvalet", "balkon")
 BIRD_WORDS = ("kanarya",)   # Mert istegi: kanarya kamerasinda 4 gun hareket yoksa uyar
 CAM_MOTION_CODES = "movement_detect_pic,human_detect_pic,alarm_message"   # Mert istegi: WC sensoru listede olmasin
 
