@@ -1666,6 +1666,29 @@ def api_update():
     return jsonify(updated=True, version=current_version())
 
 
+def _auto_updater():
+    """10 dakikada bir GitHub'a bakar; yeni surum varsa indirir ve Evim'i yeniden baslatir.
+    Acik ekranlar 1 dk icinde kendini yeniler. Evden ayrilma geri sayimi sirasinda beklenir."""
+    time.sleep(120)
+    while True:
+        try:
+            if os.path.isdir(os.path.join(HERE, ".git")) and not _leave.get("end") \
+                    and git("fetch", "-q", "origin").returncode == 0:
+                behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()
+                if behind.isdigit() and int(behind) > 0:
+                    before = git("rev-parse", "HEAD").stdout.strip()
+                    if git("pull", "--ff-only").returncode == 0:
+                        after = git("rev-parse", "HEAD").stdout.strip()
+                        if "requirements.txt" in git("diff", "--name-only", before, after).stdout:
+                            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r",
+                                            os.path.join(HERE, "requirements.txt")], capture_output=True, timeout=600)
+                        restart_soon()
+                        return
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(600)
+
+
 def local_ip():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -1687,6 +1710,8 @@ if __name__ == "__main__":
                     break
             time.sleep(0.5)
     threading.Thread(target=_energy_poller, daemon=True).start()
+    if not DEMO and CONFIG.get("auto_update", True):
+        threading.Thread(target=_auto_updater, daemon=True).start()
     print("\n=== Akıllı Ev paneli çalışıyor ===")
     print("Mod:", "DEMO (gerçek cihaz yok)" if DEMO else "Tuya Cloud")
     print(f"Telefondan aç:  http://{local_ip()}:{port}\n")
