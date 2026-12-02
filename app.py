@@ -1054,6 +1054,7 @@ def api_weather():
 
 # --- hareket sensorleri: en son ne zaman hareket gordu (Tuya gecmisinden) ----
 _lastseen = {"time": 0, "data": None}
+LASTSEEN_HIDE = ("wc", "tuvalet")   # Mert istegi: WC sensoru listede olmasin
 
 
 def _motion_code(dev_status):
@@ -1087,7 +1088,7 @@ def motion_last_seen():
     out = []
     for dev in raw:
         code = _motion_code(dev.get("status", []))
-        if not code:
+        if not code or any(w in lower_tr(dev.get("name", "")) for w in LASTSEEN_HIDE):
             continue
         did, last, err = dev["id"], saved.get(dev["id"]), None
         if DEMO:
