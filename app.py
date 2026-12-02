@@ -102,6 +102,8 @@ DEMO_DEVICES = [
      "status": [{"code": "doorcontact_state", "value": True}, {"code": "battery_percentage", "value": 91}]},
     {"id": "c1", "name": "Bahçe Kamerası", "category": "sp", "online": True,
      "status": [{"code": "movement_detect_pic", "value": "0"}]},
+    {"id": "c2", "name": "Kanarya Kamerası", "category": "sp", "online": True,
+     "status": [{"code": "movement_detect_pic", "value": "0"}]},
     {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
      "status": [{"code": "switch_1", "value": False}]},
@@ -1054,7 +1056,9 @@ def api_weather():
 
 # --- hareket sensorleri: en son ne zaman hareket gordu (Tuya gecmisinden) ----
 _lastseen = {"time": 0, "data": None}
-LASTSEEN_HIDE = ("wc", "tuvalet")   # Mert istegi: WC sensoru listede olmasin
+LASTSEEN_HIDE = ("wc", "tuvalet")
+BIRD_WORDS = ("kanarya",)   # Mert istegi: kanarya kamerasinda 4 gun hareket yoksa uyar
+CAM_MOTION_CODES = "movement_detect_pic,human_detect_pic,alarm_message"   # Mert istegi: WC sensoru listede olmasin
 
 
 def _motion_code(dev_status):
@@ -1066,6 +1070,8 @@ def _motion_code(dev_status):
 
 
 def _is_motion(code, value):
+    if code == CAM_MOTION_CODES or code in CAM_MOTION_CODES.split(","):
+        return value not in (None, "", "0")
     if code == "pir":
         return value == "pir"
     if code == "presence_state":
@@ -1088,11 +1094,14 @@ def motion_last_seen():
     out = []
     for dev in raw:
         code = _motion_code(dev.get("status", []))
+        bird = any(w in lower_tr(dev.get("name", "")) for w in BIRD_WORDS)
+        if bird and not code:   # kanarya kamerasi: hareket / insan algilama resimleri ve alarm mesajlari
+            code = CAM_MOTION_CODES
         if not code or any(w in lower_tr(dev.get("name", "")) for w in LASTSEEN_HIDE):
             continue
         did, last, err = dev["id"], saved.get(dev["id"]), None
         if DEMO:
-            last = max(last or 0, int(time.time()) - random.randint(60, 90000))
+            last = int(time.time()) - (5 * 86400 if bird else random.randint(60, 90000))
         else:
             # once son 2 saat, yoksa son 1 gun, yoksa son 7 gun (Tuya en fazla 7 gun tutar)
             for hours in (2, 24, 24 * 7):
@@ -1110,7 +1119,7 @@ def motion_last_seen():
         if last:
             saved[did] = last
         out.append({"id": did, "name": dev.get("name", "Sensör"), "online": dev.get("online", False),
-                    "last": last, "error": err})
+                    "last": last, "error": err, "bird": bird})
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(_lastseen_path(), "w") as f:

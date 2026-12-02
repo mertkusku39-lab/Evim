@@ -258,6 +258,11 @@
   .alert b { color:#fff; }
   .alert .pulse { width:12px; height:12px; border-radius:50%; background:var(--err); flex:none; animation:pulse 1.2s infinite; }
   .alert .recent { display:block; font-size:12px; color:#fca5a5; margin-top:3px; }
+  /* kanarya uyarisi */
+  .birds { display:none; align-items:center; gap:12px; background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.6); color:#fef3c7;
+           border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
+  .birds.show { display:flex; }
+  .birds b { color:#fff; } .birds .bico { font-size:26px; }
   /* don uyarisi */
   .frost { display:none; align-items:center; gap:12px; background:rgba(56,189,248,.14); border:1px solid rgba(125,211,252,.7); color:#dbeafe;
            border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; flex-wrap:wrap; }
@@ -376,6 +381,7 @@
 <div class="outage" id="outage" onclick="showOutages()"><span class="oico">⚡</span><div id="outageText"></div><span class="more">Geçmiş ›</span></div>
 <div class="frost" id="frost"><span class="fico">❄️</span><div id="frostText"></div>
   <span class="fbtns"><button class="btn fyes" onclick="frostOff()">Kapat</button><button class="btn" onclick="frostLater()">Açık kalsın</button></span></div>
+<div class="birds" id="birds"><span class="bico">🐦</span><div id="birdsText"></div></div>
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
 <div class="bar">
@@ -617,7 +623,18 @@ function agoLong(t) {
   if (h < 24) return `${h} saat önce (${hm})`;
   return `${d} gün önce (${dt.toLocaleDateString("tr-TR", { day:"numeric", month:"short" })} ${hm})`;
 }
+const BIRD_DAYS = 4;
+function renderBirds() {
+  const now = Date.now() / 1000;
+  const late = lastSeen.filter(x => x.bird && !x.error && (!x.last || now - x.last > BIRD_DAYS * 86400));
+  $("birds").classList.toggle("show", late.length > 0);
+  if (!late.length) return;
+  const x = late[0], days = x.last ? Math.floor((now - x.last) / 86400) : null;
+  $("birdsText").innerHTML = `<b>Kanaryalara ${days ? days + " gündür" : BIRD_DAYS + " günden fazladır"} bakılmadı, kontrol gerekir.</b><br>`
+    + `${esc(x.name)} ${x.last ? "en son " + agoLong(x.last) + " hareket gördü" : "son 7 günde hareket görmedi"}.`;
+}
 function renderLastSeen() {
+  renderBirds();
   $("lastseen").style.display = lastSeen.length ? "" : "none";
   $("lslist").innerHTML = lastSeen.map(x => {
     const live = devices.find(d => d.id === x.id);
