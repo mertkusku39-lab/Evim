@@ -1052,6 +1052,95 @@ def api_weather():
     return jsonify(_weather["data"])
 
 
+# --- hareket sensorleri: en son ne zaman hareket gordu (Tuya gecmisinden) ----
+_lastseen = {"time": 0, "data": None}
+
+
+def _motion_code(dev_status):
+    st = {x["code"]: x["value"] for x in dev_status}
+    for code in ("pir", "presence_state", "motion_state"):
+        if code in st:
+            return code
+    return None
+
+
+def _is_motion(code, value):
+    if code == "pir":
+        return value == "pir"
+    if code == "presence_state":
+        return value not in ("none", None, "")
+    return value in (True, "true", "1", 1)
+
+
+def _lastseen_path():
+    return os.path.join(DATA_DIR, "hareket.json")
+
+
+def motion_last_seen():
+    try:
+        with open(_lastseen_path()) as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {}
+    raw = DEMO_DEVICES if DEMO else cloud.list_devices()
+    now_ms = int(time.time() * 1000)
+    out = []
+    for dev in raw:
+        code = _motion_code(dev.get("status", []))
+        if not code:
+            continue
+        did, last, err = dev["id"], saved.get(dev["id"]), None
+        if DEMO:
+            last = max(last or 0, int(time.time()) - random.randint(60, 90000))
+        else:
+            # once son 2 saat, yoksa son 1 gun, yoksa son 7 gun (Tuya en fazla 7 gun tutar)
+            for hours in (2, 24, 24 * 7):
+                try:
+                    logs = cloud.report_logs(did, code, now_ms - hours * 3600 * 1000, now_ms)
+                except Exception as e:  # noqa: BLE001
+                    err = str(e)
+                    break
+                hits = [int(x.get("event_time", 0)) // 1000 for x in logs if _is_motion(code, x.get("value"))]
+                if hits:
+                    last = max(last or 0, max(hits))
+                    break
+        if did in _last_motion:   # Evim'in kendi gordugu (daha taze olabilir)
+            last = max(last or 0, int(_last_motion[did]))
+        if last:
+            saved[did] = last
+        out.append({"id": did, "name": dev.get("name", "Sensör"), "online": dev.get("online", False),
+                    "last": last, "error": err})
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(_lastseen_path(), "w") as f:
+            json.dump(saved, f)
+    except OSError:
+        pass
+    out.sort(key=lambda x: -(x["last"] or 0))
+    return out
+
+
+@app.route("/api/son-hareket")
+@login_required
+def api_last_seen():
+    if _lastseen["data"] is None or time.time() - _lastseen["time"] > 300:
+        try:
+            _lastseen["data"] = motion_last_seen()
+            _lastseen["time"] = time.time()
+        except Exception as e:  # noqa: BLE001
+            if _lastseen["data"] is None:
+                return jsonify(sensors=[], error=str(e))
+    # Evim'in o an gordugu hareketle tazele
+    data = []
+    for x in _lastseen["data"]:
+        x = dict(x)
+        if x["id"] in _last_motion:
+            x["last"] = max(x["last"] or 0, int(_last_motion[x["id"]]))
+        data.append(x)
+    data.sort(key=lambda x: -(x["last"] or 0))
+    return jsonify(sensors=data)
+
+
 # --- gram altin (24 ayar) fiyati ---------------------------------------------
 _gold = {"time": 0, "data": None}
 

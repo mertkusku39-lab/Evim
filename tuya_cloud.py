@@ -118,6 +118,15 @@ class TuyaCloud:
         raise last
 
     # --- IR/RF kumanda merkezi (ogrenilmis tuslar) ---------------------------
+    def report_logs(self, device_id, code, start_ms, end_ms, size=100):
+        """Cihazin gecmis durum kayitlari (ornegin hareket sensorunun 'pir' raporlari)."""
+        q = f"codes={code}&start_time={int(start_ms)}&end_time={int(end_ms)}&size={size}"
+        try:
+            res = self.request("GET", f"/v2.0/cloud/thing/{device_id}/report-logs?{q}")
+        except TuyaError:
+            res = self.request("GET", f"/v1.0/devices/{device_id}/logs?type=7&{q}")
+        return (res or {}).get("logs", []) if isinstance(res, dict) else []
+
     def hub_learned_keys(self, hub_id):
         """Kumanda merkezindeki tum ogrenilmis tuslar: [{remote_id, remote_name, name, code}]"""
         keys = []

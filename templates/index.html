@@ -232,6 +232,9 @@
   /* piller */
   .batt { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:14px 16px; margin-bottom:16px; }
   .batt h3 { margin:0 0 10px; font-size:14px; font-weight:500; color:var(--muted); }
+  .ls { display:flex; justify-content:space-between; gap:10px; font-size:14px; }
+  .ls .t { font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .ls .t.now { color:var(--err); } .ls .t.hr { color:#fbbf24; } .ls .t.old { color:var(--muted); }
   .blist { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px 18px; }
   .bitem { display:grid; grid-template-columns:1fr auto; gap:4px 8px; align-items:center; font-size:13px; }
   .bitem .bn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -413,6 +416,7 @@
 <div class="garages" id="garages"></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
+<div class="batt" id="lastseen" style="display:none"><h3>🚶 Sensörler en son ne zaman hareket gördü</h3><div class="blist" id="lslist" style="grid-template-columns:repeat(auto-fill, minmax(340px, 1fr))"></div></div>
 
 {% if demo %}<div class="demo">Demo modu: örnek cihazlar gösteriliyor. {% if local %}<a href="/kurulum">Tuya anahtarlarını girmek için dokun.</a>{% else %}Kurulumu tabletin kendisinden yap.{% endif %}</div>{% endif %}
 
@@ -599,6 +603,32 @@ function renderCams() {
 
 /* ---- hareket uyarisi ---- */
 function ago(t) { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? "az önce" : m + " dk önce"; }
+// Her sensor en son ne zaman hareket gordu (Tuya gecmisi + Evim'in kendi kaydi)
+let lastSeen = [];
+async function loadLastSeen() {
+  try { lastSeen = (await (await fetch("/api/son-hareket")).json()).sensors || []; } catch (e) {}
+  renderLastSeen();
+}
+function agoLong(t) {
+  const s = Date.now() / 1000 - t, m = Math.round(s / 60), h = Math.floor(s / 3600), d = Math.floor(s / 86400);
+  const dt = new Date(t * 1000), hm = dt.toLocaleTimeString("tr-TR", { hour:"2-digit", minute:"2-digit" });
+  if (m < 1) return "şimdi";
+  if (m < 60) return `${m} dk önce (${hm})`;
+  if (h < 24) return `${h} saat önce (${hm})`;
+  return `${d} gün önce (${dt.toLocaleDateString("tr-TR", { day:"numeric", month:"short" })} ${hm})`;
+}
+function renderLastSeen() {
+  $("lastseen").style.display = lastSeen.length ? "" : "none";
+  $("lslist").innerHTML = lastSeen.map(x => {
+    const live = devices.find(d => d.id === x.id);
+    const t = Math.max(x.last || 0, (live && live.last_motion) || 0);
+    const age = t ? Date.now() / 1000 - t : Infinity;
+    const cls = live && live.motion_now ? "now" : age < 3600 ? "hr" : "old";
+    const txt = live && live.motion_now ? "Şu an hareket var" : t ? agoLong(t) : (x.error ? "okunamadı" : "7 günde hareket yok");
+    return `<div class="ls"><span>${esc(x.name)}${x.online ? "" : " · çevrim dışı"}</span><span class="t ${cls}">${txt}</span></div>`;
+  }).join("");
+}
+
 function renderAlert() {
   const now = devices.filter(d => d.motion_now);
   const recent = devices.filter(d => !d.motion_now && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
@@ -1460,6 +1490,7 @@ function render() {
   renderFrost();
   renderOutage();
   renderAlert();
+  renderLastSeen();
   renderWell();
   renderEnergy();
   renderGarages();
@@ -1565,6 +1596,7 @@ loadSulama(); setInterval(loadSulama, 10 * 60000);
 loadMatches();
 loadBattery(); setInterval(loadBattery, 2 * 60000);
 loadGold(); setInterval(loadGold, 10 * 60000);
+loadLastSeen(); setInterval(loadLastSeen, 2 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);
