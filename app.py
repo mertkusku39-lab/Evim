@@ -1474,6 +1474,78 @@ def api_rf_press(key_id):
         return jsonify(error=f"Kumanda sinyali gönderilemedi: {e}"), 502
 
 
+# --- Burgaz: Ev RF Kumanda icindeki TV kumandasinin kapatma (power) tusu -----------------
+TV_WORDS = ("tv", "televizyon", "samsung")
+POWER_WORDS = ("kapat", "power", "güç", "guc", "off", "aç/kapa")
+_tv_cache = {"time": 0, "tv": None}
+
+
+def find_tv(force=False):
+    """Koy disindaki kumanda merkezinde (adinda 'ev' gecen once) TV kumandasini ve guc tusunu bul."""
+    if DEMO:
+        return {"hub": "d8", "hub_name": "Ev RF Kumanda", "remote_id": "tv1", "remote_name": "TV", "kind": "std",
+                "category_id": 2, "key_id": 1, "key": "Power"}
+    if not force and _tv_cache["tv"] and time.time() - _tv_cache["time"] < 600:
+        return _tv_cache["tv"]
+    hubs = [d for d in get_devices() if d["category"] in IR_HUB_CATS and not is_koy(d["name"])]
+    hubs.sort(key=lambda d: "ev" not in re.findall(r"\w+", lower_tr(d["name"])))
+    errors = []
+    for h in hubs:
+        try:
+            remotes = cloud.hub_remotes(h["id"])
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{h['name']}: {e}")
+            continue
+        for r in remotes:
+            name = r.get("remote_name") or ""
+            if not (any(w in lower_tr(name) for w in TV_WORDS) or str(r.get("category_id")) == "2"):
+                continue
+            rid = r.get("remote_id")
+            tv = {"hub": h["id"], "hub_name": h["name"], "remote_id": rid, "remote_name": name}
+            try:   # ogrenilmis tuslu kumanda mi?
+                codes = cloud.request("GET", f"/v1.0/infrareds/{h['id']}/remotes/{rid}/learning-codes") or []
+            except Exception:  # noqa: BLE001
+                codes = []
+            for c in codes:
+                if any(w in lower_tr(c.get("name") or c.get("key_name") or "") for w in POWER_WORDS):
+                    tv.update(kind="learned", code=c.get("code"), key=c.get("name") or c.get("key_name"))
+                    break
+            if "kind" not in tv:
+                try:
+                    info = cloud.remote_keys(h["id"], rid)
+                    keys = info.get("key_list") or []
+                    k = next((k for k in keys if (k.get("key") or "").lower() in ("power", "poweroff", "power_off")), None) \
+                        or next((k for k in keys if "power" in (k.get("key") or "").lower()), None)
+                    if k:
+                        tv.update(kind="std", category_id=info.get("category_id") or r.get("category_id") or 2,
+                                  key_id=k.get("key_id"), key=k.get("key"))
+                except Exception as e:  # noqa: BLE001
+                    errors.append(f"{name}: {e}")
+            if "kind" in tv:
+                _tv_cache.update(time=time.time(), tv=tv)
+                return tv
+            errors.append(f"{name}: güç tuşu bulunamadı")
+    raise TuyaError("TV kumandası bulunamadı" + (" (" + "; ".join(errors)[:300] + ")" if errors else ""))
+
+
+@app.route("/api/burgaz/tv", methods=["GET", "POST"])
+@login_required
+def api_burgaz_tv():
+    """GET: hangi kumanda/tus bulundu (teshis). POST: TV guc tusuna bas."""
+    try:
+        tv = find_tv(force=request.method == "GET")
+        if request.method == "GET":
+            return jsonify(tv={k: v for k, v in tv.items() if k != "code"})
+        if not DEMO:
+            if tv["kind"] == "learned":
+                cloud.hub_send_learned(tv["hub"], tv["remote_id"], tv["code"])
+            else:
+                cloud.remote_press(tv["hub"], tv["remote_id"], tv["category_id"], tv["key_id"], tv["key"])
+        return jsonify(ok=True)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"TV'ye sinyal gönderilemedi: {e}"), 502
+
+
 @app.route("/kumanda-tuslari")
 @login_required
 def page_rf_keys():

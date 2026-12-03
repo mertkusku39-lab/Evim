@@ -161,5 +161,18 @@ class TuyaCloud:
             body["wind"] = int(wind)
         return self.request("POST", f"/v2.0/infrareds/{hub_id}/air-conditioners/{remote_id}/scenes/command", body)
 
+    # --- standart (marka sablonlu) kumanda: TV vb. ---------------------------------
+    def remote_keys(self, hub_id, remote_id):
+        """{category_id, brand_id, key_list:[{key, key_id, key_name}]}"""
+        return self.request("GET", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/keys") or {}
+
+    def remote_press(self, hub_id, remote_id, category_id, key_id, key):
+        body = {"category_id": int(category_id), "key_id": int(key_id), "key": key}
+        try:
+            return self.request("POST", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/raw/command", body)
+        except TuyaError:
+            return self.request("POST", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/command",
+                                {"category_id": int(category_id), "key": key})
+
     def hub_send_learned(self, hub_id, remote_id, code):
         return self.request("POST", f"/v1.0/infrareds/{hub_id}/remotes/{remote_id}/learning-codes", {"code": code})

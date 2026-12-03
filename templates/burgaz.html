@@ -32,6 +32,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
 .tile.soft{background:#f3e3d3;color:#6b4f3a}.tile.soft .s{color:#9a7558}
+.tile.tv{background:#dcd6e6;color:#4a4258}.tile.tv .s{color:#7d7190}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .panel .empty{color:#ece6ea;font-size:16px;text-align:center;padding:14px 0}
@@ -82,6 +83,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
+  <div class="tile sec tv" id="tTv" onclick="tvOff()"><span class="i">📺</span><div><div class="n">TV kapat</div><div class="s">Kumandanın kapatma tuşu</div></div></div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
 <div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
@@ -310,6 +312,16 @@ async function softMode() {
     toast(miss.length ? `Soft ışık açıldı (${miss.join(", ")} bulunamadı)` : "Soft ışık açıldı 🌙");
   } catch (e) { toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
+}
+
+/* ---- TV: Ev RF Kumanda icindeki TV kumandasinin kapatma tusu ---- */
+async function tvOff() {
+  const t = $("tTv"); if (t.dataset.busy) return; t.dataset.busy = 1;
+  try {
+    const r = await (await fetch("/api/burgaz/tv", { method: "POST" })).json();
+    toast(r.error ? r.error : "TV'ye kapatma sinyali gönderildi 📺");
+  } catch (e) { toast("Bağlantı yok: " + e.message); }
+  setTimeout(() => delete t.dataset.busy, 1500);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
