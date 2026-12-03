@@ -42,7 +42,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .item.offline{opacity:.5;cursor:default}
 .vbad{color:#fff;background:#dc2626;border-radius:8px;padding:0 8px;font-weight:600}
 .vex{display:inline-block;margin-left:6px;width:18px;height:18px;line-height:18px;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;font-weight:800;text-align:center;vertical-align:3px}
-.right{display:flex;align-items:center;gap:14px}
+.right{display:flex;align-items:center;gap:12px}
+.temps{display:flex;gap:10px}
+.tc{background:rgba(255,255,255,.16);border-radius:16px;padding:6px 14px;text-align:left;line-height:1.15}
+.tc .tl{font-size:12px;color:#ece6ea}.tc .tv{font-size:22px;font-weight:400}.tc .tv small{font-size:13px;color:#ece6ea;margin-left:4px}
+.tc.off{opacity:.55}
 .upd{font:inherit;font-size:14px;font-weight:600;color:#5e5470;background:#efe6f3;border:0;border-radius:12px;padding:8px 14px;cursor:pointer}
 .upd:disabled{opacity:.7}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:50}
@@ -70,7 +74,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><span class="t" id="inTemp"></span><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
@@ -136,9 +140,17 @@ function renderEnergy() {
       ${meter("Güç", e.power == null ? null : e.power / 1000, "kW", 2, 2, "#c9b6e4")}</div>`;
 }
 
+// Burgaz salon ve yatak odasi sicakligi (adinda salon / yatak gecen sicaklik sensoru; koydekiler haric)
+const ROOMS = [{ label: "Salon", word: "salon" }, { label: "Yatak odası", word: "yatak" }];
 function renderTemp() {
-  const t = devices.filter(d => isBurgaz(d) && typeof d.temp === "number" && d.online && !/dis|bahce|balkon/.test(lowTr(d.name)));
-  $("inTemp").textContent = t.length ? num(t[0].temp, 1) + "° içeride" : "";
+  const temps = devices.filter(d => typeof d.temp === "number" && !lowTr(d.name).includes("koy"));
+  $("temps").innerHTML = ROOMS.map(r => {
+    const c = temps.filter(d => lowTr(d.name).includes(r.word));
+    const d = c.find(x => x.site === "Lüleburgaz ev") || c[0];
+    if (!d) return "";
+    return `<div class="tc ${d.online ? "" : "off"}"><div class="tl">${r.label}</div>
+      <div class="tv">${num(d.temp, 1)}°${d.humidity != null ? `<small>%${d.humidity}</small>` : ""}</div></div>`;
+  }).join("");
 }
 
 async function load() {
