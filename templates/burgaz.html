@@ -33,6 +33,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
 .tile.soft{background:#f3e3d3;color:#6b4f3a}.tile.soft .s{color:#9a7558}
 .tile.tv{background:#dcd6e6;color:#4a4258}.tile.tv .s{color:#7d7190}
+.tile.kettle .s{color:#ece6ea}.tile.kettle.on{background:#f6c9a8;color:#6b3a1c}.tile.kettle.on .s{color:#94522a}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .panel .empty{color:#ece6ea;font-size:16px;text-align:center;padding:14px 0}
@@ -84,6 +85,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <div class="tile sec tv" id="tTv" onclick="tvOff()"><span class="i">📺</span><div><div class="n">TV kapat</div><div class="s">Kumandanın kapatma tuşu</div></div></div>
+  <div class="tile sec kettle" id="tKettle" onclick="kettleTap()"><span class="i">🫖</span><div><div class="n">Kettle</div><div class="s" id="sKettle">Priz bulunamadı</div></div></div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
 <div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
@@ -165,7 +167,7 @@ async function load() {
     if (d.leave_burgaz) leave = d.leave_burgaz;
     $("err").style.display = "none";
   } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
-  renderEnergy(); renderTemp(); renderSections(); renderLeave();
+  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle();
 }
 async function loadYear() {
   try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
@@ -322,6 +324,26 @@ async function tvOff() {
     toast(r.error ? r.error : "TV'ye kapatma sinyali gönderildi 📺");
   } catch (e) { toast("Bağlantı yok: " + e.message); }
   setTimeout(() => delete t.dataset.busy, 1500);
+}
+
+/* ---- Kettle prizi: adinda ketil / kettle / su isitici gecen priz ---- */
+const KETTLE_WORDS = ["ketil", "kettle", "su isitici"];
+const kettleDev = () => devices.find(d => d.switch_code && KETTLE_WORDS.some(w => lowTr(d.name).includes(w)) && !lowTr(d.name).includes("koy"));
+function renderKettle() {
+  const d = kettleDev(), t = $("tKettle");
+  t.classList.toggle("on", !!(d && d.online && d.on));
+  if (!d) { $("sKettle").textContent = "Priz bulunamadı"; return; }
+  const w = typeof d.power === "number" && d.on ? ` · ${Math.round(d.power)} W` : "";
+  $("sKettle").textContent = !d.online ? "Çevrim dışı" : d.on ? (d.power > 100 ? "Kaynatıyor" : "Açık") + w : "Kapalı · açmak için dokun";
+}
+async function kettleTap() {
+  const d = kettleDev();
+  if (!d) { toast("Adında 'kettle' geçen priz bulunamadı."); return; }
+  if (!d.online) { toast("Kettle prizi çevrim dışı."); return; }
+  const val = !d.on; d.on = val; renderKettle();
+  try { await send(d.id, d.switch_code, val); toast(val ? "Kettle açıldı 🫖" : "Kettle kapatıldı"); }
+  catch (e) { d.on = !val; renderKettle(); toast("Komut gönderilemedi: " + e.message); }
+  setTimeout(load, 2500);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
