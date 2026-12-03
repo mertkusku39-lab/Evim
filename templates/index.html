@@ -370,6 +370,8 @@
   .toast.ok { background:#15803d; }
 
   @media (max-width:520px) { .clock { font-size:48px; } .grid { grid-template-columns:repeat(2, 1fr); } }
+.vbad{color:#fff;background:#dc2626;border-radius:6px;padding:1px 6px;font-weight:700}
+.vex{display:inline-block;margin-left:4px;width:15px;height:15px;line-height:15px;border-radius:50%;background:#dc2626;color:#fff;font-size:11px;font-weight:800;text-align:center;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -992,6 +994,12 @@ async function showWell() {
   } catch (e) { $("wellBody").textContent = "Yüklenemedi: " + e.message; }
 }
 
+// Mert istegi: koy analizorunde voltaj 210'un altina ya da 230'un ustune cikinca kirmizi
+function voltHTML(d) {
+  const t = d.voltage.toFixed(1).replace(".", ",") + " V";
+  const bad = energyLabel(d.name) === "Köy enerji analizörü" && (d.voltage < 210 || d.voltage > 230);
+  return bad ? `<span class="vbad">${t}</span><span class="vex">!</span>` : t;
+}
 function renderEnergy() {
   const list = devices.filter(isEnergy);
   $("yearBtn").style.display = list.length ? "" : "none";
@@ -999,7 +1007,7 @@ function renderEnergy() {
     const a = d.current;
     const lvl = a === undefined ? "" : a < 5 ? "lvl-low" : a < 15 ? "lvl-mid" : "lvl-high";
     const meta = [d.power !== undefined ? fmtW(d.power).join(" ") : "",
-                  d.voltage !== undefined ? d.voltage.toFixed(1).replace(".", ",") + " V" : ""].filter(Boolean).join(" · ");
+                  d.voltage !== undefined ? voltHTML(d) : ""].filter(Boolean).join(" · ");
     const h = (d.history || []).filter(x => x[1] !== null && x[1] !== undefined);
     const mins = h.length > 1 ? Math.max(1, Math.round((h[h.length - 1][0] - h[0][0]) / 60)) : 0;
     const peak = h.length ? fmtA(Math.max(...h.map(x => x[1]))) + " A" : "";
