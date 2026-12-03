@@ -28,9 +28,20 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .m{background:rgba(255,255,255,.1);border-radius:16px;padding:8px 14px 6px}
 .ml{font-size:14px;color:#ece6ea}.mv{font-size:22px;font-weight:300}.mv small{font-size:15px;color:#ece6ea}
 .m svg{width:100%;height:36px;display:block;margin-top:4px}
+.tile.sec{grid-column:span 3;cursor:pointer;transition:transform .1s}.tile.sec:active{transform:scale(.98)}
+.tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
+.tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
+.tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
+.panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
+.panel .empty{color:#ece6ea;font-size:16px;text-align:center;padding:14px 0}
+.items{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.item{background:rgba(255,255,255,.12);border-radius:20px;padding:14px 16px;cursor:pointer;min-height:76px}
+.item .n{font-size:16px;font-weight:600}.item .s{font-size:13px;color:#ece6ea;margin-top:4px}
+.item.on{background:#f7e9c6;color:#5e4b22}.item.on .s{color:#8a6d2b}
+.item.offline{opacity:.5;cursor:default}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
-@media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait{grid-column:span 6}.tot,.em{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+@media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.tile.sec{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -38,7 +49,9 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
-  <div class="tile wait">Cihazlar buraya eklenecek</div>
+  <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
+  <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
+  <div class="panel" id="panel" style="display:none"></div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -101,7 +114,7 @@ async function load() {
     devices = d.devices || [];
     $("err").style.display = "none";
   } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
-  renderEnergy(); renderTemp();
+  renderEnergy(); renderTemp(); renderSections();
 }
 async function loadYear() {
   try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
@@ -112,6 +125,48 @@ async function checkVersion() {
   try { const v = await (await fetch("/api/surum")).json();
     if (running && v.running && v.running !== running) location.reload();
     running = v.running || running; } catch (e) { /* */ }
+}
+
+/* ---- Isiklar ve Iklimlendirme: icine konacak cihazlari Mert soyleyecek ---- */
+// Burgaz Isiklar kutusunda gorunecek lambalar (Tuya'daki adlari)
+const BZ_LIGHTS = [];
+// Burgaz Iklimlendirme kutusunda gorunecek cihazlar
+const BZ_CLIMA = [];
+let section = null, secTimer = null;
+function pick(names) {
+  return names.map(n => devices.find(d => lowTr(d.name).trim() === lowTr(n).trim())
+                    || devices.find(d => lowTr(d.name).includes(lowTr(n).trim()))).filter(Boolean);
+}
+function toggleSec(s) { section = section === s ? null : s; renderSections(); armClose(); }
+// 5 dk dokunulmazsa kapansin (koy ekrani gibi)
+function armClose() { clearTimeout(secTimer); if (section) secTimer = setTimeout(() => { section = null; renderSections(); }, 300000); }
+document.addEventListener("pointerdown", () => { if (section) armClose(); });
+function renderSections() {
+  const lights = pick(BZ_LIGHTS), clima = pick(BZ_CLIMA);
+  const onCount = lights.filter(d => d.online && d.on).length;
+  $("sLights").textContent = BZ_LIGHTS.length ? `${onCount} / ${lights.length} açık` : "Lambalar eklenecek";
+  $("sClima").textContent = BZ_CLIMA.length ? (clima.some(d => d.on) ? "Açık" : "Kapalı") : "Cihazlar eklenecek";
+  $("tLights").classList.toggle("open", section === "lights");
+  $("tClima").classList.toggle("open", section === "clima");
+  const p = $("panel");
+  if (!section) { p.style.display = "none"; return; }
+  p.style.display = "";
+  const list = section === "lights" ? lights : clima;
+  if (!list.length) { p.innerHTML = `<div class="empty">${section === "lights" ? "Burgaz lambaları" : "Burgaz klima ve iklimlendirme cihazları"} buraya eklenecek</div>`; return; }
+  p.innerHTML = `<div class="items">${list.map(d => `<div class="item ${d.online ? (d.on ? "on" : "") : "offline"}" onclick="flip('${d.id}')">
+      <div class="n">${esc(d.name)}</div><div class="s">${!d.online ? "Çevrim dışı" : d.on ? "Açık" : "Kapalı"}</div></div>`).join("")}</div>`;
+}
+async function flip(id) {
+  const d = devices.find(x => x.id === id);
+  if (!d || !d.online || !d.switch_code) return;
+  const val = !d.on;
+  d.on = val; renderSections();
+  try {
+    const r = await (await fetch("/api/devices/" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: d.switch_code, value: val }) })).json();
+    if (r.error) throw new Error(r.error);
+  } catch (e) { d.on = !val; renderSections(); }
+  setTimeout(load, 2500);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
