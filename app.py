@@ -1182,13 +1182,17 @@ def api_last_seen():
 
 # --- evden ayrilma: 15 dk sonra Isiklar menusundeki isiklari kapat -------------
 LEAVE_SECONDS = 15 * 60
-_leave = {"end": None, "ids": [], "timer": None, "done": None}
+# Her ev icin ayri geri sayim: koy ekrani 15 dk, Burgaz ekrani 10 dk (Mert istegi). Biri digerini etkilemez.
+LEAVE_SITE_SECONDS = {"koy": LEAVE_SECONDS, "burgaz": 10 * 60}
+_leaves = {k: {"end": None, "ids": [], "timer": None, "done": None} for k in LEAVE_SITE_SECONDS}
+_leave = _leaves["koy"]
 _leave_lock = threading.Lock()
 
 
-def _leave_fire():
+def _leave_fire(site="koy"):
+    lv = _leaves[site]
     with _leave_lock:
-        ids, _leave["end"], _leave["timer"] = list(_leave["ids"]), None, None
+        ids, lv["end"], lv["timer"] = list(lv["ids"]), None, None
     n = 0
     try:
         devs = {d["id"]: d for d in get_devices(force=True)}
@@ -1204,31 +1208,38 @@ def _leave_fire():
                 send_command(i, d["switch_code"], False); n += 1
     except Exception:  # noqa: BLE001
         pass
-    _leave["done"] = {"time": int(time.time()), "count": n}
+    lv["done"] = {"time": int(time.time()), "count": n}
 
 
-def leave_info():
-    return {"end": _leave["end"], "done": _leave["done"]}
+def leave_info(site="koy"):
+    lv = _leaves[site]
+    return {"end": lv["end"], "done": lv["done"], "seconds": LEAVE_SITE_SECONDS[site]}
+
+
+def leave_running():
+    return any(lv["end"] for lv in _leaves.values())
 
 
 @app.route("/api/ayrilis", methods=["POST"])
 @login_required
 def api_leave():
     data = request.get_json(force=True) or {}
+    site = data.get("ev") if data.get("ev") in _leaves else "koy"
+    lv, secs = _leaves[site], LEAVE_SITE_SECONDS[site]
     with _leave_lock:
-        if _leave["timer"]:
-            _leave["timer"].cancel()
-            _leave["timer"] = None
-        _leave["end"] = None
+        if lv["timer"]:
+            lv["timer"].cancel()
+            lv["timer"] = None
+        lv["end"] = None
         if data.get("action") == "start":
-            _leave["ids"] = [str(x) for x in data.get("ids", [])]
-            _leave["end"] = int(time.time()) + LEAVE_SECONDS
-            _leave["done"] = None
-            t = threading.Timer(LEAVE_SECONDS, _leave_fire)
+            lv["ids"] = [str(x) for x in data.get("ids", [])]
+            lv["end"] = int(time.time()) + secs
+            lv["done"] = None
+            t = threading.Timer(secs, _leave_fire, args=(site,))
             t.daemon = True
             t.start()
-            _leave["timer"] = t
-    return jsonify(leave_info())
+            lv["timer"] = t
+    return jsonify(leave_info(site))
 
 
 # --- gram altin (24 ayar) fiyati ---------------------------------------------
@@ -1380,7 +1391,7 @@ def api_matches():
 def api_devices():
     try:
         devs = get_devices()
-        return jsonify(devices=devs, outages=outage_info(), leave=leave_info())
+        return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"))
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
 
@@ -1751,7 +1762,7 @@ def _auto_updater():
     time.sleep(120)
     while True:
         try:
-            if os.path.isdir(os.path.join(HERE, ".git")) and not _leave.get("end") \
+            if os.path.isdir(os.path.join(HERE, ".git")) and not leave_running() \
                     and git("fetch", "-q", "origin").returncode == 0:
                 behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()
                 if behind.isdigit() and int(behind) > 0:
