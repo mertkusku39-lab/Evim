@@ -31,6 +31,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.sec{grid-column:span 2;cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:12px 18px;border-radius:22px}.tile.sec .i{font-size:22px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
+.tile.soft{background:#f3e3d3;color:#6b4f3a}.tile.soft .s{color:#9a7558}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .panel .empty{color:#ece6ea;font-size:16px;text-align:center;padding:14px 0}
@@ -76,6 +77,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
+  <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
 <div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
@@ -272,6 +274,31 @@ function renderLeave() {
   }
 }
 setInterval(() => { if (leave.end) renderLeave(); }, 1000);
+
+/* ---- Soft isik modu (Mert kurali): salondaki serit LED kapanir, ampul acilir ----
+   Her satir: cihaz adinda gecmesi gereken kelimeler; cok tuslu anahtarda tus kodu (switch_1, switch_2...) yazilabilir */
+const SOFT_OFF = [{ words: ["salon", "serit"] }];
+const SOFT_ON  = [{ words: ["salon", "ampul"] }];
+function softTargets(rules) {
+  return rules.flatMap(r => devices.filter(d => r.words.every(w => lowTr(d.name).includes(w)))
+    .map(d => ({ d, code: r.code || d.switch_code })));
+}
+async function send(id, code, value) {
+  const r = await (await fetch("/api/devices/" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, value }) })).json();
+  if (r.error) throw new Error(r.error);
+}
+async function softMode() {
+  const off = softTargets(SOFT_OFF), on = softTargets(SOFT_ON);
+  if (!off.length && !on.length) { toast("Salon şerit LED ve ampul bulunamadı."); return; }
+  const miss = [!off.length && "şerit LED", !on.length && "ampul"].filter(Boolean);
+  try {
+    for (const t of off) if (t.d.online && t.code) await send(t.d.id, t.code, false);
+    for (const t of on) if (t.d.online && t.code) await send(t.d.id, t.code, true);
+    toast(miss.length ? `Soft ışık açıldı (${miss.join(", ")} bulunamadı)` : "Soft ışık açıldı 🌙");
+  } catch (e) { toast("Komut gönderilemedi: " + e.message); }
+  setTimeout(load, 2500);
+}
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
 loadYear(); setInterval(loadYear, 600000);
