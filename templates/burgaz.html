@@ -41,13 +41,18 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .item.offline{opacity:.5;cursor:default}
 .vbad{color:#fff;background:#dc2626;border-radius:8px;padding:0 8px;font-weight:600}
 .vex{display:inline-block;margin-left:6px;width:18px;height:18px;line-height:18px;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;font-weight:800;text-align:center;vertical-align:3px}
+.right{display:flex;align-items:center;gap:14px}
+.upd{font:inherit;font-size:14px;font-weight:600;color:#5e5470;background:#efe6f3;border:0;border-radius:12px;padding:8px 14px;cursor:pointer}
+.upd:disabled{opacity:.7}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:50}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.tile.sec{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{flex-wrap:wrap}}
 </style>
 </head>
 <body>
-<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><span class="t" id="inTemp"></span></div>
+<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><span class="t" id="inTemp"></span><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="toast" id="toast"></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -171,6 +176,29 @@ async function flip(id) {
     if (r.error) throw new Error(r.error);
   } catch (e) { d.on = !val; renderSections(); }
   setTimeout(load, 2500);
+}
+
+/* ---- Guncelle dugmesi (koy ekranindaki gibi) ---- */
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 4000); }
+async function doUpdate() {
+  const b = $("updBtn"); b.disabled = true; b.textContent = "Bakılıyor…";
+  try {
+    const d = await (await fetch("/api/guncelle", { method: "POST" })).json();
+    if (d.error) toast(d.error);
+    else if (!d.updated) toast("Zaten en yeni sürüm.");
+    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…"); waitForServer(); return; }
+  } catch (e) { toast("Evim yeniden başlıyor, bekleniyor…"); waitForServer(); return; }
+  b.disabled = false; b.textContent = "⟳ Güncelle";
+}
+function waitForServer() {
+  const b = $("updBtn"); b.disabled = true; b.textContent = "Yeniden başlıyor…";
+  let n = 0;
+  const t = setInterval(async () => {
+    n++;
+    try { const r = await fetch("/api/surum", { cache: "no-store" }); if (r.ok && n > 2) { clearInterval(t); location.reload(); } }
+    catch (e) { /* daha acilmadi */ }
+    if (n > 60) { clearInterval(t); b.disabled = false; b.textContent = "⟳ Güncelle"; toast("Evim geri gelmedi, tableti kontrol et."); }
+  }, 2000);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
