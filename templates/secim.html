@@ -38,6 +38,14 @@ function tick() {
   document.getElementById("date").textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`;
 }
 tick(); setInterval(tick, 10000);
+// Evim guncellenince bu ekran da kendini yenilesin
+let running = null;
+async function checkVersion() {
+  try { const v = await (await fetch("/api/surum")).json();
+    if (running && v.running && v.running !== running) location.reload();
+    running = v.running || running; } catch (e) { /* */ }
+}
+checkVersion(); setInterval(checkVersion, 60000);
 </script>
 </body>
 </html>
