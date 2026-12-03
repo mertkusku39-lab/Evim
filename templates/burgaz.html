@@ -39,6 +39,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .item .n{font-size:16px;font-weight:600}.item .s{font-size:13px;color:#ece6ea;margin-top:4px}
 .item.on{background:#f7e9c6;color:#5e4b22}.item.on .s{color:#8a6d2b}
 .item.offline{opacity:.5;cursor:default}
+.vbad{color:#fff;background:#dc2626;border-radius:8px;padding:0 8px;font-weight:600}
+.vex{display:inline-block;margin-left:6px;width:18px;height:18px;line-height:18px;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;font-weight:800;text-align:center;vertical-align:3px}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.tile.sec{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{flex-wrap:wrap}}
@@ -88,8 +90,10 @@ function renderEnergy() {
   const tl = v => price ? `<em>${fmtTL(v * price)}</em>` : "";
   const y = year && year.devices.find(x => x.id === e.id);
   const box = (label, kwh, money) => `<div class="t1"><span>${label}</span><b>${kwh == null ? "–" : fmtK(kwh)} <small>kWh</small></b>${money}</div>`;
+  // voltaj 210'un altinda ya da 230'un ustunde: kirmizi + unlem (koy ekraniyla ayni)
+  const vBad = v => v != null && (v < 210 || v > 230);
   const meter = (label, val, unit, dg, idx, color) => `<div class="m"><div class="ml">${label}</div>
-    <div class="mv">${val == null ? "–" : num(val, dg)} <small>${unit}</small></div>${spark(h.map(x => idx === 2 && x[2] != null ? x[2] / 1000 : x[idx]), color)}</div>`;
+    <div class="mv">${val == null ? "–" : idx === 3 && vBad(val) ? `<span class="vbad">${num(val, 0)} ${unit}</span><span class="vex">!</span>` : `${num(val, dg)} <small>${unit}</small>`}</div>${spark(h.map(x => idx === 2 && x[2] != null ? x[2] / 1000 : x[idx]), color)}</div>`;
   $("energy").className = "tile energy" + (e.online ? "" : " off");
   $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
       <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div></div>
