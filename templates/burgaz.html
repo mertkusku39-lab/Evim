@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burgaz ev</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#6b7a8c,#8a8597 60%,#a3909a) fixed;color:#f5f1ee;padding:20px 36px;min-height:100vh}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+.top h1{margin:0;font-size:30px;font-weight:500;letter-spacing:-1px}
+.clock{font-size:30px;font-weight:300;letter-spacing:-1px}
+.top .t{font-size:18px;color:#e6e0e6}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.tile{grid-column:span 2;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:18px 20px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 10px 30px rgba(40,40,60,.15)}
+.tile.energy{grid-column:span 6;min-height:0}
+.tile.wait{grid-column:span 6;min-height:0;text-align:center;color:#ece6ea;font-size:16px}
+.tile .i{font-size:26px}
+.tile .n{font-size:17px;font-weight:600;margin-top:10px}
+.tile .s{font-size:14px;color:#ece6ea;margin-top:4px}
+.energy .eh{display:flex;gap:14px;align-items:center}.energy .eh .n{margin-top:0}
+.tot,.em{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.t1{background:rgba(255,255,255,.18);border-radius:16px;padding:10px 14px}
+.t1 span{display:block;font-size:15px;color:#ece6ea}
+.t1 b{display:block;font-size:28px;font-weight:500;line-height:1.15}.t1 b small{font-size:17px;font-weight:400;color:#ece6ea}
+.t1 em{font-style:normal;font-size:16px;color:#f3d38b;font-weight:600}
+.m{background:rgba(255,255,255,.1);border-radius:16px;padding:8px 14px 6px}
+.ml{font-size:14px;color:#ece6ea}.mv{font-size:22px;font-weight:300}.mv small{font-size:15px;color:#ece6ea}
+.m svg{width:100%;height:36px;display:block;margin-top:4px}
+.off{opacity:.6}
+.err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
+@media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait{grid-column:span 6}.tot,.em{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="top"><h1>Burgaz ev</h1><span class="clock" id="clock"></span><span class="t" id="inTemp"></span></div>
+<div class="err" id="err"></div>
+<div class="tiles" id="tiles">
+  <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
+  <div class="tile wait">Cihazlar buraya eklenecek</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const lowTr = t => (t || "").replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase()
+  .replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g");
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const num = (v, dg) => (+v).toLocaleString("tr-TR", { minimumFractionDigits: dg, maximumFractionDigits: dg });
+const fmtK = v => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 2 : 0 });
+const fmtTL = v => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+const ENERGY_CATS = ["zndb", "dlq"];
+let devices = [], year = null;
+
+// Burgaz evine ait mi: ayni dis IP grubundan "Lüleburgaz ev" ya da adinda burgaz / ayri kelime "ev" geciyor
+function isBurgaz(d) {
+  const t = lowTr(d.name), ws = t.split(/[^a-z0-9]+/);
+  if (t.includes("koy")) return false;
+  return d.site === "Lüleburgaz ev" || t.includes("burgaz") || ws.includes("ev") || ws.includes("evim");
+}
+function tick() { const n = new Date(); $("clock").textContent = n.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); }
+
+function spark(vals, color) {
+  const v = vals.filter(x => x !== null && x !== undefined);
+  if (v.length < 2) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+  const pts = v.map((x, i) => `${(i * 300 / (v.length - 1)).toFixed(1)},${(56 - (x - lo) / span * 46).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 300 64" preserveAspectRatio="none"><polyline points="0,64 ${pts} 300,64" fill="${color}" opacity=".18" stroke="none"/>
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function renderEnergy() {
+  const e = devices.find(d => ENERGY_CATS.includes(d.category) && isBurgaz(d));
+  if (!e) { $("energy").querySelector(".s").textContent = "Analizör bulunamadı"; return; }
+  const h = e.history || [], price = e.price || 0;
+  const tl = v => price ? `<em>${fmtTL(v * price)}</em>` : "";
+  const y = year && year.devices.find(x => x.id === e.id);
+  const box = (label, kwh, money) => `<div class="t1"><span>${label}</span><b>${kwh == null ? "–" : fmtK(kwh)} <small>kWh</small></b>${money}</div>`;
+  const meter = (label, val, unit, dg, idx, color) => `<div class="m"><div class="ml">${label}</div>
+    <div class="mv">${val == null ? "–" : num(val, dg)} <small>${unit}</small></div>${spark(h.map(x => idx === 2 && x[2] != null ? x[2] / 1000 : x[idx]), color)}</div>`;
+  $("energy").className = "tile energy" + (e.online ? "" : " off");
+  $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
+      <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div></div>
+    <div class="tot">${box("Bugün", e.kwh_today, e.kwh_today != null ? tl(e.kwh_today) : "")}
+      ${box("Bu ay", e.kwh_month, e.kwh_month != null ? tl(e.kwh_month) : "")}
+      ${box("Bu yıl", y ? y.kwh : null, y ? `<em>${fmtTL(y.tl)}</em>` : "")}</div>
+    <div class="em">${meter("Voltaj", e.voltage, "V", 0, 3, "#f3d38b")}${meter("Akım", e.current, "A", 2, 1, "#a8d5c2")}
+      ${meter("Güç", e.power == null ? null : e.power / 1000, "kW", 2, 2, "#c9b6e4")}</div>`;
+}
+
+function renderTemp() {
+  const t = devices.filter(d => isBurgaz(d) && typeof d.temp === "number" && d.online && !/dis|bahce|balkon/.test(lowTr(d.name)));
+  $("inTemp").textContent = t.length ? num(t[0].temp, 1) + "° içeride" : "";
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/devices");
+    if (r.status === 401) { location.href = "/giris"; return; }
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    devices = d.devices || [];
+    $("err").style.display = "none";
+  } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
+  renderEnergy(); renderTemp();
+}
+async function loadYear() {
+  try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
+}
+// Evim guncellenince ekran kendini yenilesin (koy ekraniyla ayni)
+let running = null;
+async function checkVersion() {
+  try { const v = await (await fetch("/api/surum")).json();
+    if (running && v.running && v.running !== running) location.reload();
+    running = v.running || running; } catch (e) { /* */ }
+}
+tick(); setInterval(tick, 5000);
+load(); setInterval(load, 10000);
+loadYear(); setInterval(loadYear, 600000);
+checkVersion(); setInterval(checkVersion, 60000);
+</script>
+</body>
+</html>

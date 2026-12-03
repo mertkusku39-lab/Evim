@@ -574,13 +574,16 @@ def get_devices(force=False):
         if d.get("motion") and d["online"]:
             d["motion_now"] = True
         if ("current" in d or "power" in d) and d["online"]:
-            _history[d["id"]].append([int(now), d.get("current"), d.get("power")])
+            _history[d["id"]].append([int(now), d.get("current"), d.get("power"), d.get("voltage")])
         if d.get("energy") is not None or "current" in d or "power" in d:
             track_energy(d, now)
         if d["id"] in _history:
             d["history"] = list(_history[d["id"]])
         if "well" in d:
             track_well(d, now)
+    for key, (name, ds) in outage_sites(devs).items():   # hangi evde: "Köy" / "Lüleburgaz ev" (Burgaz ekrani icin)
+        for d in ds:
+            d["site"] = name
     try:
         track_outages(devs, now)
     except Exception:  # noqa: BLE001
@@ -813,6 +816,13 @@ def setup():
 @login_required
 def index():
     return render_template("index.html", demo=DEMO, local=is_local())
+
+
+@app.route("/burgaz")
+@login_required
+def burgaz():
+    """Burgaz evindeki ikinci tabletin ekrani (sade tema). Koy ekrani (/) degismez."""
+    return render_template("burgaz.html", demo=DEMO)
 
 
 @app.route("/api/kuyu")
