@@ -9,6 +9,7 @@
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#6b7a8c,#8a8597 60%,#a3909a) fixed;color:#f5f1ee;padding:20px 36px;min-height:100vh}
 .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
 .top h1{margin:0;font-size:30px;font-weight:500;letter-spacing:-1px}
+.back{display:inline-block;font-size:14px;color:#ece6ea;text-decoration:none;background:rgba(255,255,255,.14);border-radius:12px;padding:4px 12px;margin-bottom:6px}
 .clock{font-size:30px;font-weight:300;letter-spacing:-1px}
 .top .t{font-size:18px;color:#e6e0e6}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
@@ -33,7 +34,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><h1>Burgaz ev</h1><span class="clock" id="clock"></span><span class="t" id="inTemp"></span></div>
+<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><span class="t" id="inTemp"></span></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>

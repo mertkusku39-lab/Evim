@@ -818,6 +818,13 @@ def index():
     return render_template("index.html", demo=DEMO, local=is_local())
 
 
+@app.route("/secim")
+@login_required
+def secim():
+    """Burgaz tabletinin acilis ekrani: Koy ekrani mi, Burgaz ev ekrani mi?"""
+    return render_template("secim.html")
+
+
 @app.route("/burgaz")
 @login_required
 def burgaz():

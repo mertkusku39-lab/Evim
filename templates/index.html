@@ -24,6 +24,7 @@
   .top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
   .clock { font-size:64px; font-weight:300; letter-spacing:-2px; line-height:1; font-variant-numeric:tabular-nums; }
   .date { color:var(--muted); font-size:16px; margin-top:6px; }
+  .backsel { display:inline-block; font-size:14px; color:var(--muted); text-decoration:none; background:rgba(255,255,255,.08); border-radius:10px; padding:4px 10px; margin-bottom:6px; }
   .greet { font-size:15px; color:var(--muted); margin-bottom:4px; }
   .outw { display:none; align-items:center; gap:10px; padding:0 0 2px 18px; border-left:1px solid var(--line); }
   .outw.show { display:flex; }
@@ -378,6 +379,7 @@
 <div class="top">
   <div style="display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap">
     <div>
+      <a class="backsel" id="backSel" href="/secim" style="display:none">← Ekran seçimi</a>
       <div class="greet" id="greet">Evim</div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
@@ -1036,6 +1038,8 @@ function tick() {
   $("greet").textContent = h < 6 ? "İyi geceler" : h < 12 ? "Günaydın" : h < 18 ? "İyi günler" : h < 22 ? "İyi akşamlar" : "İyi geceler";
 }
 tick(); setInterval(tick, 10000);
+// Secim ekranindan gelindiyse (Burgaz tableti) geri donus dugmesi; koy tabletinde gorunmez
+if (new URLSearchParams(location.search).has("secim")) $("backSel").style.display = "inline-block";
 
 function toast(t, ok) { const el = $("toast"); el.textContent = t; el.className = "toast" + (ok ? " ok" : ""); el.style.display = "block";
   clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 3500); }

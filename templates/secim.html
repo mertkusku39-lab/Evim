@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekran seçimi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#6b7a8c,#8a8597 60%,#a3909a) fixed;color:#f5f1ee;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px}
+.clock{font-size:64px;font-weight:200;letter-spacing:-2px;line-height:1}
+.date{font-size:18px;color:#ece6ea;margin:6px 0 36px}
+.q{font-size:18px;color:#ece6ea;margin-bottom:16px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,340px));gap:22px;width:100%;justify-content:center}
+a.c{display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:inherit;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:34px;padding:38px 20px;box-shadow:0 10px 30px rgba(40,40,60,.15);transition:transform .1s}
+a.c:active{transform:scale(.97)}
+a.c .i{font-size:56px}
+a.c .n{font-size:26px;font-weight:600}
+a.c .s{font-size:15px;color:#ece6ea}
+a.koy{background:#cfe0c8;color:#3f4f3b}a.koy .s{color:#5c7454}
+a.bz{background:#efe6f3;color:#5e5470}a.bz .s{color:#7d7190}
+@media (max-width:600px){.choices{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="clock" id="clock">--:--</div>
+<div class="date" id="date"></div>
+<div class="q">Hangi ekran açılsın?</div>
+<div class="choices">
+  <a class="c koy" href="/?secim=1"><span class="i">🌳</span><span class="n">Köy</span><span class="s">Köy ekranı</span></a>
+  <a class="c bz" href="/burgaz"><span class="i">🏠</span><span class="n">Burgaz ev</span><span class="s">Burgaz ev ekranı</span></a>
+</div>
+<script>
+const DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function tick() {
+  const d = new Date();
+  document.getElementById("clock").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  document.getElementById("date").textContent = `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`;
+}
+tick(); setInterval(tick, 10000);
+</script>
+</body>
+</html>
