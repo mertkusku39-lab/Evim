@@ -1640,12 +1640,74 @@ def restart_soon():
                 os.close(int(fd))
             except OSError:
                 pass
+        if os.name == "nt" and os.environ.get("EVIM_LOOP"):
+            os._exit(0)   # Windows: baslatma dongusu (evim-baslat.bat) yeni surumu acar
         env = dict(os.environ, EVIM_RESTART="1")
         try:
             os.execve(sys.executable, [sys.executable, os.path.join(HERE, "app.py")], env)
         except OSError:
             os._exit(1)   # olmazsa en azindan cik; dongu yeniden baslatir
     threading.Thread(target=_go, daemon=True).start()
+
+
+# --- yedek: baska cihaza tasimak icin ayarlar + enerji kayitlari + sulama ---------
+BACKUP_FILES = ("config.json", "energy_log.json", "fiyat.json")
+
+
+@app.route("/yedek")
+@login_required
+def page_backup():
+    # yedekte Tuya anahtarlari var: PIN yoksa sadece tabletin kendisinden indirilebilir
+    if not PIN and not is_local():
+        return "Yedek sadece Evim'in çalıştığı cihazdan (ya da PIN koyunca) indirilebilir.", 403
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in BACKUP_FILES:
+            if os.path.exists(os.path.join(HERE, name)):
+                z.write(os.path.join(HERE, name), name)
+        if os.path.isdir(DATA_DIR):
+            for root, _, files in os.walk(DATA_DIR):
+                for f in files:
+                    full = os.path.join(root, f)
+                    z.write(full, os.path.relpath(full, HERE).replace(os.sep, "/"))
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name="evim-yedek-" + time.strftime("%Y%m%d") + ".zip")
+
+
+@app.route("/yedek-yukle", methods=["GET", "POST"])
+@login_required
+def page_restore():
+    import zipfile
+    style = ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
+             "color:#eee;padding:16px'><h2>Yedeği geri yükle</h2>")
+    if request.method == "GET":
+        return (style + "<p>Eski Evim'den indirdiğin <b>evim-yedek-....zip</b> dosyasını seç.</p>"
+                "<form method=post enctype=multipart/form-data><input type=file name=f accept='.zip'> "
+                "<button>Yükle</button></form></body>")
+    f = request.files.get("f")
+    if not f:
+        return style + "<p>Dosya seçilmedi.</p><a href='/yedek-yukle' style='color:#ffb648'>Geri</a></body>", 400
+    try:
+        n = 0
+        with zipfile.ZipFile(f.stream) as z:
+            for info in z.infolist():
+                name = info.filename.replace("\\", "/")
+                ok = name in BACKUP_FILES or (name.startswith("veri/") and ".." not in name and not name.endswith("/"))
+                if not ok:
+                    continue
+                dest = os.path.join(HERE, *name.split("/"))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with z.open(info) as src, open(dest, "wb") as out:
+                    out.write(src.read())
+                n += 1
+    except zipfile.BadZipFile:
+        return style + "<p>Bu bir Evim yedeği değil.</p><a href='/yedek-yukle' style='color:#ffb648'>Geri</a></body>", 400
+    restart_soon()
+    return (style + f"<p>{n} dosya yüklendi. Evim yeniden başlıyor, 10 saniye sonra ana sayfaya geçiliyor…</p>"
+            "<script>setTimeout(()=>location.href='/',10000)</script></body>")
 
 
 @app.route("/api/surum")
