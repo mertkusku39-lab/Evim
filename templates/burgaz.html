@@ -59,11 +59,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .crow{display:flex;align-items:center;gap:14px;margin-bottom:2px}.crow .back{margin-bottom:0}
 .hrow{display:flex;align-items:center;gap:12px}
 .tvbtn{font:inherit;display:flex;align-items:center;gap:6px;background:#dcd6e6;color:#4a4258;border:0;border-radius:14px;padding:8px 12px;font-size:17px;cursor:pointer}
-.tvbtn .pw{font-size:17px;font-weight:700;color:#b4475a}
+.tvbtn .pw{color:#b4475a}.tvbtn svg{display:block}
 .tvbtn:active{transform:scale(.95)}
 .kchip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:16px;padding:6px 14px 6px 10px;cursor:pointer;line-height:1.15}
 .kchip:active{transform:scale(.96)}
-.kchip .ki{font-size:22px}.kchip .tl{font-size:12px;color:#ece6ea}.kchip .ks{font-size:15px;font-weight:600}
+.kchip .ki{display:flex}.kchip .tl{font-size:12px;color:#ece6ea}.kchip .ks{font-size:15px;font-weight:600}
 .kchip.on{background:#f6c9a8;color:#6b3a1c}.kchip.on .tl{color:#94522a}
 .leave{font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(40,40,60,.15)}
 .ask{display:none;position:fixed;inset:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
@@ -103,7 +103,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki">🫖</span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
@@ -378,7 +378,7 @@ async function tvOff() {
   const t = $("tTv"); if (t.dataset.busy) return; t.dataset.busy = 1;
   try {
     const r = await (await fetch("/api/burgaz/tv", { method: "POST" })).json();
-    toast(r.error ? r.error : "TV'ye kapatma sinyali gönderildi 📺");
+    toast(r.error ? r.error : "TV'ye kapatma sinyali gönderildi");
   } catch (e) { toast("Bağlantı yok: " + e.message); }
   setTimeout(() => delete t.dataset.busy, 1500);
 }
@@ -398,7 +398,7 @@ async function kettleTap() {
   if (!d) { toast("Adında 'kettle' geçen priz bulunamadı."); return; }
   if (!d.online) { toast("Kettle prizi çevrim dışı."); return; }
   const val = !d.on; d.on = val; renderKettle();
-  try { await send(d.id, d.switch_code, val); toast(val ? "Kettle açıldı 🫖" : "Kettle kapatıldı"); }
+  try { await send(d.id, d.switch_code, val); toast(val ? "Kettle açıldı" : "Kettle kapatıldı"); }
   catch (e) { d.on = !val; renderKettle(); toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
 }
