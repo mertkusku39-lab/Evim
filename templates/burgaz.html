@@ -29,7 +29,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .m{background:rgba(255,255,255,.1);border-radius:16px;padding:8px 14px 6px}
 .ml{font-size:14px;color:#ece6ea}.mv{font-size:22px;font-weight:300}.mv small{font-size:15px;color:#ece6ea}
 .m svg{width:100%;height:36px;display:block;margin-top:4px}
-.secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px}
+.secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.secrow .push{margin-left:auto}
 .tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
@@ -95,11 +96,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
-  <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
+  <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
+  <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
-<div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
 <div class="ask" id="ask"><div class="askbox"><div class="askq">Evden ayrılıyor musun?<br><small>Işıklar menüsündeki ışıklar 10 dakika sonra kapanacak.</small></div>
   <div class="askb"><button class="no" id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 <div class="leavebox" id="leavebox"><button class="lcancel" onclick="leaveCancel()">✕ İptal</button>
