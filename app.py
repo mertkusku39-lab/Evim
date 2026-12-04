@@ -109,6 +109,9 @@ DEMO_DEVICES = [
     {"id": "d8", "name": "Ev RF Kumanda", "category": "wnykq", "online": True, "status": []},
     {"id": "d5", "name": "Balkon Prizi", "category": "cz", "online": False,
      "status": [{"code": "switch_1", "value": False}]},
+    {"id": "kb", "name": "Burgaz Kombi", "category": "wk", "online": True,
+     "status": [{"code": "switch", "value": True}, {"code": "temp_set", "value": 22}, {"code": "temp_current", "value": 213},
+                {"code": "work_state", "value": "heating"}]},
     {"id": "d6", "name": "Salon Sıcaklık", "category": "wsdcg", "online": True,
      "status": [{"code": "va_temperature", "value": 228}, {"code": "va_humidity", "value": 46}]},
 ]
@@ -172,6 +175,16 @@ def simplify(dev):
             break
     if isinstance(st.get("work_mode"), str):
         out["work_mode"] = st["work_mode"]
+    # Termostat / kombi: ayarlanan derece ve isitiyor mu
+    for code in ("temp_set", "set_temp", "temp_set_f"):
+        if isinstance(st.get(code), (int, float)) and code != "temp_set_f":
+            v = st[code]
+            out["set_code"], out["set_scale"] = code, (10 if v > 60 else 1)
+            out["set_temp"] = v / out["set_scale"]
+            break
+    ws = st.get("work_state") or st.get("valve_state")
+    if isinstance(ws, str):
+        out["heating"] = ws in ("heating", "open", "opened")
     for code in ("va_temperature", "temp_current", "temp_indoor", "temperature"):
         if isinstance(st.get(code), (int, float)):
             v = st[code]

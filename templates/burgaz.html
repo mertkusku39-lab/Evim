@@ -57,13 +57,14 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:50}
 .foot{margin-top:14px;display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .crow{display:flex;align-items:center;gap:14px;margin-bottom:2px}.crow .back{margin-bottom:0}
-.hrow{display:flex;align-items:center;gap:12px}
+.hrow{display:flex;align-items:center;gap:10px}
 .tvbtn{font:inherit;display:flex;align-items:center;gap:6px;background:#dcd6e6;color:#4a4258;border:0;border-radius:14px;padding:8px 12px;font-size:17px;cursor:pointer}
 .tvbtn .pw{color:#b4475a}.tvbtn svg{display:block}
 .tvbtn:active{transform:scale(.95)}
 .kchip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:16px;padding:6px 14px 6px 10px;cursor:pointer;line-height:1.15}
 .kchip:active{transform:scale(.96)}
-.kchip .ki{display:flex}.kchip .tl{font-size:12px;color:#ece6ea}.kchip .ks{font-size:15px;font-weight:600}
+.kchip .ki{display:flex}.kchip .ks{white-space:nowrap}.kchip .tl{font-size:12px;color:#ece6ea}.kchip .ks{font-size:15px;font-weight:600}
+.kchip.kombi.heat{background:#f3b3a3;color:#6b2a1c}.kchip.kombi.heat .tl{color:#94402a}
 .kchip.on{background:#f6c9a8;color:#6b3a1c}.kchip.on .tl{color:#94522a}
 .leave{font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(40,40,60,.15)}
 .ask{display:none;position:fixed;inset:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
@@ -97,14 +98,19 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .sw button{width:40px;height:40px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .sw button.sel{outline:3px solid #5e5470}
 .sw button.white{width:auto;border-radius:14px;padding:0 14px;background:#fff7e8;color:#6b4f3a;font:inherit;font-weight:600}
+.kset{display:flex;align-items:center;justify-content:center;gap:22px;padding:8px 0}
+.kset button{width:56px;height:56px;border-radius:50%;border:0;background:#e4dcea;color:#5e5470;font-size:28px;font-weight:600;cursor:pointer}
+.kset .kv{font-size:46px;font-weight:300;min-width:130px;text-align:center}
+.kcur{text-align:center;color:#7d7190;font-size:15px}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.secrow{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
 </style>
 </head>
 <body>
-<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="openKombi()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
+<div class="ask" id="kombi" onclick="if (event.target === this) closeKombi()"><div class="askbox lampbox"><div class="lhead"><b>Kombi</b><button class="lx" onclick="closeKombi()">✕</button></div><div id="kombiBody"></div></div></div>
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
@@ -195,7 +201,7 @@ async function load() {
     if (d.leave_burgaz) leave = d.leave_burgaz;
     $("err").style.display = "none";
   } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
-  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle();
+  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle(); renderKombi();
 }
 async function loadYear() {
   try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
@@ -459,6 +465,54 @@ function lampColor(h) {
   const c = { h, s: d.color_max, v: d.color && d.color.v ? d.color.v : d.color_max };
   d.color = c; d.work_mode = "colour"; renderLamp();
   lampSend([["work_mode", "colour"], [d.color_code, c]]);
+}
+
+/* ---- Kombi: adinda kombi gecen cihaz ya da Burgaz termostati ---- */
+let kombiOpen = false, kombiT = null;
+const kombiDev = () => devices.find(d => lowTr(d.name).includes("kombi") && !lowTr(d.name).includes("koy"))
+  || devices.find(d => d.category === "wk" && !lowTr(d.name).includes("koy"));
+function renderKombi() {
+  const d = kombiDev(), t = $("tKombi");
+  t.classList.toggle("on", !!(d && d.online && d.on && !d.heating));
+  t.classList.toggle("heat", !!(d && d.online && d.on && d.heating));
+  if (!d) { $("sKombi").textContent = "Bulunamadı"; return; }
+  const cur = typeof d.temp === "number" ? num(d.temp, 1) + "°" : "";
+  const set = typeof d.set_temp === "number" ? num(d.set_temp, 1).replace(",0", "") + "°" : "";
+  $("sKombi").textContent = !d.online ? "Çevrim dışı" : !d.on ? "Kapalı" + (cur ? " · " + cur : "")
+    : (d.heating ? "Isıtıyor" : "Açık") + (set ? " · " + set : cur ? " · " + cur : "");
+  if (kombiOpen) renderKombiBox();
+}
+function openKombi() {
+  if (!kombiDev()) { toast("Adında 'kombi' geçen cihaz bulunamadı."); return; }
+  kombiOpen = true; renderKombiBox(); $("kombi").classList.add("show");
+}
+function closeKombi() { kombiOpen = false; $("kombi").classList.remove("show"); }
+function renderKombiBox() {
+  const d = kombiDev(); if (!d) { closeKombi(); return; }
+  $("kombiBody").innerHTML = `
+    <div class="lrow"><span>Açık / kapalı</span><button class="lsw ${d.on ? "on" : ""}" onclick="kombiPower()">${d.on ? "Açık" : "Kapalı"}</button></div>
+    ${typeof d.set_temp === "number" ? `<div class="lrow col"><span>Ayarlanan derece</span>
+      <div class="kset"><button onclick="kombiStep(-0.5)">−</button><div class="kv" id="kv">${num(d.set_temp, 1)}°</div><button onclick="kombiStep(0.5)">+</button></div></div>` : ""}
+    <div class="kcur">${typeof d.temp === "number" ? "Şu an " + num(d.temp, 1) + "°" : ""}${d.heating ? " · ısıtıyor" : ""}</div>`;
+}
+async function kombiPower() {
+  const d = kombiDev(); if (!d || !d.switch_code) return;
+  d.on = !d.on; renderKombi(); renderKombiBox();
+  try { await send(d.id, d.switch_code, d.on); } catch (e) { d.on = !d.on; renderKombi(); toast("Komut gönderilemedi: " + e.message); }
+  setTimeout(load, 2500);
+}
+function kombiStep(delta) {
+  const d = kombiDev(); if (!d || typeof d.set_temp !== "number") return;
+  if (d.set_scale !== 10) delta = Math.sign(delta);   // tam derece giden termostat
+  d.set_temp = Math.max(5, Math.min(35, Math.round((d.set_temp + delta) * 2) / 2));
+  $("kv").textContent = num(d.set_temp, 1) + "°"; renderKombi();
+  clearTimeout(kombiT);   // art arda basinca tek komut gitsin
+  kombiT = setTimeout(async () => {
+    const v = d.set_scale === 10 ? Math.round(d.set_temp * 10) : Math.round(d.set_temp);
+    try { await send(d.id, d.set_code, v); toast("Kombi " + num(d.set_temp, 1) + "° yapıldı"); }
+    catch (e) { toast("Komut gönderilemedi: " + e.message); }
+    setTimeout(load, 2500);
+  }, 1200);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
