@@ -56,6 +56,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tvbtn{font:inherit;display:flex;align-items:center;gap:6px;background:#dcd6e6;color:#4a4258;border:0;border-radius:14px;padding:8px 12px;font-size:17px;cursor:pointer}
 .tvbtn .pw{font-size:17px;font-weight:700;color:#b4475a}
 .tvbtn:active{transform:scale(.95)}
+.kchip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:16px;padding:6px 14px 6px 10px;cursor:pointer;line-height:1.15}
+.kchip:active{transform:scale(.96)}
+.kchip .ki{font-size:22px}.kchip .tl{font-size:12px;color:#ece6ea}.kchip .ks{font-size:15px;font-weight:600}
+.kchip.on{background:#f6c9a8;color:#6b3a1c}.kchip.on .tl{color:#94522a}
 .leave{font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(40,40,60,.15)}
 .ask{display:none;position:fixed;inset:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
 .ask.show{display:flex}
@@ -79,7 +83,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki">🫖</span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
@@ -87,7 +91,6 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
-  <div class="tile sec kettle" id="tKettle" onclick="kettleTap()"><span class="i">🫖</span><div><div class="n">Kettle</div><div class="s" id="sKettle">Priz bulunamadı</div></div></div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
 <div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
@@ -336,7 +339,7 @@ function renderKettle() {
   t.classList.toggle("on", !!(d && d.online && d.on));
   if (!d) { $("sKettle").textContent = "Priz bulunamadı"; return; }
   const w = typeof d.power === "number" && d.on ? ` · ${Math.round(d.power)} W` : "";
-  $("sKettle").textContent = !d.online ? "Çevrim dışı" : d.on ? (d.power > 100 ? "Kaynatıyor" : "Açık") + w : "Kapalı · açmak için dokun";
+  $("sKettle").textContent = !d.online ? "Çevrim dışı" : d.on ? (d.power > 100 ? "Kaynatıyor" : "Açık") + w : "Kapalı · dokun";
 }
 async function kettleTap() {
   const d = kettleDev();
