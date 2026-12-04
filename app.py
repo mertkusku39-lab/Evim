@@ -914,7 +914,8 @@ def klima_save(st):
 def ac_remotes(force=False):
     """Kumanda merkezlerindeki klima kumandalari: [{hub, hub_name, remote_id, name, kind, keys}]"""
     if DEMO:
-        return [{"hub": "d8", "hub_name": "Köy IR Kumanda", "remote_id": "ac1", "name": "Klima", "kind": "std", "keys": []}]
+        return [{"hub": "d8", "hub_name": "Köy IR Kumanda", "remote_id": "ac1", "name": "Klima", "kind": "std", "keys": []},
+                {"hub": "d9", "hub_name": "Ev RF Kumanda", "remote_id": "ac2", "name": "Burgaz klima", "kind": "std", "keys": []}]
     if not force and _ac_cache["list"] is not None and time.time() - _ac_cache["time"] < 600:
         return _ac_cache["list"]
     out, err = [], None
@@ -1088,6 +1089,59 @@ def api_klima():
                   "keys": [k["name"] for k in r["keys"]]} for r in rems],
         remote=(lambda r: {"hub": r["hub"], "remote_id": r["remote_id"]} if r else None)(_pick_remote(st) if rems else None),
         log=st.get("log", [])[-8:][::-1], remote_error=_ac_cache.get("error"))
+
+
+# --- Burgaz klimasi: Ev RF Kumanda icindeki IR klima (elle ac/kapa, mod, derece) ----------
+def _bz_klima_path():
+    return os.path.join(DATA_DIR, "burgaz_klima.json")
+
+
+def burgaz_remote():
+    rems = [r for r in ac_remotes() if not is_koy(r["name"], r["hub_name"])]
+    return (next((r for r in rems if "burgaz" in lower_tr(r["name"] + " " + r["hub_name"])), None)
+            or next((r for r in rems if "ev" in re.findall(r"\w+", lower_tr(r["hub_name"]))), None)
+            or (rems[0] if rems else None))
+
+
+@app.route("/api/burgaz/klima", methods=["GET", "POST"])
+@login_required
+def api_burgaz_klima():
+    st = {"on": False, "mode": "cool", "temp": 22}
+    st.update(_load_json(_bz_klima_path()) or {})
+    try:
+        rem = burgaz_remote()
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Klima kumandası okunamadı: {e}", **st), 502
+    if not rem:
+        return jsonify(error="Ev RF Kumanda içinde klima bulunamadı", **st), 404
+    if request.method == "POST":
+        data = request.get_json(force=True) or {}
+        if data.get("mode") in AC_MODES:
+            st["mode"] = data["mode"]
+        if isinstance(data.get("temp"), (int, float)):
+            st["temp"] = int(max(16, min(30, round(data["temp"]))))
+        if "on" in data:
+            st["on"] = bool(data["on"])
+        try:
+            tmp = {"remote": {"hub": rem["hub"], "remote_id": rem["remote_id"]}, "mode": st["mode"], "target": st["temp"]}
+            with _ac_lock:
+                ac_send(tmp, st["on"], "Burgaz ekranı")
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=f"Klimaya sinyal gönderilemedi: {e}", **st), 502
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_bz_klima_path(), st)
+    elif rem["kind"] == "std" and not DEMO:
+        try:   # Tuya'nin hatirladigi son durum (kumandadan gonderilen son komut)
+            a = cloud.ac_status(rem["hub"], rem["remote_id"]) or {}
+            if "power" in a:
+                st["on"] = str(a["power"]) in ("1", "True", "true")
+            if str(a.get("mode")) in ("0", "1"):
+                st["mode"] = "cool" if str(a["mode"]) == "0" else "heat"
+            if isinstance(a.get("temp"), (int, float)) or str(a.get("temp", "")).isdigit():
+                st["temp"] = int(a["temp"])
+        except Exception:  # noqa: BLE001
+            pass
+    return jsonify(name=rem["name"], hub=rem["hub_name"], kind=rem["kind"], **st)
 
 
 # --- dis hava: Luleburgaz anlik (Open-Meteo, anahtar gerekmez), 10 dk onbellek ----

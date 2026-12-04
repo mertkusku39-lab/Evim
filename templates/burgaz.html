@@ -105,6 +105,15 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .kset button{width:56px;height:56px;border-radius:50%;border:0;background:#e4dcea;color:#5e5470;font-size:28px;font-weight:600;cursor:pointer}
 .kset .kv{font-size:46px;font-weight:300;min-width:130px;text-align:center}
 .kcur{text-align:center;color:#7d7190;font-size:15px}
+.ac{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px;padding:6px 0}
+.acpow{font:inherit;font-size:17px;font-weight:600;border:0;border-radius:16px;padding:14px 22px;background:rgba(255,255,255,.2);color:#f5f1ee;cursor:pointer}
+.acpow.on{background:#cddff0;color:#34495e}
+.acmode{display:flex;gap:8px}
+.acmode button{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:14px;padding:12px 16px;background:rgba(255,255,255,.14);color:#f5f1ee;cursor:pointer}
+.acmode button.sel{background:#efe6f3;color:#5e5470}
+.ac .kset button{background:rgba(255,255,255,.2);color:#f5f1ee}.ac .kv{font-size:40px}
+.acerr{width:100%;text-align:center;color:#ffd0d0;font-size:14px}
+.acnote{width:100%;text-align:center;font-size:12px;color:#ece6ea}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.secrow{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
@@ -257,13 +266,15 @@ function renderSections() {
   const litems = lightItems(lights);
   const onCount = litems.filter(x => x.d.online && x.on).length;
   $("sLights").textContent = litems.length ? `${onCount} / ${litems.length} açık` : "Lamba bulunamadı";
-  $("sClima").textContent = BZ_CLIMA.length ? (clima.some(d => d.on) ? "Açık" : "Kapalı") : "Cihazlar eklenecek";
+  $("sClima").textContent = bzAc && !bzAc.error ? (bzAc.on ? `Klima açık · ${bzAc.temp}° ${bzAc.mode === "heat" ? "ısıtma" : "soğutma"}` : "Klima kapalı")
+                        : bzAc && bzAc.error ? "Klima bulunamadı" : "Yükleniyor…";
   $("tLights").classList.toggle("open", section === "lights");
   $("tClima").classList.toggle("open", section === "clima");
   const p = $("panel");
   if (!section) { p.style.display = "none"; return; }
   p.style.display = "";
-  const items = section === "lights" ? lightItems(lights) : lightItems(clima);
+  if (section === "clima") { p.innerHTML = acHTML(); return; }
+  const items = lightItems(lights);
   if (!items.length) { p.innerHTML = `<div class="empty">${section === "lights" ? "Burgaz lambaları" : "Burgaz klima ve iklimlendirme cihazları"} buraya eklenecek</div>`; return; }
   p.innerHTML = `<div class="items">${items.map(x => `<div class="item ${x.d.online ? (x.on ? "on" : "") : "offline"}" onclick="flip('${x.d.id}','${x.code}')">
       ${adjustable(x) ? `<button class="adj" onclick="event.stopPropagation(); openLamp('${x.d.id}')" title="Ayarlar">🎨</button>` : ""}
@@ -520,6 +531,46 @@ async function loadPresLog() {
     (r.sensors || []).forEach(x => { if (x.last) presLog[x.id] = x.last; }); renderPres(); } catch (e) { /* */ }
 }
 loadPresLog(); setInterval(loadPresLog, 120000);
+
+/* ---- Burgaz klimasi (Ev RF Kumanda icindeki IR klima) ---- */
+let bzAc = null, acT = null;
+async function loadAc() {
+  try { bzAc = await (await fetch("/api/burgaz/klima")).json(); } catch (e) { bzAc = { error: "Bağlantı yok" }; }
+  renderSections();
+}
+function acHTML() {
+  if (!bzAc) return `<div class="empty">Klima okunuyor…</div>`;
+  if (bzAc.error && !bzAc.name) return `<div class="empty">${esc(bzAc.error)}</div>`;
+  const a = bzAc;
+  return `<div class="ac">
+    <button class="acpow ${a.on ? "on" : ""}" onclick="acSet({ on: ${!a.on} })">${a.on ? "Klima açık · kapat" : "Klimayı aç"}</button>
+    <div class="acmode"><button class="${a.mode === "cool" ? "sel" : ""}" onclick="acSet({ mode: 'cool' })">❄️ Soğutma</button>
+      <button class="${a.mode === "heat" ? "sel" : ""}" onclick="acSet({ mode: 'heat' })">☀️ Isıtma</button></div>
+    <div class="kset"><button onclick="acStep(-1)">−</button><div class="kv">${a.temp}°</div><button onclick="acStep(1)">+</button></div>
+    ${a.error ? `<div class="acerr">${esc(a.error)}</div>` : ""}
+    <div class="acnote">${esc(a.name || "")} · ${esc(a.hub || "")}</div></div>`;
+}
+async function acSend(body) {
+  try {
+    const r = await (await fetch("/api/burgaz/klima", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    bzAc = { ...bzAc, ...r };
+    toast(r.error ? r.error : r.on ? `Klima ${r.temp}° ${r.mode === "heat" ? "ısıtma" : "soğutma"}` : "Klima kapatıldı");
+  } catch (e) { toast("Bağlantı yok: " + e.message); }
+  renderSections();
+}
+// mod ya da derece degisince klima aciksa yeni ayari gonder; kapaliysa da acar (Mert'in bastigi an klima calissin)
+function acSet(ch) {
+  if (!bzAc || bzAc.error && !bzAc.name) return;
+  const on = "on" in ch ? ch.on : true;
+  bzAc = { ...bzAc, ...ch, on, error: null }; renderSections();
+  acSend({ on, mode: bzAc.mode, temp: bzAc.temp });
+}
+function acStep(d) {
+  if (!bzAc || !bzAc.name) return;
+  bzAc.temp = Math.max(16, Math.min(30, bzAc.temp + d)); bzAc.on = true; renderSections();
+  clearTimeout(acT); acT = setTimeout(() => acSend({ on: true, mode: bzAc.mode, temp: bzAc.temp }), 1200);   // art arda basinca tek sinyal
+}
+loadAc(); setInterval(() => { if (!acT || section !== "clima") loadAc(); }, 120000);
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
 loadYear(); setInterval(loadYear, 600000);
