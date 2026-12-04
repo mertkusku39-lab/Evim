@@ -29,7 +29,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .m{background:rgba(255,255,255,.1);border-radius:16px;padding:8px 14px 6px}
 .ml{font-size:14px;color:#ece6ea}.mv{font-size:22px;font-weight:300}.mv small{font-size:15px;color:#ece6ea}
 .m svg{width:100%;height:36px;display:block;margin-top:4px}
-.tile.sec{grid-column:span 2;cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:12px 18px;border-radius:22px}.tile.sec .i{font-size:22px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
+.secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px}
+.tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
 .tile.soft{background:#f3e3d3;color:#6b4f3a}.tile.soft .s{color:#9a7558}
@@ -82,7 +83,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .leavebox.donemsg .lc{font-size:44px;font-weight:500;letter-spacing:0;margin-top:14px}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
-@media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.tile.sec{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
+@media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.secrow{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -91,9 +92,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
+  <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec soft" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
+  </div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
 <div class="foot"><button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
