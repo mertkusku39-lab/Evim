@@ -82,6 +82,21 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .leavebox .lcancel{position:absolute;top:20px;right:20px;font:inherit;background:#e8a1a8;color:#5a2230;border:0;border-radius:18px;padding:14px 26px;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(30,20,40,.3)}
 .leavebox .lok{margin-top:28px;font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:16px;padding:13px 34px;font-size:20px;font-weight:700;cursor:pointer}
 .leavebox.donemsg .lc{font-size:44px;font-weight:500;letter-spacing:0;margin-top:14px}
+.item{position:relative}
+.adj{position:absolute;top:8px;right:8px;border:0;background:rgba(255,255,255,.35);border-radius:12px;width:38px;height:34px;font-size:17px;cursor:pointer}
+.lampbox{max-width:460px}
+.lhead{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:10px}
+.lx{border:0;background:#e4dcea;color:#5e5470;border-radius:12px;width:38px;height:38px;font-size:16px;cursor:pointer}
+.lrow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #e4dcea;font-size:16px}
+.lrow.col{flex-direction:column;align-items:stretch;gap:10px}
+.lrow input[type=range]{width:100%;height:30px;accent-color:#8a7aa6}
+.lrow input.ct{accent-color:#e7b469}
+.ctl{display:flex;justify-content:space-between;font-size:13px;color:#7d7190;margin-top:-6px}
+.lsw{font:inherit;font-weight:600;border:0;border-radius:12px;padding:8px 18px;background:#e4dcea;color:#5e5470;cursor:pointer}.lsw.on{background:#f7e9c6;color:#5e4b22}
+.sw{display:flex;flex-wrap:wrap;gap:10px}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.sw button.sel{outline:3px solid #5e5470}
+.sw button.white{width:auto;border-radius:14px;padding:0 14px;background:#fff7e8;color:#6b4f3a;font:inherit;font-weight:600}
 .off{opacity:.6}
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.secrow{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
@@ -90,6 +105,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 <body>
 <div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki">🫖</span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
+<div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -210,10 +226,16 @@ function pick(names) {
   }
   return out;
 }
+// Mert: salon anahtarinda Tus 1 = Serit LED, Tus 2 = Ampul
+const GANG_NAMES = [{ words: ["salon"], names: { switch_1: "Şerit LED", switch_2: "Ampul" } }];
+function gangName(d, g) {
+  const r = GANG_NAMES.find(r => r.words.every(w => lowTr(d.name).includes(w)));
+  return (r && r.names[g.code]) || g.label;
+}
 // Cok tuslu anahtarlarda her tus ayri dugme
 function lightItems(list) {
   return list.flatMap(d => d.gangs && d.gangs.length > 1
-    ? d.gangs.map(g => ({ d, code: g.code, on: g.on, name: `${d.name} · ${g.label}` }))
+    ? d.gangs.map(g => ({ d, code: g.code, on: g.on, name: `${d.name} · ${gangName(d, g)}` }))
     : [{ d, code: d.switch_code, on: !!d.on, name: d.name }]);
 }
 function toggleSec(s) { section = section === s ? null : s; renderSections(); armClose(); }
@@ -234,7 +256,9 @@ function renderSections() {
   const items = section === "lights" ? lightItems(lights) : lightItems(clima);
   if (!items.length) { p.innerHTML = `<div class="empty">${section === "lights" ? "Burgaz lambaları" : "Burgaz klima ve iklimlendirme cihazları"} buraya eklenecek</div>`; return; }
   p.innerHTML = `<div class="items">${items.map(x => `<div class="item ${x.d.online ? (x.on ? "on" : "") : "offline"}" onclick="flip('${x.d.id}','${x.code}')">
-      <div class="n">${esc(x.name)}</div><div class="s">${!x.d.online ? "Çevrim dışı" : x.on ? "Açık" : "Kapalı"}</div></div>`).join("")}</div>`;
+      ${adjustable(x) ? `<button class="adj" onclick="event.stopPropagation(); openLamp('${x.d.id}')" title="Ayarlar">🎨</button>` : ""}
+      <div class="n">${esc(x.name)}</div><div class="s">${!x.d.online ? "Çevrim dışı" : x.on ? "Açık" + lampText(x.d) : "Kapalı"}</div></div>`).join("")}</div>`;
+  if (lampId) renderLamp();
 }
 async function flip(id, code) {
   const d = devices.find(x => x.id === id);
@@ -318,11 +342,19 @@ setInterval(() => { if (leave.end) renderLeave(); }, 1000);
 
 /* ---- Soft isik modu (Mert kurali): salondaki serit LED kapanir, ampul acilir ----
    Her satir: cihaz adinda gecmesi gereken kelimeler; cok tuslu anahtarda tus kodu (switch_1, switch_2...) yazilabilir */
-const SOFT_OFF = [{ words: ["salon", "serit"] }];
-const SOFT_ON  = [{ words: ["salon", "ampul"] }];
+// Salon anahtari: Tus 1 (switch_1) serit LED, Tus 2 (switch_2) ampul. Ayri cihaz olarak adlandirilmissa onlar da.
+const SOFT_OFF = [{ words: ["salon"], code: "switch_1" }, { words: ["salon", "serit"] }];
+const SOFT_ON  = [{ words: ["salon"], code: "switch_2" }, { words: ["salon", "ampul"] }];
 function softTargets(rules) {
-  return rules.flatMap(r => devices.filter(d => r.words.every(w => lowTr(d.name).includes(w)))
-    .map(d => ({ d, code: r.code || d.switch_code })));
+  const out = [];
+  for (const r of rules) {
+    devices.filter(d => r.words.every(w => lowTr(d.name).includes(w)) && !lowTr(d.name).includes("koy"))
+      .forEach(d => {
+        if (r.code) { if ((d.gangs || []).some(g => g.code === r.code)) out.push({ d, code: r.code }); }
+        else if (!d.gangs && d.switch_code) out.push({ d, code: d.switch_code });
+      });
+  }
+  return out.filter((t, i) => out.findIndex(u => u.d.id === t.d.id && u.code === t.code) === i);
 }
 async function send(id, code, value) {
   const r = await (await fetch("/api/devices/" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" },
@@ -369,6 +401,64 @@ async function kettleTap() {
   try { await send(d.id, d.switch_code, val); toast(val ? "Kettle açıldı 🫖" : "Kettle kapatıldı"); }
   catch (e) { d.on = !val; renderKettle(); toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
+}
+
+/* ---- Ampul ayarlari: parlaklik, sicak/soguk beyaz, renk ---- */
+let lampId = null;
+const adjustable = x => !x.d.gangs && x.d.online && (x.d.bright_code || x.d.ct_code || x.d.color_code);
+const pct = (v, lo, hi) => Math.round((v - lo) / ((hi - lo) || 1) * 100);
+function lampText(d) {
+  if (d.work_mode === "colour" && d.color && d.color.v != null) return ` · renkli %${pct(d.color.v, 0, d.color_max)}`;
+  if (d.bright_code && d.bright != null) return ` · %${Math.max(1, pct(d.bright, d.bright_min, d.bright_max))}`;
+  return "";
+}
+const SWATCHES = [0, 30, 55, 120, 180, 210, 270, 320];
+function openLamp(id) { lampId = id; renderLamp(); $("lamp").classList.add("show"); }
+function closeLamp() { lampId = null; $("lamp").classList.remove("show"); }
+function renderLamp() {
+  const d = devices.find(x => x.id === lampId); if (!d) { closeLamp(); return; }
+  const colour = d.work_mode === "colour" && d.color_code;
+  const bv = colour ? pct(d.color.v ?? d.color_max, 0, d.color_max) : d.bright_code ? Math.max(1, pct(d.bright, d.bright_min, d.bright_max)) : null;
+  $("lampName").textContent = d.name;
+  $("lampBody").innerHTML = `
+    <div class="lrow"><span>Açık / kapalı</span><button class="lsw ${d.on ? "on" : ""}" onclick="lampPower()">${d.on ? "Açık" : "Kapalı"}</button></div>
+    ${bv != null ? `<div class="lrow col"><span>Parlaklık <b id="bVal">%${bv}</b></span>
+      <input type="range" min="1" max="100" value="${bv}" oninput="$('bVal').textContent='%'+this.value" onchange="lampBright(+this.value)"></div>` : ""}
+    ${d.ct_code ? `<div class="lrow col"><span>Beyaz ışık ${colour ? "" : "<b>(seçili)</b>"}</span>
+      <input type="range" class="ct" min="0" max="100" value="${pct(d.ct, d.ct_min, d.ct_max)}" onchange="lampCt(+this.value)">
+      <div class="ctl"><span>Sıcak</span><span>Soğuk</span></div></div>` : ""}
+    ${d.color_code ? `<div class="lrow col"><span>Renk ${colour ? "<b>(seçili)</b>" : ""}</span><div class="sw">
+      ${SWATCHES.map(h => `<button style="background:hsl(${h} 85% 58%)" class="${colour && Math.abs((d.color.h || 0) - h) < 8 ? "sel" : ""}" onclick="lampColor(${h})"></button>`).join("")}
+      ${d.ct_code || d.bright_code ? `<button class="white" onclick="lampWhite()">Beyaz</button>` : ""}</div></div>` : ""}`;
+}
+async function lampSend(cmds) {
+  const d = devices.find(x => x.id === lampId); if (!d) return;
+  try { for (const [c, v] of cmds) await send(d.id, c, v); }
+  catch (e) { toast("Komut gönderilemedi: " + e.message); }
+  setTimeout(load, 1500);
+}
+function lampPower() { const d = devices.find(x => x.id === lampId); d.on = !d.on; renderLamp(); lampSend([[d.switch_code, d.on]]); }
+function lampBright(p) {
+  const d = devices.find(x => x.id === lampId);
+  if (d.work_mode === "colour" && d.color_code) {
+    const v = Math.max(10, Math.round(p / 100 * d.color_max)); d.color.v = v;
+    lampSend([[d.color_code, { h: d.color.h ?? 0, s: d.color.s ?? d.color_max, v }]]);
+  } else {
+    const v = Math.round(d.bright_min + p / 100 * (d.bright_max - d.bright_min)); d.bright = v;
+    lampSend([[d.bright_code, v]]);
+  }
+}
+function lampCt(p) {
+  const d = devices.find(x => x.id === lampId);
+  d.ct = Math.round(d.ct_min + p / 100 * (d.ct_max - d.ct_min)); d.work_mode = "white"; renderLamp();
+  lampSend([...(d.color_code ? [["work_mode", "white"]] : []), [d.ct_code, d.ct]]);
+}
+function lampWhite() { const d = devices.find(x => x.id === lampId); d.work_mode = "white"; renderLamp(); lampSend([["work_mode", "white"]]); }
+function lampColor(h) {
+  const d = devices.find(x => x.id === lampId);
+  const c = { h, s: d.color_max, v: d.color && d.color.v ? d.color.v : d.color_max };
+  d.color = c; d.work_mode = "colour"; renderLamp();
+  lampSend([["work_mode", "colour"], [d.color_code, c]]);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);

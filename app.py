@@ -60,7 +60,9 @@ CATEGORY_NAMES = {
 # --- demo verisi -----------------------------------------------------------
 DEMO_DEVICES = [
     {"id": "d1", "name": "Salon Lambası", "category": "dj", "online": True,
-     "status": [{"code": "switch_led", "value": True}, {"code": "bright_value_v2", "value": 700}]},
+     "status": [{"code": "switch_led", "value": True}, {"code": "bright_value_v2", "value": 700},
+                {"code": "work_mode", "value": "white"}, {"code": "temp_value_v2", "value": 300},
+                {"code": "colour_data_v2", "value": '{"h":30,"s":800,"v":1000}'}]},
     {"id": "d2", "name": "Yatak Odası Lambası", "category": "dj", "online": True,
      "status": [{"code": "switch_led", "value": False}, {"code": "bright_value_v2", "value": 300}]},
     {"id": "d3", "name": "Kahve Makinesi Prizi", "category": "cz", "online": True,
@@ -152,6 +154,24 @@ def simplify(dev):
                 break
     if out["bright_code"] == "bright_value" and isinstance(out.get("bright"), (int, float)) and out["bright"] > 255:
         out["bright_min"], out["bright_max"] = 10, 1000
+    # Ampul: beyaz isik sicakligi (sicak/soguk) ve renk
+    for code, rng in (("temp_value_v2", (0, 1000)), ("temp_value", (0, 255))):
+        if isinstance(st.get(code), (int, float)):
+            out["ct_code"], out["ct_min"], out["ct_max"], out["ct"] = code, rng[0], rng[1], st[code]
+            break
+    for code in ("colour_data_v2", "colour_data"):
+        if code in st:
+            raw = st[code]
+            try:
+                col = json.loads(raw) if isinstance(raw, str) else dict(raw or {})
+            except (ValueError, TypeError):
+                col = {}
+            out["color_code"] = code
+            out["color_max"] = 1000 if code.endswith("v2") else 255   # s ve v araligi
+            out["color"] = {k: col.get(k) for k in ("h", "s", "v")}
+            break
+    if isinstance(st.get("work_mode"), str):
+        out["work_mode"] = st["work_mode"]
     for code in ("va_temperature", "temp_current", "temp_indoor", "temperature"):
         if isinstance(st.get(code), (int, float)):
             v = st[code]
