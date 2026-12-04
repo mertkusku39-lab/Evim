@@ -108,9 +108,9 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="openKombi()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
-<div class="ask" id="kombi" onclick="if (event.target === this) closeKombi()"><div class="askbox lampbox"><div class="lhead"><b>Kombi</b><button class="lx" onclick="closeKombi()">✕</button></div><div id="kombiBody"></div></div></div>
+
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
@@ -468,7 +468,6 @@ function lampColor(h) {
 }
 
 /* ---- Kombi: adinda kombi gecen cihaz ya da Burgaz termostati ---- */
-let kombiOpen = false, kombiT = null;
 const kombiDev = () => devices.find(d => lowTr(d.name).includes("kombi") && !lowTr(d.name).includes("koy"))
   || devices.find(d => d.category === "wk" && !lowTr(d.name).includes("koy"));
 function renderKombi() {
@@ -477,42 +476,13 @@ function renderKombi() {
   t.classList.toggle("heat", !!(d && d.online && d.on && d.heating));
   if (!d) { $("sKombi").textContent = "Bulunamadı"; return; }
   const cur = typeof d.temp === "number" ? num(d.temp, 1) + "°" : "";
-  const set = typeof d.set_temp === "number" ? num(d.set_temp, 1).replace(",0", "") + "°" : "";
-  $("sKombi").textContent = !d.online ? "Çevrim dışı" : !d.on ? "Kapalı" + (cur ? " · " + cur : "")
-    : (d.heating ? "Isıtıyor" : "Açık") + (set ? " · " + set : cur ? " · " + cur : "");
-  if (kombiOpen) renderKombiBox();
-}
-function openKombi() {
-  if (!kombiDev()) { toast("Adında 'kombi' geçen cihaz bulunamadı."); return; }
-  kombiOpen = true; renderKombiBox(); $("kombi").classList.add("show");
-}
-function closeKombi() { kombiOpen = false; $("kombi").classList.remove("show"); }
-function renderKombiBox() {
-  const d = kombiDev(); if (!d) { closeKombi(); return; }
-  $("kombiBody").innerHTML = `
-    <div class="lrow"><span>Açık / kapalı</span><button class="lsw ${d.on ? "on" : ""}" onclick="kombiPower()">${d.on ? "Açık" : "Kapalı"}</button></div>
-    ${typeof d.set_temp === "number" ? `<div class="lrow col"><span>Ayarlanan derece</span>
-      <div class="kset"><button onclick="kombiStep(-0.5)">−</button><div class="kv" id="kv">${num(d.set_temp, 1)}°</div><button onclick="kombiStep(0.5)">+</button></div></div>` : ""}
-    <div class="kcur">${typeof d.temp === "number" ? "Şu an " + num(d.temp, 1) + "°" : ""}${d.heating ? " · ısıtıyor" : ""}</div>`;
+  $("sKombi").textContent = !d.online ? "Çevrim dışı" : !d.on ? "Kapalı · dokun" : d.heating ? "Isıtıyor" : "Açık";
 }
 async function kombiPower() {
   const d = kombiDev(); if (!d || !d.switch_code) return;
-  d.on = !d.on; renderKombi(); renderKombiBox();
+  d.on = !d.on; renderKombi(); toast(d.on ? "Kombi açıldı" : "Kombi kapatıldı");
   try { await send(d.id, d.switch_code, d.on); } catch (e) { d.on = !d.on; renderKombi(); toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
-}
-function kombiStep(delta) {
-  const d = kombiDev(); if (!d || typeof d.set_temp !== "number") return;
-  if (d.set_scale !== 10) delta = Math.sign(delta);   // tam derece giden termostat
-  d.set_temp = Math.max(5, Math.min(35, Math.round((d.set_temp + delta) * 2) / 2));
-  $("kv").textContent = num(d.set_temp, 1) + "°"; renderKombi();
-  clearTimeout(kombiT);   // art arda basinca tek komut gitsin
-  kombiT = setTimeout(async () => {
-    const v = d.set_scale === 10 ? Math.round(d.set_temp * 10) : Math.round(d.set_temp);
-    try { await send(d.id, d.set_code, v); toast("Kombi " + num(d.set_temp, 1) + "° yapıldı"); }
-    catch (e) { toast("Komut gönderilemedi: " + e.message); }
-    setTimeout(load, 2500);
-  }, 1200);
 }
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
