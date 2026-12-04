@@ -666,9 +666,11 @@ function renderLastSeen() {
   }).join("");
 }
 
+// Mert istegi: WC sensoru kirmizi "Hareket var" uyarisinda gosterilmesin
+const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name));
 function renderAlert() {
-  const now = devices.filter(d => d.motion_now);
-  const recent = devices.filter(d => !d.motion_now && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
+  const now = devices.filter(d => d.motion_now && !ALERT_HIDE(d));
+  const recent = devices.filter(d => !d.motion_now && !ALERT_HIDE(d) && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
                         .sort((a, b) => b.last_motion - a.last_motion);
   $("alert").classList.toggle("show", now.length > 0);
   $("alertText").innerHTML = now.length
