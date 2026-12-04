@@ -53,6 +53,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .upd:disabled{opacity:.7}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:50}
 .foot{margin-top:14px;display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.crow{display:flex;align-items:center;gap:14px;margin-bottom:2px}.crow .back{margin-bottom:0}
+.hrow{display:flex;align-items:center;gap:12px}
 .tvbtn{font:inherit;display:flex;align-items:center;gap:6px;background:#dcd6e6;color:#4a4258;border:0;border-radius:14px;padding:8px 12px;font-size:17px;cursor:pointer}
 .tvbtn .pw{font-size:17px;font-weight:700;color:#b4475a}
 .tvbtn:active{transform:scale(.95)}
@@ -83,7 +85,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 </style>
 </head>
 <body>
-<div class="top"><div><a class="back" href="/secim">← Ekran seçimi</a><h1>Burgaz ev</h1></div><span class="clock" id="clock"></span><div class="right"><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki">🫖</span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
+<div class="top"><div><div class="crow"><span class="clock" id="clock"></span><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><h1>Burgaz ev</h1><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><span>📺</span><span class="pw">⏻</span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki">🫖</span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div></div></div><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>
 <div class="toast" id="toast"></div>
 <div class="err" id="err"></div>
 <div class="tiles" id="tiles">
