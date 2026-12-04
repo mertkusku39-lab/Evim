@@ -31,6 +31,9 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .m svg{width:100%;height:36px;display:block;margin-top:4px}
 .secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .secrow .push{margin-left:auto}
+.pres{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.14);border-radius:18px;padding:8px 16px;line-height:1.2}
+.pres .pi{display:flex}.pres .tl{font-size:12px;color:#ece6ea}.pres .ks{font-size:15px;font-weight:600}
+.pres.now{background:#cfe0c8;color:#3f4f3b}.pres.now .tl{color:#5c7454}
 .tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
@@ -118,6 +121,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
+  <div class="pres" id="pres" style="display:none"><span class="pi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11l4-2 4 2M9.5 21l2.5-6 2.5 6"/></svg></span><div><div class="tl" id="presName">İnsan sensörü</div><div class="ks" id="presText">–</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
@@ -201,7 +205,7 @@ async function load() {
     if (d.leave_burgaz) leave = d.leave_burgaz;
     $("err").style.display = "none";
   } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
-  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle(); renderKombi();
+  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle(); renderKombi(); renderPres();
 }
 async function loadYear() {
   try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
@@ -484,6 +488,38 @@ async function kombiPower() {
   try { await send(d.id, d.switch_code, d.on); } catch (e) { d.on = !d.on; renderKombi(); toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
 }
+
+/* ---- Insan sensoru: en son ne zaman algiladi (Tuya kaydi + Evim'in gordugu) ---- */
+let presLog = {};
+const presDev = () => {
+  const c = devices.filter(d => d.motion !== undefined && !lowTr(d.name).includes("koy"));
+  const human = c.filter(d => /insan|presence|human/.test(lowTr(d.name)));
+  const pickOne = l => l.find(d => d.site === "Lüleburgaz ev") || l.find(d => isBurgaz(d));
+  return pickOne(human) || pickOne(c);
+};
+function agoLong(t) {
+  const s = Date.now() / 1000 - t, m = Math.round(s / 60), h = Math.floor(s / 3600), dd = Math.floor(s / 86400);
+  const dt = new Date(t * 1000), hm = dt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  if (m < 1) return "şimdi";
+  if (m < 60) return `${m} dk önce (${hm})`;
+  if (h < 24) return `${h} saat önce (${hm})`;
+  return `${dd} gün önce (${dt.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${hm})`;
+}
+function renderPres() {
+  const d = presDev(), box = $("pres");
+  box.style.display = d ? "" : "none";
+  if (!d) return;
+  const now = d.online && d.motion_now;
+  const t = Math.max(d.last_motion || 0, presLog[d.id] || 0);
+  box.classList.toggle("now", !!now);
+  $("presName").textContent = /insan/.test(lowTr(d.name)) ? "İnsan sensörü" : d.name;
+  $("presText").textContent = !d.online ? "Çevrim dışı" : now ? "Şu an biri var" : t ? "Son: " + agoLong(t) : "Son hareket bilinmiyor";
+}
+async function loadPresLog() {
+  try { const r = await (await fetch("/api/son-hareket")).json();
+    (r.sensors || []).forEach(x => { if (x.last) presLog[x.id] = x.last; }); renderPres(); } catch (e) { /* */ }
+}
+loadPresLog(); setInterval(loadPresLog, 120000);
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
 loadYear(); setInterval(loadYear, 600000);
