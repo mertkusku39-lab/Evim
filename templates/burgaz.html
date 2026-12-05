@@ -29,6 +29,14 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .m{background:rgba(255,255,255,.1);border-radius:16px;padding:8px 14px 6px}
 .ml{font-size:14px;color:#ece6ea}.mv{font-size:22px;font-weight:300}.mv small{font-size:15px;color:#ece6ea}
 .m svg{width:100%;height:36px;display:block;margin-top:4px}
+.em{grid-template-columns:1.25fr 1.25fr .8fr}
+.m.big .mhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dch{position:relative;margin-top:4px;padding-left:34px}
+.dch svg{width:100%;height:96px;display:block;margin:0}
+.dch .yl{position:absolute;left:0;font-size:10.5px;color:#ece6ea;opacity:.85;transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.dch .xl{display:flex;justify-content:space-between;font-size:10px;color:#ece6ea;opacity:.75;margin-top:2px}
+.mst{display:flex;justify-content:space-between;font-size:12px;color:#ece6ea;margin-top:3px;font-variant-numeric:tabular-nums}
+.mst b{font-weight:600;color:#fff}
 .secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .secrow .push{margin-left:auto}
 .pres{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.14);border-radius:18px;padding:8px 16px;line-height:1.2}
@@ -188,6 +196,33 @@ function spark(vals, color) {
     <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+// Detayli 1 saatlik grafik (voltaj / akim): sabit zaman ekseni, deger etiketleri, en dusuk / ort / en yuksek
+function dchart(h, idx, color, dg, minSpan, lim) {
+  const now = Date.now() / 1000, t0 = now - 3600, W = 300, H = 96, T = 4, B = 92;
+  const pts = h.filter(x => x[0] >= t0 - 30 && x[idx] != null && !(idx === 3 && x[idx] < 50));
+  const vals = pts.map(x => x[idx]);
+  if (!vals.length) return `<div class="dch"><svg viewBox="0 0 ${W} ${H}"></svg><div class="xl"><span>60 dk önce</span><span>şimdi</span></div></div><div class="mst"><span>grafik doluyor…</span></div>`;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
+  const pad = (hi - lo) * .12; lo -= pad; hi += pad;
+  if (idx === 1) lo = Math.max(0, lo);
+  const X = t => Math.max(0, Math.min(W, (t - t0) / 3600 * W)), Y = v => B - (v - lo) / (hi - lo) * (B - T);
+  let d = "", lastT = null;
+  pts.forEach((x, i) => { d += (i && x[0] - lastT < 180 ? "L" : "M") + X(x[0]).toFixed(1) + " " + Y(x[idx]).toFixed(1) + " "; lastT = x[0]; });
+  let g = "";
+  for (let m = 15; m < 60; m += 15) g += `<line x1="${W * m / 60}" y1="${T}" x2="${W * m / 60}" y2="${B}" stroke="rgba(255,255,255,.14)" vector-effect="non-scaling-stroke"/>`;
+  for (let k = 0; k <= 2; k++) { const yy = T + (B - T) * k / 2; g += `<line x1="0" y1="${yy}" x2="${W}" y2="${yy}" stroke="rgba(255,255,255,.14)" vector-effect="non-scaling-stroke"/>`; }
+  (lim || []).forEach(v => { if (v > lo && v < hi) g += `<line x1="0" y1="${Y(v).toFixed(1)}" x2="${W}" y2="${Y(v).toFixed(1)}" stroke="#ff8a8a" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`; });
+  const last = pts[pts.length - 1];
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const yl = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<span class="yl" style="top:${(Y(v) / H * 96).toFixed(0)}px">${num(v, dg)}</span>`).join("");
+  return `<div class="dch">${yl}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}
+      <path d="${d} " fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${X(last[0])}" cy="${Y(last[idx])}" r="3.5" fill="${color}"/></svg>
+      <div class="xl"><span>60 dk önce</span><span>45</span><span>30</span><span>15</span><span>şimdi</span></div></div>
+    <div class="mst"><span>en düşük <b>${num(Math.min(...vals), dg)}</b></span><span>ort <b>${num(avg, dg)}</b></span><span>en yüksek <b>${num(Math.max(...vals), dg)}</b></span></div>`;
+}
+
 function renderEnergy() {
   const e = devices.find(d => ENERGY_CATS.includes(d.category) && isBurgaz(d));
   if (!e) { $("energy").querySelector(".s").textContent = "Analizör bulunamadı"; return; }
@@ -199,13 +234,16 @@ function renderEnergy() {
   const vBad = v => v != null && (v < 210 || v > 230);
   const meter = (label, val, unit, dg, idx, color) => `<div class="m"><div class="ml">${label}</div>
     <div class="mv">${val == null ? "–" : idx === 3 && vBad(val) ? `<span class="vbad">${num(val, 0)} ${unit}</span><span class="vex">!</span>` : `${num(val, dg)} <small>${unit}</small>`}</div>${spark(h.map(x => idx === 2 && x[2] != null ? x[2] / 1000 : x[idx]), color)}</div>`;
+  const bigMeter = (label, val, unit, dg, idx, color, minSpan, lim) => `<div class="m big"><div class="mhead"><span class="ml">${label} · son 1 saat</span>
+    <span class="mv">${val == null ? "–" : idx === 3 && vBad(val) ? `<span class="vbad">${num(val, 0)} ${unit}</span><span class="vex">!</span>` : `${num(val, dg)} <small>${unit}</small>`}</span></div>
+    ${dchart(h, idx, color, idx === 3 ? 1 : 2, minSpan, lim)}</div>`;
   $("energy").className = "tile energy" + (e.online ? "" : " off");
   $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
       <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div></div>
     <div class="tot">${box("Bugün", e.kwh_today, e.kwh_today != null ? tl(e.kwh_today) : "")}
       ${box("Bu ay", e.kwh_month, e.kwh_month != null ? tl(e.kwh_month) : "")}
       ${box("Bu yıl", y ? y.kwh : null, y ? `<em>${fmtTL(y.tl)}</em>` : "")}</div>
-    <div class="em">${meter("Voltaj", e.voltage, "V", 0, 3, "#f3d38b")}${meter("Akım", e.current, "A", 2, 1, "#a8d5c2")}
+    <div class="em">${bigMeter("Voltaj", e.voltage, "V", 1, 3, "#f3d38b", 4, [210, 230])}${bigMeter("Akım", e.current, "A", 2, 1, "#a8d5c2", .5)}
       ${meter("Güç", e.power == null ? null : e.power / 1000, "kW", 2, 2, "#c9b6e4")}</div>`;
 }
 
