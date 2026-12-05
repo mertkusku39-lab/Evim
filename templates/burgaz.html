@@ -62,6 +62,27 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.kettle .s{color:#ece6ea}.tile.kettle.on{background:#f6c9a8;color:#6b3a1c}.tile.kettle.on .s{color:#94522a}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
+.tile.sec.rem{background:rgba(255,226,170,.22)}.tile.sec.rem.due{background:rgba(255,190,90,.55);animation:rpulse 1.6s infinite}
+@keyframes rpulse{50%{box-shadow:0 0 0 6px rgba(255,190,90,.25)}}
+.remdue{display:none;flex-direction:column;gap:8px;margin-bottom:14px}.remdue.show{display:flex}
+.remdue .rd{display:flex;align-items:center;gap:12px;background:rgba(255,196,110,.9);color:#3a2608;border-radius:20px;padding:10px 16px;box-shadow:0 8px 24px rgba(60,40,10,.2)}
+.remdue .rd .ri{font-size:24px}.remdue .rd .rt{flex:1;font-size:17px;font-weight:700}.remdue .rd .rt small{display:block;font-size:13px;font-weight:500;opacity:.8}
+.remdue .rd button,.rlist .rb button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.7);color:#3a2608}
+.remdue .rd button.ok{background:#3a2608;color:#fff}
+.rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
+.rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
+.rform input,.rform select{font:inherit;font-size:15px;border:0;border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.85);color:#2b2633;min-width:0}
+.rform .add{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-size:15px;font-weight:700;background:#fff;color:#4a3f5c}
+.rcats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.rcats button{border:0;border-radius:14px;padding:6px 12px;font:inherit;font-size:14px;background:rgba(255,255,255,.16);color:#fff}
+.rcats button.sel{background:#fff;color:#4a3f5c;font-weight:700}
+.rlist{display:flex;flex-direction:column;gap:8px;max-height:330px;overflow:auto}
+.rlist .rr{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.12);border-radius:16px;padding:9px 14px}
+.rlist .rr .ri{font-size:22px}.rlist .rr .rt{flex:1;min-width:0}.rlist .rr .rt b{font-size:16px;font-weight:600}
+.rlist .rr .rt small{display:block;font-size:13px;color:#ece6ea}
+.rlist .rr .rl{font-size:14px;font-weight:700;white-space:nowrap;border-radius:10px;padding:3px 10px;background:rgba(255,255,255,.18)}
+.rlist .rr.soon .rl{background:rgba(255,196,110,.85);color:#3a2608}.rlist .rr.late .rl{background:#e86a6a;color:#fff}
+.rlist .rb{display:flex;gap:6px}.rlist .rb button{padding:6px 10px;font-size:13px}
 .panel .empty{color:#ece6ea;font-size:16px;text-align:center;padding:14px 0}
 .items{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .item{background:rgba(255,255,255,.12);border-radius:20px;padding:14px 16px;cursor:pointer;min-height:76px}
@@ -163,11 +184,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
+<div class="remdue" id="remDue"></div>
 <div class="tiles" id="tiles">
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
+  <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
   <div class="pres" id="pres" style="display:none"><span class="pi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11l4-2 4 2M9.5 21l2.5-6 2.5 6"/></svg></span><div><div class="tl" id="presName">İnsan sensörü</div><div class="ks" id="presText">–</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
@@ -345,9 +368,16 @@ function renderSections() {
                         : bzAc && bzAc.error ? "Klima bulunamadı" : "Yükleniyor…";
   $("tLights").classList.toggle("open", section === "lights");
   $("tClima").classList.toggle("open", section === "clima");
+  $("tRem").classList.toggle("open", section === "rem");
+  renderRemPill();
   const p = $("panel");
-  if (!section) { p.style.display = "none"; return; }
+  if (!section) { p.style.display = "none"; p.dataset.sec = ""; return; }
   p.style.display = "";
+  if (section === "rem") {   // formu her 10 sn'de silmesin: sadece liste yenilenir
+    if (p.dataset.sec !== "rem") { p.innerHTML = remFormHTML(); p.dataset.sec = "rem"; }
+    renderRemList(); return;
+  }
+  p.dataset.sec = section;
   if (section === "clima") { p.innerHTML = acHTML(); return; }
   const items = lightItems(lights);
   if (!items.length) { p.innerHTML = `<div class="empty">${section === "lights" ? "Burgaz lambaları" : "Burgaz klima ve iklimlendirme cihazları"} buraya eklenecek</div>`; return; }
@@ -667,6 +697,7 @@ function renderSaver() {
   const warn = [];
   if (e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
+  remDueList().forEach(r => warn.push("🔔 " + r.text));
   $("svWarn").textContent = warn.join(" · ");
 }
 function moveSaver() {   // ekran yanmasin diye yazilar yavasca yer degistirir
@@ -708,6 +739,111 @@ function renderMatches() {
   }).join("");
 }
 loadMatches();
+
+/* ---- Hatirlatmalar: arac muayene, vergi, sigorta... Zamani gelince ustte turuncu uyari ---- */
+const REM_CATS = [{ k: "arac", i: "🚗", n: "Araç muayene" }, { k: "vergi", i: "💰", n: "Vergi" }, { k: "sigorta", i: "📄", n: "Sigorta" },
+                  { k: "fatura", i: "🧾", n: "Fatura" }, { k: "saglik", i: "💊", n: "Sağlık" }, { k: "diger", i: "📌", n: "Diğer" }];
+const remCat = k => REM_CATS.find(c => c.k === k) || REM_CATS[REM_CATS.length - 1];
+let rems = [], remCatSel = "arac", remEdit = null;
+async function loadRems() {
+  try { const r = await (await fetch("/api/hatirlatma")).json(); if (r.items) rems = r.items; } catch (e) {}
+  renderSections(); renderRemDue();
+}
+const remWhen = r => new Date(`${r.date}T${r.time || "09:00"}`);
+const remWarnAt = r => { const d = remWhen(r); d.setDate(d.getDate() - (r.before || 0)); if (!r.time) d.setHours(9, 0, 0, 0); return d; };
+const dayDiff = r => { const a = new Date(r.date + "T00:00"), b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((a - b) / 86400000); };
+function remDueList() {
+  const now = new Date();
+  return rems.filter(r => remWarnAt(r) <= now && !(r.snooze && new Date(r.snooze) > now));
+}
+function remLeft(r) {
+  const n = dayDiff(r);
+  return n < 0 ? `${-n} gün geçti` : n === 0 ? (r.time ? `Bugün ${r.time}` : "Bugün") : n === 1 ? "Yarın" : `${n} gün kaldı`;
+}
+const fmtDay = r => new Date(r.date + "T00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "short" });
+const REP_TXT = { none: "", month: " · her ay", year: " · her yıl" };
+const BEF_TXT = b => b ? ` · ${b >= 30 ? "1 ay" : b >= 7 ? b / 7 + " hafta" : b + " gün"} önce uyar` : "";
+function renderRemPill() {
+  const due = remDueList(), next = rems[0];
+  $("tRem").classList.toggle("due", due.length > 0);
+  $("sRem").textContent = due.length ? `${due.length} hatırlatma var!` : next ? `${next.text} · ${remLeft(next)}` : "Hatırlatma yok";
+}
+function renderRemDue() {
+  const due = remDueList(), el = $("remDue");
+  el.classList.toggle("show", due.length > 0);
+  el.innerHTML = due.map(r => `<div class="rd"><span class="ri">${remCat(r.cat).i}</span>
+    <div class="rt">${esc(r.text)}<small>${fmtDay(r)}${r.time ? " " + r.time : ""} · ${remLeft(r)}</small></div>
+    ${dayDiff(r) > 1 ? `<button onclick="remAct('${r.id}','gordum')">Gördüm, günü gelince hatırlat</button>` : ""}
+    <button onclick="remAct('${r.id}','yarin')">Yarın hatırlat</button>
+    <button class="ok" onclick="remAct('${r.id}','tamam')">${r.repeat !== "none" ? "Tamam, sonrakine geç" : "Tamam, yapıldı"}</button></div>`).join("");
+  renderRemPill();
+}
+function remFormHTML() {
+  const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  return `<div class="rcats" id="remCats">${REM_CATS.map(c => `<button class="${c.k === remCatSel ? "sel" : ""}" onclick="remPickCat('${c.k}')">${c.i} ${c.n}</button>`).join("")}</div>
+    <div class="rform">
+      <label>Ne hatırlatılsın?<input id="remText" placeholder="Örn. Araba muayenesi (34 ABC 123)" maxlength="200"></label>
+      <label>Tarih<input id="remDate" type="date" min="${today.toISOString().slice(0, 10)}"></label>
+      <label>Saat (isteğe bağlı)<input id="remTime" type="time"></label>
+      <label>Ne zaman uyarsın?<select id="remBefore"><option value="0">Günü gelince</option><option value="1">1 gün önce</option>
+        <option value="3">3 gün önce</option><option value="7">1 hafta önce</option><option value="30">1 ay önce</option></select></label>
+      <label>Tekrar<select id="remRepeat"><option value="none">Tekrar yok</option><option value="month">Her ay</option><option value="year">Her yıl</option></select></label>
+      <button class="add" id="remAddBtn" onclick="remSave()">+ Ekle</button>
+    </div><div class="rlist" id="remList"></div>`;
+}
+function remPickCat(k) {
+  remCatSel = k;
+  document.querySelectorAll("#remCats button").forEach((b, i) => b.classList.toggle("sel", REM_CATS[i].k === k));
+  const t = $("remText"), c = remCat(k);
+  if (!t.value.trim() || REM_CATS.some(x => x.n === t.value.trim())) t.value = k === "diger" ? "" : c.n;
+  if (k === "arac" || k === "vergi" || k === "sigorta") { $("remRepeat").value = "year"; $("remBefore").value = k === "arac" ? "30" : "7"; }
+  else if (k === "fatura") { $("remRepeat").value = "month"; $("remBefore").value = "3"; }
+}
+function renderRemList() {
+  const el = $("remList"); if (!el) return;
+  if (!rems.length) { el.innerHTML = `<div class="empty">Henüz hatırlatma yok. Yukarıdan ekleyebilirsin.</div>`; return; }
+  el.innerHTML = rems.map(r => { const n = dayDiff(r), cls = n < 0 ? "late" : remWarnAt(r) <= new Date() || n <= 7 ? "soon" : "";
+    return `<div class="rr ${cls}"><span class="ri">${remCat(r.cat).i}</span>
+      <div class="rt"><b>${esc(r.text)}</b><small>${fmtDay(r)}${r.time ? " " + r.time : ""}${REP_TXT[r.repeat] || ""}${BEF_TXT(r.before)}</small></div>
+      <span class="rl">${remLeft(r)}</span>
+      <span class="rb"><button onclick="remEditStart('${r.id}')">Düzenle</button><button onclick="remAct('${r.id}','sil')">Sil</button></span></div>`; }).join("");
+}
+function remEditStart(id) {
+  const r = rems.find(x => x.id === id); if (!r) return;
+  remEdit = id; remPickCat(r.cat);
+  $("remText").value = r.text; $("remDate").value = r.date; $("remTime").value = r.time || "";
+  $("remBefore").value = String(r.before || 0); $("remRepeat").value = r.repeat || "none";
+  $("remAddBtn").textContent = "Kaydet"; $("remText").focus();
+}
+async function remSave() {
+  const body = { id: remEdit, text: $("remText").value.trim(), date: $("remDate").value, time: $("remTime").value,
+                 cat: remCatSel, repeat: $("remRepeat").value, before: +$("remBefore").value };
+  if (!body.text) { toast("Ne hatırlatılacağını yaz."); return; }
+  if (!body.date) { toast("Tarih seç."); return; }
+  try {
+    const r = await (await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    if (r.error) { toast(r.error); return; }
+    rems = r.items; toast(remEdit ? "Hatırlatma güncellendi" : "Hatırlatma eklendi 🔔"); remEdit = null;
+    $("panel").dataset.sec = ""; renderSections(); renderRemDue();
+  } catch (e) { toast("Bağlantı yok: " + e.message); }
+}
+async function remAct(id, action) {
+  if (action === "sil") { const r = rems.find(x => x.id === id); if (!r || !confirmSil(r)) return; }
+  try {
+    const r = await (await fetch(`/api/hatirlatma/${id}/${action}`, { method: "POST" })).json();
+    if (r.error) { toast(r.error); return; }
+    rems = r.items; renderSections(); renderRemDue();
+    toast(action === "sil" ? "Silindi" : action === "yarin" ? "Yarın sabah 9'da tekrar hatırlatılacak" : action === "gordum" ? "Günü gelince tekrar hatırlatılacak" : "Tamam 👍");
+  } catch (e) { toast("Bağlantı yok: " + e.message); }
+}
+let silAsk = null;
+function confirmSil(r) {   // ikinci dokunusta siler (tarayici penceresi acmadan)
+  if (silAsk === r.id) { silAsk = null; return true; }
+  silAsk = r.id; toast(`"${r.text}" silinsin mi? Silmek için Sil'e tekrar dokun.`);
+  setTimeout(() => { if (silAsk === r.id) silAsk = null; }, 5000);
+  return false;
+}
+loadRems(); setInterval(loadRems, 60000);
 
 /* ---- Dolar, Euro, gram altin (10 dk'da bir) ---- */
 async function loadKur() {

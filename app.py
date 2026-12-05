@@ -1457,6 +1457,99 @@ def api_gold():
     return jsonify(gold=_gold["data"])
 
 
+# --- Hatirlatmalar (Burgaz ekrani): arac muayene, vergi, sigorta... -----------------
+_rem_lock = threading.Lock()
+REM_REPEATS = ("none", "month", "year")
+
+
+def _rem_path():
+    return os.path.join(DATA_DIR, "hatirlatma.json")
+
+
+def _rem_load():
+    d = _load_json(_rem_path())
+    return d if isinstance(d, list) else []
+
+
+def _rem_save(items):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _save_json(_rem_path(), items)
+
+
+def _add_months(day, n):
+    import datetime as _dt
+    y, m = divmod(day.month - 1 + n, 12)
+    y += day.year
+    m += 1
+    for dd in (day.day, 30, 29, 28):
+        try:
+            return _dt.date(y, m, dd)
+        except ValueError:
+            continue
+
+
+@app.route("/api/hatirlatma", methods=["GET", "POST"])
+@login_required
+def api_reminders():
+    import datetime as _dt
+    with _rem_lock:
+        items = _rem_load()
+        if request.method == "POST":
+            data = request.get_json(force=True) or {}
+            text = str(data.get("text") or "").strip()[:200]
+            try:
+                _dt.date.fromisoformat(str(data.get("date")))
+            except ValueError:
+                return jsonify(error="Tarih seçilmedi"), 400
+            if not text:
+                return jsonify(error="Hatırlatma yazısı boş"), 400
+            tm = str(data.get("time") or "")
+            if not re.fullmatch(r"\d{2}:\d{2}", tm):
+                tm = ""
+            item = {"id": str(data.get("id") or f"{int(time.time() * 1000)}{random.randint(10, 99)}"),
+                    "text": text, "date": str(data["date"]), "time": tm,
+                    "cat": str(data.get("cat") or "diger")[:20],
+                    "repeat": data.get("repeat") if data.get("repeat") in REM_REPEATS else "none",
+                    "before": max(0, min(60, int(data.get("before") or 0)))}
+            items = [x for x in items if x.get("id") != item["id"]] + [item]
+            _rem_save(items)
+        items.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
+        return jsonify(items=items)
+
+
+@app.route("/api/hatirlatma/<rid>/<action>", methods=["POST"])
+@login_required
+def api_reminder_action(rid, action):
+    import datetime as _dt
+    with _rem_lock:
+        items = _rem_load()
+        it = next((x for x in items if x.get("id") == rid), None)
+        if not it:
+            return jsonify(error="Hatırlatma bulunamadı"), 404
+        if action == "sil":
+            items.remove(it)
+        elif action == "yarin":   # yarin sabah 9'da tekrar hatirlat
+            it["snooze"] = (_dt.date.today() + _dt.timedelta(days=1)).isoformat() + "T09:00"
+        elif action == "gordum":   # erken uyari goruldu: gunu gelince (sabah 9 ya da saatinde) tekrar
+            it["snooze"] = it["date"] + "T" + (it.get("time") or "09:00")
+        elif action == "tamam":
+            it.pop("snooze", None)
+            if it.get("repeat") in ("month", "year"):
+                day, today = _dt.date.fromisoformat(it["date"]), _dt.date.today()
+                step = 1 if it["repeat"] == "month" else 12
+                day = _add_months(day, step)
+                while day < today:
+                    day = _add_months(day, step)
+                it["date"] = day.isoformat()
+            else:
+                items.remove(it)
+        else:
+            return jsonify(error="Bilinmeyen işlem"), 400
+        _rem_save(items)
+        items.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
+        return jsonify(items=items)
+
+
 # --- dolar, euro, gram altin (Burgaz ekrani) -----------------------------------------
 _rates = {"time": 0, "data": None}
 
