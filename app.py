@@ -993,6 +993,23 @@ def _learned_key(rem, kind, temp=None):
     return hits[0] if hits else None
 
 
+def _ac_std(rem, st, power, mode):
+    """Marka sablonlu (standart) klima: kapaliysa once tek 'ac' tusu, sonra mod + derece."""
+    if power:
+        temp = max(16, min(30, st["target"]))
+        was_off = not st.get("ac_on")
+        if was_off:
+            # Bazi klimalar tam ayar sinyaliyle acilmiyor: once tek "ac" tusu, sonra mod + derece
+            try:
+                cloud.ac_command(rem["hub"], rem["remote_id"], "power", 1)
+                time.sleep(1.5)
+            except Exception:  # noqa: BLE001
+                pass
+        cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], temp, 0)
+    else:
+        cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
+
+
 def ac_send(st, power, why):
     """Klimaya komut gonder. power True ise st['mode'] ve st['target'] ile acar."""
     rem = _pick_remote(st)
@@ -1000,20 +1017,18 @@ def ac_send(st, power, why):
         raise TuyaError("Kumanda merkezinde klima bulunamadı")
     mode = st.get("mode", "heat")
     if not DEMO:
-        if rem["kind"] == "std":
-            if power:
-                temp = max(16, min(30, st["target"]))
-                was_off = not st.get("ac_on")
-                if was_off:
-                    # Bazi klimalar tam ayar sinyaliyle acilmiyor: once tek "ac" tusu, sonra mod + derece
-                    try:
-                        cloud.ac_command(rem["hub"], rem["remote_id"], "power", 1)
-                        time.sleep(1.5)
-                    except Exception:  # noqa: BLE001
-                        pass
-                cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], temp, 0)
-            else:
-                cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
+        if rem["kind"] != "std":
+            # Smart Life'ta derece/mod/fan gosteren marka klima kumandasi: once standart sinyal,
+            # olmazsa ogrenilmis tuslara dus
+            try:
+                _ac_std(rem, st, power, mode)
+                rem = None
+            except Exception:  # noqa: BLE001
+                pass
+        if rem is None:
+            pass
+        elif rem["kind"] == "std":
+            _ac_std(rem, st, power, mode)
         else:
             temp = st.get("target")
             if power:
@@ -1165,7 +1180,7 @@ def api_burgaz_klima():
             return jsonify(error=f"Klimaya sinyal gönderilemedi: {e}", **st), 502
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_bz_klima_path(), st)
-    elif rem["kind"] == "std" and not DEMO:
+    elif not DEMO:
         try:   # Tuya'nin hatirladigi son durum (kumandadan gonderilen son komut)
             a = cloud.ac_status(rem["hub"], rem["remote_id"]) or {}
             if "power" in a:
