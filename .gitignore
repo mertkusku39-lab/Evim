@@ -4,3 +4,4 @@ __pycache__/
 energy_log.json
 fiyat.json
 veri/
+.venv/
