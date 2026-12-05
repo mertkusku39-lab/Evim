@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Burgaz ev</title>
 <style>
 *{box-sizing:border-box}
@@ -127,6 +127,12 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .err{background:rgba(120,40,50,.35);border-radius:14px;padding:8px 14px;margin-bottom:12px;display:none}
 @media (max-width:700px){body{padding:16px}.tile,.tile.energy,.tile.wait,.secrow{grid-column:span 6}.items{grid-template-columns:1fr 1fr}.tot,.em{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top .right{justify-self:start;flex-wrap:wrap}.hrow{flex-wrap:wrap}}
 </style>
+<style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
+<script>/* yakinlastirma kapali: iki parmak, cift dokunma, ctrl+tekerlek */
+(function(){var o={passive:false};
+document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault();},o);
+document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
+document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 </head>
 <body>
 <div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><h1 class="title">Burgaz ev</h1><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div></div>

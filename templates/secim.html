@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Ekran seçimi</title>
 <style>
 *{box-sizing:border-box}
@@ -20,6 +20,12 @@ a.koy{background:#cfe0c8;color:#3f4f3b}a.koy .s{color:#5c7454}
 a.bz{background:#efe6f3;color:#5e5470}a.bz .s{color:#7d7190}
 @media (max-width:600px){.choices{grid-template-columns:1fr}}
 </style>
+<style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
+<script>/* yakinlastirma kapali: iki parmak, cift dokunma, ctrl+tekerlek */
+(function(){var o={passive:false};
+document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault();},o);
+document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
+document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 </head>
 <body>
 <div class="clock" id="clock">--:--</div>
