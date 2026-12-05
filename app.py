@@ -980,7 +980,8 @@ def _learned_key(rem, kind, temp=None):
     words = {"heat": ("sıcak", "sicak", "ısıt", "isit", "heat", "kış", "kis"),
              "cool": ("soğuk", "soguk", "soğut", "sogut", "cool", "yaz"),
              "on": ("aç", "ac", "açma", "on", "başlat", "baslat"),
-             "off": ("kapat", "kapa", "off", "güç", "guc", "power", "aç/kapa")}[kind]
+             "off": ("kapat", "kapa", "off", "güç", "guc", "power", "aç/kapa"),
+             "toggle": ("güç", "guc", "power", "aç/kapa", "ac/kapa", "açkapa")}[kind]
     hits = [k for k in rem["keys"] if any(w in re.findall(r"\w+", lower_tr(k["name"])) or (len(w) > 3 and w in lower_tr(k["name"]))
                                          for w in words)]
     if kind == "on":   # "Aç/Kapa" gibi tuslar degil, sadece "aç"
@@ -1016,7 +1017,7 @@ def ac_send(st, power, why):
         else:
             temp = st.get("target")
             if power:
-                k = _learned_key(rem, mode, temp) or _learned_key(rem, "on", temp) or _learned_key(rem, "off")
+                k = _learned_key(rem, mode, temp) or _learned_key(rem, "on", temp) or _learned_key(rem, "toggle")
             else:
                 k = _learned_key(rem, "off")
             if k:
