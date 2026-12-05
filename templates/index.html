@@ -306,6 +306,18 @@
   .ask.year h4 .r { float:right; color:var(--muted); font-weight:500; }
   .wellrun.on td { color:#7cc4ff; font-weight:600; }
   @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(239,68,68,.7); } 100% { box-shadow:0 0 0 12px rgba(239,68,68,0); } }
+  .camallbtn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:10px; }
+  .camallbtn svg { width:20px; height:20px; }
+  .camwallbar { display:none; }
+  body.camwall { overflow:hidden; }
+  body.camwall .camwallbar { display:flex; position:fixed; left:0; right:0; top:0; height:44px; z-index:55; background:#000; color:#fff;
+    align-items:center; justify-content:space-between; padding:0 12px; font-weight:600; }
+  body.camwall .camwallbar button { border:0; background:rgba(255,255,255,.18); color:#fff; border-radius:10px; padding:8px 16px; font-size:15px; font-weight:600; }
+  body.camwall #cams { position:fixed; left:0; right:0; top:44px; bottom:0; z-index:54; margin:0; gap:4px; background:#000; padding:4px;
+    grid-template-columns:repeat(var(--wc, 2), 1fr); grid-auto-rows:1fr; }
+  body.camwall #cams .cam { aspect-ratio:auto; border-radius:8px; }
+  body.camwall #cams .cam:not(.big) video { object-fit:contain; }
+  body.camwall #cams .cam:not(.big) .cbot label { display:none; }
   .cam.motion { border-color:var(--err); box-shadow:0 0 0 2px rgba(239,68,68,.5); }
   .cam .mot { display:none; color:#fff; background:var(--err); border-radius:6px; padding:2px 6px; font-size:11px; font-weight:700; margin-left:6px; }
   .cam.motion .mot { display:inline-block; }
@@ -442,6 +454,8 @@
 <button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
 <button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
 <div class="garages" id="garages"></div>
+<button class="btn camallbtn" id="camAllBtn" onclick="camWallOpen()" style="display:none"></button>
+<div class="camwallbar" id="camWallBar"><span>Tüm kameralar · canlı</span><button onclick="camWallClose()">✕ Kapat</button></div>
 <div class="cams" id="cams"></div>
 <div class="batt" id="batt" style="display:none"><h3>🔋 Pil durumu</h3><div class="blist" id="blist"></div></div>
 <div class="batt" id="lastseen" style="display:none"><h3>🚶 Sensörler en son ne zaman hareket gördü</h3><div class="blist" id="lslist" style="grid-template-columns:repeat(auto-fill, minmax(340px, 1fr))"></div></div>
@@ -572,7 +586,7 @@ async function playCam(id) {
       if (!Hls) throw new Error("Görüntü oynatıcısı yüklenemedi (internet?)");
       st.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 });
       st.hls.loadSource(d.url); st.hls.attachMedia(v);
-      st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always) setTimeout(() => playCam(id), 5000); } });
+      st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always || st.wall) setTimeout(() => playCam(id), 5000); } });
     }
     v.play().catch(() => {});
     st.el.classList.add("playing");
@@ -588,16 +602,45 @@ async function playCam(id) {
     }, 20000);
     // Tuya adresleri ~10 dk gecerli: surekli acik ise yenile, degilse 3 dk sonra kapat (tablet yorulmasin)
     clearTimeout(st.timer);
-    st.timer = setTimeout(() => { stopCam(id); if (st.always) playCam(id); }, st.always ? 9 * 60000 : 3 * 60000);
+    st.timer = setTimeout(() => { stopCam(id); if (st.always || st.wall) playCam(id); }, (st.always || st.wall) ? 9 * 60000 : 3 * 60000);
   } catch (e) {
     st.el.querySelector(".cover .ctext").textContent = "Açılamadı";
     if (st.auto) { st.auto = false; st.noAutoUntil = Date.now() + 120000; } else toast(e.message);
   } finally { st.busy = false; }
 }
 
+// "Tum kameralar": hepsi canli, tam ekran izgara. Dokunulmazsa 10 dk sonra kendisi kapanir (tablet yorulmasin).
+let camWall = false, camWallTimer = null;
+const camList = () => devices.filter(d => isCam(d) && !camHidden(d));
+function camWallKick() { clearTimeout(camWallTimer); camWallTimer = setTimeout(camWallClose, 10 * 60000); }
+function camWallOpen() {
+  const list = camList(); if (!list.length) return;
+  camWall = true; document.body.classList.add("camwall");
+  const n = list.length, W = innerWidth, H = innerHeight - 44;
+  let c = 1, best = 0;   // goruntuler (16:9) en buyuk gorunsun diye sutun sayisini sec
+  for (let k = 1; k <= n; k++) { const w = W / k, h = H / Math.ceil(n / k), a = Math.min(w, h * 16 / 9); if (a > best) { best = a; c = k; } }
+  $("cams").style.setProperty("--wc", c);
+  list.forEach(d => { const st = camState[d.id]; if (!st) return;
+    st.wall = true; st.wasPlaying = st.el.classList.contains("playing");
+    if (d.online && !st.wasPlaying) playCam(d.id); });
+  camWallKick();
+}
+function camWallClose() {
+  if (!camWall) return;
+  camWall = false; clearTimeout(camWallTimer); document.body.classList.remove("camwall");
+  document.querySelectorAll(".cam.big").forEach(c => { c.classList.remove("big"); c.querySelector(".zoom").textContent = "⛶ Büyüt"; });
+  document.body.classList.remove("has-big");
+  Object.keys(camState).forEach(id => { const st = camState[id]; if (!st.wall) return;
+    st.wall = false; if (!st.wasPlaying && !st.always && st.el.classList.contains("playing")) stopCam(id); });
+}
+document.addEventListener("pointerdown", () => { if (camWall) camWallKick(); }, true);
+
 function renderCams() {
-  const list = devices.filter(d => isCam(d) && !camHidden(d));
+  const list = camList();
   const box = $("cams");
+  const ab = $("camAllBtn");
+  ab.style.display = list.length >= 2 ? "" : "none";
+  if (!ab.innerHTML) ab.innerHTML = ICONS.camera + "<span>Tüm kameraları canlı izle</span>";
   for (const d of list) {
     let st = camState[d.id];
     if (!st) {
@@ -635,11 +678,11 @@ function renderCams() {
   const anyAlways = list.some(d => camState[d.id] && camState[d.id].always);
   for (const d of list) {
     const st = camState[d.id], playing = st.el.classList.contains("playing");
-    if (!st.auto) continue;
+    if (!st.auto || camWall) continue;
     if (!d.motion_now || anyAlways || !d.online) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
     else if (!playing && !st.busy) playCam(d.id);   // 3 dk sinirina takildiysa ve hareket suruyorsa yeniden ac
   }
-  if (!anyAlways && !list.some(d => camState[d.id].auto)) {
+  if (!camWall && !anyAlways && !list.some(d => camState[d.id].auto)) {
     const m = list.find(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); });
     if (m) { camState[m.id].auto = true; playCam(m.id); }
   }
