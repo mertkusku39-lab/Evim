@@ -995,7 +995,16 @@ def ac_send(st, power, why):
     if not DEMO:
         if rem["kind"] == "std":
             if power:
-                cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], max(16, min(30, st["target"])), 0)
+                temp = max(16, min(30, st["target"]))
+                was_off = not st.get("ac_on")
+                if was_off:
+                    # Bazi klimalar tam ayar sinyaliyle acilmiyor: once tek "ac" tusu, sonra mod + derece
+                    try:
+                        cloud.ac_command(rem["hub"], rem["remote_id"], "power", 1)
+                        time.sleep(1.5)
+                    except Exception:  # noqa: BLE001
+                        pass
+                cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], temp, 0)
             else:
                 cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
         else:
@@ -1121,6 +1130,7 @@ def api_burgaz_klima():
         return jsonify(error="Ev RF Kumanda içinde klima bulunamadı", **st), 404
     if request.method == "POST":
         data = request.get_json(force=True) or {}
+        was_on = bool(st.get("on"))
         if data.get("mode") in AC_MODES:
             st["mode"] = data["mode"]
         if isinstance(data.get("temp"), (int, float)):
@@ -1128,7 +1138,8 @@ def api_burgaz_klima():
         if "on" in data:
             st["on"] = bool(data["on"])
         try:
-            tmp = {"remote": {"hub": rem["hub"], "remote_id": rem["remote_id"]}, "mode": st["mode"], "target": st["temp"]}
+            tmp = {"remote": {"hub": rem["hub"], "remote_id": rem["remote_id"]}, "mode": st["mode"], "target": st["temp"],
+                   "ac_on": was_on}
             with _ac_lock:
                 ac_send(tmp, st["on"], "Burgaz ekranı")
         except Exception as e:  # noqa: BLE001

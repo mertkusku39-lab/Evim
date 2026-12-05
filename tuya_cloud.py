@@ -161,6 +161,11 @@ class TuyaCloud:
             body["wind"] = int(wind)
         return self.request("POST", f"/v2.0/infrareds/{hub_id}/air-conditioners/{remote_id}/scenes/command", body)
 
+    def ac_command(self, hub_id, remote_id, code, value):
+        """Tek tus: code power/mode/temp/wind, value sayi (power 1 = ac)."""
+        return self.request("POST", f"/v2.0/infrareds/{hub_id}/air-conditioners/{remote_id}/command",
+                            {"code": code, "value": int(value)})
+
     # --- standart (marka sablonlu) kumanda: TV vb. ---------------------------------
     def remote_keys(self, hub_id, remote_id):
         """{category_id, brand_id, key_list:[{key, key_id, key_name}]}"""
