@@ -976,14 +976,20 @@ def _pick_remote(st):
     return next((r for r in rems if "köy" in lower_tr(r["name"]) or "koy" in lower_tr(r["name"])), rems[0] if rems else None)
 
 
-def _learned_key(rem, kind):
+def _learned_key(rem, kind, temp=None):
     words = {"heat": ("sıcak", "sicak", "ısıt", "isit", "heat", "kış", "kis"),
              "cool": ("soğuk", "soguk", "soğut", "sogut", "cool", "yaz"),
+             "on": ("aç", "ac", "açma", "on", "başlat", "baslat"),
              "off": ("kapat", "kapa", "off", "güç", "guc", "power", "aç/kapa")}[kind]
-    for k in rem["keys"]:
-        if any(w in lower_tr(k["name"]) for w in words):
-            return k
-    return None
+    hits = [k for k in rem["keys"] if any(w in re.findall(r"\w+", lower_tr(k["name"])) or (len(w) > 3 and w in lower_tr(k["name"]))
+                                         for w in words)]
+    if kind == "on":   # "Aç/Kapa" gibi tuslar degil, sadece "aç"
+        hits = [k for k in hits if not any(w in lower_tr(k["name"]) for w in ("kapa", "off"))]
+    if temp is not None:   # "Soğuk 22" gibi dereceli tus varsa onu sec
+        exact = [k for k in hits if str(int(temp)) in re.findall(r"\d+", k["name"])]
+        if exact:
+            return exact[0]
+    return hits[0] if hits else None
 
 
 def ac_send(st, power, why):
@@ -1008,11 +1014,23 @@ def ac_send(st, power, why):
             else:
                 cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
         else:
-            k = _learned_key(rem, mode if power else "off")
-            if not k:
-                raise TuyaError("Klima kumandasında uygun tuş bulunamadı ("
-                                + ("sıcak/ısıtma" if power and mode == "heat" else "soğuk/soğutma" if power else "kapat") + ")")
-            cloud.hub_send_learned(rem["hub"], rem["remote_id"], k["code"])
+            temp = st.get("target")
+            if power:
+                k = _learned_key(rem, mode, temp) or _learned_key(rem, "on", temp) or _learned_key(rem, "off")
+            else:
+                k = _learned_key(rem, "off")
+            if k:
+                cloud.hub_send_learned(rem["hub"], rem["remote_id"], k["code"])
+            else:
+                # ogrenilmis tuslarda yoksa markali (standart) klima sinyalini dene
+                try:
+                    if power:
+                        cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], max(16, min(30, temp or 22)), 0)
+                    else:
+                        cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
+                except Exception as e:  # noqa: BLE001
+                    names = ", ".join(x["name"] for x in rem["keys"]) or "yok"
+                    raise TuyaError(f"Klimada '{'aç' if power else 'kapat'}' tuşu bulunamadı. Kumandadaki tuşlar: {names}") from e
     st["ac_on"] = bool(power)
     st["last_cmd"] = int(time.time())
     st.setdefault("log", []).append({"t": int(time.time()), "on": bool(power), "mode": mode, "why": why})
