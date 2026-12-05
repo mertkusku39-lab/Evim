@@ -1007,7 +1007,10 @@ def _ac_std(rem, st, power, mode):
                 pass
         cloud.ac_scene(rem["hub"], rem["remote_id"], 1, AC_MODES[mode], temp, 0)
     else:
-        cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
+        try:   # Smart Life'taki "Switch" tusu gibi tek kapat sinyali
+            cloud.ac_command(rem["hub"], rem["remote_id"], "power", 0)
+        except Exception:  # noqa: BLE001
+            cloud.ac_scene(rem["hub"], rem["remote_id"], 0, None, None, None)
 
 
 def ac_send(st, power, why):
@@ -1017,9 +1020,10 @@ def ac_send(st, power, why):
         raise TuyaError("Kumanda merkezinde klima bulunamadı")
     mode = st.get("mode", "heat")
     if not DEMO:
-        if rem["kind"] != "std":
-            # Smart Life'ta derece/mod/fan gosteren marka klima kumandasi: once standart sinyal,
-            # olmazsa ogrenilmis tuslara dus
+        off_key = _learned_key(rem, "off") if rem["kind"] != "std" else None
+        if rem["kind"] != "std" and not (not power and off_key):
+            # Burgaz klimasi: acma standart sinyalle calisiyor, kapatma ogrenilmis "Kapat" tusuyla
+            # (Mert 2026-12-05). Ogrenilmis kapat tusu yoksa standart sinyal, o da olmazsa tuslar.
             try:
                 _ac_std(rem, st, power, mode)
                 rem = None
