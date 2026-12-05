@@ -196,6 +196,18 @@
     .gbtn.sent { border-color:var(--ok); } .gbtn.sent .gico { background:var(--ok); color:#06210f; }
   .gbtn.open .ghint { color:var(--on); }
   .gbtn.offline { opacity:.45; }
+  /* ust kosedeki renkli kucuk garaj tusu */
+  .top .garages { display:flex; gap:8px; margin:0; }
+  .top .gbtn { padding:6px 14px 6px 6px; gap:8px; border-radius:16px; border:0; color:#fff;
+               background:linear-gradient(135deg, #2f8cff, #8b5cf6); box-shadow:0 4px 14px rgba(80,110,255,.35); }
+  .top .gbtn .gico { width:34px; height:34px; border-radius:11px; background:rgba(255,255,255,.22); color:#fff; }
+  .top .gbtn .gico svg { width:20px; height:20px; }
+  .top .gbtn .gname { font-size:14px; font-weight:700; white-space:nowrap; }
+  .top .gbtn .ghint { font-size:11px; color:rgba(255,255,255,.85); margin-top:1px; white-space:nowrap; }
+  .top .gbtn .gfill { display:none; }
+  .top .gbtn.sent { background:linear-gradient(135deg, #22c55e, #10b981); box-shadow:0 4px 14px rgba(34,197,94,.4); }
+  .top .gbtn.sent .gico { background:rgba(255,255,255,.25); color:#fff; }
+  .top .gbtn:active { transform:scale(.96); }
 
   .door { border:1px solid var(--line); background:var(--card); border-radius:20px; padding:16px; display:flex; align-items:center; gap:14px; }
   .door .dico { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; flex:none; }
@@ -403,7 +415,7 @@
     <div class="doors" id="doors"></div>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px; flex:1 1 320px; min-width:0">
-    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
+    <div style="display:flex; align-items:center; gap:14px"><div class="garages" id="garages"></div><div class="match" id="match"></div><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
   </div>
 </div>
@@ -453,7 +465,6 @@
 <div class="energy" id="energy"></div>
 <button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
 <button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
-<div class="garages" id="garages"></div>
 <button class="btn camallbtn" id="camAllBtn" onclick="camWallOpen()" style="display:none"></button>
 <div class="camwallbar" id="camWallBar"><span>Tüm kameralar · canlı</span><button onclick="camWallClose()">✕ Kapat</button></div>
 <div class="cams" id="cams"></div>
