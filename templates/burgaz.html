@@ -180,6 +180,13 @@ const ENERGY_CATS = ["zndb", "dlq"];
 let devices = [], year = null;
 
 // Burgaz evine ait mi: ayni dis IP grubundan "Lüleburgaz ev" ya da adinda burgaz / ayri kelime "ev" geciyor
+// Lüleburgaz ev analizoru: ana ekrandaki gibi adinda evim / burgaz / "ev" gecen; bahce analizoru degil (Mert)
+function bzAnalyzer() {
+  const list = devices.filter(d => ENERGY_CATS.includes(d.category) && !/bah[cç]e/.test(lowTr(d.name)));
+  return list.find(d => { const t = lowTr(d.name), ws = t.split(/[^a-z0-9]+/);
+      return !t.includes("koy") && (t.includes("evim") || t.includes("burgaz") || ws.includes("ev")); })
+    || list.find(d => isBurgaz(d));
+}
 function isBurgaz(d) {
   const t = lowTr(d.name), ws = t.split(/[^a-z0-9]+/);
   if (t.includes("koy")) return false;
@@ -224,7 +231,7 @@ function dchart(h, idx, color, dg, minSpan, lim) {
 }
 
 function renderEnergy() {
-  const e = devices.find(d => ENERGY_CATS.includes(d.category) && isBurgaz(d));
+  const e = bzAnalyzer();
   if (!e) { $("energy").querySelector(".s").textContent = "Analizör bulunamadı"; return; }
   const h = e.history || [], price = e.price || 0;
   const tl = v => price ? `<em>${fmtTL(v * price)}</em>` : "";
@@ -643,7 +650,7 @@ function renderSaver() {
   $("svClock").textContent = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0");
   $("svDate").textContent = `${n.getDate()} ${MONTHS_TR[n.getMonth()]} ${DAYS_TR[n.getDay()]}`;
   $("svOut").textContent = outTemp == null ? "–" : num(outTemp, 1) + "°";
-  const e = devices.find(d => ENERGY_CATS.includes(d.category) && isBurgaz(d));
+  const e = bzAnalyzer();
   $("svAmp").textContent = e && e.online && typeof e.current === "number" ? num(e.current, 2) + " A" : "–";
   const warn = [];
   if (e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
