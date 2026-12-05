@@ -374,6 +374,31 @@ def _save_json(path, data):
     os.replace(tmp, path)
 
 
+# 1 saatlik grafik verisi dakikada bir diske yazilir: guncelleme / yeniden baslama sonrasi grafik bosalmasin
+HISTORY_PATH = os.path.join(HERE, "veri", "grafik.json")
+_hist_saved = {"t": 0}
+
+
+def _save_history(now):
+    if now - _hist_saved["t"] < 60:
+        return
+    _hist_saved["t"] = now
+    try:
+        os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
+        _save_json(HISTORY_PATH, {k: list(v) for k, v in _history.items()})
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load_history():
+    data = _load_json(HISTORY_PATH) or {}
+    cut = time.time() - HISTORY_SECONDS
+    for k, pts in data.items():
+        if isinstance(pts, list):
+            _history[k].extend(p for p in pts if isinstance(p, list) and p and p[0] >= cut)
+
+
+_load_history()
 _energy_log = _load_json(ENERGY_LOG_PATH)
 _prices = _load_json(PRICE_PATH)        # cihaz id -> TL/kWh
 _energy_saved = [0.0]
@@ -613,6 +638,7 @@ def get_devices(force=False):
                 hq.append([int(now), d.get("current"), d.get("power"), d.get("voltage")])
             while hq and hq[0][0] < now - HISTORY_SECONDS:
                 hq.popleft()
+            _save_history(now)
         if d.get("energy") is not None or "current" in d or "power" in d:
             track_energy(d, now)
         if d["id"] in _history:
