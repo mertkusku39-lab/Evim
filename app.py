@@ -323,7 +323,8 @@ def parse_power(st):
 
 
 CACHE_SECONDS = 8          # tablet ve telefonlar ayni anda bakinca Tuya'ya tek istek gitsin
-HISTORY_POINTS = 360       # enerji grafigi icin son ~1 saat (10 sn'de bir)
+HISTORY_POINTS = 1500      # enerji grafigi: en fazla bu kadar nokta
+HISTORY_SECONDS = 3600     # grafik hep son 1 saati tutar
 _cache = {"time": 0, "devs": None}
 _history = collections.defaultdict(lambda: collections.deque(maxlen=HISTORY_POINTS))
 _last_motion = {}          # cihaz id -> son hareket zamani
@@ -607,7 +608,11 @@ def get_devices(force=False):
         if d.get("motion") and d["online"]:
             d["motion_now"] = True
         if ("current" in d or "power" in d) and d["online"]:
-            _history[d["id"]].append([int(now), d.get("current"), d.get("power"), d.get("voltage")])
+            hq = _history[d["id"]]
+            if not hq or int(now) - hq[-1][0] >= 5:
+                hq.append([int(now), d.get("current"), d.get("power"), d.get("voltage")])
+            while hq and hq[0][0] < now - HISTORY_SECONDS:
+                hq.popleft()
         if d.get("energy") is not None or "current" in d or "power" in d:
             track_energy(d, now)
         if d["id"] in _history:

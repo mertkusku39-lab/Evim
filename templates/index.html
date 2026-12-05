@@ -106,7 +106,9 @@
   .ecard .watt { font-size:42px; font-weight:600; letter-spacing:-1px; font-variant-numeric:tabular-nums; margin:4px 0 2px; }
   .ecard .watt small { font-size:16px; color:var(--muted); font-weight:400; margin-left:4px; }
   .ecard .emeta { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
-  .ecard svg.spark { display:block; width:100%; height:70px; margin-top:8px; }
+  .ecard svg.spark { display:block; width:100%; height:80px; margin-top:8px; }
+  .ecard .taxis { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); opacity:.75; }
+  .ecard .span i { font-style:normal; font-weight:600; }
   .ecard .use { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
   .ecard .use div { background:var(--bg2); border-radius:12px; padding:8px 10px; }
   .ecard .use .l { font-size:11px; color:var(--muted); }
@@ -495,20 +497,36 @@ const fmtA = a => a.toFixed(a < 10 ? 2 : 1).replace(".", ",");
 
 function fmtW(w) { return w >= 1000 ? [(w / 1000).toFixed(2).replace(".", ","), "kW"] : [Math.round(w), "W"]; }
 
-function spark(hist) {
-  if (!hist || hist.length < 2) return `<svg class="spark" viewBox="0 0 300 70"></svg>`;
-  hist = hist.filter(h => h[1] !== null && h[1] !== undefined);
-  if (hist.length < 2) return `<svg class="spark" viewBox="0 0 300 70"></svg>`;
-  const vals = hist.map(h => h[1]), max = Math.max(...vals) * 1.1 || 1, min = 0;
-  const W = 300, H = 66, n = hist.length;
-  const pts = hist.map((h, i) => [i / (n - 1) * W, H - (h[1] - min) / (max - min) * (H - 4) + 2]);
-  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-  const last = pts[pts.length - 1];
-  return `<svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb648" stop-opacity=".35"/><stop offset="1" stop-color="#ffb648" stop-opacity="0"/></linearGradient></defs>
-    <path d="${line} L${W} ${H + 4} L0 ${H + 4} Z" fill="url(#g)"/>
-    <path d="${line}" fill="none" stroke="#ffb648" stroke-width="2" vector-effect="non-scaling-stroke"/>
-    <circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="#ffb648"/></svg>`;
+function spark(hist) {   // sabit son 1 saat: turuncu akim (A), mavi voltaj (V), ayri olcekler
+  const W = 300, H = 80, T = 6, B = 78, now = Date.now() / 1000, t0 = now - 3600;
+  const X = t => Math.max(0, Math.min(W, (t - t0) / 3600 * W));
+  hist = (hist || []).filter(h => h[0] >= t0 - 30);
+  const line = (k, lo, hi) => {
+    const pts = hist.filter(h => h[k] !== null && h[k] !== undefined)
+      .map(h => [X(h[0]), B - (h[k] - lo) / (hi - lo || 1) * (B - T)]);
+    if (!pts.length) return ["", null];
+    let d = "", prev = null;
+    let lastT = null; const src = hist.filter(h => h[k] !== null && h[k] !== undefined);
+    src.forEach((h, i) => { d += (i && h[0] - lastT < 180 ? "L" : "M") + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1) + " "; lastT = h[0]; });
+    return [d, pts[pts.length - 1]];
+  };
+  const as = hist.map(h => h[1]).filter(v => v !== null && v !== undefined);
+  const vs = hist.map(h => h[3]).filter(v => v !== null && v !== undefined && v > 50);
+  const aMax = Math.max(1, ...as) * 1.15;
+  let vLo = vs.length ? Math.min(...vs) : 210, vHi = vs.length ? Math.max(...vs) : 230;
+  vLo = Math.min(vLo, 210) - 3; vHi = Math.max(vHi, 230) + 3;
+  const [la, pa] = line(1, 0, aMax), [lv, pv] = line(3, vLo, vHi);
+  const vy = v => (B - (v - vLo) / (vHi - vLo) * (B - T)).toFixed(1);
+  let grid = "";
+  for (let m = 15; m < 60; m += 15) grid += `<line x1="${W * m / 60}" y1="${T}" x2="${W * m / 60}" y2="${B}" stroke="rgba(255,255,255,.07)"/>`;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}
+    <line x1="0" y1="${vy(210)}" x2="${W}" y2="${vy(210)}" stroke="rgba(255,90,90,.35)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <line x1="0" y1="${vy(230)}" x2="${W}" y2="${vy(230)}" stroke="rgba(255,90,90,.35)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    ${lv ? `<path d="${lv}" fill="none" stroke="#5ab4ff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>` : ""}
+    ${la ? `<path d="${la}" fill="none" stroke="#ffb648" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ""}
+    ${pv ? `<circle cx="${pv[0]}" cy="${pv[1]}" r="3" fill="#5ab4ff"/>` : ""}
+    ${pa ? `<circle cx="${pa[0]}" cy="${pa[1]}" r="3.5" fill="#ffb648"/>` : ""}</svg>
+    <div class="taxis"><span>60 dk önce</span><span>30 dk</span><span>şimdi</span></div>`;
 }
 
 /* ---- kameralar ---- */
@@ -1012,16 +1030,18 @@ function renderEnergy() {
     const lvl = a === undefined ? "" : a < 5 ? "lvl-low" : a < 15 ? "lvl-mid" : "lvl-high";
     const meta = [d.power !== undefined ? fmtW(d.power).join(" ") : "",
                   d.voltage !== undefined ? voltHTML(d) : ""].filter(Boolean).join(" · ");
-    const h = (d.history || []).filter(x => x[1] !== null && x[1] !== undefined);
-    const mins = h.length > 1 ? Math.max(1, Math.round((h[h.length - 1][0] - h[0][0]) / 60)) : 0;
-    const peak = h.length ? fmtA(Math.max(...h.map(x => x[1]))) + " A" : "";
+    const h = d.history || [];
+    const ha = h.map(x => x[1]).filter(v => v !== null && v !== undefined);
+    const hv = h.map(x => x[3]).filter(v => v !== null && v !== undefined && v > 50);
+    const peak = ha.length ? "en yüksek " + fmtA(Math.max(...ha)) + " A" : "";
+    const vr = hv.length ? Math.round(Math.min(...hv)) + "–" + Math.round(Math.max(...hv)) + " V" : "";
     return `<div class="ecard ${d.online ? "" : "offline"}">
       <div class="ehead"><span class="ename">⚡ ${esc(energyLabel(d.name))}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
       <div class="watt ${lvl}">${a !== undefined ? fmtA(a) : "–"}<small>A</small></div>
       <div class="emeta">${d.online ? meta : "Çevrim dışı"}</div>
       ${useHTML(d)}
       ${spark(h)}
-      <div class="span"><span>${mins ? "son " + mins + " dk" : "grafik doluyor…"}</span><span>${peak ? "en yüksek " + peak : ""}</span></div>
+      <div class="span"><span><i style="color:#ffb648">— Akım</i> &nbsp;<i style="color:#5ab4ff">— Voltaj</i> · son 1 saat</span><span>${[peak, vr].filter(Boolean).join(" · ")}</span></div>
     </div>`;
   }).join("");
 }
