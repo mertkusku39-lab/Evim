@@ -1457,6 +1457,52 @@ def api_gold():
     return jsonify(gold=_gold["data"])
 
 
+# --- dolar, euro, gram altin (Burgaz ekrani) -----------------------------------------
+_rates = {"time": 0, "data": None}
+
+
+def fetch_rates():
+    import requests
+
+    def item(g):
+        if not g:
+            return None
+        sell = g.get("Selling", g.get("Satış"))
+        ch = g.get("Change", g.get("Değişim"))
+        return {"sell": _tr_num(sell), "change": _tr_num(ch) if ch not in (None, "") else None}
+    for url in ("https://finans.truncgil.com/v4/today.json", "https://finans.truncgil.com/today.json"):
+        try:
+            d = requests.get(url, timeout=10).json()
+            out = {"usd": item(d.get("USD")), "eur": item(d.get("EUR")), "gold": item(d.get("GRA") or d.get("gram-altin"))}
+            if out["usd"] and out["eur"]:
+                return out
+        except Exception:  # noqa: BLE001
+            continue
+    # Yedek: open.er-api (anahtarsiz) + ons altin
+    r = requests.get("https://open.er-api.com/v6/latest/USD", timeout=10).json()["rates"]
+    usd, eur = r["TRY"], r["TRY"] / r["EUR"]
+    out = {"usd": {"sell": round(usd, 4), "change": None}, "eur": {"sell": round(eur, 4), "change": None}, "gold": None}
+    try:
+        oz = requests.get("https://api.gold-api.com/price/XAU", timeout=10).json()["price"]
+        out["gold"] = {"sell": round(oz * usd / 31.1035, 2), "change": None}
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+@app.route("/api/kur")
+@login_required
+def api_rates():
+    if _rates["data"] is None or time.time() - _rates["time"] > 600:
+        try:
+            _rates["data"] = fetch_rates()
+            _rates["time"] = time.time()
+        except Exception as e:  # noqa: BLE001
+            if _rates["data"] is None:
+                return jsonify(error=str(e))
+    return jsonify(**_rates["data"])
+
+
 # --- tabletin sarji (Evim'in calistigi cihaz) --------------------------------
 _batt = {"time": 0, "data": None}
 
