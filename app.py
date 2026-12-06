@@ -5,6 +5,7 @@ Sonra telefondan (ayni WiFi'da):  http://<bilgisayarin-IP-adresi>:5000
 """
 import base64
 import collections
+import hmac
 import json
 import random
 import re
@@ -1697,7 +1698,7 @@ def api_matches():
 def api_devices():
     try:
         devs = get_devices()
-        return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"))
+        return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"), move=move_info())
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
 
@@ -2039,15 +2040,98 @@ def restart_soon():
     threading.Thread(target=_go, daemon=True).start()
 
 
+# --- tasima kodu: yeni sunucu (laptop) eski Evim'den (tablet) yedegi kodla alir ------------
+# Laptopta /yedek-al -> tablete "kod goster" der -> tablet ekraninda 6 haneli kod cikar (5 dk)
+# -> kod laptopa yazilir -> laptop tabletten /yedek?kod=... ile yedegi ceker ve kendine yukler.
+_move = {"code": None, "exp": 0, "asked": 0}
+
+
+def move_info():
+    return {"code": _move["code"], "left": int(_move["exp"] - time.time())} if _move["code"] and time.time() < _move["exp"] else None
+
+
+@app.route("/api/tasima-kodu", methods=["GET", "POST"])
+def api_move_code():
+    if request.method == "GET":      # tablet ekrani kodu gostermek icin sorar (kodu sadece kendi ekranina verir)
+        return jsonify(move=move_info() if is_local() or session.get("ok") or not PIN else None)
+    if time.time() - _move["asked"] < 10:
+        return jsonify(error="Biraz bekle"), 429
+    _move.update(code=f"{random.SystemRandom().randint(0, 999999):06d}", exp=time.time() + 300, asked=time.time(), tries=0)
+    return jsonify(ok=True)
+
+
+@app.route("/yedek-al", methods=["GET", "POST"])
+def page_pull_backup():
+    if not is_local():
+        return "Bu sayfa sadece Evim'in çalıştığı bilgisayardan açılır (http://localhost:5000/yedek-al).", 403
+    import html
+    import requests
+    style = ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
+             "color:#eee;padding:24px;font-size:18px;max-width:640px'><h2>Tabletteki ayarları buraya al</h2>")
+    inp = "font-size:22px;padding:10px;border-radius:10px;border:0;width:260px"
+    btn = "font-size:20px;padding:12px 20px;border-radius:12px;border:0;background:#ffb648;color:#222;font-weight:700"
+    ip = (request.values.get("ip") or "192.168.1.163").strip()
+    if not re.fullmatch(r"[0-9.]{7,15}", ip):
+        ip = "192.168.1.163"
+    base = f"http://{ip}:5000"
+    step = request.values.get("adim", "")
+    msg = ""
+    if step == "kod":
+        try:
+            r = requests.post(base + "/api/tasima-kodu", timeout=10)
+            if r.status_code == 404:
+                msg = "Tablettaki Evim eski sürüm. Tablette Güncelle'ye bas, 1 dk sonra tekrar dene."
+            else:
+                return (style + f"<p>✅ Tabletin ekranında <b>6 haneli bir kod</b> çıktı (5 dakika geçerli).</p>"
+                        f"<form method=post><input type=hidden name=ip value='{html.escape(ip)}'><input type=hidden name=adim value=al>"
+                        f"<p>Kodu buraya yaz:</p><p><input name=kod inputmode=numeric maxlength=6 autofocus style='{inp}'></p>"
+                        f"<p><button style='{btn}'>Ayarları al</button></p></form></body>")
+        except Exception as e:  # noqa: BLE001
+            msg = f"Tablete ulaşılamadı ({html.escape(ip)}). Tablet açık ve aynı WiFi'de mi? Hata: {html.escape(str(e))[:120]}"
+    elif step == "al":
+        kod = re.sub(r"\D", "", request.values.get("kod", ""))
+        try:
+            r = requests.get(base + "/yedek", params={"kod": kod}, timeout=30)
+            if r.status_code != 200 or not r.content.startswith(b"PK"):
+                msg = "Kod yanlış ya da süresi geçmiş. Baştan 'Kod iste'ye bas."
+            else:
+                import io
+                n = _restore_zip(io.BytesIO(r.content))
+                restart_soon()
+                return (style + f"<p>🎉 {n} dosya tabletten alındı. Evim yeniden başlıyor, 10 saniye sonra ana sayfa açılacak…</p>"
+                        "<script>setTimeout(()=>location.href='/',10000)</script></body>")
+        except Exception as e:  # noqa: BLE001
+            msg = f"Yedek alınamadı: {html.escape(str(e))[:150]}"
+    return (style + (f"<p style='color:#f87171'>{msg}</p>" if msg else "")
+            + "<p>1. Tablet açık olsun ve Evim ekranı görünsün.</p>"
+            + f"<form method=post><input type=hidden name=adim value=kod><p>Tabletin adresi:</p>"
+            f"<p><input name=ip value='{html.escape(ip)}' style='{inp}'></p>"
+            f"<p><button style='{btn}'>Kod iste</button></p></form>"
+            "<p style='color:#aaa;font-size:15px'>Tablet ekranında kod çıkacak, onu bir sonraki adımda buraya yazacaksın.</p></body>")
+
+
 # --- yedek: baska cihaza tasimak icin ayarlar + enerji kayitlari + sulama ---------
 BACKUP_FILES = ("config.json", "energy_log.json", "fiyat.json")
 
 
 @app.route("/yedek")
-@login_required
 def page_backup():
-    # yedekte Tuya anahtarlari var: PIN yoksa sadece tabletin kendisinden indirilebilir
-    if not PIN and not is_local():
+    # yedekte Tuya anahtarlari var: tasima kodu, PIN girisi ya da tabletin kendisi gerekir
+    kod = request.args.get("kod", "")
+    if kod:
+        if not (_move["code"] and time.time() < _move["exp"]):
+            return "Kod yok ya da süresi geçti.", 403
+        if not hmac.compare_digest(kod, _move["code"]):
+            _move["tries"] = _move.get("tries", 0) + 1
+            if _move["tries"] >= 5:          # 5 yanlis denemede kod iptal
+                _move.update(code=None, exp=0)
+            return "Kod yanlış.", 403
+        _move.update(code=None, exp=0)       # tek kullanimlik
+    elif is_local():
+        pass                                  # tabletin kendisi (Termux curl) her zaman alabilir
+    elif PIN and not session.get("ok"):
+        return redirect(url_for("login"))
+    elif not PIN:
         return "Yedek sadece Evim'in çalıştığı cihazdan (ya da PIN koyunca) indirilebilir.", 403
     import io
     import zipfile
@@ -2066,6 +2150,23 @@ def page_backup():
                      download_name="evim-yedek-" + time.strftime("%Y%m%d") + ".zip")
 
 
+def _restore_zip(fileobj):
+    import zipfile
+    n = 0
+    with zipfile.ZipFile(fileobj) as z:
+        for info in z.infolist():
+            name = info.filename.replace("\\", "/")
+            ok = name in BACKUP_FILES or (name.startswith("veri/") and ".." not in name and not name.endswith("/"))
+            if not ok:
+                continue
+            dest = os.path.join(HERE, *name.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with z.open(info) as src, open(dest, "wb") as out:
+                out.write(src.read())
+            n += 1
+    return n
+
+
 @app.route("/yedek-yukle", methods=["GET", "POST"])
 @login_required
 def page_restore():
@@ -2080,18 +2181,7 @@ def page_restore():
     if not f:
         return style + "<p>Dosya seçilmedi.</p><a href='/yedek-yukle' style='color:#ffb648'>Geri</a></body>", 400
     try:
-        n = 0
-        with zipfile.ZipFile(f.stream) as z:
-            for info in z.infolist():
-                name = info.filename.replace("\\", "/")
-                ok = name in BACKUP_FILES or (name.startswith("veri/") and ".." not in name and not name.endswith("/"))
-                if not ok:
-                    continue
-                dest = os.path.join(HERE, *name.split("/"))
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                with z.open(info) as src, open(dest, "wb") as out:
-                    out.write(src.read())
-                n += 1
+        n = _restore_zip(f.stream)
     except zipfile.BadZipFile:
         return style + "<p>Bu bir Evim yedeği değil.</p><a href='/yedek-yukle' style='color:#ffb648'>Geri</a></body>", 400
     restart_soon()

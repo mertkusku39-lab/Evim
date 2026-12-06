@@ -1765,7 +1765,25 @@ loadSulama(); setInterval(loadSulama, 10 * 60000);
 loadMatches();
 loadBattery(); setInterval(loadBattery, 2 * 60000);
 loadGold(); setInterval(loadGold, 10 * 60000);
-setInterval(() => loadVersion(false), 60000);   // baska cihazdan guncelleme yapildiysa ekran kendini yenilesin
+setInterval(() => loadVersion(false), 60000);
+// tasima kodu: laptop ayarlari isteyince tablet ekraninda buyuk kod goster
+async function loadMove() {
+  try {
+    const d = await (await fetch("/api/tasima-kodu")).json();
+    let el = document.getElementById("moveBox");
+    if (!d.move) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement("div"); el.id = "moveBox";
+      el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(5,8,14,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;text-align:center";
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `<div style="font-size:26px;margin-bottom:14px">Laptop ayarları istiyor. Bu kodu laptopa yaz:</div>
+      <div style="font-size:110px;font-weight:800;letter-spacing:18px;color:#ffb648">${d.move.code}</div>
+      <div style="font-size:20px;color:#aaa;margin-top:14px">${Math.ceil(d.move.left / 60)} dakika geçerli</div>`;
+  } catch (e) {}
+}
+loadMove(); setInterval(loadMove, 3000);
+   // baska cihazdan guncelleme yapildiysa ekran kendini yenilesin
 loadLastSeen(); setInterval(loadLastSeen, 2 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
