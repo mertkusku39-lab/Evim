@@ -140,16 +140,37 @@ class XiaomiCloud:
             raise XiaomiError("Kod doğrulanamadı (beklenmeyen cevap)")
         if j.get("code") not in (0, None):
             raise XiaomiError(f"Kod kabul edilmedi: {j.get('tips') or j.get('desc') or j.get('code')}")
-        if j.get("location"):
-            s.get(j["location"], timeout=15)   # cihaz "guvenilir" olarak isaretlenir
-        # dogrulamadan sonra: once oturum cerezleriyle dene, olmazsa sifre ozetiyle yeniden giris (ayni oturum)
-        r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
-        jj = _json(r.text)
-        if not jj.get("ssecurity"):
-            jj = self._auth2(s, p["user"], p["pw_hash"], jj.get("_sign", ""))
-            if jj.get("notificationUrl"):
-                raise XiaomiError("Xiaomi yine doğrulama istedi; 1-2 dk bekleyip baştan dene")
+        # Dogrulamadan sonra Xiaomi bir yonlendirme zinciri verir; zincirde "extension-pragma" basliginda ssecurity,
+        # sonda serviceToken cerezi gelir (go2rtc / token extractor ayni yolu izler).
+        sec, uid, tok, url = None, None, None, j.get("location")
+        for _ in range(10):
+            if not url:
+                break
+            r = s.get(url, timeout=15, allow_redirects=False)
+            ep = r.headers.get("extension-pragma")
+            if ep:
+                try:
+                    sec = json.loads(ep).get("ssecurity") or sec
+                except ValueError:
+                    pass
+            tok = r.cookies.get("serviceToken") or tok
+            uid = r.cookies.get("userId") or uid
+            url = r.headers.get("Location") if r.status_code in (301, 302, 303, 307, 308) else None
+        tok = tok or s.cookies.get("serviceToken")
+        uid = uid or s.cookies.get("userId") or p.get("user")
         try:
+            if sec and tok:
+                self.st.update(user_id=str(uid), ssecurity=sec, service_token=tok, region=p["region"], login_time=int(time.time()))
+                self.save()
+                self.pending = None
+                return
+            # olmadiysa: ayni oturumla serviceLogin (passToken cerezi artik var)
+            r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
+            jj = _json(r.text)
+            if not jj.get("ssecurity"):
+                jj = self._auth2(s, p["user"], p["pw_hash"], jj.get("_sign", ""))
+            if jj.get("notificationUrl"):
+                raise XiaomiError("Xiaomi yine doğrulama istedi (adım: %s)" % ("pragma yok" if not sec else "token yok"))
             self._finish(s, jj, p["region"])
         finally:
             if self.pending:
