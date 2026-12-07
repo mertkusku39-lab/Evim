@@ -495,12 +495,68 @@ def bill_info(device_id, e, lt):
         s0 = _dt.date.fromisoformat(st)
         return _dt.date(s0.year + (s0.month == 12), s0.month % 12 + 1, BILL_DAY).isoformat()
     # son 12 kapanmis donem (en yenisi ustte) - Burgaz "ay ay faturalar" ekrani
-    history = [{"start": st, "end": _end(st), "kwh": round(k, 2), "tl": round(month_cost(device_id, k), 2)}
-               for st, k in sorted((e.get("bills") or {}).items(), reverse=True)[:12]]
+    # Evim'in kendi kaydi oncelikli; olmayan eski donemler Tuya'nin gunluk istatistiginden (varsa)
+    closed = {st: (k, "tuya") for st, k in tuya_bill_periods(device_id).items() if st < e["bill_start"] and k > 0}
+    closed.update({st: (k, "evim") for st, k in (e.get("bills") or {}).items()})
+    history = [{"start": st, "end": _end(st), "kwh": round(k, 2), "tl": round(month_cost(device_id, k), 2), "src": src}
+               for st, (k, src) in sorted(closed.items(), reverse=True)[:12]]
     return {"start": start.isoformat(), "end": end.isoformat(), "kwh": round(kwh, 2), "tl": round(month_cost(device_id, kwh), 2),
             "days_left": (end - today).days, "est_kwh": round(est, 1) if est else None,
             "est_tl": round(month_cost(device_id, est), 0) if est else None,
             "prev": {"start": prev[0][0], "kwh": prev[0][1], "tl": round(month_cost(device_id, prev[0][1]), 2)} if prev else None, "history": history}
+
+
+_day_stats = {}   # cihaz id -> (zaman, {"2026-01-05": kWh}, hata)
+
+
+def _fetch_day_stats(device_id):
+    """Tuya'nin gunluk tuketim istatistigi, son ~13 ay (aylik parcalar halinde)."""
+    import datetime as _dt
+    today = _dt.date.today()
+    out, err = {}, None
+    for code in ("add_ele", "forward_energy_total"):
+        y, m = today.year - 1, today.month
+        while (y, m) <= (today.year, today.month):
+            a = _dt.date(y, m, 1)
+            y2, m2 = (y + 1, 1) if m == 12 else (y, m + 1)
+            b = min(_dt.date(y2, m2, 1) - _dt.timedelta(days=1), today)
+            try:
+                res = cloud.request("GET", f"/v1.0/devices/{device_id}/statistics/days?code={code}"
+                                           f"&start_day={a:%Y%m%d}&end_day={b:%Y%m%d}")
+                for k, v in ((res or {}).get("days") or {}).items():
+                    try:
+                        out[f"{k[:4]}-{k[4:6]}-{k[6:8]}"] = float(v)
+                    except (TypeError, ValueError):
+                        pass
+            except Exception as e:  # noqa: BLE001
+                err = str(e)
+                if (y, m) == (today.year - 1, today.month):
+                    break   # ilk istekte hata: bu kod desteklenmiyor
+            y, m = y2, m2
+        if any(out.values()):
+            err = None
+            break
+        out = {}
+    _day_stats[device_id] = (time.time(), out, err)
+
+
+def tuya_bill_periods(device_id):
+    """Tuya gunluk verisinden 15'ten 15'e donem toplamlari {"2026-05-15": kWh}. Arkada 12 saatte bir yenilenir."""
+    if DEMO or cloud is None:
+        return {}
+    hit = _day_stats.get(device_id)
+    if not hit or time.time() - hit[0] > 12 * 3600:
+        _day_stats[device_id] = (time.time(), hit[1] if hit else {}, hit[2] if hit else None)  # tekrar tetiklenmesin
+        threading.Thread(target=_fetch_day_stats, args=(device_id,), daemon=True).start()
+    days = (_day_stats.get(device_id) or (0, {}, None))[1]
+    per = {}
+    for d, v in days.items():
+        y, m, dd = int(d[:4]), int(d[5:7]), int(d[8:])
+        if dd < BILL_DAY:
+            y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        k = f"{y:04d}-{m:02d}-{BILL_DAY:02d}"
+        per[k] = per.get(k, 0.0) + v
+    return per
 
 
 def month_cost(device_id, kwh):
@@ -2054,6 +2110,14 @@ def page_energy_test():
         for code in ("add_ele", "forward_energy_total"):
             tries.append((f"Aylık ({code})", f"/v1.0/devices/{d['id']}/statistics/months?code={code}"
                                               f"&start_month={year}01&end_month={year}12"))
+        import datetime as _dt
+        _t = _dt.date.today()
+        for code in ("add_ele", "forward_energy_total"):
+            tries.append((f"Günlük ({code}, bu ay)", f"/v1.0/devices/{d['id']}/statistics/days?code={code}"
+                                                     f"&start_day={_t:%Y%m}01&end_day={_t:%Y%m%d}"))
+        y0 = _t.year - 1
+        tries.append(("Günlük (add_ele, geçen yıl bu ay)", f"/v1.0/devices/{d['id']}/statistics/days?code=add_ele"
+                                                          f"&start_day={y0}{_t:%m}01&end_day={y0}{_t:%m}28"))
         for label, path in tries:
             if DEMO or cloud is None:
                 res = "demo modu"
@@ -2067,6 +2131,7 @@ def page_energy_test():
         out.append(f"<h3>{html.escape(d['name'])} <small>({d.get('category')})</small></h3>"
                    f"<p>Okunan değerler: {codes}</p><ul>{''.join(rows)}</ul>")
     _tuya_stats.clear()
+    _day_stats.clear()
     return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;"
             "color:#eee;padding:16px;word-break:break-all'><h2>Enerji geçmişi testi</h2>"
             + ("".join(out) or "<p>Enerji analizörü bulunamadı.</p>")

@@ -299,7 +299,7 @@ function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "2-digit" });
-  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td>${dm(x.start)} – ${dm(x.end)}${cur ? `<div class="bn">devam ediyor · ${b.days_left} gün kaldı</div>` : ""}</td>
+  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td>${dm(x.start)} – ${dm(x.end)}${cur ? `<div class="bn">devam ediyor · ${b.days_left} gün kaldı</div>` : x.src === "tuya" ? `<div class="bn">Tuya geçmişinden</div>` : ""}</td>
     <td class="r">${fmtK(x.kwh)} <small>kWh</small></td><td class="r"><b>${fmtTL(x.tl)}</b>${cur && b.est_tl != null ? `<div class="bn">tahmini ~${fmtTL(b.est_tl)}</div>` : ""}</td></tr>`;
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
