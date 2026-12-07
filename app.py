@@ -605,13 +605,36 @@ def track_well(d, now):
         d["well_since"] = start
 
 
+_shadow = {}   # cihaz id -> (zaman, durum listesi)
+
+
+def _fill_empty_status(raw, max_age=20):
+    """Bazi sensorler (Burgaz/koy 'insan sensoru', 2026-12-07) Tuya'da bos durum listesiyle geliyor:
+    onlarin degerlerini 'shadow properties' ile tamamla (cihaz basina en fazla 20 sn'de bir istek)."""
+    now = time.time()
+    for d in raw:
+        if d.get("status") or not d.get("online"):
+            continue
+        t, st = _shadow.get(d["id"], (0, None))
+        if now - t > max_age:
+            try:
+                st = cloud.shadow_properties(d["id"])
+            except Exception as e:  # noqa: BLE001
+                st = st or []
+                d["_shadow_error"] = str(e)
+            _shadow[d["id"]] = (now, st)
+        if st:
+            d["status"] = st
+    return raw
+
+
 def get_devices(force=False):
     now = time.time()
     if not force and _cache["devs"] is not None and now - _cache["time"] < CACHE_SECONDS:
         return _cache["devs"]
     if DEMO:
         demo_tick()
-    raw = DEMO_DEVICES if DEMO else cloud.list_devices()
+    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices())
     devs = [simplify(d) for d in raw]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
@@ -1286,7 +1309,7 @@ def motion_last_seen():
             saved = json.load(f)
     except (OSError, ValueError):
         saved = {}
-    raw = DEMO_DEVICES if DEMO else cloud.list_devices()
+    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices())
     now_ms = int(time.time() * 1000)
     out = []
     for dev in raw:
@@ -1924,7 +1947,7 @@ def page_device_test():
     import html
     q = lower_tr(request.args.get("ad", ""))
     out = []
-    raw = DEMO_DEVICES if DEMO else cloud.list_devices()
+    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices(), max_age=0)
     for d in raw:
         if q and q not in lower_tr(d.get("name", "")):
             continue
@@ -1936,6 +1959,8 @@ def page_device_test():
             except Exception as e:  # noqa: BLE001
                 funcs = "HATA: " + str(e)
         st = ", ".join(f"{x.get('code')}={x.get('value')}" for x in d.get("status", [])) or "boş"
+        if d.get("_shadow_error"):
+            st += " (ek okuma hatası: " + d["_shadow_error"] + ")"
         sw = simplify(d).get("switch_code")
         out.append(f"<h3>{html.escape(d.get('name', ''))} <small>({html.escape(str(d.get('category')))}, "
                    f"{'çevrim içi' if d.get('online') else 'ÇEVRİM DIŞI'})</small></h3>"

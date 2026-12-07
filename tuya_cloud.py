@@ -99,6 +99,12 @@ class TuyaCloud:
             last_key = res.get("last_row_key", "")
         return devices
 
+    def shadow_properties(self, device_id):
+        """Standart durum listesi bos gelen cihazlar icin cihazin tum DP degerleri (kod -> deger)."""
+        res = self.request("GET", f"/v2.0/cloud/thing/{device_id}/shadow/properties") or {}
+        return [{"code": p.get("code"), "value": p.get("value"), "dp_id": p.get("dp_id"), "time": p.get("time")}
+                for p in res.get("properties", []) if p.get("code")]
+
     def send(self, device_id, code, value):
         return self.request("POST", f"/v1.0/iot-03/devices/{device_id}/commands",
                             {"commands": [{"code": code, "value": value}]})
