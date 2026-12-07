@@ -466,15 +466,20 @@ function robotHTML() {
     const cmds = r.cmds && r.cmds.length ? r.cmds : ["start", "stop", "dock"];
     const suc = r.suctions ? `<div class="rsuc"><span>Emiş</span>${r.suctions.map(([v, n]) =>
       `<button class="rchip ${v === r.suction ? "on" : ""}" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${r.did}','suction',${v})">${esc(n)}</button>`).join("")}</div>` : "";
+    const rooms = r.rooms && r.rooms.length ? `<div class="rsuc"><span>Oda</span>${r.rooms.map(([id, n]) =>
+      `<button class="rchip" ${robotBusy ? "disabled" : ""} onclick="robotRoom('${r.did}',${id},'${esc(n).replace(/'/g, "")}')">${esc(n)}</button>`).join("")}</div>` : "";
     return `<div class="rob"><div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? r.status || "?" : r.error || "Okunamadı")}</b>${r.battery != null ? `<span>Pil %${r.battery}</span>` : ""}</div>
-    <div class="rbtns">${cmds.map(c => b(r.did, c, LBL[c] || c)).join("")}</div>${suc}</div>`;
+    <div class="rbtns">${cmds.map(c => b(r.did, c, LBL[c] || c)).join("")}</div>${rooms}${suc}</div>`;
   }).join("");
 }
-async function robotCmd(did, cmd, value) {
+function robotRoom(did, id, name) {
+  askConfirm(`<b>${name}</b> süpürülsün mü?`).then(ok => { if (ok) robotCmd(did, "room", null, [id]); });
+}
+async function robotCmd(did, cmd, value, rooms) {
   robotBusy = true; renderRobot();
   try {
-    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, did, value }) })).json();
-    if (r.ok) { robot = r; toast({ start: "Robot süpürmeye başladı", sweepmop: "Robot süpürüp siliyor", mop: "Robot siliyor", stop: "Robot durdu", dock: "Robot şarja dönüyor", suction: "Emiş gücü ayarlandı" }[cmd]); }
+    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, did, value, rooms }) })).json();
+    if (r.ok) { robot = r; toast({ start: "Robot süpürmeye başladı", sweepmop: "Robot süpürüp siliyor", mop: "Robot siliyor", stop: "Robot durdu", dock: "Robot şarja dönüyor", room: "Robot odaya gidiyor", suction: "Emiş gücü ayarlandı" }[cmd]); }
     else toast(r.error || "Komut gitmedi");
   } catch (e) { toast("Komut gitmedi"); }
   robotBusy = false; renderRobot();

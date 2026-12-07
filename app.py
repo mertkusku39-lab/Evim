@@ -1017,6 +1017,8 @@ def robot_status(force=False, did=None):
         suc = X.find(spec, "property", ["mode", "suction-level", "fan-level"], "vacuum")
         pairs = [x[:2] for x in (st, bat, suc) if x]
         out["cmds"] = [k for k, names in ROBOT_CMDS.items() if X.find(spec, "action", names)]
+        rooms = (_xcloud().st.get("robot_rooms") or {}).get(rob["did"]) or {}
+        out["rooms"] = sorted([[int(k), v] for k, v in rooms.items() if v], key=lambda x: x[1])
         try:
             vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in _xcloud().get_props(rob["did"], pairs)}
         except Exception as e:  # noqa: BLE001
@@ -1045,7 +1047,7 @@ def api_robot():
     import xiaomi_cloud as X
     if DEMO:
         return jsonify(ok=True, robots=[{"ok": True, "did": "d1", "name": "Robot süpürge", "battery": 87, "status": "Şarjda (dolu)", "busy": False,
-                                        "cmds": ["start", "sweepmop", "mop", "stop", "dock"], "suction": 2, "suctions": [[0, "Sessiz"], [1, "Normal"], [2, "Orta"], [3, "Güçlü"]]},
+                                        "cmds": ["start", "sweepmop", "mop", "stop", "dock"], "suction": 2, "suctions": [[0, "Sessiz"], [1, "Normal"], [2, "Orta"], [3, "Güçlü"]], "rooms": [[11, "Salon"], [12, "Yatak odası"], [13, "Mutfak"]]},
                                        {"ok": True, "did": "d2", "name": "Annemin robotu", "battery": 54, "status": "Süpürüyor", "busy": True}])
     c = _xcloud()
     if not c.logged_in:
@@ -1057,7 +1059,12 @@ def api_robot():
             rob, spec = hit
             if "_error" in spec:
                 return jsonify(ok=False, error=spec["_error"])
-            if j.get("cmd") == "suction":
+            if j.get("cmd") == "room":   # Viomi: eski miIO komutu, mod 0=supur 1=supur+sil 2=sil
+                ids = [int(x) for x in (j.get("rooms") or [])][:10]
+                if not ids:
+                    return jsonify(ok=False, error="Oda seçilmedi"), 400
+                c.rpc(rob["did"], "set_mode_withroom", [int(j.get("mode", 0)), 1, len(ids)] + ids)
+            elif j.get("cmd") == "suction":
                 suc = X.find(spec, "property", ["mode", "suction-level", "fan-level"], "vacuum")
                 if not suc:
                     return jsonify(ok=False, error="Robot emiş gücü ayarını desteklemiyor"), 400
@@ -1080,6 +1087,81 @@ def api_robot():
         fr = traceback.extract_tb(e.__traceback__)[-1]
         app.logger.exception("robot")
         return jsonify(ok=False, error=f"Robot okunamadı: {str(e)[:200]} ({os.path.basename(fr.filename)}:{fr.lineno} {fr.name})")
+
+
+def _robot_room_hints(did):
+    """Robotun zamanlamalarindaki oda adlari: '..._2_11_Oda5_12_Oda6' -> {11:'Oda5', 12:'Oda6'}."""
+    hints = {}
+    try:
+        for row in _xcloud().rpc(did, "get_ordertime", []) or []:
+            parts = str(row).split("_")
+            for i in range(len(parts) - 1):
+                if parts[i].isdigit() and 1 <= int(parts[i]) <= 64 and parts[i + 1] and not parts[i + 1].isdigit():
+                    hints[int(parts[i])] = parts[i + 1]
+    except Exception:  # noqa: BLE001
+        pass
+    return hints
+
+
+@app.route("/robot-odalar", methods=["GET", "POST"])
+@login_required
+def page_robot_rooms():
+    """Oda tuslari kurulumu: numarayi dene (robot o odaya gider), adini yaz, kaydet."""
+    import html
+    e = html.escape
+    c, msg = _xcloud(), ""
+    try:
+        robots = _robots()
+    except Exception as ex:  # noqa: BLE001
+        return f"<p>Hata: {e(str(ex))}</p>"
+    rooms = c.st.setdefault("robot_rooms", {})
+    if request.method == "POST":
+        did = request.form.get("did", "")
+        try:
+            if request.form.get("dene"):
+                c.rpc(did, "set_mode_withroom", [0, 1, 1, int(request.form["dene"])])
+                msg = f"Oda {e(request.form['dene'])} temizliği başlatıldı. Robot hangi odaya gidiyor, bak; sonra Durdur."
+            elif request.form.get("dur"):
+                rob, spec = next((r, sp) for r, sp, _ in robots if r["did"] == did)
+                import xiaomi_cloud as X
+                a = X.find(spec, "action", ROBOT_CMDS["stop"])
+                c.action(did, a[0], a[1])
+                d = X.find(spec, "action", ROBOT_CMDS["dock"])
+                if d:
+                    time.sleep(1); c.action(did, d[0], d[1])
+                msg = "Durduruldu, şarja dönüyor."
+            else:
+                rooms[did] = {k[3:]: v.strip() for k, v in request.form.items() if k.startswith("ad_") and v.strip()}
+                c.save(); _xi["status"] = {}
+                msg = "Kaydedildi ✓ Oda tuşları Burgaz ekranında Robotlar panelinde."
+        except Exception as ex:  # noqa: BLE001
+            msg = "Hata: " + e(str(ex)[:200])
+    btn = "font-size:15px;padding:6px 12px;border-radius:10px;border:0"
+    out = ["<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:14px'>",
+           "<h2>Robot oda tuşları</h2>",
+           "<p style='color:#aaa;font-size:14px'>Robot odalara numara veriyor. Bir numaranın yanındaki <b>Dene</b>'ye bas, robot o odaya gider. "
+           "Hangi oda olduğunu gör, <b>Durdur</b>'a bas, adını yaz. Hepsini yazınca <b>Kaydet</b>. Boş bıraktığın numaralar tuş olmaz.</p>"]
+    if msg:
+        out.append(f"<p style='background:#223;padding:10px;border-radius:10px'>{msg}</p>")
+    for rob, spec, lab in robots:
+        did = e(str(rob["did"]))
+        saved = rooms.get(rob["did"]) or {}
+        hints = _robot_room_hints(rob["did"])
+        out.append(f"<h3>{e(lab)}</h3><form method=post style='margin:0 0 8px'><input type=hidden name=did value='{did}'>"
+                   f"<button name=dur value=1 style='{btn};background:#e66;color:#fff'>■ Durdur ve şarja dön</button></form>")
+        rows = []
+        for n in range(1, 25):
+            val = saved.get(str(n)) or ""
+            hint = hints.get(n)
+            rows.append(f"<tr><td style='padding:4px 8px'>{n}</td>"
+                        f"<td><button form=d{did}{n} style='{btn}'>Dene</button></td>"
+                        f"<td><input name=ad_{n} value='{e(val)}' placeholder='{e(hint or '')}' style='font-size:15px;padding:6px;border-radius:8px;width:150px'>"
+                        f"{' <small style=color:#8c8>robotta: ' + e(hint) + '</small>' if hint else ''}</td></tr>")
+        out.append(f"<form method=post><input type=hidden name=did value='{did}'><table>{''.join(rows)}</table>"
+                   f"<button style='{btn};background:#ffb648;margin-top:8px;font-size:18px'>Kaydet</button></form>")
+        out.append("".join(f"<form id=d{did}{n} method=post><input type=hidden name=did value='{did}'><input type=hidden name=dene value={n}></form>"
+                           for n in range(1, 25)))
+    return "".join(out) + "</body>"
 
 
 @app.route("/robot-tarif")
