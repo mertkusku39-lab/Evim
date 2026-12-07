@@ -613,7 +613,9 @@ def _fill_empty_status(raw, max_age=20):
     onlarin degerlerini 'shadow properties' ile tamamla (cihaz basina en fazla 20 sn'de bir istek)."""
     now = time.time()
     for d in raw:
-        if d.get("status") or not d.get("online"):
+        # IR kumandali sanal cihazlar (klima/TV) haric: onlarin "temp" degeri oda sicakligi degil, kumandanin ayari
+        if d.get("status") or not d.get("online") or str(d.get("category", "")).startswith("infrared") \
+                or d.get("category") in ("wnykq", "qt"):
             continue
         t, st = _shadow.get(d["id"], (0, None))
         if now - t > max_age:
