@@ -950,6 +950,128 @@ def go2rtc_proxy(p):
                     headers={"Cache-Control": "no-cache"})
 
 
+# --- Xiaomi bulutu: Burgaz robot supurge (Mi Robot Vacuum-Mop 2 Pro), Mert 2026-12-07 ------------
+_xi = {"cloud": None, "robot": None, "robot_t": 0, "spec": None, "status": None, "status_t": 0}
+ROBOT_TR = [("charging complet", "Şarjda (dolu)"), ("full", "Şarjda (dolu)"), ("go charg", "Şarja dönüyor"),
+            ("return", "Şarja dönüyor"), ("charg", "Şarj oluyor"), ("sweep", "Süpürüyor"), ("clean", "Süpürüyor"),
+            ("mop", "Siliyor"), ("pause", "Duraklatıldı"), ("idle", "Bekliyor"), ("sleep", "Uykuda"),
+            ("error", "Hata"), ("fault", "Hata"), ("remote", "Elle kontrol"), ("map", "Harita çıkarıyor")]
+
+
+def _xcloud():
+    import xiaomi_cloud
+    if _xi["cloud"] is None:
+        _xi["cloud"] = xiaomi_cloud.XiaomiCloud(os.path.join(DATA_DIR, "xiaomi.json"))
+    return _xi["cloud"]
+
+
+def _robot():
+    """Xiaomi hesabindaki robot supurge (adinda/modelinde vacuum). 10 dk onbellek."""
+    import xiaomi_cloud
+    c = _xcloud()
+    if _xi["robot"] is None or time.time() - _xi["robot_t"] > 600:
+        devs = c.devices()
+        rob = next((d for d in devs if "vacuum" in str(d.get("model", ""))), None)
+        if not rob:
+            raise xiaomi_cloud.XiaomiError("Xiaomi hesabında robot süpürge bulunamadı")
+        _xi["robot"], _xi["robot_t"] = rob, time.time()
+        _xi["spec"] = xiaomi_cloud.load_spec(rob["model"], os.path.join(DATA_DIR, "robot_spec.json"))
+    return _xi["robot"], _xi["spec"]
+
+
+def robot_status(force=False):
+    import xiaomi_cloud as X
+    if not force and _xi["status"] and time.time() - _xi["status_t"] < 20:
+        return _xi["status"]
+    rob, spec = _robot()
+    st = X.find(spec, "property", ["status"], "vacuum") or X.find(spec, "property", ["status"])
+    bat = X.find(spec, "property", ["battery-level"])
+    pairs = [x[:2] for x in (st, bat) if x]
+    vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in X.XiaomiCloud.get_props(_xcloud(), rob["did"], pairs)}
+    out = {"ok": True, "name": rob.get("name") or "Robot süpürge", "model": rob.get("model"), "online": rob.get("isOnline", True)}
+    if bat:
+        out["battery"] = vals.get(bat[:2])
+    if st:
+        v = vals.get(st[:2])
+        desc = next((x.get("description", "") for x in st[2].get("value-list", []) if x.get("value") == v), str(v))
+        low = desc.lower()
+        out["status_raw"] = desc
+        out["status"] = next((tr for k, tr in ROBOT_TR if k in low), desc or "?")
+        out["busy"] = any(k in low for k in ("sweep", "clean", "mop", "go charg", "return"))
+    _xi["status"], _xi["status_t"] = out, time.time()
+    return out
+
+
+@app.route("/api/robot", methods=["GET", "POST"])
+@login_required
+def api_robot():
+    import xiaomi_cloud as X
+    if DEMO:
+        return jsonify(ok=True, name="Robot süpürge", battery=87, status="Şarjda (dolu)", busy=False, demo=True)
+    c = _xcloud()
+    if not c.logged_in:
+        return jsonify(ok=False, setup=True, error="Xiaomi girişi yapılmamış")
+    try:
+        if request.method == "POST":
+            cmd = (request.get_json(silent=True) or {}).get("cmd")
+            names = {"start": ["start-sweep", "start-clean"], "stop": ["stop-sweeping", "stop-clean", "pause-sweeping"],
+                     "dock": ["start-charge", "back-charge", "return-to-dock"]}.get(cmd)
+            if not names:
+                return jsonify(ok=False, error="Bilinmeyen komut"), 400
+            rob, spec = _robot()
+            a = X.find(spec, "action", names)
+            if not a:
+                return jsonify(ok=False, error="Robot bu komutu desteklemiyor"), 400
+            c.action(rob["did"], a[0], a[1])
+            time.sleep(2)
+            return jsonify(robot_status(force=True))
+        return jsonify(robot_status())
+    except X.XiaomiError as e:
+        return jsonify(ok=False, error=str(e))
+    except Exception as e:  # noqa: BLE001
+        return jsonify(ok=False, error="Robot okunamadı: " + str(e)[:200])
+
+
+@app.route("/xiaomi-giris", methods=["GET", "POST"])
+@login_required
+def page_xiaomi_login():
+    """Xiaomi (Mi Home) hesabiyla giris: sifre kaydedilmez, sadece oturum anahtari laptopta kalir."""
+    import html
+    import xiaomi_cloud as X
+    c, msg = _xcloud(), ""
+    if request.method == "POST":
+        if request.form.get("cikis"):
+            c.logout(); msg = "Çıkış yapıldı."
+        else:
+            try:
+                c.login(request.form.get("user", "").strip(), request.form.get("pw", ""), request.form.get("region", "sg"))
+                _xi.update(robot=None, status=None)
+                msg = "Giriş tamam ✓"
+            except X.Need2FA as e:
+                msg = (f"Xiaomi ek doğrulama istiyor. <a href='{html.escape(e.url)}' target='_blank' style='color:#ffb648'>Bu linke dokun</a>, "
+                       "açılan sayfada telefonuna gelen kodla doğrula, sonra buraya dönüp aynı bilgilerle tekrar <b>Giriş</b>'e bas.")
+            except Exception as e:  # noqa: BLE001
+                msg = "Hata: " + html.escape(str(e))
+    state = ""
+    if c.logged_in:
+        try:
+            r = robot_status(force=True)
+            state = f"<p>Bağlı ✓ · Robot: <b>{html.escape(r['name'])}</b> ({html.escape(str(r.get('model')))}) · {html.escape(str(r.get('status')))} · pil %{r.get('battery')}</p>"
+        except Exception as e:  # noqa: BLE001
+            state = f"<p>Giriş var ama robot okunamadı: {html.escape(str(e))}</p>"
+    regions = "".join(f"<option value='{k}' {'selected' if k == c.st.get('region', 'sg') else ''}>{v}</option>"
+                      for k, v in (("sg", "Singapore"), ("de", "Europe"), ("ru", "Russia"), ("i2", "India"), ("cn", "China"), ("us", "USA")))
+    inp = "style='font-size:18px;padding:10px;border-radius:10px;border:1px solid #555;width:100%;max-width:340px;margin:6px 0'"
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:18px'>"
+            f"<h2>Xiaomi hesabı (robot süpürge)</h2>{state}<p>{msg}</p>"
+            f"<form method=post autocomplete=off><input name=user placeholder='Xiaomi e-posta / telefon / ID' {inp}><br>"
+            f"<input name=pw type=password placeholder='Xiaomi şifresi' {inp}><br><select name=region {inp}>{regions}</select><br>"
+            "<button style='font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:#ffb648'>Giriş</button></form>"
+            "<p style='color:#999;font-size:13px'>Şifre kaydedilmez; sadece Xiaomi'nin verdiği oturum anahtarı bu bilgisayarda saklanır.</p>"
+            + ("<form method=post><input type=hidden name=cikis value=1><button>Çıkış yap</button></form>" if c.logged_in else "")
+            + "<p><a href='/burgaz' style='color:#ffb648'>Burgaz ekranına dön</a></p></body>")
+
+
 @app.route("/api/enerji-yil")
 @login_required
 def api_energy_year():

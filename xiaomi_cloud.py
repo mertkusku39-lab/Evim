@@ -1,0 +1,157 @@
+"""Xiaomi bulutu (Mi Home hesabi) uzerinden cihaz yonetimi: robot supurge vb.
+Sifre saklanmaz; girişte alinan oturum anahtarlari veri/xiaomi.json'da (GitHub'a gitmez) durur.
+Komut/ozellik numaralari miot-spec.org'dan modele gore otomatik bulunur."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import random
+import string
+import time
+
+import requests
+
+UA = "Android-7.1.1-1.0.0-ONEPLUS A3010-136-%s APP/xiaomi.smarthome APPV/62830"
+
+
+class XiaomiError(Exception):
+    pass
+
+
+class Need2FA(XiaomiError):
+    def __init__(self, url):
+        super().__init__("Xiaomi ek doğrulama istiyor")
+        self.url = url
+
+
+def _rand(n, chars=string.ascii_letters + string.digits):
+    return "".join(random.choice(chars) for _ in range(n))
+
+
+def _json(text):
+    return json.loads(text.replace("&&&START&&&", "", 1))
+
+
+class XiaomiCloud:
+    def __init__(self, path):
+        self.path = path
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.st = json.load(f)
+        except (OSError, ValueError):
+            self.st = {}
+        self.st.setdefault("device_id", _rand(16, "ABCDEF0123456789"))
+        self.st.setdefault("agent_id", _rand(13, "ABCDEF"))
+        self.st.setdefault("region", "sg")
+
+    def save(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(self.st, f)
+
+    @property
+    def logged_in(self):
+        return bool(self.st.get("service_token") and self.st.get("ssecurity"))
+
+    # --- giris ---
+    def login(self, user, password, region="sg"):
+        s = requests.Session()
+        s.headers["User-Agent"] = UA % self.st["agent_id"]
+        s.cookies.update({"sdkVersion": "accountsdk-18.8.15", "deviceId": self.st["device_id"], "userId": user})
+        r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
+        sign = _json(r.text).get("_sign", "")
+        r = s.post("https://account.xiaomi.com/pass/serviceLoginAuth2", timeout=15, data={
+            "sid": "xiaomiio", "hash": hashlib.md5(password.encode()).hexdigest().upper(),
+            "callback": "https://sts.api.io.mi.com/sts", "qs": "%3Fsid%3Dxiaomiio%26_json%3Dtrue",
+            "user": user, "_sign": sign, "_json": "true"})
+        j = _json(r.text)
+        if j.get("notificationUrl"):
+            raise Need2FA(j["notificationUrl"])
+        if j.get("captchaUrl"):
+            raise XiaomiError("Xiaomi resimli doğrulama (captcha) istedi; biraz bekleyip tekrar dene.")
+        if not j.get("ssecurity") or not j.get("location"):
+            raise XiaomiError("Giriş olmadı: " + str(j.get("desc") or j.get("description") or "e-posta/şifre yanlış olabilir"))
+        r = s.get(j["location"], timeout=15)
+        tok = r.cookies.get("serviceToken") or s.cookies.get("serviceToken")
+        if not tok:
+            raise XiaomiError("Oturum anahtarı alınamadı")
+        self.st.update(user_id=str(j["userId"]), ssecurity=j["ssecurity"], service_token=tok,
+                       region=region, login_time=int(time.time()))
+        self.save()
+
+    def logout(self):
+        for k in ("user_id", "ssecurity", "service_token"):
+            self.st.pop(k, None)
+        self.save()
+
+    # --- imzali istek ---
+    def call(self, path, data):
+        if not self.logged_in:
+            raise XiaomiError("Xiaomi hesabıyla giriş yapılmamış")
+        reg = self.st["region"]
+        url = f"https://{'' if reg == 'cn' else reg + '.'}api.io.mi.com/app{path}"
+        nonce = base64.b64encode(os.urandom(8) + int(time.time() / 60).to_bytes(4, "big")).decode()
+        sn = base64.b64encode(hashlib.sha256(base64.b64decode(self.st["ssecurity"]) + base64.b64decode(nonce)).digest()).decode()
+        body = json.dumps(data, separators=(",", ":"))
+        msg = "&".join([path, sn, nonce, "data=" + body])
+        sig = base64.b64encode(hmac.new(base64.b64decode(sn), msg.encode(), hashlib.sha256).digest()).decode()
+        r = requests.post(url, timeout=15, data={"signature": sig, "_nonce": nonce, "data": body},
+                          headers={"User-Agent": UA % self.st["agent_id"], "x-xiaomi-protocal-flag-cli": "PROTOCAL-HTTP2"},
+                          cookies={"userId": self.st["user_id"], "yetAnotherServiceToken": self.st["service_token"],
+                                   "serviceToken": self.st["service_token"], "locale": "tr_TR", "timezone": "GMT+03:00"})
+        if r.status_code in (401, 403):
+            raise XiaomiError("Xiaomi oturumu bitmiş, tekrar giriş gerekli")
+        j = r.json()
+        if j.get("code") not in (0, None):
+            raise XiaomiError(f"Xiaomi hata {j.get('code')}: {j.get('message')}")
+        return j.get("result")
+
+    def devices(self):
+        res = self.call("/home/device_list", {"getVirtualModel": True, "getHuamiDevices": 1,
+                                               "get_split_device": False, "support_smart_home": True})
+        return (res or {}).get("list") or []
+
+    def get_props(self, did, pairs):
+        return self.call("/miotspec/prop/get", {"params": [{"did": did, "siid": s, "piid": p} for s, p in pairs]}) or []
+
+    def action(self, did, siid, aiid, args=None):
+        return self.call("/miotspec/action", {"params": {"did": did, "siid": siid, "aiid": aiid, "in": args or []}})
+
+
+# --- MIoT spec ---
+def _short(urn):
+    p = (urn or "").split(":")
+    return p[3] if len(p) > 3 else ""
+
+
+def load_spec(model, cache_path):
+    try:
+        with open(cache_path, encoding="utf-8") as f:
+            c = json.load(f)
+        if c.get("model") == model:
+            return c["spec"]
+    except (OSError, ValueError, KeyError):
+        pass
+    inst = requests.get("https://miot-spec.org/miot-spec-v2/instances?status=all", timeout=30).json()
+    cands = [i for i in inst.get("instances", []) if i.get("model") == model]
+    if not cands:
+        raise XiaomiError(f"Model için tarif bulunamadı: {model}")
+    best = max(cands, key=lambda i: (i.get("status") == "released", i.get("version", 0)))
+    spec = requests.get("https://miot-spec.org/miot-spec-v2/instance", params={"type": best["type"]}, timeout=30).json()
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+    with open(cache_path, "w", encoding="utf-8") as f:
+        json.dump({"model": model, "spec": spec}, f)
+    return spec
+
+
+def find(spec, kind, names, service=None):
+    """kind: 'property' | 'action'; names: kisa ad listesi (ilk bulunan). Donus (siid, iid, tanim) ya da None."""
+    for name in names:
+        for s in spec.get("services", []):
+            if service and _short(s.get("type")) != service:
+                continue
+            for x in s.get("properties" if kind == "property" else "actions", []):
+                if _short(x.get("type")) == name:
+                    return s["iid"], x["iid"], x
+    return None

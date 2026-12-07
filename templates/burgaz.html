@@ -67,6 +67,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.tv{background:#dcd6e6;color:#4a4258}.tile.tv .s{color:#7d7190}
 .tile.kettle .s{color:#ece6ea}.tile.kettle.on{background:#f6c9a8;color:#6b3a1c}.tile.kettle.on .s{color:#94522a}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
+.tile.sec.robot.on{background:rgba(150,220,170,.35)}
+.rob{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.rinfo{display:flex;flex-direction:column;gap:4px;font-size:20px;color:#fff}.rinfo span{font-size:15px;color:#ece6ea}
+.rbtns{display:flex;gap:10px;flex-wrap:wrap}
+.rbtn{border:0;border-radius:16px;padding:12px 20px;font-size:17px;font-weight:700;background:rgba(255,255,255,.85);color:#4a4258;cursor:pointer}.rbtn:disabled{opacity:.5}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .tile.sec.rem{background:rgba(255,226,170,.22)}.tile.sec.rem.due{background:rgba(255,190,90,.55);animation:rpulse 1.6s infinite}
 @keyframes rpulse{50%{box-shadow:0 0 0 6px rgba(255,190,90,.25)}}
@@ -214,6 +219,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
+  <div class="tile sec robot" id="tRobot" style="display:none" onclick="toggleSec('robot')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.2"/><path d="M7 16h10"/></svg></span><div><div class="n">Robot süpürge</div><div class="s" id="sRobot">Yükleniyor…</div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
@@ -431,6 +437,38 @@ function lightItems(list) {
     ? d.gangs.map(g => ({ d, code: g.code, on: g.on, name: `${d.name} · ${gangName(d, g)}` }))
     : [{ d, code: d.switch_code, on: !!d.on, name: d.name }]);
 }
+// Robot supurge (Xiaomi bulutu uzerinden; Mert 2026-12-07)
+let robot = null, robotBusy = false;
+async function loadRobot() {
+  try { robot = await (await fetch("/api/robot")).json(); } catch (e) { return; }
+  renderRobot();
+}
+function renderRobot() {
+  if (!robot) return;
+  $("tRobot").style.display = "";
+  $("sRobot").textContent = robot.ok ? `${robot.status || "?"}${robot.battery != null ? " · %" + robot.battery : ""}`
+                          : robot.setup ? "Kurulum gerekli" : "Bağlanamadı";
+  $("tRobot").classList.toggle("on", !!(robot.ok && robot.busy));
+  if (section === "robot") $("panel").innerHTML = robotHTML();
+}
+function robotHTML() {
+  if (!robot) return `<div class="empty">Yükleniyor…</div>`;
+  if (robot.setup) return `<div class="empty">Robotu bağlamak için Xiaomi hesabıyla giriş gerekli.<br><a href="/xiaomi-giris" style="color:#fff;font-weight:700">Xiaomi girişi →</a></div>`;
+  if (!robot.ok) return `<div class="empty">${esc(robot.error || "Robot okunamadı")}</div>`;
+  const b = (cmd, label) => `<button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${cmd}')">${label}</button>`;
+  return `<div class="rob"><div class="rinfo"><b>${esc(robot.status || "?")}</b>${robot.battery != null ? `<span>Pil %${robot.battery}</span>` : ""}</div>
+    <div class="rbtns">${b("start", "▶ Başlat")}${b("stop", "■ Durdur")}${b("dock", "⌂ Şarja dön")}</div></div>`;
+}
+async function robotCmd(cmd) {
+  robotBusy = true; renderRobot();
+  try {
+    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd }) })).json();
+    if (r.ok) { robot = r; toast({ start: "Robot başladı", stop: "Robot durdu", dock: "Robot şarja dönüyor" }[cmd]); }
+    else toast(r.error || "Komut gitmedi");
+  } catch (e) { toast("Komut gitmedi"); }
+  robotBusy = false; renderRobot();
+}
+loadRobot(); setInterval(loadRobot, 60000);
 function toggleSec(s) { section = section === s ? null : s; renderSections(); armClose(); }
 // 5 dk dokunulmazsa kapansin (koy ekrani gibi)
 function armClose() { clearTimeout(secTimer); if (section) secTimer = setTimeout(() => { section = null; renderSections(); }, 300000); }
@@ -445,6 +483,7 @@ function renderSections() {
   $("tLights").classList.toggle("open", section === "lights");
   $("tClima").classList.toggle("open", section === "clima");
   $("tRem").classList.toggle("open", section === "rem");
+  $("tRobot").classList.toggle("open", section === "robot");
   renderRemPill();
   const p = $("panel");
   if (!section) { p.style.display = "none"; p.dataset.sec = ""; return; }
@@ -455,6 +494,7 @@ function renderSections() {
   }
   p.dataset.sec = section;
   if (section === "clima") { p.innerHTML = acHTML(); return; }
+  if (section === "robot") { p.innerHTML = robotHTML(); return; }
   const items = lightItems(lights);
   if (!items.length) { p.innerHTML = `<div class="empty">${section === "lights" ? "Burgaz lambaları" : "Burgaz klima ve iklimlendirme cihazları"} buraya eklenecek</div>`; return; }
   p.innerHTML = `<div class="items">${items.map(x => `<div class="item ${x.d.online ? (x.on ? "on" : "") : "offline"}" onclick="flip('${x.d.id}','${x.code}')">
