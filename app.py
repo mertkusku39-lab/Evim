@@ -491,10 +491,16 @@ def bill_info(device_id, e, lt):
     kwh = e.get("bill_kwh", 0.0)
     est = kwh / passed * days if passed >= 2 else None    # ilk 2 gun tahmin yapma
     prev = sorted((e.get("bills") or {}).items())[-1:] or None
+    def _end(st):
+        s0 = _dt.date.fromisoformat(st)
+        return _dt.date(s0.year + (s0.month == 12), s0.month % 12 + 1, BILL_DAY).isoformat()
+    # son 12 kapanmis donem (en yenisi ustte) - Burgaz "ay ay faturalar" ekrani
+    history = [{"start": st, "end": _end(st), "kwh": round(k, 2), "tl": round(month_cost(device_id, k), 2)}
+               for st, k in sorted((e.get("bills") or {}).items(), reverse=True)[:12]]
     return {"start": start.isoformat(), "end": end.isoformat(), "kwh": round(kwh, 2), "tl": round(month_cost(device_id, kwh), 2),
             "days_left": (end - today).days, "est_kwh": round(est, 1) if est else None,
             "est_tl": round(month_cost(device_id, est), 0) if est else None,
-            "prev": {"start": prev[0][0], "kwh": prev[0][1], "tl": round(month_cost(device_id, prev[0][1]), 2)} if prev else None}
+            "prev": {"start": prev[0][0], "kwh": prev[0][1], "tl": round(month_cost(device_id, prev[0][1]), 2)} if prev else None, "history": history}
 
 
 def month_cost(device_id, kwh):
