@@ -1056,7 +1056,10 @@ def api_robot():
     except X.XiaomiError as e:
         return jsonify(ok=False, error=str(e))
     except Exception as e:  # noqa: BLE001
-        return jsonify(ok=False, error="Robot okunamadı: " + str(e)[:200])
+        import traceback
+        fr = traceback.extract_tb(e.__traceback__)[-1]
+        app.logger.exception("robot")
+        return jsonify(ok=False, error=f"Robot okunamadı: {str(e)[:200]} ({os.path.basename(fr.filename)}:{fr.lineno} {fr.name})")
 
 
 @app.route("/xiaomi-giris", methods=["GET", "POST"])
