@@ -144,8 +144,12 @@ class TuyaCloud:
             except TuyaError:
                 continue
             for c in codes:
+                # Tuya bazen 'name' alaninda M0_T18_S0 gibi teknik ad verir; kullanicinin verdigi adi tercih et
+                cands = [c.get("key_name"), c.get("name"), c.get("desc"), c.get("key"), c.get("id")]
+                nice = next((str(x) for x in cands if x and not re.match(r"^M\d+_T\d+", str(x))), None)
                 keys.append({"remote_id": rid, "remote_name": r.get("remote_name", ""),
-                             "name": c.get("name") or c.get("key_name") or "Tuş", "code": c.get("code")})
+                             "name": nice or c.get("name") or "Tuş", "code": c.get("code"),
+                             "raw": {k: v for k, v in c.items() if k != "code"}})
         return keys
 
     def hub_remotes(self, hub_id):

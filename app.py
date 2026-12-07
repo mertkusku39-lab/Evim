@@ -2416,10 +2416,13 @@ def api_bz_doors():
     except Exception as e:  # noqa: BLE001
         return jsonify(doors=[], error=str(e))
     out.sort(key=lambda d: d["confirm"])      # dis kapi once, garaj sonra
+    if request.args.get("ham"):   # teshis: Tuya'nin verdigi ham tus bilgisi (kod haric)
+        return jsonify(doors=out, keys=[{"hub": k.get("hub_name"), "remote": k.get("remote_name"), "name": k.get("name"),
+                                         "raw": k.get("raw")} for k in (_rf_cache.get("keys") or [])])
     if not out:   # neden bos? ekranda gosterilsin
         keys = _rf_cache.get("keys") or []
         why = _rf_cache.get("error") or ("Kumanda merkezinde öğrenilmiş tuş yok" if not keys else
-                                         "Tuşlar: " + ", ".join(f'{k.get("hub_name", "")}/{k.get("name", "")}' for k in keys)[:200])
+                                         "Tuşlar: " + ", ".join(f'{k.get("remote_name", "")}/{k.get("name", "")}' for k in keys)[:300])
         return jsonify(doors=[], error=why)
     return jsonify(doors=out)
 
