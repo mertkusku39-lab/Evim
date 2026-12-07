@@ -951,7 +951,7 @@ def go2rtc_proxy(p):
 
 
 # --- Xiaomi bulutu: Burgaz robot supurge (Mi Robot Vacuum-Mop 2 Pro), Mert 2026-12-07 ------------
-_xi = {"cloud": None, "robot": None, "robot_t": 0, "spec": None, "status": None, "status_t": 0}
+_xi = {"cloud": None, "robots": None, "robots_t": 0, "status": {}, "robot": None}
 ROBOT_TR = [("charging complet", "Şarjda (dolu)"), ("full", "Şarjda (dolu)"), ("go charg", "Şarja dönüyor"),
             ("return", "Şarja dönüyor"), ("charg", "Şarj oluyor"), ("sweep", "Süpürüyor"), ("clean", "Süpürüyor"),
             ("mop", "Siliyor"), ("pause", "Duraklatıldı"), ("idle", "Bekliyor"), ("sleep", "Uykuda"),
@@ -965,43 +965,57 @@ def _xcloud():
     return _xi["cloud"]
 
 
-def _robot():
-    """Xiaomi hesabindaki robot supurge (adinda/modelinde vacuum). 10 dk onbellek."""
+def _robots():
+    """Xiaomi hesabindaki robot supurgeler: [(cihaz, spec, etiket)], Burgaz robotu (secilen) ilk sirada.
+    Digerleri 'Annemin robotu' (Mert 2026-12-07). 10 dk onbellek."""
     import xiaomi_cloud
     c = _xcloud()
-    if _xi["robot"] is None or time.time() - _xi["robot_t"] > 600:
-        devs = c.devices()
-        vac = [d for d in devs if "vacuum" in str(d.get("model", ""))]
-        want = c.st.get("robot_did")   # birden cok robot varsa /xiaomi-giris sayfasindan secilen
-        rob = next((d for d in vac if d.get("did") == want), vac[0] if vac else None)
-        if not rob:
+    if _xi["robots"] is None or time.time() - _xi["robots_t"] > 600:
+        vac = [d for d in c.devices() if "vacuum" in str(d.get("model", ""))]
+        if not vac:
             raise xiaomi_cloud.XiaomiError("Xiaomi hesabında robot süpürge bulunamadı")
-        _xi["robot"], _xi["robot_t"] = rob, time.time()
-        _xi["spec"] = xiaomi_cloud.load_spec(rob["model"], os.path.join(DATA_DIR, "robot_spec.json"))
-    return _xi["robot"], _xi["spec"]
+        want = c.st.get("robot_did")
+        vac.sort(key=lambda d: d.get("did") != (want or vac[0].get("did")))
+        labels = c.st.get("robot_labels") or {}
+        out = []
+        for i, d in enumerate(vac):
+            spec = xiaomi_cloud.load_spec(d["model"], os.path.join(DATA_DIR, f"robot_spec_{d['model']}.json"))
+            lab = labels.get(d["did"]) or ("Robot süpürge" if i == 0 else "Annemin robotu" if i == 1 else d.get("name") or f"Robot {i + 1}")
+            out.append((d, spec, lab))
+        _xi["robots"], _xi["robots_t"], _xi["robot"] = out, time.time(), out[0][0]
+    return _xi["robots"]
 
 
-def robot_status(force=False):
+def robot_status(force=False, did=None):
+    """Tum robotlarin durumu (did verilirse sadece o)."""
     import xiaomi_cloud as X
-    if not force and _xi["status"] and time.time() - _xi["status_t"] < 20:
-        return _xi["status"]
-    rob, spec = _robot()
-    st = X.find(spec, "property", ["status"], "vacuum") or X.find(spec, "property", ["status"])
-    bat = X.find(spec, "property", ["battery-level"])
-    pairs = [x[:2] for x in (st, bat) if x]
-    vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in X.XiaomiCloud.get_props(_xcloud(), rob["did"], pairs)}
-    out = {"ok": True, "name": rob.get("name") or "Robot süpürge", "model": rob.get("model"), "online": rob.get("isOnline", True)}
-    if bat:
-        out["battery"] = vals.get(bat[:2])
-    if st:
-        v = vals.get(st[:2])
-        desc = next((x.get("description", "") for x in st[2].get("value-list", []) if x.get("value") == v), str(v))
-        low = desc.lower()
-        out["status_raw"] = desc
-        out["status"] = next((tr for k, tr in ROBOT_TR if k in low), desc or "?")
-        out["busy"] = any(k in low for k in ("sweep", "clean", "mop", "go charg", "return"))
-    _xi["status"], _xi["status_t"] = out, time.time()
-    return out
+    res = []
+    for rob, spec, lab in _robots():
+        if did and rob["did"] != did:
+            continue
+        hit = _xi["status"].get(rob["did"])
+        if not force and hit and time.time() - hit[0] < 20:
+            res.append(hit[1]); continue
+        st = X.find(spec, "property", ["status"], "vacuum") or X.find(spec, "property", ["status"])
+        bat = X.find(spec, "property", ["battery-level"])
+        pairs = [x[:2] for x in (st, bat) if x]
+        out = {"ok": True, "did": rob["did"], "name": lab, "model": rob.get("model"), "online": rob.get("isOnline", True)}
+        try:
+            vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in _xcloud().get_props(rob["did"], pairs)}
+        except X.XiaomiError as e:
+            out.update(ok=False, error=str(e)); res.append(out); continue
+        if bat:
+            out["battery"] = vals.get(bat[:2])
+        if st:
+            v = vals.get(st[:2])
+            desc = next((x.get("description", "") for x in st[2].get("value-list", []) if x.get("value") == v), str(v))
+            low = desc.lower()
+            out["status_raw"] = desc
+            out["status"] = next((tr for k, tr in ROBOT_TR if k in low), desc or "?")
+            out["busy"] = any(k in low for k in ("sweep", "clean", "mop", "go charg", "return"))
+        _xi["status"][rob["did"]] = (time.time(), out)
+        res.append(out)
+    return res
 
 
 @app.route("/api/robot", methods=["GET", "POST"])
@@ -1009,25 +1023,27 @@ def robot_status(force=False):
 def api_robot():
     import xiaomi_cloud as X
     if DEMO:
-        return jsonify(ok=True, name="Robot süpürge", battery=87, status="Şarjda (dolu)", busy=False, demo=True)
+        return jsonify(ok=True, robots=[{"ok": True, "did": "d1", "name": "Robot süpürge", "battery": 87, "status": "Şarjda (dolu)", "busy": False},
+                                       {"ok": True, "did": "d2", "name": "Annemin robotu", "battery": 54, "status": "Süpürüyor", "busy": True}])
     c = _xcloud()
     if not c.logged_in:
         return jsonify(ok=False, setup=True, error="Xiaomi girişi yapılmamış")
     try:
         if request.method == "POST":
-            cmd = (request.get_json(silent=True) or {}).get("cmd")
+            j = request.get_json(silent=True) or {}
             names = {"start": ["start-sweep", "start-clean"], "stop": ["stop-sweeping", "stop-clean", "pause-sweeping"],
-                     "dock": ["start-charge", "back-charge", "return-to-dock"]}.get(cmd)
+                     "dock": ["start-charge", "back-charge", "return-to-dock"]}.get(j.get("cmd"))
             if not names:
                 return jsonify(ok=False, error="Bilinmeyen komut"), 400
-            rob, spec = _robot()
+            hit = next(((r, sp) for r, sp, _ in _robots() if r["did"] == j.get("did")), None) or _robots()[0][:2]
+            rob, spec = hit
             a = X.find(spec, "action", names)
             if not a:
                 return jsonify(ok=False, error="Robot bu komutu desteklemiyor"), 400
             c.action(rob["did"], a[0], a[1])
             time.sleep(2)
-            return jsonify(robot_status(force=True))
-        return jsonify(robot_status())
+            robot_status(force=True, did=rob["did"])
+        return jsonify(ok=True, robots=robot_status())
     except X.XiaomiError as e:
         return jsonify(ok=False, error=str(e))
     except Exception as e:  # noqa: BLE001
@@ -1046,18 +1062,18 @@ def page_xiaomi_login():
             c.logout(); msg = "Çıkış yapıldı."
         elif request.form.get("robot_did"):
             c.st["robot_did"] = request.form["robot_did"]; c.save()
-            _xi.update(robot=None, status=None); msg = "Robot seçildi ✓"
+            _xi.update(robots=None, status={}); msg = "Robot seçildi ✓"
         elif request.form.get("kod"):
             try:
                 c.verify_code(request.form["kod"])
-                _xi.update(robot=None, status=None)
+                _xi.update(robots=None, status={})
                 msg = "Giriş tamam ✓"
             except Exception as e:  # noqa: BLE001
                 msg = "Hata: " + html.escape(str(e))
         else:
             try:
                 c.login(request.form.get("user", "").strip(), request.form.get("pw", ""), request.form.get("region", "sg"))
-                _xi.update(robot=None, status=None)
+                _xi.update(robots=None, status={})
                 msg = "Giriş tamam ✓"
             except X.Need2FA:
                 msg = f"Xiaomi ek doğrulama istiyor: {c.code_target or 'telefonuna'} bir kod gönderildi. Kodu aşağıya yaz."
@@ -1066,8 +1082,9 @@ def page_xiaomi_login():
     state = ""
     if c.logged_in:
         try:
-            r = robot_status(force=True)
-            state = f"<p>Bağlı ✓ · Robot: <b>{html.escape(r['name'])}</b> ({html.escape(str(r.get('model')))}) · {html.escape(str(r.get('status')))} · pil %{r.get('battery')}</p>"
+            state = "<p>Bağlı ✓</p>" + "".join(
+                f"<p>{html.escape(r['name'])} ({html.escape(str(r.get('model')))}): {html.escape(str(r.get('status') or r.get('error')))} · pil %{r.get('battery')}</p>"
+                for r in robot_status(force=True))
         except Exception as e:  # noqa: BLE001
             state = f"<p>Giriş var ama robot okunamadı: {html.escape(str(e))}</p>"
     if c.code_target and not c.logged_in:
@@ -1081,12 +1098,12 @@ def page_xiaomi_login():
     if c.logged_in:   # hesaptaki tum cihazlar (robotlar secilebilir)
         try:
             devs = c.devices()
-            sel = (_xi["robot"] or {}).get("did")
+            sel = (_xi["robot"] or {}).get("did")   # Burgaz robotu (ilk sirada)
             rows = "".join(
                 f"<tr><td>{html.escape(str(d.get('name')))}</td><td>{html.escape(str(d.get('model')))}</td>"
                 f"<td>{'çevrimiçi' if d.get('isOnline') else 'çevrim dışı'}</td><td>"
                 + (("<b>seçili</b>" if d.get("did") == sel else
-                    f"<form method=post style='margin:0'><input type=hidden name=robot_did value='{html.escape(str(d.get('did')))}'><button>Bunu kullan</button></form>")
+                    f"<form method=post style='margin:0'><input type=hidden name=robot_did value='{html.escape(str(d.get('did')))}'><button>Burgaz robotu bu</button></form>")
                    if "vacuum" in str(d.get("model", "")) else "") + "</td></tr>" for d in devs)
             state += (f"<h3>Hesaptaki cihazlar ({len(devs)})</h3><table style='border-collapse:collapse' cellpadding=6>"
                       f"<tr><th align=left>Ad</th><th align=left>Model</th><th></th><th></th></tr>{rows}</table>")

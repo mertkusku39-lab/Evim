@@ -68,7 +68,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.kettle .s{color:#ece6ea}.tile.kettle.on{background:#f6c9a8;color:#6b3a1c}.tile.kettle.on .s{color:#94522a}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .tile.sec.robot.on{background:rgba(150,220,170,.35)}
-.rob{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.rob{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.rob+.rob{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
+.rinfo small{font-size:13px;color:#ece6ea;text-transform:uppercase;letter-spacing:.5px}
 .rinfo{display:flex;flex-direction:column;gap:4px;font-size:20px;color:#fff}.rinfo span{font-size:15px;color:#ece6ea}
 .rbtns{display:flex;gap:10px;flex-wrap:wrap}
 .rbtn{border:0;border-radius:16px;padding:12px 20px;font-size:17px;font-weight:700;background:rgba(255,255,255,.85);color:#4a4258;cursor:pointer}.rbtn:disabled{opacity:.5}
@@ -219,7 +220,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
-  <div class="tile sec robot" id="tRobot" style="display:none" onclick="toggleSec('robot')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.2"/><path d="M7 16h10"/></svg></span><div><div class="n">Robot süpürge</div><div class="s" id="sRobot">Yükleniyor…</div></div></div>
+  <div class="tile sec robot" id="tRobot" style="display:none" onclick="toggleSec('robot')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.2"/><path d="M7 16h10"/></svg></span><div><div class="n">Robotlar</div><div class="s" id="sRobot">Yükleniyor…</div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
@@ -446,23 +447,25 @@ async function loadRobot() {
 function renderRobot() {
   if (!robot) return;
   $("tRobot").style.display = "";
-  $("sRobot").textContent = robot.ok ? `${robot.status || "?"}${robot.battery != null ? " · %" + robot.battery : ""}`
-                          : robot.setup ? "Kurulum gerekli" : "Bağlanamadı";
-  $("tRobot").classList.toggle("on", !!(robot.ok && robot.busy));
+  const rs = robot.robots || [];
+  const one = r => r.ok ? `${r.status || "?"}${r.battery != null ? " · %" + r.battery : ""}` : "okunamadı";
+  $("sRobot").textContent = robot.setup ? "Kurulum gerekli" : !robot.ok ? "Bağlanamadı"
+    : rs.length > 1 ? rs.map(r => `${r.name === "Robot süpürge" ? "Ev" : "Annem"} ${r.busy ? "çalışıyor" : r.battery != null ? "%" + r.battery : ""}`).join(" · ") : rs[0] ? one(rs[0]) : "Robot yok";
+  $("tRobot").classList.toggle("on", rs.some(r => r.busy));
   if (section === "robot") $("panel").innerHTML = robotHTML();
 }
 function robotHTML() {
   if (!robot) return `<div class="empty">Yükleniyor…</div>`;
   if (robot.setup) return `<div class="empty">Robotu bağlamak için Xiaomi hesabıyla giriş gerekli.<br><a href="/xiaomi-giris" style="color:#fff;font-weight:700">Xiaomi girişi →</a></div>`;
   if (!robot.ok) return `<div class="empty">${esc(robot.error || "Robot okunamadı")}</div>`;
-  const b = (cmd, label) => `<button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${cmd}')">${label}</button>`;
-  return `<div class="rob"><div class="rinfo"><b>${esc(robot.status || "?")}</b>${robot.battery != null ? `<span>Pil %${robot.battery}</span>` : ""}</div>
-    <div class="rbtns">${b("start", "▶ Başlat")}${b("stop", "■ Durdur")}${b("dock", "⌂ Şarja dön")}</div></div>`;
+  const b = (did, cmd, label) => `<button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${did}','${cmd}')">${label}</button>`;
+  return (robot.robots || []).map(r => `<div class="rob"><div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? r.status || "?" : r.error || "Okunamadı")}</b>${r.battery != null ? `<span>Pil %${r.battery}</span>` : ""}</div>
+    <div class="rbtns">${b(r.did, "start", "▶ Başlat")}${b(r.did, "stop", "■ Durdur")}${b(r.did, "dock", "⌂ Şarja dön")}</div></div>`).join("");
 }
-async function robotCmd(cmd) {
+async function robotCmd(did, cmd) {
   robotBusy = true; renderRobot();
   try {
-    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd }) })).json();
+    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, did }) })).json();
     if (r.ok) { robot = r; toast({ start: "Robot başladı", stop: "Robot durdu", dock: "Robot şarja dönüyor" }[cmd]); }
     else toast(r.error || "Komut gitmedi");
   } catch (e) { toast("Komut gitmedi"); }
