@@ -53,13 +53,13 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .dch .xl{display:flex;justify-content:space-between;font-size:10px;color:#ece6ea;opacity:.75;margin-top:2px}
 .mst{display:flex;justify-content:space-between;font-size:12px;color:#ece6ea;margin-top:3px;font-variant-numeric:tabular-nums}
 .mst b{font-weight:600;color:#fff}
-.secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .secrow .push{margin-left:auto}
 .presrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:-6px}.presrow:empty{display:none}
 .pres{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);border-radius:12px;padding:4px 12px;line-height:1.15}
 .pres .pi{display:flex}.pres .pi svg{width:16px;height:16px}.pres .tl{font-size:11px;color:#ece6ea}.pres .ks{font-size:13px;font-weight:600}
 .pres.now{background:#cfe0c8;color:#3f4f3b}.pres.now .tl{color:#5c7454}
-.tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
+.tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 12px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
 .tile.door{background:#d9d3ea;color:#4a4060}.tile.door .s{color:#6d6288}.tile.door.sent{background:#cfe0c8;color:#3f4f3b}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
@@ -72,6 +72,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .rinfo small{font-size:13px;color:#ece6ea;text-transform:uppercase;letter-spacing:.5px}
 .rinfo{display:flex;flex-direction:column;gap:4px;font-size:20px;color:#fff}.rinfo span{font-size:15px;color:#ece6ea}
 .rbtns{display:flex;gap:10px;flex-wrap:wrap}
+.rsuc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}.rsuc span{font-size:14px;color:#ece6ea;margin-right:4px}
+.rchip{border:0;border-radius:12px;padding:8px 14px;font-size:15px;font-weight:600;background:rgba(255,255,255,.3);color:#fff;cursor:pointer}.rchip.on{background:rgba(255,255,255,.9);color:#4a4258}.rchip:disabled{opacity:.5}
 .rbtn{border:0;border-radius:16px;padding:12px 20px;font-size:17px;font-weight:700;background:rgba(255,255,255,.85);color:#4a4258;cursor:pointer}.rbtn:disabled{opacity:.5}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .tile.sec.rem{background:rgba(255,226,170,.22)}.tile.sec.rem.due{background:rgba(255,190,90,.55);animation:rpulse 1.6s infinite}
@@ -459,14 +461,20 @@ function robotHTML() {
   if (robot.setup) return `<div class="empty">Robotu bağlamak için Xiaomi hesabıyla giriş gerekli.<br><a href="/xiaomi-giris" style="color:#fff;font-weight:700">Xiaomi girişi →</a></div>`;
   if (!robot.ok) return `<div class="empty">${esc(robot.error || "Robot okunamadı")}</div>`;
   const b = (did, cmd, label) => `<button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${did}','${cmd}')">${label}</button>`;
-  return (robot.robots || []).map(r => `<div class="rob"><div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? r.status || "?" : r.error || "Okunamadı")}</b>${r.battery != null ? `<span>Pil %${r.battery}</span>` : ""}</div>
-    <div class="rbtns">${b(r.did, "start", "▶ Başlat")}${b(r.did, "stop", "■ Durdur")}${b(r.did, "dock", "⌂ Şarja dön")}</div></div>`).join("");
+  const LBL = { start: "▶ Süpür", sweepmop: "▶ Süpür + sil", mop: "▶ Sadece sil", stop: "■ Durdur", dock: "⌂ Şarja dön" };
+  return (robot.robots || []).map(r => {
+    const cmds = r.cmds && r.cmds.length ? r.cmds : ["start", "stop", "dock"];
+    const suc = r.suctions ? `<div class="rsuc"><span>Emiş</span>${r.suctions.map(([v, n]) =>
+      `<button class="rchip ${v === r.suction ? "on" : ""}" ${robotBusy ? "disabled" : ""} onclick="robotCmd('${r.did}','suction',${v})">${esc(n)}</button>`).join("")}</div>` : "";
+    return `<div class="rob"><div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? r.status || "?" : r.error || "Okunamadı")}</b>${r.battery != null ? `<span>Pil %${r.battery}</span>` : ""}</div>
+    <div class="rbtns">${cmds.map(c => b(r.did, c, LBL[c] || c)).join("")}</div>${suc}</div>`;
+  }).join("");
 }
-async function robotCmd(did, cmd) {
+async function robotCmd(did, cmd, value) {
   robotBusy = true; renderRobot();
   try {
-    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, did }) })).json();
-    if (r.ok) { robot = r; toast({ start: "Robot başladı", stop: "Robot durdu", dock: "Robot şarja dönüyor" }[cmd]); }
+    const r = await (await fetch("/api/robot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, did, value }) })).json();
+    if (r.ok) { robot = r; toast({ start: "Robot süpürmeye başladı", sweepmop: "Robot süpürüp siliyor", mop: "Robot siliyor", stop: "Robot durdu", dock: "Robot şarja dönüyor", suction: "Emiş gücü ayarlandı" }[cmd]); }
     else toast(r.error || "Komut gitmedi");
   } catch (e) { toast("Komut gitmedi"); }
   robotBusy = false; renderRobot();

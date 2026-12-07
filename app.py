@@ -958,6 +958,13 @@ ROBOT_TR = [("charging complet", "Şarjda (dolu)"), ("full", "Şarjda (dolu)"), 
             ("error", "Hata"), ("fault", "Hata"), ("remote", "Elle kontrol"), ("map", "Harita çıkarıyor")]
 
 
+ROBOT_CMDS = {"start": ["start-sweep", "start-clean"], "sweepmop": ["start-sweep-mop"], "mop": ["start-mop", "start-only-mop"],
+              "stop": ["stop-sweeping", "stop-clean", "pause-sweeping"],
+              "dock": ["start-charge", "back-charge", "return-to-dock"]}
+ROBOT_SUC = {"silent": "Sessiz", "quiet": "Sessiz", "basic": "Normal", "standard": "Normal", "medium": "Orta",
+             "strong": "Güçlü", "turbo": "Turbo", "max": "Maks"}
+
+
 def _xcloud():
     import xiaomi_cloud
     if _xi["cloud"] is None:
@@ -1007,13 +1014,19 @@ def robot_status(force=False, did=None):
             out.update(ok=False, error=spec["_error"]); res.append(out); continue
         st = X.find(spec, "property", ["status"], "vacuum") or X.find(spec, "property", ["status"])
         bat = X.find(spec, "property", ["battery-level"])
-        pairs = [x[:2] for x in (st, bat) if x]
+        suc = X.find(spec, "property", ["mode", "suction-level", "fan-level"], "vacuum")
+        pairs = [x[:2] for x in (st, bat, suc) if x]
+        out["cmds"] = [k for k, names in ROBOT_CMDS.items() if X.find(spec, "action", names)]
         try:
             vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in _xcloud().get_props(rob["did"], pairs)}
         except Exception as e:  # noqa: BLE001
             out.update(ok=False, error=str(e)[:200]); res.append(out); continue
         if bat:
             out["battery"] = vals.get(bat[:2])
+        if suc and "write" in suc[2].get("access", []) and suc[2].get("value-list"):
+            out["suction"] = vals.get(suc[:2])
+            out["suctions"] = [[x.get("value"), ROBOT_SUC.get(str(x.get("description", "")).lower(), x.get("description"))]
+                               for x in suc[2]["value-list"]]
         if st:
             v = vals.get(st[:2])
             desc = next((x.get("description", "") for x in st[2].get("value-list", []) if x.get("value") == v), str(v))
@@ -1031,7 +1044,8 @@ def robot_status(force=False, did=None):
 def api_robot():
     import xiaomi_cloud as X
     if DEMO:
-        return jsonify(ok=True, robots=[{"ok": True, "did": "d1", "name": "Robot süpürge", "battery": 87, "status": "Şarjda (dolu)", "busy": False},
+        return jsonify(ok=True, robots=[{"ok": True, "did": "d1", "name": "Robot süpürge", "battery": 87, "status": "Şarjda (dolu)", "busy": False,
+                                        "cmds": ["start", "sweepmop", "mop", "stop", "dock"], "suction": 2, "suctions": [[0, "Sessiz"], [1, "Normal"], [2, "Orta"], [3, "Güçlü"]]},
                                        {"ok": True, "did": "d2", "name": "Annemin robotu", "battery": 54, "status": "Süpürüyor", "busy": True}])
     c = _xcloud()
     if not c.logged_in:
@@ -1039,18 +1053,23 @@ def api_robot():
     try:
         if request.method == "POST":
             j = request.get_json(silent=True) or {}
-            names = {"start": ["start-sweep", "start-clean"], "stop": ["stop-sweeping", "stop-clean", "pause-sweeping"],
-                     "dock": ["start-charge", "back-charge", "return-to-dock"]}.get(j.get("cmd"))
-            if not names:
-                return jsonify(ok=False, error="Bilinmeyen komut"), 400
             hit = next(((r, sp) for r, sp, _ in _robots() if r["did"] == j.get("did")), None) or _robots()[0][:2]
             rob, spec = hit
             if "_error" in spec:
                 return jsonify(ok=False, error=spec["_error"])
-            a = X.find(spec, "action", names)
-            if not a:
-                return jsonify(ok=False, error="Robot bu komutu desteklemiyor"), 400
-            c.action(rob["did"], a[0], a[1])
+            if j.get("cmd") == "suction":
+                suc = X.find(spec, "property", ["mode", "suction-level", "fan-level"], "vacuum")
+                if not suc:
+                    return jsonify(ok=False, error="Robot emiş gücü ayarını desteklemiyor"), 400
+                c.set_prop(rob["did"], suc[0], suc[1], int(j.get("value", 0)))
+            else:
+                names = ROBOT_CMDS.get(j.get("cmd"))
+                if not names:
+                    return jsonify(ok=False, error="Bilinmeyen komut"), 400
+                a = X.find(spec, "action", names)
+                if not a:
+                    return jsonify(ok=False, error="Robot bu komutu desteklemiyor"), 400
+                c.action(rob["did"], a[0], a[1])
             time.sleep(2)
             robot_status(force=True, did=rob["did"])
         return jsonify(ok=True, robots=robot_status())
@@ -1098,6 +1117,15 @@ def page_robot_spec():
                            f"<b>{e(str(v)[:300])}</b> <span style='color:#888'>{e(vl[:200])}</span></div>")
             for ac in sv.get("actions", []):
                 out.append(f"<div style='color:#7fd1ff'>▶ a{ac['iid']} {e(X._short(ac.get('type')))} in={e(str(ac.get('in')))}</div>")
+        if request.args.get("oda"):   # Viomi vb. eski komutlarla oda/harita bilgisi deneme (sadece okuma)
+            out.append("<p style='color:#ffb648'><b>Oda denemesi</b></p>")
+            for m, prm in (("get_map", []), ("get_room_mapping", []), ("get_prop", ["cur_mapid", "map_num", "cur_map_id"]),
+                           ("get_ordertime", []), ("get_consumables", [])):
+                try:
+                    r = _xcloud().rpc(rob["did"], m, prm)
+                except Exception as ex:  # noqa: BLE001
+                    r = "hata: " + str(ex)[:150]
+                out.append(f"<div>{e(m)} → <b>{e(json.dumps(r, ensure_ascii=False)[:600])}</b></div>")
     return "".join(out) + "</body>"
 
 

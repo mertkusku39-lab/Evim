@@ -231,6 +231,13 @@ class XiaomiCloud:
     def get_props(self, did, pairs):
         return self.call("/miotspec/prop/get", {"params": [{"did": did, "siid": s, "piid": p} for s, p in pairs]}) or []
 
+    def set_prop(self, did, siid, piid, value):
+        return self.call("/miotspec/prop/set", {"params": [{"did": did, "siid": siid, "piid": piid, "value": value}]})
+
+    def rpc(self, did, method, params=None):
+        """Eski miIO komutu bulut uzerinden (tarifte olmayan ozellikler icin)."""
+        return self.call(f"/home/rpc/{did}", {"method": method, "params": params if params is not None else []})
+
     def action(self, did, siid, aiid, args=None):
         return self.call("/miotspec/action", {"params": {"did": did, "siid": siid, "aiid": aiid, "in": args or []}})
 
