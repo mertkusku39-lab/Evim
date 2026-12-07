@@ -29,6 +29,15 @@ def _rand(n, chars=string.ascii_letters + string.digits):
     return "".join(random.choice(chars) for _ in range(n))
 
 
+def _ck(jar, name, default=None):
+    """Ayni adli birden cok cerez olabilir (farkli alan adlari): sonuncusunu al."""
+    val = default
+    for c in jar:
+        if c.name == name and c.value and (name != "userId" or c.value.isdigit() or val in (None, default)):
+            val = c.value
+    return val
+
+
 def _json(text):
     return json.loads(text.replace("&&&START&&&", "", 1))
 
@@ -83,7 +92,7 @@ class XiaomiCloud:
         if not j.get("ssecurity") or not j.get("location"):
             raise XiaomiError("Giriş olmadı: " + str(j.get("desc") or j.get("description") or "e-posta/şifre yanlış olabilir"))
         r = s.get(j["location"], timeout=15)
-        tok = r.cookies.get("serviceToken") or s.cookies.get("serviceToken")
+        tok = _ck(r.cookies, "serviceToken") or _ck(s.cookies, "serviceToken")
         if not tok:
             raise XiaomiError("Oturum anahtarı alınamadı")
         self.st.update(user_id=str(j["userId"]), ssecurity=j["ssecurity"], service_token=tok,
@@ -109,7 +118,7 @@ class XiaomiCloud:
         kind = "Phone" if flag == 4 else "Email"
         r = s.post(f"https://account.xiaomi.com/identity/auth/send{kind}Ticket", timeout=15,
                    params={"_dc": int(time.time() * 1000), "sid": "xiaomiio", "context": ctx},
-                   data={"retry": "0", "icode": "", "_json": "true", "ick": s.cookies.get("ick", "")})
+                   data={"retry": "0", "icode": "", "_json": "true", "ick": _ck(s.cookies, "ick", "")})
         try:
             sj = _json(r.text)
         except ValueError:
@@ -133,7 +142,7 @@ class XiaomiCloud:
         r = s.post(f"https://account.xiaomi.com/identity/auth/verify{p['kind']}", timeout=15,
                    params={"_flag": p["flag"], "_json": "true", "sid": "xiaomiio", "context": p["ctx"]},
                    data={"_flag": p["flag"], "ticket": code.strip(), "trust": "true", "_json": "true",
-                         "ick": s.cookies.get("ick", "")})
+                         "ick": _ck(s.cookies, "ick", "")})
         try:
             j = _json(r.text)
         except ValueError:
@@ -153,11 +162,11 @@ class XiaomiCloud:
                     sec = json.loads(ep).get("ssecurity") or sec
                 except ValueError:
                     pass
-            tok = r.cookies.get("serviceToken") or tok
-            uid = r.cookies.get("userId") or uid
+            tok = _ck(r.cookies, "serviceToken") or tok
+            uid = _ck(r.cookies, "userId") or uid
             url = r.headers.get("Location") if r.status_code in (301, 302, 303, 307, 308) else None
-        tok = tok or s.cookies.get("serviceToken")
-        uid = uid or s.cookies.get("userId") or p.get("user")
+        tok = tok or _ck(s.cookies, "serviceToken")
+        uid = uid or _ck(s.cookies, "userId") or p.get("user")
         try:
             if sec and tok:
                 self.st.update(user_id=str(uid), ssecurity=sec, service_token=tok, region=p["region"], login_time=int(time.time()))
