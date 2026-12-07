@@ -1063,6 +1063,44 @@ def api_robot():
         return jsonify(ok=False, error=f"Robot okunamadı: {str(e)[:200]} ({os.path.basename(fr.filename)}:{fr.lineno} {fr.name})")
 
 
+@app.route("/robot-tarif")
+@login_required
+def page_robot_spec():
+    """Teshis: robotlarin tum servis/ozellik/komutlari ve okunabilen degerleri (oda temizleme icin)."""
+    import html
+    import xiaomi_cloud as X
+    e = html.escape
+    out = ["<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:14px;font-size:13px'>",
+           "<h2>Robot tarifi</h2><p>Bu sayfanın ekran görüntülerini Claude'a gönder.</p>"]
+    try:
+        robots = _robots()
+    except Exception as ex:  # noqa: BLE001
+        return "".join(out) + f"<p>Hata: {e(str(ex))}</p>"
+    for rob, spec, lab in robots:
+        out.append(f"<h3>{e(lab)} · {e(str(rob.get('model')))}</h3>")
+        if "_error" in spec:
+            out.append(f"<p>{e(spec['_error'])}</p>"); continue
+        pairs = [(sv["iid"], pr["iid"]) for sv in spec.get("services", []) for pr in sv.get("properties", [])
+                 if "read" in pr.get("access", [])]
+        vals = {}
+        for i in range(0, len(pairs), 15):
+            try:
+                for r in _xcloud().get_props(rob["did"], pairs[i:i + 15]):
+                    vals[(r.get("siid"), r.get("piid"))] = r.get("value", f"kod {r.get('code')}")
+            except Exception as ex:  # noqa: BLE001
+                out.append(f"<p>okuma hatası: {e(str(ex)[:150])}</p>")
+        for sv in spec.get("services", []):
+            out.append(f"<p style='margin:10px 0 2px;color:#ffb648'><b>{sv['iid']} {e(X._short(sv.get('type')))}</b></p>")
+            for pr in sv.get("properties", []):
+                v = vals.get((sv["iid"], pr["iid"]), "")
+                vl = ", ".join(f"{x.get('value')}={x.get('description')}" for x in pr.get("value-list", []))
+                out.append(f"<div>· p{pr['iid']} {e(X._short(pr.get('type')))} [{e(','.join(pr.get('access', [])))}] = "
+                           f"<b>{e(str(v)[:300])}</b> <span style='color:#888'>{e(vl[:200])}</span></div>")
+            for ac in sv.get("actions", []):
+                out.append(f"<div style='color:#7fd1ff'>▶ a{ac['iid']} {e(X._short(ac.get('type')))} in={e(str(ac.get('in')))}</div>")
+    return "".join(out) + "</body>"
+
+
 @app.route("/xiaomi-giris", methods=["GET", "POST"])
 @login_required
 def page_xiaomi_login():
