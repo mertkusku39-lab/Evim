@@ -979,10 +979,15 @@ def _robots():
         labels = c.st.get("robot_labels") or {}
         out = []
         for i, d in enumerate(vac):
-            spec = xiaomi_cloud.load_spec(d["model"], os.path.join(DATA_DIR, f"robot_spec_{d['model']}.json"))
+            try:   # bir robotun tarifi inmezse digerleri yine calissin
+                spec = xiaomi_cloud.load_spec(d["model"], os.path.join(DATA_DIR, f"robot_spec_{d['model']}.json"))
+            except Exception as e:  # noqa: BLE001
+                spec = {"_error": f"Robot tarifi indirilemedi ({d.get('model')}): {str(e)[:120]}"}
             lab = labels.get(d["did"]) or ("Robot süpürge" if i == 0 else "Annemin robotu" if i == 1 else d.get("name") or f"Robot {i + 1}")
             out.append((d, spec, lab))
-        _xi["robots"], _xi["robots_t"], _xi["robot"] = out, time.time(), out[0][0]
+        # tarifi inmeyen varsa 1 dk sonra tekrar dene
+        t = time.time() - (540 if any("_error" in sp for _, sp, _ in out) else 0)
+        _xi["robots"], _xi["robots_t"], _xi["robot"] = out, t, out[0][0]
     return _xi["robots"]
 
 
@@ -996,14 +1001,16 @@ def robot_status(force=False, did=None):
         hit = _xi["status"].get(rob["did"])
         if not force and hit and time.time() - hit[0] < 20:
             res.append(hit[1]); continue
+        out = {"ok": True, "did": rob["did"], "name": lab, "model": rob.get("model"), "online": rob.get("isOnline", True)}
+        if "_error" in spec:
+            out.update(ok=False, error=spec["_error"]); res.append(out); continue
         st = X.find(spec, "property", ["status"], "vacuum") or X.find(spec, "property", ["status"])
         bat = X.find(spec, "property", ["battery-level"])
         pairs = [x[:2] for x in (st, bat) if x]
-        out = {"ok": True, "did": rob["did"], "name": lab, "model": rob.get("model"), "online": rob.get("isOnline", True)}
         try:
             vals = {(r.get("siid"), r.get("piid")): r.get("value") for r in _xcloud().get_props(rob["did"], pairs)}
-        except X.XiaomiError as e:
-            out.update(ok=False, error=str(e)); res.append(out); continue
+        except Exception as e:  # noqa: BLE001
+            out.update(ok=False, error=str(e)[:200]); res.append(out); continue
         if bat:
             out["battery"] = vals.get(bat[:2])
         if st:
@@ -1037,6 +1044,8 @@ def api_robot():
                 return jsonify(ok=False, error="Bilinmeyen komut"), 400
             hit = next(((r, sp) for r, sp, _ in _robots() if r["did"] == j.get("did")), None) or _robots()[0][:2]
             rob, spec = hit
+            if "_error" in spec:
+                return jsonify(ok=False, error=spec["_error"])
             a = X.find(spec, "action", names)
             if not a:
                 return jsonify(ok=False, error="Robot bu komutu desteklemiyor"), 400

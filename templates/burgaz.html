@@ -449,7 +449,7 @@ function renderRobot() {
   $("tRobot").style.display = "";
   const rs = robot.robots || [];
   const one = r => r.ok ? `${r.status || "?"}${r.battery != null ? " · %" + r.battery : ""}` : "okunamadı";
-  $("sRobot").textContent = robot.setup ? "Kurulum gerekli" : !robot.ok ? "Bağlanamadı"
+  $("sRobot").textContent = robot.setup ? "Kurulum gerekli" : !robot.ok ? "Hata: " + String(robot.error || "bağlanamadı").slice(0, 40)
     : rs.length > 1 ? rs.map(r => `${r.name === "Robot süpürge" ? "Ev" : "Annem"} ${r.busy ? "çalışıyor" : r.battery != null ? "%" + r.battery : ""}`).join(" · ") : rs[0] ? one(rs[0]) : "Robot yok";
   $("tRobot").classList.toggle("on", rs.some(r => r.busy));
   if (section === "robot") $("panel").innerHTML = robotHTML();
