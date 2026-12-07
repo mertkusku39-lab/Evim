@@ -849,20 +849,42 @@ def api_unlock():
     return jsonify(ok=False, error="Şifre yanlış"), 403
 
 
+_login_fail = {"n": 0, "until": 0}   # yanlis PIN sayaci (tum istemciler icin ortak: internete acikken tahmin engeli)
+
+
 @app.route("/giris", methods=["GET", "POST"])
 def login():
     error = None
     if request.method == "POST":
-        if request.form.get("pin", "") == PIN:
+        now = time.time()
+        if now < _login_fail["until"]:
+            error = f"Çok fazla yanlış deneme. {int((_login_fail['until'] - now) // 60) + 1} dk sonra tekrar dene."
+        elif hmac.compare_digest(request.form.get("pin", ""), PIN):
+            _login_fail.update(n=0, until=0)
             session.permanent = True
             session["ok"] = True
             return redirect(url_for("index"))
-        error = "PIN yanlış"
+        else:
+            _login_fail["n"] += 1
+            if _login_fail["n"] >= 5:
+                _login_fail.update(n=0, until=now + 900)
+                error = "5 kez yanlış girildi. 15 dakika kilitlendi."
+            else:
+                error = "PIN yanlış"
     return render_template("login.html", error=error)
 
 
 # --- ilk kurulum (sadece bu cihazin kendisinden) ------------------------------
+def via_internet():
+    """Istek Tailscale Funnel (internete acik adres) uzerinden mi geldi."""
+    return bool(request.headers.get("Tailscale-Funnel-Request"))
+
+
 def is_local():
+    # Tailscale Funnel / baska bir ters vekil uzerinden gelen istek de 127.0.0.1'den gelir: onlari "yerel" sayma
+    if request.headers.get("Tailscale-Funnel-Request") or request.headers.get("X-Forwarded-For") \
+            or request.headers.get("Tailscale-User-Login"):
+        return False
     return request.remote_addr in ("127.0.0.1", "::1")
 
 
@@ -2079,6 +2101,8 @@ def move_info():
 
 @app.route("/api/tasima-kodu", methods=["GET", "POST"])
 def api_move_code():
+    if via_internet():
+        return jsonify(error="Sadece ev ağından"), 403
     if request.method == "GET":      # tablet ekrani kodu gostermek icin sorar (kodu sadece kendi ekranina verir)
         return jsonify(move=move_info() if is_local() or session.get("ok") or not PIN else None)
     if time.time() - _move["asked"] < 10:
@@ -2145,6 +2169,8 @@ BACKUP_FILES = ("config.json", "energy_log.json", "fiyat.json")
 def page_backup():
     # yedekte Tuya anahtarlari var: tasima kodu, PIN girisi ya da tabletin kendisi gerekir
     kod = request.args.get("kod", "")
+    if kod and via_internet():
+        return "Sadece ev ağından.", 403
     if kod:
         if not (_move["code"] and time.time() < _move["exp"]):
             return "Kod yok ya da süresi geçti.", 403
