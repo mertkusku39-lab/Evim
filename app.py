@@ -1855,6 +1855,44 @@ def api_bz_doors():
     return jsonify(doors=out)
 
 
+# --- Burgaz kapi sensoru gece alarmi (Mert 2026-12-07: 01:00'den sonra acilirsa Burgaz tableti ses cikarsin) ---
+_door_seen = {}     # cihaz id -> Evim'in kapinin ACILDIGINI gordugu son an (kapali -> acik gecisi)
+_door_prev = {}
+_door_logs = {}     # cihaz id -> (sorgu zamani, Tuya kaydindaki son acilma)
+
+
+@app.route("/api/burgaz/kapi-durum")
+@login_required
+def api_bz_door_state():
+    """Burgaz kapi sensorleri: su an acik mi ve en son ne zaman acildi.
+    Hizli ac-kapa 10 sn'lik yoklamada kacmasin diye Tuya kaydina da bakar (20 sn onbellek)."""
+    now = time.time()
+    out = []
+    for d in get_devices():
+        if "door_open" not in d or is_koy(d["name"]):
+            continue
+        n = lower_tr(d["name"])
+        if not (d.get("site") == "Lüleburgaz ev" or "burgaz" in n or "ev" in re.findall(r"\w+", n)):
+            continue
+        if d.get("door_open") and not _door_prev.get(d["id"], False) and d["id"] in _door_prev:
+            _door_seen[d["id"]] = now
+        _door_prev[d["id"]] = bool(d.get("door_open"))
+        last = _door_seen.get(d["id"], 0)
+        t, logged = _door_logs.get(d["id"], (0, 0))
+        if not DEMO and now - t > 20:
+            try:
+                now_ms = int(now * 1000)
+                logs = cloud.report_logs(d["id"], "doorcontact_state", now_ms - 15 * 60 * 1000, now_ms, size=20)
+                hits = [int(x.get("event_time", 0)) // 1000 for x in logs if str(x.get("value")).lower() in ("true", "1")]
+                logged = max(hits) if hits else logged
+            except Exception:  # noqa: BLE001
+                pass
+            _door_logs[d["id"]] = (now, logged)
+        out.append({"id": d["id"], "name": d["name"], "online": d["online"], "open": bool(d.get("door_open")),
+                    "last_open": int(max(last, logged)) or None})
+    return jsonify(doors=out, now=int(now))
+
+
 # --- Burgaz: Ev RF Kumanda icindeki TV kumandasinin kapatma (power) tusu -----------------
 TV_WORDS = ("tv", "televizyon", "samsung")
 POWER_WORDS = ("kapat", "power", "güç", "guc", "off", "aç/kapa")

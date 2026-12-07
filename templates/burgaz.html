@@ -159,6 +159,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .ac .kset button{background:rgba(255,255,255,.2);color:#f5f1ee}.ac .kv{font-size:40px}
 .acerr{width:100%;text-align:center;color:#ffd0d0;font-size:14px}
 .acnote{width:100%;text-align:center;font-size:12px;color:#ece6ea}
+.dalarm{display:none;position:fixed;inset:0;z-index:95;background:#7a1f2b;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:dpulse 1.2s infinite}
+.dalarm.show{display:flex}.dalarm .big{font-size:54px;font-weight:700;margin:10px 0}.dalarm .sub{font-size:22px;opacity:.9}
+.dalarm button{margin-top:30px;font:inherit;font-size:22px;font-weight:700;border:0;border-radius:18px;padding:16px 34px;background:#fff;color:#7a1f2b;cursor:pointer}
+@keyframes dpulse{50%{background:#a32635}}
 .saver{display:none;position:fixed;inset:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
 .sv{position:absolute;text-align:center;transition:left 2s ease,top 2s ease}
@@ -201,6 +205,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   </div>
   <div class="panel" id="panel" style="display:none"></div>
 </div>
+<div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
+<audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
 <div class="ask" id="ask"><div class="askbox"><div class="askq">Evden ayrılıyor musun?<br><small>Işıklar menüsündeki ışıklar 10 dakika sonra kapanacak.</small></div>
   <div class="askb"><button class="no" id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 <div class="leavebox" id="leavebox"><button class="lcancel" onclick="leaveCancel()">✕ İptal</button>
@@ -663,6 +669,54 @@ async function doorTap(i) {
   } catch (e) { toast("Gönderilemedi: " + e.message); }
 }
 loadDoors(); setInterval(loadDoors, 10 * 60000);
+
+/* ---- Gece kapi alarmi (Mert 2026-12-07): Burgaz kapi sensoru 01:00-07:00 arasi acilirsa tam ekran uyari + ses ---- */
+const NIGHT_FROM = 1, NIGHT_TO = 7;          // saat 01:00 - 07:00 arasi
+let dAck = 0, dPlaying = false, actx = null, beepT = null;
+try { dAck = +localStorage.getItem("doorAck") || 0; } catch (e) { /* */ }
+document.addEventListener("pointerdown", () => {   // tarayici sesi ancak bir dokunustan sonra acar: hazirla
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { /* */ }
+}, { passive: true });
+const isNight = t => { const h = new Date(t * 1000).getHours(); return h >= NIGHT_FROM && h < NIGHT_TO; };
+function beepOnce() {
+  if (!actx) return;
+  [0, .3, .6, .9].forEach((o, i) => {
+    const os = actx.createOscillator(), g = actx.createGain();
+    os.frequency.value = i % 2 ? 784 : 1046; g.gain.value = .5;
+    os.connect(g); g.connect(actx.destination); os.start(actx.currentTime + o); os.stop(actx.currentTime + o + .22);
+  });
+}
+function soundOn() {
+  if (dPlaying) return; dPlaying = true;
+  try { if (window.fully && fully.playSound) { fully.playSound(location.origin + "/static/alarm.wav", true); return; } } catch (e) { /* */ }
+  try { const a = $("dAudio"); a.loop = true; a.play().catch(() => { beepOnce(); beepT = setInterval(beepOnce, 1500); }); } catch (e) { /* */ }
+}
+function soundOff() {
+  dPlaying = false; clearInterval(beepT);
+  try { if (window.fully && fully.stopSound) fully.stopSound(); } catch (e) { /* */ }
+  try { const a = $("dAudio"); a.pause(); a.currentTime = 0; } catch (e) { /* */ }
+}
+let dLast = 0;
+async function checkDoors() {
+  try {
+    const r = await (await fetch("/api/burgaz/kapi-durum")).json();
+    const hit = (r.doors || []).filter(d => d.last_open && d.last_open > dAck && isNight(d.last_open))
+      .sort((a, b) => b.last_open - a.last_open)[0];
+    if (hit) {
+      dLast = hit.last_open;
+      const hm = new Date(hit.last_open * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      $("dAlarmT").textContent = (hit.open ? "Kapı açık!" : "Kapı açıldı!");
+      $("dAlarmS").textContent = `${hit.name} · ${hm}${hit.open ? " · hâlâ açık" : " · şimdi kapalı"}`;
+      $("dAlarm").classList.add("show"); soundOn();
+      try { if (window.fully && fully.turnScreenOn) fully.turnScreenOn(); } catch (e) { /* */ }
+    }
+  } catch (e) { /* */ }
+}
+function doorAlarmOff() {
+  dAck = Math.max(dLast, Math.floor(Date.now() / 1000)); try { localStorage.setItem("doorAck", dAck); } catch (e) { /* */ }
+  $("dAlarm").classList.remove("show"); soundOff();
+}
+checkDoors(); setInterval(checkDoors, 5000);
 
 /* ---- Burgaz klimasi (Ev RF Kumanda icindeki IR klima) ---- */
 let bzAc = null, acT = null;
