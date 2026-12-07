@@ -291,11 +291,16 @@ function dchart(h, idx, color, dg, minSpan, lim) {
 }
 
 // Elektrik faturasi donemi (her ayin 5'inden 5'ine; Mert 2026-12-07). Normal Bugun/Bu ay/Bu yil hesabindan ayri.
+// Donem ay adiyla gosterilir: 5 Kas - 5 Ara = "Kasım 2026" (Mert: tarih araligina gerek yok)
+function billMonth(st) {
+  const t = new Date(st + "T12:00:00").toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  return t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1);
+}
 function billBox(b) {
   if (!b) return "";
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   const est = b.est_tl != null ? ` · tahmini fatura ~${fmtTL(b.est_tl)}` : "";
-  return `<div class="t1 bill" onclick="showBills()" title="Geçmiş faturalar"><span>Elektrik faturası · ${dm(b.start)} – ${dm(b.end)}</span><b>${fmtK(b.kwh)} <small>kWh</small></b><em>${fmtTL(b.tl)}</em>
+  return `<div class="t1 bill" onclick="showBills()" title="Geçmiş faturalar"><span>Elektrik faturası · ${billMonth(b.start)}</span><b>${fmtK(b.kwh)} <small>kWh</small></b><em>${fmtTL(b.tl)}</em>
     <div class="bd">${b.days_left} gün kaldı${est} · <u>geçmiş faturalar ›</u></div></div>`;
 }
 // Fatura kutusuna dokununca: son 12 donem ay ay (5'ten 5'e)
@@ -303,11 +308,11 @@ function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "2-digit" });
-  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td>${dm(x.start)} – ${dm(x.end)}${cur ? `<div class="bn">devam ediyor · ${b.days_left} gün kaldı</div>` : x.src === "tuya" ? `<div class="bn">Tuya geçmişinden</div>` : x.src === "uygulama" ? `<div class="bn">Smart Life grafiğinden (yaklaşık)</div>` : ""}</td>
+  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td><b>${billMonth(x.start)}</b>${cur ? `<div class="bn">devam ediyor · ${b.days_left} gün kaldı</div>` : x.src === "tuya" ? `<div class="bn">Tuya geçmişinden</div>` : x.src === "uygulama" ? `<div class="bn">Smart Life grafiğinden (yaklaşık)</div>` : ""}</td>
     <td class="r">${fmtK(x.kwh)} <small>kWh</small></td><td class="r"><b>${fmtTL(x.tl)}</b>${cur && b.est_tl != null ? `<div class="bn">tahmini ~${fmtTL(b.est_tl)}</div>` : ""}</td></tr>`;
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
-  $("billsBody").innerHTML = `<table class="btab"><tr><th>Dönem</th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+  $("billsBody").innerHTML = `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
     ${row(b, true)}${hist.map(x => row(x)).join("")}
     ${hist.length > 1 ? `<tr class="sum"><td>Geçmiş ${hist.length} dönem toplam</td><td class="r">${fmtK(tot[0])} <small>kWh</small></td><td class="r"><b>${fmtTL(tot[1])}</b></td></tr>` : ""}</table>
     ${hist.length ? "" : `<div class="bnote">Henüz kapanmış dönem yok. İlk dönem ${dm(b.end)} günü kapanınca burada listelenecek; her ay bir satır eklenir (en fazla 12).</div>`}
