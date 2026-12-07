@@ -1498,6 +1498,9 @@ def _motion_code(dev_status):
     return None
 
 
+MOTION_ANY = "pir,presence_state,motion_state,human_motion_state"
+
+
 def _is_motion(code, value):
     if code == CAM_MOTION_CODES or code in CAM_MOTION_CODES.split(","):
         return value not in (None, "", "0")
@@ -1528,6 +1531,10 @@ def motion_last_seen():
         bird = is_cam and any(w in lower_tr(dev.get("name", "")) for w in BIRD_WORDS)
         if bird and not code:   # kanarya kamerasi: hareket / insan algilama resimleri ve alarm mesajlari
             code = CAM_MOTION_CODES
+        nm = lower_tr(dev.get("name", ""))
+        if not code and not is_cam and (dev.get("category") == "pir" or "insan" in nm or "presence" in nm):
+            # durumu bos gelen hareket sensoru (koy ev ici insan sensoru): olasi tum kodlarla gecmise bak
+            code = MOTION_ANY
         if not code or any(w in lower_tr(dev.get("name", "")) for w in LASTSEEN_HIDE):
             continue
         did, last, err = dev["id"], saved.get(dev["id"]), None
@@ -1541,7 +1548,8 @@ def motion_last_seen():
                 except Exception as e:  # noqa: BLE001
                     err = str(e)
                     break
-                hits = [int(x.get("event_time", 0)) // 1000 for x in logs if _is_motion(code, x.get("value"))]
+                hits = [int(x.get("event_time", 0)) // 1000 for x in logs
+                        if _is_motion(x.get("code") or code if code == MOTION_ANY else code, x.get("value"))]
                 if hits:
                     last = max(last or 0, max(hits))
                     break
