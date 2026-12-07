@@ -975,7 +975,8 @@ def _robots():
         if not vac:
             raise xiaomi_cloud.XiaomiError("Xiaomi hesabında robot süpürge bulunamadı")
         want = c.st.get("robot_did")
-        vac.sort(key=lambda d: d.get("did") != (want or vac[0].get("did")))
+        want = want or vac[0].get("did")   # sort sirasinda liste bos gorunur, once disarida al
+        vac.sort(key=lambda d: d.get("did") != want)
         labels = c.st.get("robot_labels") or {}
         out = []
         for i, d in enumerate(vac):
