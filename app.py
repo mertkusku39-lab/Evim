@@ -971,7 +971,9 @@ def _robot():
     c = _xcloud()
     if _xi["robot"] is None or time.time() - _xi["robot_t"] > 600:
         devs = c.devices()
-        rob = next((d for d in devs if "vacuum" in str(d.get("model", ""))), None)
+        vac = [d for d in devs if "vacuum" in str(d.get("model", ""))]
+        want = c.st.get("robot_did")   # birden cok robot varsa /xiaomi-giris sayfasindan secilen
+        rob = next((d for d in vac if d.get("did") == want), vac[0] if vac else None)
         if not rob:
             raise xiaomi_cloud.XiaomiError("Xiaomi hesabında robot süpürge bulunamadı")
         _xi["robot"], _xi["robot_t"] = rob, time.time()
@@ -1042,6 +1044,9 @@ def page_xiaomi_login():
     if request.method == "POST":
         if request.form.get("cikis"):
             c.logout(); msg = "Çıkış yapıldı."
+        elif request.form.get("robot_did"):
+            c.st["robot_did"] = request.form["robot_did"]; c.save()
+            _xi.update(robot=None, status=None); msg = "Robot seçildi ✓"
         elif request.form.get("kod"):
             try:
                 c.verify_code(request.form["kod"])
@@ -1073,6 +1078,20 @@ def page_xiaomi_login():
                 "<button style='font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:#ffb648'>Onayla</button></form>"
                 "<p style='color:#999;font-size:13px'>Kod gelmediyse 10 dk sonra baştan giriş yapabilirsin.</p>"
                 "<form method=post><input type=hidden name=cikis value=1><button>Baştan başla</button></form></body>")
+    if c.logged_in:   # hesaptaki tum cihazlar (robotlar secilebilir)
+        try:
+            devs = c.devices()
+            sel = (_xi["robot"] or {}).get("did")
+            rows = "".join(
+                f"<tr><td>{html.escape(str(d.get('name')))}</td><td>{html.escape(str(d.get('model')))}</td>"
+                f"<td>{'çevrimiçi' if d.get('isOnline') else 'çevrim dışı'}</td><td>"
+                + (("<b>seçili</b>" if d.get("did") == sel else
+                    f"<form method=post style='margin:0'><input type=hidden name=robot_did value='{html.escape(str(d.get('did')))}'><button>Bunu kullan</button></form>")
+                   if "vacuum" in str(d.get("model", "")) else "") + "</td></tr>" for d in devs)
+            state += (f"<h3>Hesaptaki cihazlar ({len(devs)})</h3><table style='border-collapse:collapse' cellpadding=6>"
+                      f"<tr><th align=left>Ad</th><th align=left>Model</th><th></th><th></th></tr>{rows}</table>")
+        except Exception as e:  # noqa: BLE001
+            state += f"<p>Cihaz listesi okunamadı: {html.escape(str(e))}</p>"
     regions = "".join(f"<option value='{k}' {'selected' if k == c.st.get('region', 'sg') else ''}>{v}</option>"
                       for k, v in (("sg", "Singapore"), ("de", "Europe"), ("ru", "Russia"), ("i2", "India"), ("cn", "China"), ("us", "USA")))
     inp = "style='font-size:18px;padding:10px;border-radius:10px;border:1px solid #555;width:100%;max-width:340px;margin:6px 0'"
