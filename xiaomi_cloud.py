@@ -202,16 +202,26 @@ class XiaomiCloud:
         body = json.dumps(data, separators=(",", ":"))
         msg = "&".join([path, sn, nonce, "data=" + body])
         sig = base64.b64encode(hmac.new(base64.b64decode(sn), msg.encode(), hashlib.sha256).digest()).decode()
-        r = requests.post(url, timeout=15, data={"signature": sig, "_nonce": nonce, "data": body},
-                          headers={"User-Agent": UA % self.st["agent_id"], "x-xiaomi-protocal-flag-cli": "PROTOCAL-HTTP2"},
-                          cookies={"userId": self.st["user_id"], "yetAnotherServiceToken": self.st["service_token"],
-                                   "serviceToken": self.st["service_token"], "locale": "tr_TR", "timezone": "GMT+03:00"})
+        for attempt in range(3):   # gecici DNS / ag hatasinda 2 kez daha dene
+            try:
+                r = self._post(url, sig, nonce, body)
+                break
+            except requests.ConnectionError:
+                if attempt == 2:
+                    raise XiaomiError("Xiaomi sunucusuna ulaşılamadı (internet/DNS), biraz sonra tekrar denenecek")
+                time.sleep(2)
         if r.status_code in (401, 403):
             raise XiaomiError("Xiaomi oturumu bitmiş, tekrar giriş gerekli")
         j = r.json()
         if j.get("code") not in (0, None):
             raise XiaomiError(f"Xiaomi hata {j.get('code')}: {j.get('message')}")
         return j.get("result")
+
+    def _post(self, url, sig, nonce, body):
+        return requests.post(url, timeout=15, data={"signature": sig, "_nonce": nonce, "data": body},
+                          headers={"User-Agent": UA % self.st["agent_id"], "x-xiaomi-protocal-flag-cli": "PROTOCAL-HTTP2"},
+                          cookies={"userId": self.st["user_id"], "yetAnotherServiceToken": self.st["service_token"],
+                                   "serviceToken": self.st["service_token"], "locale": "tr_TR", "timezone": "GMT+03:00"})
 
     def devices(self):
         res = self.call("/home/device_list", {"getVirtualModel": True, "getHuamiDevices": 1,
