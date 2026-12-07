@@ -61,17 +61,23 @@ class XiaomiCloud:
         s.cookies.update({"sdkVersion": "accountsdk-18.8.15", "deviceId": self.st["device_id"], "userId": user})
         r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
         sign = _json(r.text).get("_sign", "")
-        r = s.post("https://account.xiaomi.com/pass/serviceLoginAuth2", timeout=15, data={
-            "sid": "xiaomiio", "hash": hashlib.md5(password.encode()).hexdigest().upper(),
-            "callback": "https://sts.api.io.mi.com/sts", "qs": "%3Fsid%3Dxiaomiio%26_json%3Dtrue",
-            "user": user, "_sign": sign, "_json": "true"})
-        j = _json(r.text)
+        pw_hash = hashlib.md5(password.encode()).hexdigest().upper()
+        j = self._auth2(s, user, pw_hash, sign)
         if j.get("notificationUrl"):
             self._start_2fa(s, j["notificationUrl"], region)   # kodu telefona/e-postaya gonderir
+            self.pending.update(user=user, pw_hash=pw_hash)    # sadece bellekte, dogrulamadan sonra silinir
             raise Need2FA(j["notificationUrl"])
         if j.get("captchaUrl"):
             raise XiaomiError("Xiaomi resimli doğrulama (captcha) istedi; biraz bekleyip tekrar dene.")
         self._finish(s, j, region)
+
+    @staticmethod
+    def _auth2(s, user, pw_hash, sign=""):
+        r = s.post("https://account.xiaomi.com/pass/serviceLoginAuth2", timeout=15, data={
+            "sid": "xiaomiio", "hash": pw_hash,
+            "callback": "https://sts.api.io.mi.com/sts", "qs": "%3Fsid%3Dxiaomiio%26_json%3Dtrue",
+            "user": user, "_sign": sign, "_json": "true"})
+        return _json(r.text)
 
     def _finish(self, s, j, region):
         if not j.get("ssecurity") or not j.get("location"):
@@ -135,9 +141,19 @@ class XiaomiCloud:
         if j.get("code") not in (0, None):
             raise XiaomiError(f"Kod kabul edilmedi: {j.get('tips') or j.get('desc') or j.get('code')}")
         if j.get("location"):
-            s.get(j["location"], timeout=15)   # guvenilir cihaz olarak isaretler, passToken cerezi gelir
+            s.get(j["location"], timeout=15)   # cihaz "guvenilir" olarak isaretlenir
+        # dogrulamadan sonra: once oturum cerezleriyle dene, olmazsa sifre ozetiyle yeniden giris (ayni oturum)
         r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
-        self._finish(s, _json(r.text), p["region"])
+        jj = _json(r.text)
+        if not jj.get("ssecurity"):
+            jj = self._auth2(s, p["user"], p["pw_hash"], jj.get("_sign", ""))
+            if jj.get("notificationUrl"):
+                raise XiaomiError("Xiaomi yine doğrulama istedi; 1-2 dk bekleyip baştan dene")
+        try:
+            self._finish(s, jj, p["region"])
+        finally:
+            if self.pending:
+                self.pending.pop("pw_hash", None)
 
     def logout(self):
         self.pending = None
