@@ -57,6 +57,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .pres.now{background:#cfe0c8;color:#3f4f3b}.pres.now .tl{color:#5c7454}
 .tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
+.tile.door{background:#d9d3ea;color:#4a4060}.tile.door .s{color:#6d6288}.tile.door.sent{background:#cfe0c8;color:#3f4f3b}
 .tile.cool{background:#cddff0;color:#34495e}.tile.cool .s{color:#4f7394}
 .tile.soft{background:#f3e3d3;color:#6b4f3a}.tile.soft .s{color:#9a7558}
 .tile.tv{background:#dcd6e6;color:#4a4258}.tile.tv .s{color:#7d7190}
@@ -112,6 +113,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .kchip.kombi.heat{background:#f3b3a3;color:#6b2a1c}.kchip.kombi.heat .tl{color:#94402a}
 .kchip.on{background:#f6c9a8;color:#6b3a1c}.kchip.on .tl{color:#94522a}
 .leave{font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(40,40,60,.15)}
+.secrow .leave{margin-left:auto}
 .ask{display:none;position:fixed;inset:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
 .ask.show{display:flex}
 .askbox{background:#f4eff6;color:#4a4258;border-radius:26px;padding:24px 26px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(20,20,40,.3)}
@@ -193,6 +195,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
+  <span id="bzDoors" style="display:contents"></span>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
@@ -423,10 +426,12 @@ function waitForServer() {
 
 /* ---- Evden ayrilma: 10 dk sonra Burgaz Isiklar menusundeki isiklar kapanir (sayac Evim'de, koy sayacindan ayri) ---- */
 let leave = { end: null, done: null }, leaveSeen = 0;
-function askConfirm() {
+function askConfirm(html) {
   return new Promise(res => {
-    const m = $("ask"); m.classList.add("show");
-    const done = v => { m.classList.remove("show"); $("askYes").onclick = $("askNo").onclick = m.onclick = null; res(v); };
+    const m = $("ask"), q = m.querySelector(".askq"), orig = q.innerHTML;
+    if (html) q.innerHTML = html;
+    m.classList.add("show");
+    const done = v => { m.classList.remove("show"); q.innerHTML = orig; $("askYes").onclick = $("askNo").onclick = m.onclick = null; res(v); };
     $("askYes").onclick = () => done(true); $("askNo").onclick = () => done(false);
     m.onclick = e => { if (e.target === m) done(false); };
   });
@@ -635,6 +640,29 @@ async function loadPresLog() {
     (r.sensors || []).forEach(x => { if (x.last) presLog[x.id] = x.last; }); renderPres(); } catch (e) { /* */ }
 }
 loadPresLog(); setInterval(loadPresLog, 120000);
+
+/* ---- Burgaz kapilari: Ev RF Kumanda'daki "ev dis kapi" (direkt) ve "garaj kapi ac" (Emin misin?) ---- */
+let bzDoors = [];
+const DOOR_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg>';
+const GARAGE_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg>';
+function renderDoors() {
+  $("bzDoors").innerHTML = bzDoors.map((d, i) => `<div class="tile sec door" id="door${i}" onclick="doorTap(${i})"><span class="i" style="display:flex">${d.confirm ? GARAGE_SVG : DOOR_SVG}</span><div><div class="n">${esc(d.name)}</div><div class="s" id="doorS${i}">Aç / kapat</div></div></div>`).join("");
+}
+async function loadDoors() {
+  try { bzDoors = (await (await fetch("/api/burgaz/kapilar")).json()).doors || []; renderDoors(); } catch (e) { /* */ }
+}
+async function doorTap(i) {
+  const d = bzDoors[i]; if (!d) return;
+  if (d.confirm && !(await askConfirm(`${esc(d.name)} için sinyal gönderilsin mi?<br><small>Aynı tuş açar ve kapatır. Emin misin?</small>`))) return;
+  const el = $("door" + i), s = $("doorS" + i);
+  try {
+    const r = await fetch("/api/garaj-rf/" + d.id, { method: "POST" });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    el.classList.add("sent"); s.textContent = "Sinyal gönderildi"; toast(d.name + ": sinyal gönderildi");
+    setTimeout(() => { el.classList.remove("sent"); s.textContent = "Aç / kapat"; }, 6000);
+  } catch (e) { toast("Gönderilemedi: " + e.message); }
+}
+loadDoors(); setInterval(loadDoors, 10 * 60000);
 
 /* ---- Burgaz klimasi (Ev RF Kumanda icindeki IR klima) ---- */
 let bzAc = null, acT = null;

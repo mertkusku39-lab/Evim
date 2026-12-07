@@ -1774,6 +1774,8 @@ def rf_keys(force=False):
     """Kumanda merkezlerindeki ogrenilmis tuslar (10 dk onbellek)."""
     if DEMO:
         return [{"hub": "d8", "remote_id": "r1", "remote_name": "Garaj Kumandası", "name": "Garaj Aç/Kapa", "code": "x"},
+                {"hub": "d9", "hub_name": "Ev RF Kumanda", "remote_id": "r2", "remote_name": "RF", "name": "ev dış kapı", "code": "z"},
+                {"hub": "d9", "hub_name": "Ev RF Kumanda", "remote_id": "r2", "remote_name": "RF", "name": "garaj kapı aç", "code": "w"},
                 {"hub": "d8", "remote_id": "r1", "remote_name": "Garaj Kumandası", "name": "Arka Garaj", "code": "y"}]
     if not force and _rf_cache["keys"] is not None and time.time() - _rf_cache["time"] < 600:
         return _rf_cache["keys"]
@@ -1826,6 +1828,31 @@ def api_rf_press(key_id):
         return jsonify(ok=True)
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"Kumanda sinyali gönderilemedi: {e}"), 502
+
+
+# --- Burgaz: Ev RF Kumanda icindeki kapi tuslari (Mert 2026-12-07: "ev dis kapi" ve "garaj kapi ac") ---
+DOOR_WORDS = ("kapı", "kapi", "garaj", "garage", "door")
+
+
+@app.route("/api/burgaz/kapilar")
+@login_required
+def api_bz_doors():
+    out = []
+    try:
+        for i, k in enumerate(rf_keys()):
+            hub, rem, name = k.get("hub_name", ""), k.get("remote_name", ""), k.get("name", "")
+            text = lower_tr(rem + " " + name)
+            if is_koy(hub, rem, name) or not any(w in text for w in DOOR_WORDS):
+                continue
+            if not (garage_hidden(hub) or garage_hidden(rem) or garage_hidden(name)):   # sadece ev / burgaz kumandasi
+                continue
+            garage = any(w in text for w in GARAGE_WORDS)
+            label = "Garaj kapısı" if garage else ("Dış kapı" if "dış" in text or "dis " in text else name)
+            out.append({"id": f"rf{i}", "name": label, "key": name, "confirm": garage})
+    except Exception as e:  # noqa: BLE001
+        return jsonify(doors=[], error=str(e))
+    out.sort(key=lambda d: d["confirm"])      # dis kapi once, garaj sonra
+    return jsonify(doors=out)
 
 
 # --- Burgaz: Ev RF Kumanda icindeki TV kumandasinin kapatma (power) tusu -----------------
