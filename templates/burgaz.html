@@ -51,8 +51,9 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .mst b{font-weight:600;color:#fff}
 .secrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .secrow .push{margin-left:auto}
-.pres{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.14);border-radius:18px;padding:8px 16px;line-height:1.2}
-.pres .pi{display:flex}.pres .tl{font-size:12px;color:#ece6ea}.pres .ks{font-size:15px;font-weight:600}
+.presrow{grid-column:span 6;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:-6px}.presrow:empty{display:none}
+.pres{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);border-radius:12px;padding:4px 12px;line-height:1.15}
+.pres .pi{display:flex}.pres .pi svg{width:16px;height:16px}.pres .tl{font-size:11px;color:#ece6ea}.pres .ks{font-size:13px;font-weight:600}
 .pres.now{background:#cfe0c8;color:#3f4f3b}.pres.now .tl{color:#5c7454}
 .tile.sec{cursor:pointer;transition:transform .1s;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:9px 16px;border-radius:18px}.tile.sec .i{font-size:20px}.tile.sec .n{margin-top:0;font-size:16px}.tile.sec .s{margin-top:2px;font-size:13px}.tile.sec:active{transform:scale(.98)}
 .tile.light{background:#cfe0c8;color:#3f4f3b}.tile.light .s{color:#5c7454}
@@ -186,12 +187,12 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
 <div class="tiles" id="tiles">
+  <div class="presrow" id="presWrap"></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
-  <span id="presWrap" style="display:contents"></span>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
