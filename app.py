@@ -360,6 +360,12 @@ _energy_lock = threading.Lock()
 ENERGY_CATS = ("zndb", "dlq")   # enerji analizorleri
 # Mert'in verdigi mesken fiyatlari (TL/kWh). Cihaza ozel fiyat girilirse o kullanilir.
 TARIFF = {"limit": 240, "low": 3.24, "high": 4.86}
+TARIFF_PATH = os.path.join(HERE, "veri", "tarife.json")   # ekrandan degistirilen tarife (GitHub'a gitmez)
+try:
+    with open(TARIFF_PATH, encoding="utf-8") as _f:
+        TARIFF.update({k: v for k, v in json.load(_f).items() if k in ("limit", "low", "high", "updated")})
+except (OSError, ValueError):
+    pass
 
 
 def _load_json(path):
@@ -829,6 +835,27 @@ def api_price(device_id):
     _save_json(PRICE_PATH, _prices)
     _cache["devs"] = None
     return jsonify(ok=True, fiyat=price)
+
+
+@app.route("/api/tarife", methods=["GET", "POST"])
+@login_required
+def api_tariff():
+    """Mesken tarifesi: kademe siniri (kWh/ay), dusuk ve yuksek birim fiyat (TL/kWh). Fatura ekranindan degistirilir."""
+    if request.method == "POST":
+        j = request.get_json(silent=True) or {}
+        try:
+            num = lambda k: float(str(j.get(k, "")).replace(",", ".").strip())  # noqa: E731
+            new = {"limit": num("limit"), "low": num("low"), "high": num("high")}
+            if not (0 < new["limit"] < 100000 and 0 < new["low"] < 1000 and 0 < new["high"] < 1000):
+                raise ValueError
+        except ValueError:
+            return jsonify(error="Geçerli sayılar yaz (örnek 240 · 3,24 · 4,86)"), 400
+        new["updated"] = time.strftime("%Y-%m-%d")
+        TARIFF.update(new)
+        os.makedirs(os.path.dirname(TARIFF_PATH), exist_ok=True)
+        _save_json(TARIFF_PATH, TARIFF)
+        _cache["devs"] = None
+    return jsonify(TARIFF)
 
 
 @app.route("/api/enerji-yil")
