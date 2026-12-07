@@ -519,7 +519,7 @@ def bill_info(device_id, e, lt):
     # son 12 kapanmis donem (en yenisi ustte) - Burgaz "ay ay faturalar" ekrani
     # Evim'in kendi kaydi oncelikli; olmayan eski donemler Tuya'nin gunluk istatistiginden (varsa)
     closed = {st: (k, "tuya") for st, k in tuya_bill_periods(device_id).items() if st < e["bill_start"] and k > 0}
-    closed.update({st: (k, "evim") for st, k in (e.get("bills") or {}).items()})
+    closed.update({st: (k, (e.get("bill_src") or {}).get(st, "evim")) for st, k in (e.get("bills") or {}).items()})
     history = [{"start": st, "end": _end(st), "kwh": round(k, 2), "tl": round(month_cost(device_id, k), 2), "src": src}
                for st, (k, src) in sorted(closed.items(), reverse=True)[:12]]
     return {"start": start.isoformat(), "end": end.isoformat(), "kwh": round(kwh, 2), "tl": round(month_cost(device_id, kwh), 2),
@@ -872,6 +872,48 @@ def api_tariff():
         _save_json(TARIFF_PATH, TARIFF)
         _cache["devs"] = None
     return jsonify(TARIFF)
+
+
+@app.route("/fatura-ekle", methods=["GET", "POST"])
+@login_required
+def page_bill_import():
+    """Eski fatura donemlerini elle ekler (Smart Life grafiginden hesaplanan kWh). Link: /fatura-ekle?ad=evim&2026-10-05=312
+    Once onay sayfasi gosterir, 'Kaydet' ile yazar."""
+    import html
+    src = request.form if request.method == "POST" else request.args
+    ad = lower_tr(src.get("ad", "evim"))
+    vals = {}
+    for k, v in src.items():
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", k) and k.endswith(f"-{BILL_DAY:02d}"):
+            try:
+                f = float(str(v).replace(",", "."))
+                if 0 <= f < 100000:
+                    vals[k] = f
+            except ValueError:
+                pass
+    dev = next((d for d in get_devices() if d.get("category") in ENERGY_CATS and ad in lower_tr(d["name"])
+                and "koy" not in lower_tr(d["name"]) and "bahce" not in lower_tr(d["name"])), None)
+    style = ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#f4eff6;"
+             "color:#4a4258;padding:20px;font-size:18px'>")
+    if not dev or not vals:
+        return style + "<p>Analizör ya da dönem bulunamadı.</p><a href='/burgaz'>Geri</a></body>"
+    rows = "".join(f"<li>{k} dönemi: <b>{v:g} kWh</b></li>" for k, v in sorted(vals.items()))
+    if request.method == "POST":
+        with _energy_lock:
+            e = _energy_log.get(dev["id"])
+            if e is None:
+                return style + "<p>Bu analizörün kaydı yok.</p></body>"
+            for k, v in vals.items():
+                if k < e.get("bill_start", "9999"):   # devam eden doneme dokunma
+                    e.setdefault("bills", {})[k] = round(v, 3)
+                    e.setdefault("bill_src", {})[k] = "uygulama"
+            _save_json(ENERGY_LOG_PATH, _energy_log)
+        _cache["devs"] = None
+        return style + f"<h2>Kaydedildi ✓</h2><ul>{rows}</ul><p><a href='/burgaz'>Burgaz ekranına dön</a></p></body>"
+    hidden = "".join(f"<input type=hidden name='{html.escape(k)}' value='{v}'>" for k, v in vals.items())
+    return (style + f"<h2>{html.escape(dev['name'])}</h2><p>Bu eski fatura dönemleri eklensin mi?</p><ul>{rows}</ul>"
+            f"<form method=post><input type=hidden name=ad value='{html.escape(ad)}'>{hidden}"
+            "<button style='font-size:20px;padding:12px 24px;border-radius:14px;border:0;background:#8a7aa8;color:#fff'>Kaydet</button></form></body>")
 
 
 @app.route("/api/enerji-yil")
