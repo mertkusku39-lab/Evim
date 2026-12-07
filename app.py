@@ -826,7 +826,7 @@ def login_required(fn):
         if PIN and not session.get("ok"):
             if request.path.startswith("/api/"):
                 return jsonify(error="Giriş gerekli"), 401
-            return redirect(url_for("login"))
+            return redirect(url_for("login", next=request.full_path.rstrip("?")))
         return fn(*a, **kw)
     return wrapper
 
@@ -1050,7 +1050,8 @@ def login():
             _login_fail.update(n=0, until=0)
             session.permanent = True
             session["ok"] = True
-            return redirect(url_for("index"))
+            nxt = request.args.get("next", "")   # PIN'den sonra acilmak istenen sayfaya geri don (ornek /enerji-test)
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index"))
         else:
             _login_fail["n"] += 1
             if _login_fail["n"] >= 5:
