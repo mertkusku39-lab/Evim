@@ -67,9 +67,13 @@ class XiaomiCloud:
             "user": user, "_sign": sign, "_json": "true"})
         j = _json(r.text)
         if j.get("notificationUrl"):
+            self._start_2fa(s, j["notificationUrl"], region)   # kodu telefona/e-postaya gonderir
             raise Need2FA(j["notificationUrl"])
         if j.get("captchaUrl"):
             raise XiaomiError("Xiaomi resimli doğrulama (captcha) istedi; biraz bekleyip tekrar dene.")
+        self._finish(s, j, region)
+
+    def _finish(self, s, j, region):
         if not j.get("ssecurity") or not j.get("location"):
             raise XiaomiError("Giriş olmadı: " + str(j.get("desc") or j.get("description") or "e-posta/şifre yanlış olabilir"))
         r = s.get(j["location"], timeout=15)
@@ -79,8 +83,64 @@ class XiaomiCloud:
         self.st.update(user_id=str(j["userId"]), ssecurity=j["ssecurity"], service_token=tok,
                        region=region, login_time=int(time.time()))
         self.save()
+        self.pending = None
+
+    # --- iki adimli dogrulama (Xiaomi SMS / e-posta kodu), go2rtc'deki gibi ---
+    pending = None
+
+    def _start_2fa(self, s, url, region):
+        from urllib.parse import parse_qs, urlparse
+        ctx = (parse_qs(urlparse(url).query).get("context") or [""])[0]
+        s.get(url, timeout=15)
+        r = s.get("https://account.xiaomi.com/identity/list", timeout=15,
+                  params={"sid": "xiaomiio", "context": ctx, "_locale": "en_US"})
+        try:
+            j = _json(r.text)
+        except ValueError:
+            j = {}
+        opts = j.get("options") or ([j["flag"]] if j.get("flag") else [4, 8])
+        flag = 4 if 4 in opts else 8          # 4 = telefon (SMS), 8 = e-posta
+        kind = "Phone" if flag == 4 else "Email"
+        r = s.post(f"https://account.xiaomi.com/identity/auth/send{kind}Ticket", timeout=15,
+                   params={"_dc": int(time.time() * 1000), "sid": "xiaomiio", "context": ctx},
+                   data={"retry": "0", "icode": "", "_json": "true", "ick": s.cookies.get("ick", "")})
+        try:
+            sj = _json(r.text)
+        except ValueError:
+            sj = {}
+        if sj.get("code") not in (0, None):
+            raise XiaomiError(f"Kod gönderilemedi: {sj.get('tips') or sj.get('desc') or sj.get('code')}")
+        self.pending = {"s": s, "flag": flag, "kind": kind, "ctx": ctx, "region": region, "t": time.time()}
+
+    @property
+    def code_target(self):
+        p = self.pending
+        if p and time.time() - p["t"] < 600:
+            return "telefonuna SMS" if p["flag"] == 4 else "e-postana"
+        return None
+
+    def verify_code(self, code):
+        p = self.pending
+        if not p or time.time() - p["t"] > 600:
+            raise XiaomiError("Kod süresi doldu, tekrar giriş yap")
+        s = p["s"]
+        r = s.post(f"https://account.xiaomi.com/identity/auth/verify{p['kind']}", timeout=15,
+                   params={"_flag": p["flag"], "_json": "true", "sid": "xiaomiio", "context": p["ctx"]},
+                   data={"_flag": p["flag"], "ticket": code.strip(), "trust": "true", "_json": "true",
+                         "ick": s.cookies.get("ick", "")})
+        try:
+            j = _json(r.text)
+        except ValueError:
+            raise XiaomiError("Kod doğrulanamadı (beklenmeyen cevap)")
+        if j.get("code") not in (0, None):
+            raise XiaomiError(f"Kod kabul edilmedi: {j.get('tips') or j.get('desc') or j.get('code')}")
+        if j.get("location"):
+            s.get(j["location"], timeout=15)   # guvenilir cihaz olarak isaretler, passToken cerezi gelir
+        r = s.get("https://account.xiaomi.com/pass/serviceLogin?sid=xiaomiio&_json=true", timeout=15)
+        self._finish(s, _json(r.text), p["region"])
 
     def logout(self):
+        self.pending = None
         for k in ("user_id", "ssecurity", "service_token"):
             self.st.pop(k, None)
         self.save()

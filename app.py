@@ -1042,14 +1042,20 @@ def page_xiaomi_login():
     if request.method == "POST":
         if request.form.get("cikis"):
             c.logout(); msg = "Çıkış yapıldı."
+        elif request.form.get("kod"):
+            try:
+                c.verify_code(request.form["kod"])
+                _xi.update(robot=None, status=None)
+                msg = "Giriş tamam ✓"
+            except Exception as e:  # noqa: BLE001
+                msg = "Hata: " + html.escape(str(e))
         else:
             try:
                 c.login(request.form.get("user", "").strip(), request.form.get("pw", ""), request.form.get("region", "sg"))
                 _xi.update(robot=None, status=None)
                 msg = "Giriş tamam ✓"
-            except X.Need2FA as e:
-                msg = (f"Xiaomi ek doğrulama istiyor. <a href='{html.escape(e.url)}' target='_blank' style='color:#ffb648'>Bu linke dokun</a>, "
-                       "açılan sayfada telefonuna gelen kodla doğrula, sonra buraya dönüp aynı bilgilerle tekrar <b>Giriş</b>'e bas.")
+            except X.Need2FA:
+                msg = f"Xiaomi ek doğrulama istiyor: {c.code_target or 'telefonuna'} bir kod gönderildi. Kodu aşağıya yaz."
             except Exception as e:  # noqa: BLE001
                 msg = "Hata: " + html.escape(str(e))
     state = ""
@@ -1059,6 +1065,14 @@ def page_xiaomi_login():
             state = f"<p>Bağlı ✓ · Robot: <b>{html.escape(r['name'])}</b> ({html.escape(str(r.get('model')))}) · {html.escape(str(r.get('status')))} · pil %{r.get('battery')}</p>"
         except Exception as e:  # noqa: BLE001
             state = f"<p>Giriş var ama robot okunamadı: {html.escape(str(e))}</p>"
+    if c.code_target and not c.logged_in:
+        return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:18px'>"
+                f"<h2>Xiaomi doğrulama kodu</h2><p>{msg or 'Kod gönderildi.'}</p>"
+                "<form method=post autocomplete=off><input name=kod inputmode=numeric placeholder='6 haneli kod' "
+                "style='font-size:24px;padding:10px;border-radius:10px;width:200px;letter-spacing:4px'> "
+                "<button style='font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:#ffb648'>Onayla</button></form>"
+                "<p style='color:#999;font-size:13px'>Kod gelmediyse 10 dk sonra baştan giriş yapabilirsin.</p>"
+                "<form method=post><input type=hidden name=cikis value=1><button>Baştan başla</button></form></body>")
     regions = "".join(f"<option value='{k}' {'selected' if k == c.st.get('region', 'sg') else ''}>{v}</option>"
                       for k, v in (("sg", "Singapore"), ("de", "Europe"), ("ru", "Russia"), ("i2", "India"), ("cn", "China"), ("us", "USA")))
     inp = "style='font-size:18px;padding:10px;border-radius:10px;border:1px solid #555;width:100%;max-width:340px;margin:6px 0'"
