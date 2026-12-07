@@ -2352,7 +2352,8 @@ def rf_keys(force=False):
                     keys.append(k)
             except Exception as e:  # noqa: BLE001
                 err = str(e)
-    _rf_cache.update(time=time.time(), keys=keys, error=err)
+    # hata varsa 10 dk bos liste tutma: 30 sn sonra yeniden dene
+    _rf_cache.update(time=time.time() - (570 if err else 0), keys=keys, error=err)
     return keys
 
 
@@ -2415,6 +2416,11 @@ def api_bz_doors():
     except Exception as e:  # noqa: BLE001
         return jsonify(doors=[], error=str(e))
     out.sort(key=lambda d: d["confirm"])      # dis kapi once, garaj sonra
+    if not out:   # neden bos? ekranda gosterilsin
+        keys = _rf_cache.get("keys") or []
+        why = _rf_cache.get("error") or ("Kumanda merkezinde öğrenilmiş tuş yok" if not keys else
+                                         "Tuşlar: " + ", ".join(f'{k.get("hub_name", "")}/{k.get("name", "")}' for k in keys)[:200])
+        return jsonify(doors=[], error=why)
     return jsonify(doors=out)
 
 

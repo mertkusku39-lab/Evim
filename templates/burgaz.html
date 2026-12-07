@@ -777,7 +777,11 @@ function renderDoors() {
   $("bzDoors").innerHTML = bzDoors.map((d, i) => `<div class="kchip door" id="door${i}" onclick="doorTap(${i})"><span class="ki">${d.confirm ? GARAGE_SVG : DOOR_SVG}</span><div><div class="tl" id="doorS${i}">Aç / kapat</div><div class="ks">${esc(d.name)}</div></div></div>`).join("");
 }
 async function loadDoors() {
-  try { bzDoors = (await (await fetch("/api/burgaz/kapilar")).json()).doors || []; renderDoors(); } catch (e) { /* */ }
+  try {
+    const j = await (await fetch("/api/burgaz/kapilar")).json();
+    bzDoors = j.doors || []; renderDoors();
+    if (!bzDoors.length && j.error) $("bzDoors").innerHTML = `<div class="kchip door" title="${esc(j.error)}" onclick="toast(this.title)"><div><div class="tl">Kapı tuşları</div><div class="ks">bulunamadı (dokun)</div></div></div>`;
+  } catch (e) { /* */ }
 }
 async function doorTap(i) {
   const d = bzDoors[i]; if (!d) return;
@@ -790,7 +794,7 @@ async function doorTap(i) {
     setTimeout(() => { el.classList.remove("sent"); s.textContent = "Aç / kapat"; }, 6000);
   } catch (e) { toast("Gönderilemedi: " + e.message); }
 }
-loadDoors(); setInterval(loadDoors, 10 * 60000);
+loadDoors(); setInterval(loadDoors, 2 * 60000);
 
 /* ---- Gece kapi alarmi (Mert 2026-12-07): Burgaz kapi sensoru 01:00-07:00 arasi acilirsa tam ekran uyari + ses ---- */
 const NIGHT_FROM = 1, NIGHT_TO = 7;          // saat 01:00 - 07:00 arasi
