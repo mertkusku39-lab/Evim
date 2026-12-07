@@ -916,6 +916,40 @@ def page_bill_import():
             "<button style='font-size:20px;padding:12px 24px;border-radius:14px;border:0;background:#8a7aa8;color:#fff'>Kaydet</button></form></body>")
 
 
+# --- Xiaomi (ve diger) kameralar: laptoptaki go2rtc uzerinden (sadece 127.0.0.1:1984) ---------------
+def _g2r():
+    return CONFIG.get("go2rtc", "http://127.0.0.1:1984")
+
+
+@app.route("/api/go2rtc-kameralar")
+@login_required
+def api_go2rtc_cams():
+    """go2rtc'deki yayinlar (Xiaomi girisi yapilip kamera eklendiyse). go2rtc yoksa bos liste."""
+    import requests
+    try:
+        st = requests.get(f"{_g2r()}/api/streams", timeout=3).json() or {}
+    except Exception as e:  # noqa: BLE001
+        return jsonify(ok=False, cams=[], error=str(e))
+    return jsonify(ok=True, cams=[{"id": k, "name": k.replace("_", " ")} for k in sorted(st)])
+
+
+@app.route("/g2r/api/<path:p>")
+@login_required
+def go2rtc_proxy(p):
+    """go2rtc'nin HLS / goruntu adreslerini Evim uzerinden aktar (go2rtc disariya kapali kalsin)."""
+    import requests
+    if not re.fullmatch(r"(stream\.m3u8|frame\.jpeg|hls/[a-z0-9_.]+)", p):
+        return "izin yok", 404
+    try:
+        r = requests.get(f"{_g2r()}/api/{p}", params=request.args, timeout=(3, 30), stream=True)
+    except Exception:  # noqa: BLE001
+        return "go2rtc'ye ulasilamiyor", 502
+    from flask import Response
+    return Response(r.iter_content(65536), status=r.status_code,
+                    content_type=r.headers.get("Content-Type", "application/octet-stream"),
+                    headers={"Cache-Control": "no-cache"})
+
+
 @app.route("/api/enerji-yil")
 @login_required
 def api_energy_year():
