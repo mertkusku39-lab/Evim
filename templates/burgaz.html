@@ -290,7 +290,7 @@ function dchart(h, idx, color, dg, minSpan, lim) {
     <div class="mst"><span>en düşük <b>${num(Math.min(...vals), dg)}</b></span><span>ort <b>${num(avg, dg)}</b></span><span>en yüksek <b>${num(Math.max(...vals), dg)}</b></span></div>`;
 }
 
-// Elektrik faturasi donemi (her ayin 15'inden 15'ine; Mert 2026-12-07). Normal Bugun/Bu ay/Bu yil hesabindan ayri.
+// Elektrik faturasi donemi (her ayin 5'inden 5'ine; Mert 2026-12-07). Normal Bugun/Bu ay/Bu yil hesabindan ayri.
 function billBox(b) {
   if (!b) return "";
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
@@ -298,7 +298,7 @@ function billBox(b) {
   return `<div class="t1 bill" onclick="showBills()" title="Geçmiş faturalar"><span>Elektrik faturası · ${dm(b.start)} – ${dm(b.end)}</span><b>${fmtK(b.kwh)} <small>kWh</small></b><em>${fmtTL(b.tl)}</em>
     <div class="bd">${b.days_left} gün kaldı${est} · <u>geçmiş faturalar ›</u></div></div>`;
 }
-// Fatura kutusuna dokununca: son 12 donem ay ay (15'ten 15'e)
+// Fatura kutusuna dokununca: son 12 donem ay ay (5'ten 5'e)
 function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;

@@ -445,8 +445,24 @@ def track_energy(d, now):
         e["today"] = e.get("today", 0.0) + delta
         e["month_kwh"] = e.get("month_kwh", 0.0) + delta
         e.setdefault("months", {})[month] = round(e["month_kwh"], 3)   # ay ay arsiv (yillik ekran icin)
-        # Fatura donemi (Mert 2026-12-07, Burgaz: her ayin 15'inden 15'ine). Normal gun/ay hesabindan ayri tutulur.
+        # Fatura donemi (Mert 2026-12-07, Burgaz: her ayin 5'inden 5'ine). Normal gun/ay hesabindan ayri tutulur.
+        days = e.setdefault("days", {})   # gun gun arsiv (son ~400 gun), fatura gunu degisirse yeniden hesap icin
+        days[day] = round(e["today"], 3)
+        for old_day in sorted(days)[:-400]:
+            days.pop(old_day)
         bstart = bill_period_start(lt)
+        if e.get("bill_start") and not e["bill_start"].endswith(f"-{BILL_DAY:02d}"):
+            # fatura gunu degisti (15 -> 5): eski donemi at, yeni donemleri elde olanla yeniden kur
+            e.pop("bills", None)
+            since = sum(v for k, v in days.items() if k >= bstart)
+            if min(days) <= bstart:
+                pass   # gunluk kayit yeterli
+            elif bstart[:7] == month:   # gunluk kayit yok: bu ayin toplamini gunlere orantila
+                done = lt.tm_mday - 1 + (lt.tm_hour * 60 + lt.tm_min) / 1440
+                since = e["month_kwh"] * max(done - (BILL_DAY - 1), 0) / done if done > 0 else 0.0
+            prev_start = bill_period_start(time.localtime(time.mktime(time.strptime(bstart, "%Y-%m-%d")) - 86400))
+            e["bills"] = {prev_start: round(max(e.get("bill_kwh", 0.0) - since, 0.0), 3)}
+            e["bill_kwh"], e["bill_start"] = since - delta, bstart
         if e.get("bill_start") != bstart:
             if e.get("bill_start"):
                 e.setdefault("bills", {})[e["bill_start"]] = round(e.get("bill_kwh", 0.0), 3)
@@ -477,7 +493,7 @@ def track_energy(d, now):
                 pass
 
 
-BILL_DAY = 15
+BILL_DAY = 5   # Mert 2026-12-07: fatura her ayin 5'inden 5'ine (once yanlislikla 15 demisti)
 
 
 def bill_period_start(lt):
@@ -547,7 +563,7 @@ def _fetch_day_stats(device_id):
 
 
 def tuya_bill_periods(device_id):
-    """Tuya gunluk verisinden 15'ten 15'e donem toplamlari {"2026-05-15": kWh}. Arkada 12 saatte bir yenilenir."""
+    """Tuya gunluk verisinden fatura donemi toplamlari {"2026-05-05": kWh}. Arkada 12 saatte bir yenilenir."""
     if DEMO or cloud is None:
         return {}
     hit = _day_stats.get(device_id)
