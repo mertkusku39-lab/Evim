@@ -3,6 +3,7 @@
 Tuya OpenAPI imzalama kurallarini uygular; ekstra kutuphane gerektirmez.
 """
 import hashlib
+import re
 import hmac
 import json
 import time
