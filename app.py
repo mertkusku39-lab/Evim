@@ -219,6 +219,8 @@ def simplify(dev):
         motion = st["presence_state"] != "none"
     elif isinstance(st.get("motion_state"), bool):
         motion = st["motion_state"]
+    elif st.get("human_motion_state") in ("none", "small_move", "large_move", "presence"):
+        motion = st["human_motion_state"] != "none"
     if motion is not None:
         out["motion"] = motion
         out["info"].append("Hareket var" if motion else "Hareket yok")
@@ -1258,7 +1260,7 @@ CAM_MOTION_CODES = "movement_detect_pic,human_detect_pic,alarm_message"   # Mert
 
 def _motion_code(dev_status):
     st = {x["code"]: x["value"] for x in dev_status}
-    for code in ("pir", "presence_state", "motion_state"):
+    for code in ("pir", "presence_state", "motion_state", "human_motion_state"):
         if code in st:
             return code
     return None
@@ -1269,7 +1271,7 @@ def _is_motion(code, value):
         return value not in (None, "", "0")
     if code == "pir":
         return value == "pir"
-    if code == "presence_state":
+    if code in ("presence_state", "human_motion_state"):
         return value not in ("none", None, "")
     return value in (True, "true", "1", 1)
 

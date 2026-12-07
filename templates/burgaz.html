@@ -191,7 +191,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
-  <div class="pres" id="pres" style="display:none"><span class="pi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11l4-2 4 2M9.5 21l2.5-6 2.5 6"/></svg></span><div><div class="tl" id="presName">İnsan sensörü</div><div class="ks" id="presText">–</div></div></div>
+  <span id="presWrap" style="display:contents"></span>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
@@ -607,12 +607,11 @@ async function kombiPower() {
 
 /* ---- Insan sensoru: en son ne zaman algiladi (Tuya kaydi + Evim'in gordugu) ---- */
 let presLog = {};
-const presDev = () => {
-  const c = devices.filter(d => d.motion !== undefined && !lowTr(d.name).includes("koy"));
-  const human = c.filter(d => /insan|presence|human/.test(lowTr(d.name)));
-  const pickOne = l => l.find(d => d.site === "Lüleburgaz ev") || l.find(d => isBurgaz(d));
-  return pickOne(human) || pickOne(c);
-};
+// Burgaz'daki tum hareket / insan sensorleri (Mert 2026-12-07: "insan sensoru" -> "Salon hareket sensoru")
+const presDevs = () => devices.filter(d => d.motion !== undefined && !lowTr(d.name).includes("koy")
+  && (isBurgaz(d) || /insan|presence|human/.test(lowTr(d.name))) && !/wc|tuvalet/.test(lowTr(d.name)))
+  .sort((a, b) => (/insan/.test(lowTr(b.name)) ? 1 : 0) - (/insan/.test(lowTr(a.name)) ? 1 : 0)).slice(0, 3);
+const presLabel = d => /insan/.test(lowTr(d.name)) ? "Salon hareket sensörü" : d.name;
 function agoLong(t) {
   const s = Date.now() / 1000 - t, m = Math.round(s / 60), h = Math.floor(s / 3600), dd = Math.floor(s / 86400);
   const dt = new Date(t * 1000), hm = dt.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -621,15 +620,14 @@ function agoLong(t) {
   if (h < 24) return `${h} saat önce (${hm})`;
   return `${dd} gün önce (${dt.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} ${hm})`;
 }
+const PRES_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11l4-2 4 2M9.5 21l2.5-6 2.5 6"/></svg>';
 function renderPres() {
-  const d = presDev(), box = $("pres");
-  box.style.display = d ? "" : "none";
-  if (!d) return;
-  const now = d.online && d.motion_now;
-  const t = Math.max(d.last_motion || 0, presLog[d.id] || 0);
-  box.classList.toggle("now", !!now);
-  $("presName").textContent = /insan/.test(lowTr(d.name)) ? "İnsan sensörü" : d.name;
-  $("presText").textContent = !d.online ? "Çevrim dışı" : now ? "Şu an biri var" : t ? "Son: " + agoLong(t) : "Son hareket bilinmiyor";
+  $("presWrap").innerHTML = presDevs().map(d => {
+    const now = d.online && d.motion_now;
+    const t = Math.max(d.last_motion || 0, presLog[d.id] || 0);
+    const txt = !d.online ? "Çevrim dışı" : now ? "Şu an biri var" : t ? "Son: " + agoLong(t) : "Son hareket bilinmiyor";
+    return `<div class="pres${now ? " now" : ""}"><span class="pi">${PRES_ICON}</span><div><div class="tl">${esc(presLabel(d))}</div><div class="ks">${esc(txt)}</div></div></div>`;
+  }).join("");
 }
 async function loadPresLog() {
   try { const r = await (await fetch("/api/son-hareket")).json();
