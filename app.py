@@ -439,6 +439,18 @@ def track_energy(d, now):
         e["today"] = e.get("today", 0.0) + delta
         e["month_kwh"] = e.get("month_kwh", 0.0) + delta
         e.setdefault("months", {})[month] = round(e["month_kwh"], 3)   # ay ay arsiv (yillik ekran icin)
+        # Fatura donemi (Mert 2026-12-07, Burgaz: her ayin 15'inden 15'ine). Normal gun/ay hesabindan ayri tutulur.
+        bstart = bill_period_start(lt)
+        if e.get("bill_start") != bstart:
+            if e.get("bill_start"):
+                e.setdefault("bills", {})[e["bill_start"]] = round(e.get("bill_kwh", 0.0), 3)
+                e["bill_kwh"] = 0.0
+            else:   # ilk kez: donem basindan beri sayilmis aylari ekle (kayitlar 2026-11-29'da basladi)
+                e["bill_kwh"] = sum(v for m, v in (e.get("months") or {}).items() if m >= bstart[:7] and m != month) \
+                    + e.get("month_kwh", 0.0) - delta
+            e["bill_start"] = bstart
+        e["bill_kwh"] = e.get("bill_kwh", 0.0) + delta
+        d["bill"] = bill_info(d["id"], e, lt)
         d["kwh_today"] = round(e["today"], 2)
         d["kwh_month"] = round(e["month_kwh"], 2)
         if "yesterday" in e:
@@ -457,6 +469,32 @@ def track_energy(d, now):
                 _save_json(ENERGY_LOG_PATH, _energy_log)
             except OSError:
                 pass
+
+
+BILL_DAY = 15
+
+
+def bill_period_start(lt):
+    """Icinde bulunulan fatura doneminin baslangic gunu (YYYY-MM-15)."""
+    y, m = lt.tm_year, lt.tm_mon
+    if lt.tm_mday < BILL_DAY:
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return f"{y:04d}-{m:02d}-{BILL_DAY:02d}"
+
+
+def bill_info(device_id, e, lt):
+    import datetime as _dt
+    start = _dt.date.fromisoformat(e["bill_start"])
+    end = _dt.date(start.year + (start.month == 12), start.month % 12 + 1, BILL_DAY)
+    today = _dt.date(lt.tm_year, lt.tm_mon, lt.tm_mday)
+    days, passed = (end - start).days, (today - start).days + (lt.tm_hour * 60 + lt.tm_min) / 1440
+    kwh = e.get("bill_kwh", 0.0)
+    est = kwh / passed * days if passed >= 2 else None    # ilk 2 gun tahmin yapma
+    prev = sorted((e.get("bills") or {}).items())[-1:] or None
+    return {"start": start.isoformat(), "end": end.isoformat(), "kwh": round(kwh, 2), "tl": round(month_cost(device_id, kwh), 2),
+            "days_left": (end - today).days, "est_kwh": round(est, 1) if est else None,
+            "est_tl": round(month_cost(device_id, est), 0) if est else None,
+            "prev": {"start": prev[0][0], "kwh": prev[0][1], "tl": round(month_cost(device_id, prev[0][1]), 2)} if prev else None}
 
 
 def month_cost(device_id, kwh):
