@@ -711,7 +711,7 @@ function ago(t) { const m = Math.round((Date.now() / 1000 - t) / 60); return m <
 // Her sensor en son ne zaman hareket gordu (Tuya gecmisi + Evim'in kendi kaydi)
 let lastSeen = [];
 async function loadLastSeen() {
-  try { lastSeen = (await (await fetch("/api/son-hareket")).json()).sensors || []; } catch (e) {}
+  try { lastSeen = ((await (await fetch("/api/son-hareket")).json()).sensors || []).filter(x => !BZ_INSAN(x.name)); } catch (e) {}
   renderLastSeen();
 }
 function agoLong(t) {
@@ -746,7 +746,9 @@ function renderLastSeen() {
 }
 
 // Mert istegi: WC sensoru kirmizi "Hareket var" uyarisinda gosterilmesin
-const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name));
+// Burgaz evindeki "İnsan Sensorü" köy ekranında görünmesin (Mert 2026-12-07); köy'ün kendi insan sensörü kalır
+const BZ_INSAN = n => { const t = lowTr(n || ""); return t.includes("insan") && !t.includes("koy"); };
+const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name)) || BZ_INSAN(d.name);
 function renderAlert() {
   const now = devices.filter(d => d.motion_now && !ALERT_HIDE(d));
   const recent = devices.filter(d => !d.motion_now && !ALERT_HIDE(d) && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
