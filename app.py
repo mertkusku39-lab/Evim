@@ -871,7 +871,7 @@ _recent_cmd = {}   # (cihaz, kod) -> (zaman, deger): Tuya birkac sn eski durumu 
 
 def _apply_recent(raw):
     now = time.time()
-    for k in [k for k, (t, _) in _recent_cmd.items() if now - t > 10]:
+    for k in [k for k, (t, _) in _recent_cmd.items() if now - t > 6]:
         _recent_cmd.pop(k, None)
     if not _recent_cmd:
         return raw

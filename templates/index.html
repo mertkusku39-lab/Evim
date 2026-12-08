@@ -1148,7 +1148,7 @@ async function load() {
 const pending = {};
 function applyPending(list) {
   const now = Date.now();
-  for (const k in pending) if (now - pending[k].t > 10000) delete pending[k];
+  for (const k in pending) if (now - pending[k].t > 6000) delete pending[k];
   for (const d of list) {
     for (const k in pending) {
       const p = pending[k]; if (p.id !== d.id) continue;
