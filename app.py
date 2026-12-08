@@ -1919,9 +1919,16 @@ def api_weather():
             import requests
             r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
                 "latitude": lat, "longitude": lon, "timezone": "Europe/Istanbul",
-                "current": "temperature_2m,relative_humidity_2m,weather_code,is_day"}).json()["current"]
+                "current": "temperature_2m,relative_humidity_2m,weather_code,is_day",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max",
+                "forecast_days": 7}).json()
+            dl = r.get("daily") or {}
+            days = [{"date": dt, "code": c, "max": mx, "min": mn, "rain": pr, "wind": w} for dt, c, mx, mn, pr, w in zip(
+                dl.get("time", []), dl.get("weather_code", []), dl.get("temperature_2m_max", []), dl.get("temperature_2m_min", []),
+                dl.get("precipitation_probability_max", []), dl.get("wind_speed_10m_max", []))]
+            r = r["current"]
             _weather["data"] = {"place": name, "temp": r["temperature_2m"], "hum": r.get("relative_humidity_2m"),
-                                "code": r.get("weather_code"), "day": r.get("is_day", 1)}
+                                "code": r.get("weather_code"), "day": r.get("is_day", 1), "days": days}
             _weather["time"] = time.time()
         except Exception as e:  # noqa: BLE001
             if _weather["data"] is None:

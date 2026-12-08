@@ -27,7 +27,15 @@
   .backsel { display:inline-block; font-size:14px; color:var(--muted); text-decoration:none; background:rgba(255,255,255,.08); border-radius:10px; padding:4px 10px; margin-bottom:6px; }
   .greet { font-size:15px; color:var(--muted); margin-bottom:4px; }
   .outw { display:none; align-items:center; gap:10px; padding:0 0 2px 18px; border-left:1px solid var(--line); }
-  .outw.show { display:flex; }
+  .outw.show { display:flex; cursor:pointer; }
+  .outw .wk { display:flex; gap:10px; margin-top:6px; font-size:13px; color:var(--muted); flex-wrap:wrap; }
+  .outw .wk span { white-space:nowrap; } .outw .wk .more { color:#ffb648; font-weight:600; }
+  .wrow { display:grid; grid-template-columns:110px 36px 40px 1fr 40px 64px 70px; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); font-size:16px; }
+  .wrow:last-child { border-bottom:0; } .wrow .wi { font-size:24px; } .wrow .wmin { color:#8fb8ff; text-align:right; } .wrow .wmax { color:#ffb070; }
+  .wrow .wbar { position:relative; height:8px; background:rgba(255,255,255,.08); border-radius:4px; }
+  .wrow .wbar i { position:absolute; top:0; bottom:0; border-radius:4px; background:linear-gradient(90deg,#6aa8ff,#ffb070); }
+  .wrow .wr { color:#8fd3ff; font-size:14px; } .wrow .ww { color:var(--muted); font-size:14px; }
+  @media (max-width:600px){ .wrow { grid-template-columns:80px 30px 34px 1fr 34px; } .wrow .wr, .wrow .ww { display:none; } }
   .outw .ic { font-size:40px; line-height:1; }
   .outw .t { font-size:40px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
   .outw .p { font-size:13px; color:var(--muted); margin-top:4px; }
@@ -416,7 +424,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
     </div>
-    <div class="outw" id="outw"></div>
+    <div class="outw" id="outw" onclick="showWeek()"></div>
     <div class="heater" id="heater" onclick="heaterTap()"></div>
     <div class="doors" id="doors"></div>
   </div>
@@ -489,6 +497,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="row" style="margin-top:16px"><button id="yearClose">Kapat</button></div></div></div>
 <div class="ask year" id="outAsk"><div class="box"><div class="q">⚡ Kesintiler</div><div id="outBody"></div>
   <div class="row" style="margin-top:16px"><button id="outClose">Kapat</button></div></div></div>
+<div class="ask year" id="weekAsk"><div class="box"><div class="q" id="weekTitle">Hava · 7 gün</div><div id="weekBody"></div>
+  <div class="row" style="margin-top:16px"><button id="weekClose">Kapat</button></div></div></div>
 <div class="ask year" id="wellAsk"><div class="box"><div class="q">💧 Kuyu · son 1 hafta</div><div id="wellBody">Yükleniyor…</div>
   <div class="row" style="margin-top:16px"><button id="wellClose">Kapat</button></div></div></div>
 <div class="ask" id="zoneAsk"><div class="box"><div class="q">Bölge ayarı</div>
@@ -973,7 +983,26 @@ function renderOutWeather() {   // saatin yaninda, ayri: Luleburgaz dis hava
   const ok = weather && !weather.error;
   $("outw").classList.toggle("show", !!ok);
   if (ok) $("outw").innerHTML = `<span class="ic">${wIcon(weather.code, weather.day)}</span><div><div class="t">${weather.temp.toFixed(1)}°</div>`
-    + `<div class="p">${esc(weather.place)}${weather.hum != null ? " · %" + weather.hum + " nem" : ""}</div></div>`;
+    + `<div class="p">${esc(weather.place)}${weather.hum != null ? " · %" + weather.hum + " nem" : ""}</div>`
+    + (weather.days && weather.days.length ? `<div class="wk">${weather.days.slice(1, 4).map(x =>
+        `<span>${dayShort(x.date)} ${wIcon(x.code, 1)} ${Math.round(x.max)}°/${Math.round(x.min)}°</span>`).join("")}<span class="more">7 gün ›</span></div>` : "")
+    + `</div>`;
+}
+const DAYS_TR = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+function dayShort(iso) { return DAYS_TR[new Date(iso + "T12:00").getDay()].slice(0, 3); }
+function showWeek() {
+  if (!weather || !weather.days || !weather.days.length) return;
+  const m = $("weekAsk"), close = () => m.classList.remove("show");
+  $("weekClose").onclick = close; m.onclick = e => { if (e.target === m) close(); };
+  $("weekTitle").textContent = `${weather.place} · 7 günlük hava`;
+  const all = weather.days, lo = Math.min(...all.map(x => x.min)), hi = Math.max(...all.map(x => x.max)), sp = Math.max(1, hi - lo);
+  $("weekBody").innerHTML = all.map((x, i) => {
+    const l = (x.min - lo) / sp * 100, w = (x.max - x.min) / sp * 100;
+    return `<div class="wrow"><b>${i === 0 ? "Bugün" : DAYS_TR[new Date(x.date + "T12:00").getDay()]}</b><span class="wi">${wIcon(x.code, 1)}</span>
+      <span class="wmin">${Math.round(x.min)}°</span><span class="wbar"><i style="left:${l}%;width:${Math.max(4, w)}%"></i></span><span class="wmax">${Math.round(x.max)}°</span>
+      <span class="wr">${x.rain != null ? "☂ %" + x.rain : ""}</span><span class="ww">${x.wind != null ? Math.round(x.wind) + " km/s" : ""}</span></div>`;
+  }).join("") + (all.some(x => x.min <= 1) ? `<div class="note" style="margin-top:10px">❄ 1° ve altı geceler var: dışarıdaki vanalara ve kuyuya dikkat.</div>` : "");
+  m.classList.add("show");
 }
 async function loadWeather() {
   try { weather = await (await fetch("/api/hava")).json(); render(); } catch (e) {}
