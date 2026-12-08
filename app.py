@@ -118,6 +118,62 @@ DEMO_DEVICES = [
 ]
 
 
+# --- Cihaz olcekleri (Mert 2026-12-08: kanarya derecesi 5.7 yerine 57 gorundu) ---
+# Tuya sayilari tam sayi gonderir; 'scale' kac basamak kaydirilacagini soyler. Tarif bir kez okunur, veri/olcek.json'da saklanir.
+_scales = None
+_scale_lock = threading.Lock()
+_scale_pending = set()
+
+
+def _scales_path():
+    return os.path.join(DATA_DIR, "olcek.json")
+
+
+def _scale_of(dev_id, code):
+    global _scales
+    if not dev_id or DEMO:
+        return None
+    if _scales is None:
+        try:
+            with open(_scales_path(), encoding="utf-8") as f:
+                _scales = json.load(f)
+        except (OSError, ValueError):
+            _scales = {}
+    m = _scales.get(dev_id)
+    if m is None:
+        if dev_id not in _scale_pending:
+            _scale_pending.add(dev_id)
+            threading.Thread(target=_fetch_scales, args=(dev_id,), daemon=True).start()
+        return None
+    v = m.get(code)
+    return int(v) if isinstance(v, (int, float)) else None
+
+
+def _fetch_scales(dev_id):
+    m = {}
+    try:
+        spec = cloud.request("GET", f"/v1.0/devices/{dev_id}/specifications") or {}
+        for x in (spec.get("status") or []) + (spec.get("functions") or []):
+            try:
+                val = json.loads(x.get("values") or "{}")
+            except (TypeError, ValueError):
+                continue
+            if isinstance(val, dict) and "scale" in val:
+                m[x.get("code")] = int(val["scale"])
+    except Exception:  # noqa: BLE001  izin yoksa tahmine devam (dosyaya yazma, yeniden baslayinca tekrar dener)
+        _scales[dev_id] = {}
+        return
+    with _scale_lock:
+        _scales[dev_id] = m
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(_scales_path(), "w", encoding="utf-8") as f:
+                json.dump(_scales, f)
+        except OSError:
+            pass
+    _cache["time"] = 0   # sonraki istekte dogru olcekle yeniden hesaplansin
+
+
 def simplify(dev):
     """Tuya'nin ham cihaz verisini panelin anlayacagi hale getir."""
     st = {s["code"]: s["value"] for s in dev.get("status", [])}
@@ -189,7 +245,11 @@ def simplify(dev):
     for code in ("va_temperature", "temp_current", "temp_indoor", "temperature"):
         if isinstance(st.get(code), (int, float)):
             v = st[code]
-            out["temp"] = round(v / 10, 1) if abs(v) > 60 else float(v)  # cogu cihaz 0.1 C biriminde gonderir
+            sc = _scale_of(dev.get("id"), code)
+            if sc is not None:     # cihazin Tuya tarifindeki olcek (5.7 C -> 57 gelir, scale 1)
+                out["temp"] = round(v / 10 ** sc, 1)
+            else:                  # tarif yoksa tahmin: buyuk sayi 0.1 C birimidir
+                out["temp"] = round(v / 10, 1) if abs(v) > 60 else float(v)
             out["info"].append(f"{out['temp']:.1f} °C")
             break
     for code in ("va_humidity", "humidity_value", "humidity_indoor", "humidity"):
