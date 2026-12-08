@@ -2469,15 +2469,23 @@ BZ_DOOR_CATS = ("rf_garage_door", "rf_switch1")
 def api_bz_door_press(device_id):
     """Burgaz RF kapi alt cihazi: koy garaji gibi kisa bas-birak."""
     dev = next((d for d in get_devices() if d["id"] == device_id and not is_koy(d["name"])), None)
-    if not dev or not dev.get("switch_code"):
+    if not dev:
         return jsonify(error="Kapı cihazı bulunamadı."), 404
+    code = dev.get("switch_code")
+    if not code and not DEMO:   # durum listesi bos gelen RF cihaz: Tuya'dan durumunu sor, ilk acik/kapali kodu kullan
+        try:
+            stl = cloud.request("GET", f"/v1.0/devices/{device_id}/status") or []
+            code = next((x["code"] for x in stl if isinstance(x.get("value"), bool)), None)
+        except Exception:  # noqa: BLE001
+            code = None
+    code = code or "switch_1"
     try:
-        send_command(device_id, dev["switch_code"], True)
+        send_command(device_id, code, True)
 
         def release():
             time.sleep(1)
             try:
-                send_command(device_id, dev["switch_code"], False)
+                send_command(device_id, code, False)
             except Exception:  # noqa: BLE001
                 pass
         threading.Thread(target=release, daemon=True).start()
@@ -2508,7 +2516,7 @@ def api_bz_doors():
     try:
         for d in get_devices():
             nl = lower_tr(d["name"])
-            if is_koy(d["name"]) or not d.get("switch_code"):
+            if is_koy(d["name"]):
                 continue
             if not (d["category"] in BZ_DOOR_CATS or (any(w in nl for w in DOOR_WORDS) and d["category"].startswith("rf"))):
                 continue
@@ -2541,7 +2549,13 @@ def api_bz_doors():
                     codes = ", ".join(f.get("code", "") for f in (fn or {}).get("functions", []))
                 except Exception as ex:  # noqa: BLE001
                     codes = f"okunamadı ({str(ex)[:60]})"
-                lines.append(f"Cihaz: {d['name']} · tür {d['category']} · {'çevrimiçi' if d['online'] else 'çevrimdışı'} · komutlar: {codes or '-'}")
+                try:
+                    stl = cloud.request("GET", f"/v1.0/devices/{d['id']}/status") if not DEMO else []
+                    sts = ", ".join(f"{x.get('code')}={x.get('value')}" for x in (stl or []))
+                except Exception as ex:  # noqa: BLE001
+                    sts = f"okunamadı ({str(ex)[:60]})"
+                lines.append(f"Cihaz: {d['name']} · tür {d['category']} · {'çevrimiçi' if d['online'] else 'çevrimdışı'} · "
+                             f"anahtar: {d.get('switch_code')} · durum: {sts or '-'} · komutlar: {codes or '-'}")
         for d in hubs:
             try:
                 subs = cloud.request("GET", f"/v1.0/devices/{d['id']}/sub-devices") if not DEMO else []
