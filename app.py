@@ -2494,6 +2494,23 @@ def api_bz_doors():
                 lines.append(f"[{d['name']}] kumandalar: " + ", ".join(f"{r.get('remote_name')} (tür {r.get('category_id')})" for r in rl))
             except Exception as ex:  # noqa: BLE001
                 lines.append(f"[{d['name']}] okunamadı: {ex}")
+        # RF 'DIY' kumandalar Tuya'da bazen ayri (alt) cihaz olarak durur: ada ya da kategoriye gore listele
+        for d in get_devices():
+            nl = lower_tr(d["name"])
+            if d["category"] in ("qt", "rf", "rfkzq", "infrared_diy", "wnykq") or any(w in nl for w in ("kapı", "kapi", "garaj", "kumanda", "rf")):
+                try:
+                    fn = cloud.request("GET", f"/v1.0/devices/{d['id']}/functions") if not DEMO else {}
+                    codes = ", ".join(f.get("code", "") for f in (fn or {}).get("functions", []))
+                except Exception as ex:  # noqa: BLE001
+                    codes = f"okunamadı ({str(ex)[:60]})"
+                lines.append(f"Cihaz: {d['name']} · tür {d['category']} · {'çevrimiçi' if d['online'] else 'çevrimdışı'} · komutlar: {codes or '-'}")
+        for d in hubs:
+            try:
+                subs = cloud.request("GET", f"/v1.0/devices/{d['id']}/sub-devices") if not DEMO else []
+                if subs:
+                    lines.append(f"[{d['name']}] alt cihazlar: " + ", ".join(f"{x.get('name')} (tür {x.get('category')})" for x in subs))
+            except Exception:  # noqa: BLE001
+                pass
         for (h, r), names in rems.items():
             lines.append(f"{h} > {r}: {len(names)} tuş: " + ", ".join(names[:12]) + (" …" if len(names) > 12 else ""))
         return "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;font-size:15px;padding:12px'>" + \
