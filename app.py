@@ -818,7 +818,7 @@ def get_devices(force=False):
         return _cache["devs"]
     if DEMO:
         demo_tick()
-    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices())
+    raw = DEMO_DEVICES if DEMO else _apply_recent(_fill_empty_status(cloud.list_devices()))
     devs = [simplify(d) for d in raw]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
@@ -866,6 +866,23 @@ def get_devices(force=False):
     return devs
 
 
+_recent_cmd = {}   # (cihaz, kod) -> (zaman, deger): Tuya birkac sn eski durumu dondurebiliyor
+
+
+def _apply_recent(raw):
+    now = time.time()
+    for k in [k for k, (t, _) in _recent_cmd.items() if now - t > 10]:
+        _recent_cmd.pop(k, None)
+    if not _recent_cmd:
+        return raw
+    for d in raw:
+        for x in d.get("status") or []:
+            hit = _recent_cmd.get((d.get("id"), x.get("code")))
+            if hit:
+                x["value"] = hit[1]
+    return raw
+
+
 def send_command(device_id, code, value):
     if DEMO:
         for d in DEMO_DEVICES:
@@ -876,6 +893,7 @@ def send_command(device_id, code, value):
         _cache["devs"] = None
         return
     cloud.send(device_id, code, value)
+    _recent_cmd[(device_id, code)] = (time.time(), value)
     _cache["devs"] = None
 
 

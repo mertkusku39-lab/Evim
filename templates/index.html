@@ -1135,7 +1135,7 @@ async function load() {
     if (r.status === 401) { location.href = "/giris"; return; }
     const d = await r.json();
     if (d.error) throw new Error(d.error);
-    devices = d.devices; if (d.leave) leave = d.leave; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
+    devices = d.devices; applyPending(devices); if (d.leave) leave = d.leave; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
   } catch (e) {
     $("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`;
     if (!failSince) failSince = Date.now();
@@ -1143,14 +1143,31 @@ async function load() {
   }
 }
 
+// Mert 2026-12-08: isik ilk dokunusta yanip hemen sonuk gorunuyordu (Tuya birkac sn eski durumu donduruyor,
+// ekran yenilemesi bunu basiyordu; ikinci dokunus da tekrar "ac" gonderiyordu). Gonderilen degeri 10 sn koru.
+const pending = {};
+function applyPending(list) {
+  const now = Date.now();
+  for (const k in pending) if (now - pending[k].t > 10000) delete pending[k];
+  for (const d of list) {
+    for (const k in pending) {
+      const p = pending[k]; if (p.id !== d.id) continue;
+      if (typeof p.v !== "boolean") continue;
+      const g = d.gangs && d.gangs.find(g => g.code === p.code);
+      if (g) { g.on = p.v; d.on = d.gangs.some(x => x.on); }
+      else if (p.code === d.switch_code) d.on = p.v;
+    }
+  }
+}
 async function send(dev, code, value) {
+  pending[dev.id + "|" + code] = { id: dev.id, code, v: value, t: Date.now() };
   try {
     const r = await fetch(`/api/devices/${dev.id}`, { method:"POST", headers:{ "Content-Type":"application/json" },
       body: JSON.stringify({ code, value }) });
     const d = await r.json();
-    if (d.error) { toast(d.error); return false; }
+    if (d.error) { delete pending[dev.id + "|" + code]; toast(d.error); return false; }
     return true;
-  } catch (e) { toast("Bağlantı yok: " + e.message); return false; }
+  } catch (e) { delete pending[dev.id + "|" + code]; toast("Bağlantı yok: " + e.message); return false; }
 }
 
 // Spot isiklar: aciksa Yenile'nin altinda parlaklik kaydiraci
