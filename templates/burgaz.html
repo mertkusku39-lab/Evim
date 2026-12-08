@@ -12,6 +12,12 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .drow{display:flex;gap:8px;justify-content:flex-end}.drow:empty{display:none}
 .kchip.door{background:#d9d3ea;color:#4a4060}.kchip.door .tl{color:#6d6288}.kchip.door.sent{background:#cfe0c8;color:#3f4f3b}
 .tcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.bwx{display:flex;gap:6px;justify-content:center;flex-wrap:nowrap;margin:2px 0 6px;cursor:pointer}.bwx:empty{display:none}
+.bwx span{background:rgba(255,255,255,.12);border-radius:12px;padding:3px 7px;font-size:12px;white-space:nowrap}.bwx .now{background:rgba(255,255,255,.2)}.bwx .now b{font-size:14px}.bwx .more{background:none;color:#ffd9a0;font-weight:700}
+.wrow{display:grid;grid-template-columns:110px 34px 40px 1fr 40px 64px 70px;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(60,50,80,.1);font-size:16px;color:#3d3550}
+.wrow:last-child{border-bottom:0}.wrow .wi{font-size:22px}.wrow .wmin{color:#3a6fc0;text-align:right;font-weight:600}.wrow .wmax{color:#c0661e;font-weight:600}
+.wrow .wbar{position:relative;height:8px;background:rgba(60,50,80,.08);border-radius:4px}.wrow .wbar i{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#9cc4ff,#ffc38a)}
+.wrow .wr{color:#2f7fb5;font-size:14px}.wrow .ww{color:#7a7088;font-size:14px}
 .kur{display:none;gap:6px;flex-wrap:nowrap;justify-content:center}.kur.show{display:flex}
 .kur .k{background:rgba(255,255,255,.16);border-radius:12px;padding:3px 9px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kur .k b{font-weight:700;font-size:14px}.kur .k span{color:#ece6ea;font-size:11px;margin-right:3px}
@@ -210,12 +216,13 @@ document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 </head>
 <body>
-<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><div class="tcol"><h1 class="title">Burgaz ev</h1><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
+<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="TV kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div></div><div class="tcol"><h1 class="title">Burgaz ev</h1><div class="bwx" id="bwx" onclick="showWeekBz()"></div><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
 <div class="toast" id="toast"></div>
 <div class="saver" id="saver"><div class="sv" id="svBox"><div class="svc" id="svClock">--:--</div><div class="svd" id="svDate"></div>
   <div class="svr"><div><span class="svl">Dışarı</span><b id="svOut">–</b></div><div><span class="svl">Anlık akım</span><b id="svAmp">–</b></div></div>
   <div class="svw" id="svWarn"></div></div></div>
 
+<div class="ask" id="weekBz" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b id="weekBzT">Hava · 7 gün</b><button class="lx" onclick="$('weekBz').classList.remove('show')">✕</button></div><div id="weekBzBody"></div></div></div>
 <div class="ask" id="bills" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b>Elektrik faturaları · ay ay</b><button class="lx" onclick="$('bills').classList.remove('show')">✕</button></div><div id="billsBody"></div></div></div>
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
@@ -930,7 +937,31 @@ function moveSaver() {   // ekran yanmasin diye yazilar yavasca yer degistirir
   b.style.left = Math.round(Math.random() * Math.max(0, W - w)) + "px";
   b.style.top = Math.round(Math.random() * Math.max(0, H - h)) + "px";
 }
-async function loadOut() { try { const w = await (await fetch("/api/hava")).json(); if (typeof w.temp === "number") outTemp = w.temp; } catch (e) { /* */ } renderSaver(); }
+let wx = null;
+async function loadOut() { try { const w = await (await fetch("/api/hava")).json(); if (typeof w.temp === "number") { outTemp = w.temp; wx = w; } } catch (e) { /* */ } renderSaver(); renderWx(); }
+// Hava (Mert 2026-12-08): baslik altinda bugun + 3 gun, dokununca 7 gun
+const WDAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+function wIco(c) {
+  if (c === 0) return "☀️"; if (c <= 2) return "🌤️"; if (c === 3) return "☁️"; if (c <= 48) return "🌫️";
+  if (c <= 67 || (c >= 80 && c <= 82)) return "🌧️"; if (c <= 77 || c === 85 || c === 86) return "❄️"; return "⛈️";
+}
+const wDay = iso => WDAYS[new Date(iso + "T12:00").getDay()];
+function renderWx() {
+  const el = $("bwx"); if (!wx) { el.innerHTML = ""; return; }
+  const d = wx.days || [];
+  el.innerHTML = `<span class="now">${wIco(wx.code)} <b>${num(wx.temp, 1)}°</b></span>` +
+    d.slice(1, 3).map(x => `<span>${wDay(x.date).slice(0, 3)} ${wIco(x.code)} ${Math.round(x.max)}°/${Math.round(x.min)}°</span>`).join("") +
+    (d.length ? `<span class="more">7 gün ›</span>` : "");
+}
+function showWeekBz() {
+  if (!wx || !wx.days || !wx.days.length) return;
+  const all = wx.days, lo = Math.min(...all.map(x => x.min)), hi = Math.max(...all.map(x => x.max)), sp = Math.max(1, hi - lo);
+  $("weekBzT").textContent = `${wx.place} · 7 günlük hava`;
+  $("weekBzBody").innerHTML = all.map((x, i) => `<div class="wrow"><b>${i === 0 ? "Bugün" : wDay(x.date)}</b><span class="wi">${wIco(x.code)}</span>
+    <span class="wmin">${Math.round(x.min)}°</span><span class="wbar"><i style="left:${(x.min - lo) / sp * 100}%;width:${Math.max(4, (x.max - x.min) / sp * 100)}%"></i></span><span class="wmax">${Math.round(x.max)}°</span>
+    <span class="wr">${x.rain != null ? "☂ %" + x.rain : ""}</span><span class="ww">${x.wind != null ? Math.round(x.wind) + " km/s" : ""}</span></div>`).join("");
+  $("weekBz").classList.add("show");
+}
 setInterval(() => {
   const busy = leave.end || $("ask").classList.contains("show") || $("lamp").classList.contains("show");
   if (!saverOn && !busy && Date.now() - lastTouch > SAVER_MIN * 60000) {
