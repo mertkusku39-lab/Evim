@@ -15,6 +15,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .kur{display:none;gap:6px;flex-wrap:nowrap;justify-content:center}.kur.show{display:flex}
 .kur .k{background:rgba(255,255,255,.16);border-radius:12px;padding:3px 9px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kur .k b{font-weight:700;font-size:14px}.kur .k span{color:#ece6ea;font-size:11px;margin-right:3px}
+.kur .k i{font-style:normal;font-size:11px;font-weight:700;margin-left:5px}
+.kur .k.kup{background:rgba(90,200,130,.28);box-shadow:inset 0 0 0 1px rgba(140,230,170,.45)}.kur .k.kup i{color:#b9f5cc}
+.kur .k.kdown{background:rgba(230,90,90,.28);box-shadow:inset 0 0 0 1px rgba(255,150,150,.45)}.kur .k.kdown i{color:#ffc9c9}
+.kur .k.kflat i{color:#e6e0e8}
 .kur .up{color:#b8f0c8;font-size:10px;margin-left:3px}.kur .down{color:#ffc4c4;font-size:10px;margin-left:3px}
 .match{display:none;flex-direction:column;align-items:center;gap:4px}.match.show{display:flex}
 .match .m{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap;background:rgba(255,255,255,.16);border-radius:14px;padding:4px 12px}
@@ -1072,8 +1076,10 @@ async function loadKur() {
   try { k = await (await fetch("/api/kur")).json(); } catch (e) {}
   const el = $("kur"), it = (label, x, dg) => {
     if (!x || !x.sell) return "";
-    const ch = typeof x.change === "number" ? `<span class="${x.change >= 0 ? "up" : "down"}">${x.change >= 0 ? "▲" : "▼"}%${num(Math.abs(x.change), 2)}</span>` : "";
-    return `<div class="k"><span>${label}</span><b>${num(x.sell, dg)} ₺</b></div>`;
+    const c = typeof x.change === "number" ? x.change : null;
+    const cls = c == null ? "" : c > 0.005 ? "kup" : c < -0.005 ? "kdown" : "kflat";
+    const ch = c == null ? "" : `<i>${c > 0.005 ? "▲" : c < -0.005 ? "▼" : "•"} %${num(Math.abs(c), 2)}</i>`;
+    return `<div class="k ${cls}"><span>${label}</span><b>${num(x.sell, dg)} ₺</b>${ch}</div>`;
   };
   const h = k && !k.error ? it("$", k.usd, 2) + it("€", k.eur, 2) + it("Altın", k.gold, 0) : "";
   el.innerHTML = h; el.classList.toggle("show", !!h);

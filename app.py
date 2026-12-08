@@ -2282,7 +2282,39 @@ def api_rates():
         except Exception as e:  # noqa: BLE001
             if _rates["data"] is None:
                 return jsonify(error=str(e))
-    return jsonify(**_rates["data"])
+    return jsonify(**_rates_with_change(_rates["data"]))
+
+
+def _rates_with_change(data):
+    """Kaynak degisim vermezse (yedek kaynak) dunku son fiyata gore kendimiz hesaplayalim. veri/kur.json'da gun gun son fiyat."""
+    import datetime as _dt
+    path = os.path.join(DATA_DIR, "kur.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            hist = json.load(f)
+    except (OSError, ValueError):
+        hist = {}
+    today = _dt.date.today().isoformat()
+    out = {}
+    for k, x in (data or {}).items():
+        if not isinstance(x, dict) or not x.get("sell"):
+            out[k] = x; continue
+        x = dict(x)
+        days = hist.setdefault(k, {})
+        days[today] = x["sell"]
+        prev = [d for d in sorted(days) if d < today]
+        if x.get("change") is None and prev and days[prev[-1]]:
+            x["change"] = round((x["sell"] - days[prev[-1]]) / days[prev[-1]] * 100, 2)
+        for d in sorted(days)[:-10]:
+            days.pop(d, None)
+        out[k] = x
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(hist, f)
+    except OSError:
+        pass
+    return out
 
 
 # --- tabletin sarji (Evim'in calistigi cihaz) --------------------------------
