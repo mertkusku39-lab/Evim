@@ -2417,6 +2417,11 @@ def rf_keys(force=False):
     return keys
 
 
+def html_escape(t):
+    import html
+    return html.escape(str(t))
+
+
 def lower_tr(t):
     return (t or "").replace("İ", "i").replace("I", "ı").lower()
 
@@ -2476,6 +2481,23 @@ def api_bz_doors():
     except Exception as e:  # noqa: BLE001
         return jsonify(doors=[], error=str(e))
     out.sort(key=lambda d: d["confirm"])      # dis kapi once, garaj sonra
+    if request.args.get("ozet"):   # okunakli ozet: kumanda merkezi > kumanda > tus adlari
+        keys = rf_keys(force=True)
+        rems = collections.OrderedDict()
+        for k in keys:
+            rems.setdefault((k.get("hub_name", ""), k.get("remote_name", "")), []).append(k.get("name", ""))
+        hubs = [d for d in get_devices() if d["category"] == "wnykq"]
+        lines = [f"Hata: {_rf_cache.get('error')}" if _rf_cache.get("error") else ""]
+        for d in hubs:
+            try:
+                rl = cloud.hub_remotes(d["id"]) if not DEMO else []
+                lines.append(f"[{d['name']}] kumandalar: " + ", ".join(f"{r.get('remote_name')} (tür {r.get('category_id')})" for r in rl))
+            except Exception as ex:  # noqa: BLE001
+                lines.append(f"[{d['name']}] okunamadı: {ex}")
+        for (h, r), names in rems.items():
+            lines.append(f"{h} > {r}: {len(names)} tuş: " + ", ".join(names[:12]) + (" …" if len(names) > 12 else ""))
+        return "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;font-size:15px;padding:12px'>" + \
+            "".join(f"<p>{html_escape(x)}</p>" for x in lines if x) + "</body>"
     if request.args.get("ham"):   # teshis: Tuya'nin verdigi ham tus bilgisi (kod haric)
         keys = rf_keys(force=True)
         return jsonify(doors=out, error=_rf_cache.get("error"),
