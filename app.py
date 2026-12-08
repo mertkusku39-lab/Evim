@@ -2461,6 +2461,29 @@ def api_rf_press(key_id):
 
 # --- Burgaz: Ev RF Kumanda icindeki kapi tuslari (Mert 2026-12-07: "ev dis kapi" ve "garaj kapi ac") ---
 DOOR_WORDS = ("kapı", "kapi", "garaj", "garage", "door")
+BZ_DOOR_CATS = ("rf_garage_door", "rf_switch1")
+
+
+@app.route("/api/burgaz/kapi/<device_id>", methods=["POST"])
+@login_required
+def api_bz_door_press(device_id):
+    """Burgaz RF kapi alt cihazi: koy garaji gibi kisa bas-birak."""
+    dev = next((d for d in get_devices() if d["id"] == device_id and not is_koy(d["name"])), None)
+    if not dev or not dev.get("switch_code"):
+        return jsonify(error="Kapı cihazı bulunamadı."), 404
+    try:
+        send_command(device_id, dev["switch_code"], True)
+
+        def release():
+            time.sleep(1)
+            try:
+                send_command(device_id, dev["switch_code"], False)
+            except Exception:  # noqa: BLE001
+                pass
+        threading.Thread(target=release, daemon=True).start()
+        return jsonify(ok=True)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Kapı sinyali gönderilemedi: {e}"), 502
 
 
 @app.route("/api/burgaz/kapilar")
@@ -2480,6 +2503,21 @@ def api_bz_doors():
             out.append({"id": f"rf{i}", "name": label, "key": name, "confirm": garage})
     except Exception as e:  # noqa: BLE001
         return jsonify(doors=[], error=str(e))
+    # Asil yol (Mert 2026-12-08): RF kumanda tuslari Tuya'da ayri alt cihaz ("Ev dış kapı" rf_switch1, "Evdeki garaj" rf_garage_door),
+    # koy garaji gibi: anahtar komutu gonderilir.
+    try:
+        for d in get_devices():
+            nl = lower_tr(d["name"])
+            if is_koy(d["name"]) or not d.get("switch_code"):
+                continue
+            if not (d["category"] in BZ_DOOR_CATS or (any(w in nl for w in DOOR_WORDS) and d["category"].startswith("rf"))):
+                continue
+            garage = d["category"] == "rf_garage_door" or any(w in nl for w in GARAGE_WORDS)
+            out = [x for x in out if x["confirm"] != garage]   # ayni tur RF tus bulunduysa cihazi tercih et
+            out.append({"id": "dev:" + d["id"], "name": "Garaj kapısı" if garage else "Dış kapı", "key": d["name"],
+                        "confirm": garage, "online": d["online"]})
+    except Exception:  # noqa: BLE001
+        pass
     out.sort(key=lambda d: d["confirm"])      # dis kapi once, garaj sonra
     if request.args.get("ozet"):   # okunakli ozet: kumanda merkezi > kumanda > tus adlari
         keys = rf_keys(force=True)
