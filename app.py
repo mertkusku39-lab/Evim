@@ -2519,36 +2519,82 @@ def api_rf_press(key_id):
 # --- Burgaz: Ev RF Kumanda icindeki kapi tuslari (Mert 2026-12-07: "ev dis kapi" ve "garaj kapi ac") ---
 DOOR_WORDS = ("kapı", "kapi", "garaj", "garage", "door")
 BZ_DOOR_CATS = ("rf_garage_door", "rf_switch1")
+_door_code = {}   # cihaz -> calisan komut kodu
 
 
 @app.route("/api/burgaz/kapi/<device_id>", methods=["POST"])
 @login_required
 def api_bz_door_press(device_id):
-    """Burgaz RF kapi alt cihazi: koy garaji gibi kisa bas-birak."""
-    dev = next((d for d in get_devices() if d["id"] == device_id and not is_koy(d["name"])), None)
+    """Burgaz RF kapi alt cihazi: koy garaji gibi kisa bas-birak.
+    Durumu bos gelen RF cihazlarda komut adini bilmiyoruz: adaylari sirayla dener, calisani hatirlar (Mert 2026-12-09)."""
+    devs = get_devices()
+    dev = next((d for d in devs if d["id"] == device_id and not is_koy(d["name"])), None)
     if not dev:
         return jsonify(error="Kapı cihazı bulunamadı."), 404
-    code = dev.get("switch_code")
-    if not code and not DEMO:   # durum listesi bos gelen RF cihaz: Tuya'dan durumunu sor, ilk acik/kapali kodu kullan
-        try:
-            stl = cloud.request("GET", f"/v1.0/devices/{device_id}/status") or []
-            code = next((x["code"] for x in stl if isinstance(x.get("value"), bool)), None)
-        except Exception:  # noqa: BLE001
-            code = None
-    code = code or "switch_1"
-    try:
-        send_command(device_id, code, True)
-
-        def release():
-            time.sleep(1)
-            try:
-                send_command(device_id, code, False)
-            except Exception:  # noqa: BLE001
-                pass
-        threading.Thread(target=release, daemon=True).start()
+    if DEMO:
         return jsonify(ok=True)
-    except Exception as e:  # noqa: BLE001
-        return jsonify(error=f"Kapı sinyali gönderilemedi: {e}"), 502
+    cands = []
+
+    def add(c):
+        if c and c not in cands:
+            cands.append(c)
+    add(_door_code.get(device_id))
+    add(dev.get("switch_code"))
+    # koyde ayni turdeki calisan cihazin kodu (koy garaji calisiyor)
+    for d in devs:
+        if d["category"] == dev["category"] and d["id"] != device_id:
+            add(d.get("switch_code"))
+    try:   # cihazin tarifi
+        spec = cloud.request("GET", f"/v1.0/iot-03/devices/{device_id}/specification") or {}
+        for f in spec.get("functions") or []:
+            if str(f.get("type", "")).lower() == "boolean":
+                add(f.get("code"))
+    except Exception:  # noqa: BLE001
+        pass
+    try:   # nesne modeli (v2)
+        m = cloud.request("GET", f"/v2.0/cloud/thing/{device_id}/model") or {}
+        model = json.loads(m.get("model") or "{}") if isinstance(m.get("model"), str) else (m.get("model") or {})
+        for sv in model.get("services") or []:
+            for pr in sv.get("properties") or []:
+                if (pr.get("typeSpec") or {}).get("type") == "bool" and "w" in str(pr.get("accessMode", "rw")):
+                    add(pr.get("code"))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for x in cloud.shadow_properties(device_id):
+            if isinstance(x.get("value"), bool):
+                add(x["code"])
+    except Exception:  # noqa: BLE001
+        pass
+    for c in ("switch_1", "switch", "control", "switch_on"):
+        add(c)
+    errs = []
+    for code in cands[:8]:
+        for how in ("v1", "v2"):
+            try:
+                if how == "v1":
+                    cloud.send(device_id, code, True)
+                else:
+                    cloud.request("POST", f"/v2.0/cloud/thing/{device_id}/shadow/properties/issue",
+                                  {"properties": json.dumps({code: True})})
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{code}/{how}: {str(e)[:60]}")
+                continue
+            _door_code[device_id] = code
+
+            def release(code=code, how=how):
+                time.sleep(1)
+                try:
+                    if how == "v1":
+                        cloud.send(device_id, code, False)
+                    else:
+                        cloud.request("POST", f"/v2.0/cloud/thing/{device_id}/shadow/properties/issue",
+                                      {"properties": json.dumps({code: False})})
+                except Exception:  # noqa: BLE001
+                    pass
+            threading.Thread(target=release, daemon=True).start()
+            return jsonify(ok=True, code=code, how=how)
+    return jsonify(error="Kapı sinyali gönderilemedi. Denenenler: " + "; ".join(errs)[:400]), 502
 
 
 @app.route("/api/burgaz/kapilar")
