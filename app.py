@@ -1475,6 +1475,45 @@ def api_smartlife_logout():
     return jsonify(ok=True)
 
 
+@app.route("/api/senaryolar")
+@login_required
+def api_scenes():
+    if SL is None or not SL.active:
+        return jsonify(scenes=[], error="Tuya Smart bağlı değil")
+    try:
+        return jsonify(scenes=SL.scenes())
+    except Exception as e:  # noqa: BLE001
+        return jsonify(scenes=[], error=str(e))
+
+
+@app.route("/api/senaryo/<home_id>/<scene_id>", methods=["POST"])
+@login_required
+def api_scene_run(home_id, scene_id):
+    try:
+        SL.run_scene(int(home_id) if str(home_id).isdigit() else home_id, scene_id)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=str(e)), 400
+    _cache["devs"] = None
+    return jsonify(ok=True)
+
+
+@app.route("/senaryolar")
+@login_required
+def page_scenes():
+    """Tuya Smart 'Dokun-Calistir' senaryolari: liste + Calistir (Mert 2026-12-10)."""
+    return ("<meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<body style='font-family:sans-serif;background:#111827;color:#eee;padding:16px'>"
+            "<a href='/' style='color:#93c5fd'>← Evim</a><h2>Tuya Smart senaryoları</h2><div id=l>Okunuyor…</div>"
+            "<script>async function load(){const r=await (await fetch('/api/senaryolar')).json();"
+            "const l=document.getElementById('l');if(r.error&&!r.scenes.length){l.textContent=r.error;return}"
+            "l.innerHTML=r.scenes.map(s=>`<div style='background:#1f2937;border-radius:12px;padding:12px;margin:8px 0;"
+            "display:flex;justify-content:space-between;align-items:center'><span>${s.name}</span>"
+            "<button style='font-size:16px;padding:8px 14px;border-radius:10px;border:0;background:#f59e0b' "
+            "onclick=\"run(this,'${s.home}','${s.id}')\">Çalıştır</button></div>`).join('')||'Senaryo yok.'}"
+            "async function run(b,h,i){b.textContent='…';const r=await (await fetch(`/api/senaryo/${h}/${i}`,{method:'POST'})).json();"
+            "b.textContent=r.ok?'✓ Çalıştı':'Hata';if(!r.ok)alert(r.error)}load()</script>")
+
+
 # --- sulama krokisi: fotograf + tiklanabilir bolgeler --------------------------
 # Fotograf ve bolgeler sadece tablette durur (veri/ klasoru, GitHub'a gitmez).
 DATA_DIR = os.path.join(HERE, "veri")

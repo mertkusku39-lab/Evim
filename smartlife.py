@@ -239,6 +239,23 @@ class SmartLife:
             dev.status[code] = value
         return res.get("result")
 
+    def scenes(self):
+        """Tuya Smart'taki 'Dokun-Calistir' (bas calistir) senaryolari."""
+        m = self.manager
+        if m is None:
+            raise RuntimeError("Tuya Smart bağlı değil")
+        return [{"id": sc.scene_id, "home": sc.home_id, "name": sc.name,
+                 "enabled": getattr(sc, "enabled", True)} for sc in m.query_scenes()]
+
+    def run_scene(self, home_id, scene_id):
+        m = self.manager
+        if m is None:
+            raise RuntimeError("Tuya Smart bağlı değil")
+        res = m.customer_api.post("/v1.0/m/scene/ha/trigger", None, {"homeId": home_id, "sceneId": scene_id})
+        if not res or not res.get("success"):
+            raise RuntimeError((res or {}).get("msg") or "çalıştırılamadı")
+        return True
+
     def summary(self):
         m = self.manager
         return {
