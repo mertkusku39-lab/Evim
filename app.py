@@ -17,6 +17,8 @@ import threading
 import time
 from functools import wraps
 
+import requests
+
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from tuya_cloud import TuyaCloud, TuyaError
@@ -3531,6 +3533,9 @@ def _oui():
     if _lan["oui"] is not None:
         return _lan["oui"]
     path = os.path.join(HERE, "veri", "oui.csv")
+    if time.time() - _lan.get("oui_try", 0) < 3600 and not os.path.exists(path):
+        return {}
+    _lan["oui_try"] = time.time()
     try:
         if not os.path.exists(path) or os.path.getsize(path) < 100000:
             r = requests.get("https://standards-oui.ieee.org/oui/oui.csv", timeout=60)
@@ -3544,8 +3549,8 @@ def _oui():
                 if len(row) >= 3 and len(row[1]) == 6:
                     m[row[1].upper()] = row[2].strip()
         _lan["oui"] = m
-    except Exception:  # noqa: BLE001
-        _lan["oui"] = {}
+    except Exception:  # noqa: BLE001  indirilemediyse sonra tekrar dene
+        return {}
     return _lan["oui"]
 
 
@@ -3561,6 +3566,9 @@ def _vendor(mac):
         if long_.lower() in v.lower():
             return short
     return v
+
+
+_LAN_JUNK_HOSTS = {"wlan0", "wlan1", "eth0", "localhost", "android", "esp32", "espressif", "unknown", ""}
 
 
 def _lan_scan():
@@ -3595,8 +3603,10 @@ def _lan_scan():
         for mac, ip in seen.items():
             d = db.setdefault(mac, {"first": now, "initial": first_scan})
             d.update(ip=ip, last=now)
-            if "vendor" not in d:
+            if not d.get("vendor"):
                 d["vendor"] = _vendor(mac)
+            if d.get("host", "").lower() in _LAN_JUNK_HOSTS:
+                d["host"] = ""
             if "host" not in d:
                 res = {}
 
@@ -3608,7 +3618,7 @@ def _lan_scan():
                 t = threading.Thread(target=rev, daemon=True)
                 t.start()
                 t.join(2)
-                d["host"] = res.get("h", "")
+                d["host"] = "" if res.get("h", "").lower() in _LAN_JUNK_HOSTS else res.get("h", "")
         _lan.update(last=now, err="", me=me)
         os.makedirs(os.path.join(HERE, "veri"), exist_ok=True)
         _save_json(_lan_path(), {"devs": db})

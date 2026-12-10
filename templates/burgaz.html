@@ -1214,7 +1214,7 @@ function renderNet() {
   const ds = lan ? lan.devices : [];
   $("lanInfo").textContent = lan ? `${ds.filter(x => x.online).length} bağlı · ${ds.length} bilinen` + (lan.scanning ? " · taranıyor…" : "") : "";
   $("lanList").innerHTML = ds.length ? ds.map(x => `<div class="ld${x.online ? "" : " off"}" onclick="lanName('${x.mac}')" id="ld_${x.mac.replace(/:/g, "")}">
-      ${x.new ? '<span class="nw">YENİ</span>' : ""}<span class="dot"></span><b>${esc(x.name || x.host || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
+      ${x.new ? '<span class="nw">YENİ</span>' : ""}<span class="dot"></span><b>${esc(x.name || (x.host === "HGW" ? "Modem" : x.host) || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
       <div class="lm">${x.ip || ""} · ${esc(/^Gizli/.test(x.vendor) ? "gizli MAC" : x.vendor || "üretici bilinmiyor")}${x.name && x.host ? " · " + esc(x.host) : ""}</div>
       <div class="lm">${x.online ? "bağlı" : "son görülme " + new Date(x.last * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>`).join("")
     : `<div class="nv">${lan && lan.scanning ? "Ağ taranıyor…" : "Henüz tarama yok. Birkaç dakika içinde dolacak."}</div>`;
