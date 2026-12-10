@@ -2721,8 +2721,10 @@ def api_bz_doors():
             garage = any(w in text for w in GARAGE_WORDS)
             label = "Garaj kapısı" if garage else ("Dış kapı" if "dış" in text or "dis " in text else name)
             out.append({"id": f"rf{i}", "name": label, "key": name, "confirm": garage})
-    except Exception as e:  # noqa: BLE001
-        return jsonify(doors=[], error=str(e))
+    except Exception as e:  # noqa: BLE001  IR/RF servisi (gelistirici kotasi) okunamazsa cihaz yolu yine calissin
+        rf_err = str(e)
+    else:
+        rf_err = ""
     # Asil yol (Mert 2026-12-08): RF kumanda tuslari Tuya'da ayri alt cihaz ("Ev dış kapı" rf_switch1, "Evdeki garaj" rf_garage_door),
     # koy garaji gibi: anahtar komutu gonderilir.
     try:
@@ -2730,7 +2732,8 @@ def api_bz_doors():
             nl = lower_tr(d["name"])
             if is_koy(d["name"]):
                 continue
-            if not (d["category"] in BZ_DOOR_CATS or (any(w in nl for w in DOOR_WORDS) and d["category"].startswith("rf"))):
+            if not (d["category"] in BZ_DOOR_CATS or (any(w in nl for w in DOOR_WORDS)
+                                                      and (d["category"].startswith("rf") or d["category"] in ("qt", "ckmkzq")))):
                 continue
             garage = d["category"] == "rf_garage_door" or any(w in nl for w in GARAGE_WORDS)
             out = [x for x in out if x["confirm"] != garage]   # ayni tur RF tus bulunduysa cihazi tercih et
@@ -2790,7 +2793,7 @@ def api_bz_doors():
         why = _rf_cache.get("error") or ("Kumanda merkezinde öğrenilmiş tuş yok" if not keys else
                                          "Tuşlar: " + ", ".join(f'{k.get("remote_name", "")}/{k.get("name", "")}' for k in keys)[:300])
         return jsonify(doors=[], error=why)
-    return jsonify(doors=out)
+    return jsonify(doors=out, error=(rf_err or None) if not out else None)
 
 
 # --- Burgaz kapi sensoru gece alarmi (Mert 2026-12-07: 01:00'den sonra acilirsa Burgaz tableti ses cikarsin) ---
