@@ -299,6 +299,11 @@ def simplify(dev):
         motion = st["motion_state"]
     elif st.get("human_motion_state") in ("none", "small_move", "large_move", "presence"):
         motion = st["human_motion_state"] != "none"
+    elif isinstance(st.get("presence_state"), str) or isinstance(st.get("human_motion_state"), str):
+        motion = (st.get("presence_state") or st.get("human_motion_state")) not in ("none", "")
+    elif dev.get("category") in ("pir", "hps") or any(
+            c in ("pir", "presence_state", "motion_state", "human_motion_state") for c in dev.get("_sl_codes") or []):
+        motion = False   # Smart Life durum degeri vermedi ama hareket sensoru: kart gorunsun, hareket MQTT ile gelir
     if motion is not None:
         out["motion"] = motion
         out["info"].append("Hareket var" if motion else "Hareket yok")

@@ -205,6 +205,7 @@ class SmartLife:
             dct = {k: v for k, v in vars(dev).items()
                    if k not in ("function", "status_range", "local_strategy", "status")}
             dct["status"] = [{"code": c, "value": v} for c, v in (dev.status or {}).items()]
+            dct["_sl_codes"] = list((dev.status_range or {}).keys())
             dct["_sl_functions"] = {c: getattr(f, "type", "") for c, f in (dev.function or {}).items()}
             out.append(dct)
         return out
