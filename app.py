@@ -20,6 +20,7 @@ from functools import wraps
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 
 from tuya_cloud import TuyaCloud, TuyaError
+from smartlife import SmartLife
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -27,12 +28,12 @@ CONFIG_PATH = os.path.join(HERE, "config.json")
 app = Flask(__name__)
 
 # --- ayarlar ---------------------------------------------------------------
-CONFIG, DEMO, PIN, cloud = {}, True, "", None
+CONFIG, DEMO, PIN, cloud, SL = {}, True, "", None, None
 
 
 def load_config():
     """config.json'u oku. Yoksa demo modunda calis."""
-    global CONFIG, DEMO, PIN, cloud
+    global CONFIG, DEMO, PIN, cloud, SL
     CONFIG = {}
     if os.path.exists(CONFIG_PATH):
         with open(CONFIG_PATH, encoding="utf-8") as f:
@@ -41,6 +42,23 @@ def load_config():
     PIN = str(CONFIG.get("pin", "")).strip()
     app.secret_key = CONFIG.get("secret_key") or app.secret_key or os.urandom(24)
     cloud = None if DEMO else TuyaCloud(CONFIG["access_id"], CONFIG["access_secret"], CONFIG.get("region", "eu"))
+    if SL is None and not DEMO:   # Tuya Smart / Smart Life hesabi (QR ile giris, gelistirici kotasini harcamaz)
+        SL = SmartLife(os.path.join(HERE, "veri", "smartlife.json"))
+
+
+def tuya_raw():
+    """Ham cihaz listesi: Smart Life bagliysa ondan (kota yok), yoksa gelistirici API'sinden."""
+    if SL is not None:
+        if SL.active:
+            return SL.devices()
+        SL.tick()
+    return cloud.list_devices()
+
+
+def tsend(device_id, code, value):
+    if SL is not None and SL.active and SL.has(device_id):
+        return SL.send(device_id, code, value)
+    return cloud.send(device_id, code, value)
 
 
 app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 365  # telefon 1 yil hatirlasin
@@ -814,13 +832,14 @@ def _fill_empty_status(raw, max_age=300):
 
 def get_devices(force=False):
     now = time.time()
-    poll = CACHE_SECONDS if DEMO else int(CONFIG.get("tuya_poll_seconds", 45))
+    poll = CACHE_SECONDS if DEMO else (3 if SL is not None and SL.active
+                                       else int(CONFIG.get("tuya_poll_seconds", 45)))
     if not force and _cache["devs"] is not None and now - _cache["time"] < poll:
         return _cache["devs"]
     if DEMO:
         demo_tick()
     try:
-        raw = DEMO_DEVICES if DEMO else _apply_recent(_fill_empty_status(cloud.list_devices()))
+        raw = DEMO_DEVICES if DEMO else _apply_recent(_fill_empty_status(tuya_raw()))
         _cache["error"] = None
     except Exception as e:  # noqa: BLE001  Tuya'ya ulasilamazsa son bilinen listeyle devam (ekran bosalmasin)
         _cache["error"] = str(e)
@@ -901,7 +920,7 @@ def send_command(device_id, code, value):
                         s["value"] = value
         _cache["devs"] = None
         return
-    cloud.send(device_id, code, value)
+    tsend(device_id, code, value)
     _recent_cmd[(device_id, code)] = (time.time(), value)
     _cache["devs"] = None
 
@@ -1392,6 +1411,58 @@ def api_energy_year():
                        "kwh": round(sum(x["kwh"] for x in have), 2), "tl": round(sum(x["tl"] for x in have), 2),
                        "source": "tuya" if tuya else "evim"})
     return jsonify(year=int(year), devices=result)
+
+
+# --- Tuya Smart / Smart Life hesabi: QR ile giris (Mert 2026-12-10, gelistirici kotasi doldu) ---------
+@app.route("/smartlife-giris")
+@login_required
+def page_smartlife():
+    return render_template("smartlife.html", demo=DEMO)
+
+
+@app.route("/api/smartlife", methods=["GET"])
+@login_required
+def api_smartlife():
+    if SL is None:
+        return jsonify(demo=True)
+    return jsonify(SL.summary())
+
+
+@app.route("/api/smartlife/qr", methods=["POST"])
+@login_required
+def api_smartlife_qr():
+    if SL is None:
+        return jsonify(error="Demo modunda çalışmaz."), 400
+    kod = str((request.get_json(silent=True) or {}).get("kod", "")).strip()
+    if not kod:
+        return jsonify(error="Kullanıcı kodunu yaz."), 400
+    try:
+        token = SL.start_qr(kod)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=str(e)), 400
+    return jsonify(token=token, qr="tuyaSmart--qrLogin?token=" + token)
+
+
+@app.route("/api/smartlife/kontrol", methods=["POST"])
+@login_required
+def api_smartlife_check():
+    b = request.get_json(silent=True) or {}
+    try:
+        ok = SL.check_qr(str(b.get("token", "")), str(b.get("kod", "")).strip())
+    except Exception as e:  # noqa: BLE001
+        return jsonify(ok=False, error=str(e))
+    if ok:
+        _cache["devs"] = None
+    return jsonify(ok=ok, **SL.summary())
+
+
+@app.route("/api/smartlife/cikis", methods=["POST"])
+@login_required
+def api_smartlife_logout():
+    if SL is not None:
+        SL.logout()
+        _cache["devs"] = None
+    return jsonify(ok=True)
 
 
 # --- sulama krokisi: fotograf + tiklanabilir bolgeler --------------------------
@@ -1983,7 +2054,7 @@ def motion_last_seen():
             saved = json.load(f)
     except (OSError, ValueError):
         saved = {}
-    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices())
+    raw = DEMO_DEVICES if DEMO else _fill_empty_status(tuya_raw())
     now_ms = int(time.time() * 1000)
     out = []
     for dev in raw:
@@ -2563,6 +2634,10 @@ def api_bz_door_press(device_id):
         if c and c not in cands:
             cands.append(c)
     add(_door_code.get(device_id))
+    if SL is not None and SL.active:   # Smart Life cihazin komut listesini bedavaya veriyor
+        for c, t in SL.functions(device_id).items():
+            if str(t).lower() == "boolean":
+                add(c)
     add(dev.get("switch_code"))
     # koyde ayni turdeki calisan cihazin kodu (koy garaji calisiyor)
     for d in devs:
@@ -2597,7 +2672,7 @@ def api_bz_door_press(device_id):
         for how in ("v1", "v2"):
             try:
                 if how == "v1":
-                    cloud.send(device_id, code, True)
+                    tsend(device_id, code, True)
                 else:
                     cloud.request("POST", f"/v2.0/cloud/thing/{device_id}/shadow/properties/issue",
                                   {"properties": json.dumps({code: True})})
@@ -2610,7 +2685,7 @@ def api_bz_door_press(device_id):
                 time.sleep(1)
                 try:
                     if how == "v1":
-                        cloud.send(device_id, code, False)
+                        tsend(device_id, code, False)
                     else:
                         cloud.request("POST", f"/v2.0/cloud/thing/{device_id}/shadow/properties/issue",
                                       {"properties": json.dumps({code: False})})
@@ -2896,7 +2971,7 @@ def page_device_test():
     import html
     q = lower_tr(request.args.get("ad", ""))
     out = []
-    raw = DEMO_DEVICES if DEMO else _fill_empty_status(cloud.list_devices(), max_age=0)
+    raw = DEMO_DEVICES if DEMO else _fill_empty_status(tuya_raw(), max_age=0)
     for d in raw:
         if q and q not in lower_tr(d.get("name", "")):
             continue

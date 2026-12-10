@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evim · Tuya hesabı bağla</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#111827; color:#f3f4f6; padding:16px; }
+  .box { max-width:520px; margin:0 auto; }
+  h1 { font-size:22px; margin:8px 0 14px; }
+  .card { background:#1f2937; border-radius:14px; padding:16px; margin-bottom:14px; line-height:1.5; }
+  ol { padding-left:20px; margin:6px 0; }
+  input { width:100%; box-sizing:border-box; font-size:22px; padding:12px; border-radius:12px; border:0; margin:10px 0; text-align:center; }
+  button { font-size:17px; padding:12px 18px; border-radius:12px; border:0; background:#f59e0b; color:#111; font-weight:600; }
+  button.gray { background:#4b5563; color:#fff; }
+  #qr { background:#fff; padding:14px; border-radius:12px; display:inline-block; margin:10px 0; }
+  .ok { color:#86efac; font-weight:600; } .err { color:#fca5a5; } .muted { color:#9ca3af; font-size:14px; }
+  a { color:#93c5fd; }
+</style>
+</head>
+<body>
+<div class="box">
+  <a href="/">← Evim</a>
+  <h1>Tuya Smart hesabını bağla</h1>
+  <div class="card" id="state">Durum okunuyor…</div>
+
+  <div class="card" id="loginCard" style="display:none">
+    <b>1.</b> Telefonda <b>Tuya Smart</b> (ya da Smart Life) uygulamasını aç:
+    <ol>
+      <li><b>Ben</b> sekmesi → sağ üstteki <b>⚙ ayarlar</b></li>
+      <li><b>Hesap ve Güvenlik</b> → <b>Kullanıcı Kodu</b></li>
+    </ol>
+    <b>2.</b> O kodu buraya yaz:
+    <input id="kod" placeholder="Kullanıcı kodu" autocomplete="off">
+    <button onclick="makeQr()">QR oluştur</button>
+    <div id="qrArea" style="display:none; text-align:center">
+      <div id="qr"></div>
+      <div><b>3.</b> Uygulamada sağ üstteki <b>+</b> ya da <b>tara</b> simgesiyle bu QR'ı okut, <b>Onayla</b>'ya bas.</div>
+      <div class="muted" id="wait">Okutman bekleniyor…</div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="muted">Bu bağlantı geliştirici hesabının aylık sorgu hakkını harcamaz. Şifren Evim'e gelmez, sadece giriş anahtarı bu bilgisayarda saklanır.</div>
+</div>
+<script>
+let token = "", kod = "", timer = null, tries = 0;
+async function j(url, body) {
+  const r = await fetch(url, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  return r.json();
+}
+function showState(s) {
+  const el = document.getElementById("state");
+  if (s.demo) { el.innerHTML = "Demo modunda çalışıyor."; return; }
+  if (!s.sdk) { el.innerHTML = '<span class="err">Gerekli parça henüz kurulmadı. Güncelle\'ye bas, birkaç dakika sonra bu sayfayı yenile.</span><div class="muted">' + (s.sdk_error||"") + '</div>'; return; }
+  document.getElementById("loginCard").style.display = s.active ? "none" : "";
+  if (s.active) {
+    el.innerHTML = '<span class="ok">Bağlı ✓</span> ' + s.devices + ' cihaz' + (s.homes.length ? ' · ' + s.homes.join(", ") : '') +
+      (s.mqtt ? '<div class="muted">Anlık durum bildirimi açık.</div>' : '') +
+      (s.error ? '<div class="err">' + s.error + '</div>' : '') +
+      '<div style="margin-top:10px"><button class="gray" onclick="logout()">Bağlantıyı kaldır</button></div>';
+  } else if (s.configured) {
+    el.innerHTML = s.busy || !s.error ? 'Bağlanıyor, cihazlar okunuyor… (1-2 dk sürebilir)' :
+      '<span class="err">Bağlanamadı: ' + s.error + '</span><div class="muted">Aşağıdan yeniden QR ile bağlanabilirsin.</div>';
+    if (s.busy || !s.error) document.getElementById("loginCard").style.display = "none";
+    setTimeout(load, 4000);
+  } else {
+    el.innerHTML = 'Henüz bağlı değil. Cihazlar şimdilik geliştirici hesabından okunuyor.';
+  }
+}
+async function load() { try { showState(await j("/api/smartlife")); } catch (e) { setTimeout(load, 5000); } }
+async function makeQr() {
+  kod = document.getElementById("kod").value.trim();
+  document.getElementById("err").textContent = "";
+  const r = await j("/api/smartlife/qr", {kod});
+  if (r.error) { document.getElementById("err").textContent = r.error; return; }
+  token = r.token;
+  const q = document.getElementById("qr"); q.innerHTML = "";
+  new QRCode(q, {text: r.qr, width: 260, height: 260});
+  document.getElementById("qrArea").style.display = "";
+  tries = 0; clearInterval(timer); timer = setInterval(check, 3000);
+}
+async function check() {
+  if (++tries > 60) { clearInterval(timer); document.getElementById("wait").textContent = "Süre doldu, yeniden QR oluştur."; return; }
+  const r = await j("/api/smartlife/kontrol", {token, kod});
+  if (r.ok) { clearInterval(timer); document.getElementById("qrArea").style.display = "none"; showState(r); setTimeout(load, 3000); }
+  else if (r.error) { document.getElementById("wait").textContent = r.error; }
+}
+async function logout() { if (!confirm("Bağlantı kaldırılsın mı?")) return; await j("/api/smartlife/cikis", {}); load(); }
+load();
+</script>
+</body>
+</html>
