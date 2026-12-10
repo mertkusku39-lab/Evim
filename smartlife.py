@@ -127,11 +127,22 @@ class SmartLife:
             d = self.data
             m = Manager(CLIENT_ID, d["user_code"], d["terminal_id"], d["endpoint"],
                         d["token_info"], _TokenSaver(self))
-            m.update_device_cache()
-            for dev in m.device_map.values():
-                dev.set_up = True       # MQTT bu cihazlara abone olsun
+            m.user_homes = m.home_repository.query_homes()
+            if self.manager is None:
+                # Hizli baslangic: ev basina tek sorgu, ekran hemen dolsun (tam bilgi arkadan gelir)
+                self.manager = m
+                self._light_refresh()
+                self.ready = bool(m.device_map) or bool(m.user_homes)
+                self.last_light = time.time()
+            full = {}
+            for home in m.user_homes:
+                for dev in m.device_repository.query_devices_by_home(home.id):
+                    dev.set_up = True       # MQTT bu cihazlara abone olsun
+                    full[dev.id] = dev
+            if full:
+                m.device_map = full
             old, self.manager = self.manager, m
-            if old is not None and old.mq is not None:
+            if old is not None and old is not m and old.mq is not None:
                 try:
                     old.mq.stop()
                 except Exception:  # noqa: BLE001

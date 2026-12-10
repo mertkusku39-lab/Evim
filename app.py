@@ -49,6 +49,11 @@ def load_config():
 def tuya_raw():
     """Ham cihaz listesi: Smart Life bagliysa ondan (kota yok), yoksa gelistirici API'sinden."""
     if SL is not None:
+        if SL.configured and not SL.active:   # yeniden baslangicta baglanti kuruluyor: biraz bekle
+            for _ in range(30):
+                if SL.active or (SL.error and not SL._busy):
+                    break
+                time.sleep(0.5)
         if SL.active:
             return SL.devices()
         SL.tick()
