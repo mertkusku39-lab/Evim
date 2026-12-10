@@ -385,7 +385,7 @@ def parse_power(st):
     return p
 
 
-CACHE_SECONDS = 8          # tablet ve telefonlar ayni anda bakinca Tuya'ya tek istek gitsin
+CACHE_SECONDS = 8          # (load_config'te config.json "tuya_poll_seconds" ile degisir, varsayilan 45)
 HISTORY_POINTS = 1500      # enerji grafigi: en fazla bu kadar nokta
 HISTORY_SECONDS = 3600     # grafik hep son 1 saati tutar
 _cache = {"time": 0, "devs": None}
@@ -790,7 +790,7 @@ def track_well(d, now):
 _shadow = {}   # cihaz id -> (zaman, durum listesi)
 
 
-def _fill_empty_status(raw, max_age=20):
+def _fill_empty_status(raw, max_age=300):
     """Bazi sensorler (Burgaz/koy 'insan sensoru', 2026-12-07) Tuya'da bos durum listesiyle geliyor:
     onlarin degerlerini 'shadow properties' ile tamamla (cihaz basina en fazla 20 sn'de bir istek)."""
     now = time.time()
@@ -814,11 +814,20 @@ def _fill_empty_status(raw, max_age=20):
 
 def get_devices(force=False):
     now = time.time()
-    if not force and _cache["devs"] is not None and now - _cache["time"] < CACHE_SECONDS:
+    poll = CACHE_SECONDS if DEMO else int(CONFIG.get("tuya_poll_seconds", 45))
+    if not force and _cache["devs"] is not None and now - _cache["time"] < poll:
         return _cache["devs"]
     if DEMO:
         demo_tick()
-    raw = DEMO_DEVICES if DEMO else _apply_recent(_fill_empty_status(cloud.list_devices()))
+    try:
+        raw = DEMO_DEVICES if DEMO else _apply_recent(_fill_empty_status(cloud.list_devices()))
+        _cache["error"] = None
+    except Exception as e:  # noqa: BLE001  Tuya'ya ulasilamazsa son bilinen listeyle devam (ekran bosalmasin)
+        _cache["error"] = str(e)
+        if _cache["devs"] is not None:
+            _cache["time"] = now - poll + 60      # 1 dk sonra tekrar dene
+            return _cache["devs"]
+        raise
     devs = [simplify(d) for d in raw]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
@@ -2420,12 +2429,27 @@ def api_matches():
     return jsonify(matches=_matches["data"])
 
 
+@app.route("/tuya-sayac")
+@login_required
+def page_tuya_usage():
+    """Tuya'ya giden istek sayisi (gun gun). Deneme paketinin aylik hakkini izlemek icin."""
+    if DEMO:
+        return "Demo modu"
+    rows = "".join(f"<tr><td>{d}</td><td style='text-align:right'>{n}</td></tr>" for d, n in sorted(cloud.calls.items(), reverse=True))
+    blk = f"<p style='color:#f88'>Tuya şu an engelli: {cloud.block_msg}</p>" if time.time() < cloud.blocked_until else ""
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#0d1117;color:#eee;padding:16px'>"
+            f"<h2>Tuya istek sayısı</h2>{blk}<p>Cihaz listesi {int(CONFIG.get('tuya_poll_seconds', 45))} sn'de bir yenileniyor. "
+            f"Son hata: {_cache.get('error') or '-'}</p><table>{rows}</table>"
+            "<p style='color:#999'>Sayaç Evim yeniden başlayınca sıfırlanır.</p></body>")
+
+
 @app.route("/api/devices")
 @login_required
 def api_devices():
     try:
         devs = get_devices()
-        return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"), move=move_info())
+        return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"), move=move_info(),
+                       tuya_error=_cache.get("error"))
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
 
@@ -2708,7 +2732,7 @@ def api_bz_door_state():
         _door_prev[d["id"]] = bool(d.get("door_open"))
         last = _door_seen.get(d["id"], 0)
         t, logged = _door_logs.get(d["id"], (0, 0))
-        if not DEMO and now - t > 20:
+        if not DEMO and now - t > 120:
             try:
                 now_ms = int(now * 1000)
                 logs = cloud.report_logs(d["id"], "doorcontact_state", now_ms - 15 * 60 * 1000, now_ms, size=20)

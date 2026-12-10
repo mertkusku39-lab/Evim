@@ -31,6 +31,28 @@ class TuyaCloud:
         self.base = REGIONS.get(region, region)
         self._token = None
         self._token_expire = 0
+        # Mert 2026-12-10: deneme paketinin aylik sorgu hakki bitti. Sayac + kisa onbellek + kota bitince bekleme.
+        self.calls = {}            # "YYYY-MM-DD" -> istek sayisi
+        self.blocked_until = 0     # kota doldu: bu zamana kadar Tuya'ya hic istek atma
+        self.block_msg = ""
+        self._get_cache = {}       # GET adres -> (zaman, sonuc)
+        self.get_ttl = 120
+
+    def _count(self):
+        day = time.strftime("%Y-%m-%d")
+        self.calls[day] = self.calls.get(day, 0) + 1
+        for k in sorted(self.calls)[:-40]:
+            self.calls.pop(k, None)
+
+    def _check_block(self):
+        if time.time() < self.blocked_until:
+            raise TuyaError(self.block_msg or "Tuya sorgu hakkı doldu")
+
+    def _note_error(self, msg):
+        m = (msg or "").lower()
+        if "quota" in m or "exhausted" in m or "exceed" in m or "frequency" in m:
+            self.blocked_until = time.time() + 900   # 15 dk sonra tekrar dene
+            self.block_msg = msg
 
     # --- imzalama ---------------------------------------------------------
     def _sign(self, method, path, body, token=""):
@@ -55,10 +77,13 @@ class TuyaCloud:
     def _get_token(self):
         if self._token and time.time() < self._token_expire - 60:
             return self._token
+        self._check_block()
         path = "/v1.0/token?grant_type=1"
+        self._count()
         r = requests.get(self.base + path, headers=self._sign("GET", path, ""), timeout=10)
         data = r.json()
         if not data.get("success"):
+            self._note_error(data.get("msg"))
             raise TuyaError(data.get("msg", "Token alinamadi"))
         self._token = data["result"]["access_token"]
         self._token_expire = time.time() + data["result"]["expire_time"]
@@ -73,16 +98,31 @@ class TuyaCloud:
         parts = sorted((p for p in query.split("&") if p), key=lambda p: p.split("=", 1)[0])
         return base + "?" + "&".join(parts)
 
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, fresh=False):
         path = self._sorted_path(path)
+        cacheable = method == "GET" and not fresh and "associated-users/devices" not in path \
+            and "logs" not in path and "/stream/" not in path
+        if cacheable:
+            hit = self._get_cache.get(path)
+            if hit and time.time() - hit[0] < self.get_ttl:
+                return hit[1]
+        self._check_block()
         token = self._get_token()
         body_str = json.dumps(body) if body is not None else ""
         headers = self._sign(method, path, body_str, token)
+        self._count()
         r = requests.request(method, self.base + path, headers=headers,
                              data=body_str or None, timeout=10)
         data = r.json()
         if not data.get("success"):
+            self._note_error(data.get("msg"))
             raise TuyaError(data.get("msg", "Tuya hatasi"))
+        if cacheable:
+            if len(self._get_cache) > 500:
+                self._get_cache.clear()
+            self._get_cache[path] = (time.time(), data["result"])
+        elif method != "GET":
+            self._get_cache.clear()     # komut sonrasi durumlar eski kalmasin
         return data["result"]
 
     # --- cihazlar ---------------------------------------------------------
