@@ -77,6 +77,21 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.tv{background:#dcd6e6;color:#4a4258}.tile.tv .s{color:#7d7190}
 .tile.kettle .s{color:#ece6ea}.tile.kettle.on{background:#f6c9a8;color:#6b3a1c}.tile.kettle.on .s{color:#94522a}
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
+.secrow{gap:7px}.secrow .tile.sec{padding:8px 10px;gap:7px}.secrow .tile.sec .n{font-size:15px}.secrow .tile.sec .s{font-size:12px}.secrow .leave{padding-left:14px;padding-right:14px}
+.tile.sec.net{background:rgba(140,190,255,.2)}.tile.sec.net.new{background:rgba(255,190,90,.5);animation:rpulse 1.6s infinite}
+.netp{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:20px;padding:16px 18px}
+.netp .ntop{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}.netp .nv{font-size:13px;color:#8fa3b3}.netp .nv b{display:block;font-size:30px;font-weight:500;color:#fff}.netp .nv b small{font-size:14px;color:#8fa3b3;margin-left:3px}
+.netp .nbtn{margin-left:auto;background:#2f86c9;color:#fff;border:0;border-radius:12px;padding:9px 16px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer}.netp .nbtn:disabled{opacity:.6}
+.netp .nch{display:flex;align-items:flex-end;gap:3px;height:80px;margin:14px 0 4px}.netp .nch i{flex:1;border-radius:6px;background:linear-gradient(180deg,#7fd3ff,#2f86c9);min-height:3px}
+.netp .nsub{font-size:12px;color:#8fa3b3;display:flex;justify-content:space-between}
+.netp h4{margin:18px 0 8px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:10px}.netp h4 button{margin-left:auto;background:rgba(255,255,255,.1);color:#dfe8ef;border:0;border-radius:10px;padding:6px 12px;font-family:inherit;cursor:pointer}
+.lanl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:330px;overflow:auto}
+.lanl .ld{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;font-size:13px;cursor:pointer;position:relative}
+.lanl .ld b{font-size:14px;color:#fff;font-weight:600}.lanl .ld .lm{color:#8fa3b3;font-size:11.5px}.lanl .ld.off{opacity:.45}
+.lanl .ld .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5bd68a;margin-right:6px}.lanl .ld.off .dot{background:#777}
+.lanl .ld .nw{position:absolute;right:8px;top:8px;background:#f5a524;color:#222;font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px}
+.lanl .ld input{width:100%;box-sizing:border-box;margin-top:6px;border-radius:8px;border:0;padding:6px;font-size:14px}
+.lanl .ld .lb{display:flex;gap:6px;margin-top:6px}.lanl .ld .lb button{flex:1;border:0;border-radius:8px;padding:6px;font-family:inherit;cursor:pointer}
 .tile.sec.robot.on{background:rgba(150,220,170,.35)}
 .rob{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.rob+.rob{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
 .rinfo small{font-size:13px;color:#ece6ea;text-transform:uppercase;letter-spacing:.5px}
@@ -248,7 +263,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec cool" id="tClima" onclick="toggleSec('clima')"><span class="i">❄️</span><div><div class="n">İklimlendirme</div><div class="s" id="sClima"></div></div></div>
   <div class="tile sec robot" id="tRobot" style="display:none" onclick="toggleSec('robot')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2.2"/><path d="M7 16h10"/></svg></span><div><div class="n">Robotlar</div><div class="s" id="sRobot">Yükleniyor…</div></div></div>
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
-  <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit LED kapanır, ampul açılır</div></div></div>
+  <div class="tile sec net" id="tNet" onclick="toggleSec('net')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg></span><div><div class="n">İnternet</div><div class="s" id="sNet">Ölçülüyor…</div></div></div>
+  <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Şerit kapanır, ampul açılır</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
   <div class="panel" id="panel" style="display:none"></div>
@@ -572,6 +588,7 @@ function renderSections() {
   $("tClima").classList.toggle("open", section === "clima");
   $("tRem").classList.toggle("open", section === "rem");
   $("tRobot").classList.toggle("open", section === "robot");
+  $("tNet").classList.toggle("open", section === "net");
   renderRemPill();
   const p = $("panel");
   if (!section) { p.style.display = "none"; p.dataset.sec = ""; return; }
@@ -579,6 +596,10 @@ function renderSections() {
   if (section === "rem") {   // formu her 10 sn'de silmesin: sadece liste yenilenir
     if (p.dataset.sec !== "rem") { p.innerHTML = remFormHTML(); p.dataset.sec = "rem"; }
     renderRemList(); return;
+  }
+  if (section === "net") {   // isim kutusu silinmesin: iskelet bir kez, icerik ayri yenilenir
+    if (p.dataset.sec !== "net") { p.innerHTML = `<div class="netp"><div id="netTop"></div><h4>Ağdaki cihazlar <span class="nv" id="lanInfo"></span><button onclick="lanScan()">Şimdi tara</button></h4><div class="lanl" id="lanList"></div></div>`; p.dataset.sec = "net"; }
+    renderNet(); return;
   }
   p.dataset.sec = section;
   if (section === "clima") { p.innerHTML = acHTML(); return; }
@@ -1163,6 +1184,58 @@ async function loadKur() {
   el.innerHTML = h; el.classList.toggle("show", !!h);
 }
 loadKur(); setInterval(loadKur, 600000);
+// --- Internet hizi + agdaki cihazlar (Mert 2026-12-11) ---
+let net = null, lan = null, lanEdit = null;
+async function loadNet() {
+  try { net = await (await fetch("/api/internet")).json(); } catch (e) { /* */ }
+  try { lan = await (await fetch("/api/ag")).json(); } catch (e) { /* */ }
+  renderNetPill(); if (section === "net") renderNet();
+}
+const mbps = v => v == null ? "–" : v >= 100 ? Math.round(v) : num(v, 1);
+function renderNetPill() {
+  const l = net && net.last, nw = lan ? lan.devices.filter(x => x.new).length : 0, on = lan ? lan.devices.filter(x => x.online).length : 0;
+  $("sNet").textContent = (l ? `↓${mbps(l[1])} ↑${mbps(l[2])}` : net && net.running ? "Ölçülüyor…" : "Ölçüm yok") +
+    (nw ? ` · ${nw} yeni!` : "");
+  $("tNet").classList.toggle("new", nw > 0);
+}
+function renderNet() {
+  if (!$("netTop")) return;
+  const l = net && net.last, hm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const pings = (net && net.pings || []).filter(x => x[1] != null), pNow = pings.length ? pings[pings.length - 1][1] : (l ? l[3] : null);
+  const tests = net && net.tests || [], mx = Math.max(1, ...tests.map(x => x[1]));
+  $("netTop").innerHTML = `<div class="ntop"><div class="nv">İndirme<b>${l ? mbps(l[1]) : "–"}<small>Mbps</small></b></div>
+      <div class="nv">Yükleme<b>${l ? mbps(l[2]) : "–"}<small>Mbps</small></b></div>
+      <div class="nv">Gecikme<b>${pNow == null ? "–" : Math.round(pNow)}<small>ms</small></b></div>
+      <button class="nbtn" onclick="netTest()" ${net && net.running ? "disabled" : ""}>${net && net.running ? "Ölçülüyor…" : "Şimdi ölç"}</button></div>
+    ${tests.length > 1 ? `<div class="nch">${tests.map(x => `<i style="height:${Math.max(3, x[1] / mx * 100)}%" title="${hm(x[0])} ↓${mbps(x[1])}"></i>`).join("")}</div>
+      <div class="nsub"><span>${hm(tests[0][0])}</span><span>indirme hızı · son ${tests.length} ölçüm (30 dk'da bir)</span><span>${hm(tests[tests.length - 1][0])}</span></div>` : ""}
+    <div class="nsub">${l ? "Son ölçüm " + hm(l[0]) : ""}${net && net.error ? " · Hata: " + esc(net.error) : ""}<span>sunucunun bağlı olduğu ev</span></div>`;
+  if (lanEdit) return;   // isim yazarken liste yenilenmesin
+  const ds = lan ? lan.devices : [];
+  $("lanInfo").textContent = lan ? `${ds.filter(x => x.online).length} bağlı · ${ds.length} bilinen` + (lan.scanning ? " · taranıyor…" : "") : "";
+  $("lanList").innerHTML = ds.length ? ds.map(x => `<div class="ld${x.online ? "" : " off"}" onclick="lanName('${x.mac}')" id="ld_${x.mac.replace(/:/g, "")}">
+      ${x.new ? '<span class="nw">YENİ</span>' : ""}<span class="dot"></span><b>${esc(x.name || x.host || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
+      <div class="lm">${x.ip || ""} · ${esc(/^Gizli/.test(x.vendor) ? "gizli MAC" : x.vendor || "üretici bilinmiyor")}${x.name && x.host ? " · " + esc(x.host) : ""}</div>
+      <div class="lm">${x.online ? "bağlı" : "son görülme " + new Date(x.last * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>`).join("")
+    : `<div class="nv">${lan && lan.scanning ? "Ağ taranıyor…" : "Henüz tarama yok. Birkaç dakika içinde dolacak."}</div>`;
+}
+function lanName(mac) {
+  if (lanEdit) return;
+  const x = lan.devices.find(d => d.mac === mac), el = $("ld_" + mac.replace(/:/g, "")); if (!x || !el) return;
+  lanEdit = mac;
+  el.insertAdjacentHTML("beforeend", `<input id="lanIn" value="${esc(x.name || "")}" placeholder="İsim ver (ör. Eşimin telefonu)" onclick="event.stopPropagation()">
+    <div class="lb"><button onclick="event.stopPropagation(); lanSave('${mac}')" style="background:#2f86c9;color:#fff">Kaydet</button><button onclick="event.stopPropagation(); lanEdit = null; renderNet()">Vazgeç</button></div>`);
+  $("lanIn").focus();
+}
+async function lanSave(mac) {
+  const name = $("lanIn").value;
+  await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mac, name }) });
+  lanEdit = null; await loadNet();
+}
+async function lanScan() { await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tara: 1 }) }); toast("Ağ taranıyor, 10 sn sonra yenilenecek"); setTimeout(loadNet, 10000); }
+async function netTest() { await fetch("/api/internet", { method: "POST" }); await loadNet(); const t = setInterval(async () => { await loadNet(); if (!net || !net.running) clearInterval(t); }, 3000); }
+loadNet(); setInterval(loadNet, 60000);
+
 checkVersion(); setInterval(checkVersion, 60000);
 </script>
 </body>

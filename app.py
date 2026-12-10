@@ -3428,6 +3428,230 @@ def local_ip():
         return "127.0.0.1"
 
 
+# --- internet hizi (Mert 2026-12-11): sunucunun bulundugu evin interneti -------------------------
+# Ping (gecikme) her dakika, hiz testi (Cloudflare) 30 dk'da bir ve istenince. Kayit veri/internet.json (7 gun).
+NET_TEST_EVERY = 1800
+_net = {"pings": collections.deque(maxlen=1440), "tests": None, "running": False, "last_err": ""}
+
+
+def _net_path():
+    return os.path.join(HERE, "veri", "internet.json")
+
+
+def _net_tests():
+    if _net["tests"] is None:
+        _net["tests"] = (_load_json(_net_path()) or {}).get("tests", [])
+    return _net["tests"]
+
+
+def _net_ping():
+    """1.1.1.1:443'e TCP baglanti suresi (ms), 3 denemenin ortancasi; baglanamazsa None."""
+    out = []
+    for _ in range(3):
+        t = time.time()
+        try:
+            with socket.create_connection(("1.1.1.1", 443), timeout=3):
+                out.append((time.time() - t) * 1000)
+        except OSError:
+            pass
+    return round(sorted(out)[len(out) // 2], 1) if out else None
+
+
+def _net_speedtest():
+    if _net["running"]:
+        return
+    _net["running"] = True
+    try:
+        ping = _net_ping()
+        t = time.time(); got = 0
+        with requests.get("https://speed.cloudflare.com/__down?bytes=20000000", stream=True, timeout=30) as r:
+            r.raise_for_status()
+            for chunk in r.iter_content(65536):
+                got += len(chunk)
+                if time.time() - t > 15:
+                    break
+        down = got * 8 / max(time.time() - t, 0.001) / 1e6
+        data = os.urandom(4000000)
+        t = time.time()
+        requests.post("https://speed.cloudflare.com/__up", data=data, timeout=30).raise_for_status()
+        up = len(data) * 8 / max(time.time() - t, 0.001) / 1e6
+        tests = _net_tests()
+        tests.append([int(time.time()), round(down, 1), round(up, 1), ping])
+        cut = time.time() - 7 * 86400
+        _net["tests"] = [x for x in tests if x[0] >= cut]
+        _net["last_err"] = ""
+        os.makedirs(os.path.join(HERE, "veri"), exist_ok=True)
+        _save_json(_net_path(), {"tests": _net["tests"]})
+    except Exception as e:  # noqa: BLE001
+        _net["last_err"] = str(e)[:200]
+    finally:
+        _net["running"] = False
+
+
+def _net_loop():
+    time.sleep(60)
+    while True:
+        try:
+            _net["pings"].append([int(time.time()), _net_ping()])
+            tests = _net_tests()
+            if not tests or time.time() - tests[-1][0] > NET_TEST_EVERY:
+                _net_speedtest()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(60)
+
+
+@app.route("/api/internet", methods=["GET", "POST"])
+@login_required
+def api_internet():
+    if request.method == "POST":
+        threading.Thread(target=_net_speedtest, daemon=True).start()
+        time.sleep(0.2)
+    tests = _net_tests()
+    return jsonify(tests=tests[-48:], pings=list(_net["pings"])[-120:], running=_net["running"],
+                   error=_net["last_err"], last=tests[-1] if tests else None)
+
+
+# --- agdaki cihazlar (Mert 2026-12-11): sunucunun bagli oldugu yerel ag taranir, 5 dk'da bir -------------
+_lan = {"devs": None, "scanning": False, "last": 0, "err": "", "oui": None}
+
+
+def _lan_path():
+    return os.path.join(HERE, "veri", "ag.json")
+
+
+def _lan_db():
+    if _lan["devs"] is None:
+        _lan["devs"] = (_load_json(_lan_path()) or {}).get("devs", {})
+    return _lan["devs"]
+
+
+def _oui():
+    """MAC uretici listesi (IEEE). Ilk seferde indirilir, veri/oui.csv'de kalir."""
+    if _lan["oui"] is not None:
+        return _lan["oui"]
+    path = os.path.join(HERE, "veri", "oui.csv")
+    try:
+        if not os.path.exists(path) or os.path.getsize(path) < 100000:
+            r = requests.get("https://standards-oui.ieee.org/oui/oui.csv", timeout=60)
+            r.raise_for_status()
+            with open(path, "wb") as f:
+                f.write(r.content)
+        import csv
+        m = {}
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            for row in csv.reader(f):
+                if len(row) >= 3 and len(row[1]) == 6:
+                    m[row[1].upper()] = row[2].strip()
+        _lan["oui"] = m
+    except Exception:  # noqa: BLE001
+        _lan["oui"] = {}
+    return _lan["oui"]
+
+
+def _vendor(mac):
+    try:
+        if int(mac[1], 16) & 2:
+            return "Gizli MAC (genelde telefon/tablet)"
+    except ValueError:
+        pass
+    v = _oui().get(mac.replace(":", "").upper()[:6], "")
+    for long_, short in (("Samsung Electronics", "Samsung"), ("Xiaomi Communications", "Xiaomi"), ("Apple, Inc.", "Apple"),
+                         ("Espressif", "Espressif (akıllı cihaz)"), ("Tuya", "Tuya"), ("TP-LINK", "TP-Link"), ("Huawei", "Huawei")):
+        if long_.lower() in v.lower():
+            return short
+    return v
+
+
+def _lan_scan():
+    if _lan["scanning"]:
+        return
+    _lan["scanning"] = True
+    try:
+        me = local_ip()
+        base = me.rsplit(".", 1)[0]
+
+        def poke(i):   # UDP paketi ARP sorgusunu tetikler; cihaz cevap vermese de ARP tablosuna duser
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as so:
+                    so.sendto(b"x", (f"{base}.{i}", 9))
+            except OSError:
+                pass
+        ths = [threading.Thread(target=poke, args=(i,), daemon=True) for i in range(1, 255)]
+        for t in ths:
+            t.start()
+        for t in ths:
+            t.join(2)
+        time.sleep(3)
+        seen = {}
+        with open("/proc/net/arp") as f:
+            for line in f.readlines()[1:]:
+                p = line.split()
+                if len(p) >= 4 and p[2] == "0x2" and p[3] != "00:00:00:00:00:00" and p[0].startswith(base + "."):
+                    seen[p[3].lower()] = p[0]
+        now = int(time.time())
+        db = _lan_db()
+        first_scan = not db      # ilk taramada bulunanlar "yeni" sayilmaz
+        for mac, ip in seen.items():
+            d = db.setdefault(mac, {"first": now, "initial": first_scan})
+            d.update(ip=ip, last=now)
+            if "vendor" not in d:
+                d["vendor"] = _vendor(mac)
+            if "host" not in d:
+                res = {}
+
+                def rev(ip=ip, res=res):
+                    try:
+                        res["h"] = socket.gethostbyaddr(ip)[0].split(".")[0]
+                    except OSError:
+                        pass
+                t = threading.Thread(target=rev, daemon=True)
+                t.start()
+                t.join(2)
+                d["host"] = res.get("h", "")
+        _lan.update(last=now, err="", me=me)
+        os.makedirs(os.path.join(HERE, "veri"), exist_ok=True)
+        _save_json(_lan_path(), {"devs": db})
+    except Exception as e:  # noqa: BLE001
+        _lan["err"] = str(e)[:200]
+    finally:
+        _lan["scanning"] = False
+
+
+def _lan_loop():
+    time.sleep(90)
+    while True:
+        _lan_scan()
+        time.sleep(300)
+
+
+@app.route("/api/ag", methods=["GET", "POST"])
+@login_required
+def api_lan():
+    db = _lan_db()
+    if request.method == "POST":
+        b = request.get_json(silent=True) or {}
+        mac = str(b.get("mac", "")).lower()
+        if b.get("tara"):
+            threading.Thread(target=_lan_scan, daemon=True).start()
+        elif mac in db:
+            if b.get("sil"):
+                db.pop(mac)
+            else:
+                db[mac]["name"] = str(b.get("name", "")).strip()[:40]
+                db[mac]["known"] = True
+            _save_json(_lan_path(), {"devs": db})
+    now = time.time()
+    out = []
+    for mac, d in db.items():
+        online = _lan["last"] and d.get("last", 0) >= _lan["last"] - 1
+        out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("host", ""),
+                    "vendor": d.get("vendor", ""), "first": d.get("first"), "last": d.get("last"), "online": bool(online),
+                    "new": not d.get("known") and not d.get("initial") and now - d.get("first", 0) < 86400})
+    out.sort(key=lambda x: (not x["online"], not x["new"], [int(p) for p in (x["ip"] or "0.0.0.0").split(".")]))
+    return jsonify(devices=out, scanning=_lan["scanning"], last=_lan["last"], error=_lan["err"], me=_lan.get("me"))
+
+
 if __name__ == "__main__":
     port = int(CONFIG.get("port", 5000))
     if os.environ.get("EVIM_RESTART"):
@@ -3438,6 +3662,8 @@ if __name__ == "__main__":
                     break
             time.sleep(0.5)
     threading.Thread(target=_energy_poller, daemon=True).start()
+    threading.Thread(target=_net_loop, daemon=True).start()
+    threading.Thread(target=_lan_loop, daemon=True).start()
     if not DEMO and CONFIG.get("auto_update", True):
         threading.Thread(target=_auto_updater, daemon=True).start()
     print("\n=== Akıllı Ev paneli çalışıyor ===")
