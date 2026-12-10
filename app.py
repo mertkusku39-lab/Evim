@@ -2981,7 +2981,7 @@ def page_device_test():
         if q and q not in lower_tr(d.get("name", "")):
             continue
         funcs = "demo modu"
-        if not DEMO:
+        if not DEMO and "_sl_functions" not in d:
             try:
                 res = cloud.request("GET", f"/v1.0/iot-03/devices/{d['id']}/functions")
                 funcs = ", ".join(f"{f.get('code')} ({f.get('type')})" for f in res.get("functions", [])) or "yok"
@@ -2990,7 +2990,13 @@ def page_device_test():
         st = ", ".join(f"{x.get('code')}={x.get('value')}" for x in d.get("status", [])) or "boş"
         if d.get("_shadow_error"):
             st += " (ek okuma hatası: " + d["_shadow_error"] + ")"
-        sw = simplify(d).get("switch_code")
+        if "_sl_functions" in d:
+            funcs = ", ".join(f"{c} ({t})" for c, t in d["_sl_functions"].items()) or "yok"
+            funcs += " | durum kodları: " + (", ".join(d.get("_sl_codes") or []) or "yok") + " [Tuya Smart]"
+        sm = simplify(d)
+        sw = sm.get("switch_code")
+        if sm.get("motion") is not None:
+            sw = f"{sw} · hareket={sm['motion']}"
         out.append(f"<h3>{html.escape(d.get('name', ''))} <small>({html.escape(str(d.get('category')))}, "
                    f"{'çevrim içi' if d.get('online') else 'ÇEVRİM DIŞI'})</small></h3>"
                    f"<p><b>Durum:</b> <code>{html.escape(st)}</code></p>"
