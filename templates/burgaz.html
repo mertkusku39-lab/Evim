@@ -156,6 +156,19 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .lampbox{max-width:460px}
 .t1.bill{cursor:pointer}.t1.bill u{text-decoration:none;font-weight:600}
 .billsbox{max-width:560px;max-height:90vh;overflow:auto}
+.bchart{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:18px;padding:14px 16px 10px;margin-bottom:14px}
+.bchart .bh{display:flex;justify-content:space-between;align-items:baseline}.bchart .bh b{font-size:17px;font-weight:600}.bchart .bh small{font-size:12px;color:#8fa3b3}
+.bchart .bplot{position:relative;height:170px;margin:10px 0 0 30px}
+.bchart .gl{position:absolute;left:0;right:0;border-top:1px solid rgba(255,255,255,.07)}.bchart .gl span{position:absolute;left:-30px;top:-7px;font-size:10px;color:#7d8f9d;width:26px;text-align:right}
+.bchart .bars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-around;gap:4px}
+.bchart .bc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer}
+.bchart .bar{width:70%;max-width:22px;border-radius:12px;background:linear-gradient(180deg,#f2f6f9,#8a9aa8);opacity:.85;min-height:6px}
+.bchart .bc.cur .bar{background:linear-gradient(180deg,#7fd3ff,#2f86c9);opacity:1;box-shadow:0 0 14px rgba(80,180,255,.45)}
+.bchart .bc.est .bar{background:repeating-linear-gradient(180deg,rgba(127,211,255,.35) 0 4px,transparent 4px 7px);border:1px dashed #7fd3ff}
+.bchart .bv{font-size:10px;color:#b9c7d2;margin-bottom:3px;white-space:nowrap}
+.bchart .xl{display:flex;justify-content:space-around;gap:4px;margin-left:30px;margin-top:6px}.bchart .xl span{flex:1;text-align:center;font-size:11px;color:#8fa3b3}
+.bchart .xl span.cur{color:#7fd3ff;font-weight:700}
+.bchart .bsel{font-size:13px;color:#cfdbe4;margin-top:8px;min-height:18px}
 .btab{width:100%;border-collapse:collapse;font-size:15px}
 .btab th{font-size:12px;font-weight:600;color:#8a8098;text-align:left;padding:4px 6px}
 .btab td{padding:8px 6px;border-top:1px solid #e2d9e8}
@@ -324,6 +337,31 @@ function billBox(b) {
     <div class="bd">${b.days_left} gün kaldı${est}</div></div>`;
 }
 // Fatura kutusuna dokununca: son 12 donem ay ay (5'ten 5'e)
+// Fatura donemleri dikey cubuk grafik (Mert 2026-12-11, ornek: koyu kart, yuvarlak cubuklar, bu donem mavi)
+function billChart(b, hist) {
+  const list = hist.slice(0, 12).reverse().concat([{ ...b, _cur: true }]);
+  if (list.length < 2) return "";
+  const mx = Math.max(...list.map(x => Math.max(x.kwh || 0, x._cur && b.est_kwh ? b.est_kwh : 0)), 1);
+  const step = mx > 300 ? 100 : mx > 120 ? 50 : mx > 40 ? 20 : 10, top = Math.ceil(mx / step) * step;
+  let grid = "";
+  for (let v = 0; v <= top; v += step) grid += `<div class="gl" style="bottom:${v / top * 100}%"><span>${v}</span></div>`;
+  const mon = x => new Date(x.start + "T12:00:00").toLocaleDateString("tr-TR", { month: "short" }).replace(".", "");
+  const bars = list.map((x, i) => {
+    const h = Math.max(3, (x.kwh || 0) / top * 100);
+    const est = x._cur && b.est_kwh ? `<div class="bar" style="height:${Math.max(0, (b.est_kwh - x.kwh) / top * 100)}%;border-radius:12px 12px 0 0;opacity:.6;background:transparent;border:1px dashed #7fd3ff;border-bottom:0"></div>` : "";
+    return `<div class="bc${x._cur ? " cur" : ""}" onclick="billSel(${i})"><div class="bv">${Math.round(x.kwh || 0)}</div>${est}<div class="bar" style="height:${h}%${est ? ";border-radius:0 0 12px 12px" : ""}"></div></div>`;
+  }).join("");
+  window._billList = list;
+  const avg = list.slice(0, -1).reduce((a, x) => a + (x.kwh || 0), 0) / Math.max(1, list.length - 1);
+  return `<div class="bchart"><div class="bh"><b>Aylık tüketim</b><small>kWh · son ${list.length} dönem · ort. ${Math.round(avg)} kWh</small></div>
+    <div class="bplot">${grid}<div class="bars">${bars}</div></div>
+    <div class="xl">${list.map(x => `<span class="${x._cur ? "cur" : ""}">${mon(x)}</span>`).join("")}</div>
+    <div class="bsel" id="bsel">Bir çubuğa dokun: o ayın tutarı</div></div>`;
+}
+function billSel(i) {
+  const x = (window._billList || [])[i]; if (!x) return;
+  $("bsel").innerHTML = `<b>${billMonth(x.start)}</b> · ${fmtK(x.kwh)} kWh · ${fmtTL(x.tl)}${x._cur ? " · devam ediyor" : ""}`;
+}
 function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;
@@ -332,7 +370,7 @@ function showBills() {
     <td class="r">${fmtK(x.kwh)} <small>kWh</small></td><td class="r"><b>${fmtTL(x.tl)}</b>${cur && b.est_tl != null ? `<div class="bn">tahmini ~${fmtTL(b.est_tl)}</div>` : ""}</td></tr>`;
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
-  $("billsBody").innerHTML = `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+  $("billsBody").innerHTML = billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
     ${row(b, true)}${hist.map(x => row(x)).join("")}
     ${hist.length > 1 ? `<tr class="sum"><td>Geçmiş ${hist.length} dönem toplam</td><td class="r">${fmtK(tot[0])} <small>kWh</small></td><td class="r"><b>${fmtTL(tot[1])}</b></td></tr>` : ""}</table>
     ${hist.length ? "" : `<div class="bnote">Henüz kapanmış dönem yok. İlk dönem ${dm(b.end)} günü kapanınca burada listelenecek; her ay bir satır eklenir (en fazla 12).</div>`}
