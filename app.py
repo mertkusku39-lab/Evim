@@ -1991,11 +1991,54 @@ def burgaz_remote():
             or (rems[0] if rems else None))
 
 
+_scene_cache = {"t": 0, "list": []}
+
+
+def find_scene(*groups):
+    """Tuya Smart 'Tikla ve Calistir' senaryosu: her gruptaki kelimelerden biri adinda kelime olarak gecmeli (koy haric).
+    Mert 2026-12-10: 'Ev dış kapı aç', 'Burgaz Garaj aç', 'Burgaz klima on/off' senaryolari direkt calisiyor."""
+    if SL is None or not SL.active:
+        return None
+    if time.time() - _scene_cache["t"] > 600 or not _scene_cache["list"]:
+        try:
+            _scene_cache.update(t=time.time(), list=SL.scenes())
+        except Exception:  # noqa: BLE001
+            return None
+    for sc in _scene_cache["list"]:
+        if is_koy(sc["name"]):
+            continue
+        ws = re.split(r"[^0-9a-zçğıöşü]+", lower_tr(sc["name"]))
+        if all(any(w in ws for w in g) for g in groups):
+            return sc
+    return None
+
+
+def run_scene(sc):
+    SL.run_scene(sc["home"], sc["id"])
+
+
 @app.route("/api/burgaz/klima", methods=["GET", "POST"])
 @login_required
 def api_burgaz_klima():
     st = {"on": False, "mode": "cool", "temp": 22}
     st.update(_load_json(_bz_klima_path()) or {})
+    sc_on, sc_off = find_scene(("klima",), ("on", "aç", "ac")), find_scene(("klima",), ("off", "kapat", "kapa"))
+    if sc_on and sc_off:   # Tuya Smart senaryolariyla ac/kapa (gelistirici IR servisi gerekmez)
+        if request.method == "POST":
+            data = request.get_json(force=True) or {}
+            if data.get("mode") in AC_MODES:
+                st["mode"] = data["mode"]
+            if isinstance(data.get("temp"), (int, float)):
+                st["temp"] = int(max(16, min(30, round(data["temp"]))))
+            if "on" in data:
+                try:
+                    run_scene(sc_on if data["on"] else sc_off)
+                except Exception as e:  # noqa: BLE001
+                    return jsonify(error=f"Senaryo çalışmadı: {e}", **st), 502
+                st["on"] = bool(data["on"])
+            os.makedirs(DATA_DIR, exist_ok=True)
+            _save_json(_bz_klima_path(), st)
+        return jsonify(name="Burgaz klima", hub="Tuya Smart senaryosu", kind="senaryo", scene=True, **st)
     try:
         rem = burgaz_remote()
     except Exception as e:  # noqa: BLE001
@@ -2677,6 +2720,16 @@ def api_bz_door_press(device_id):
         return jsonify(error="Kapı cihazı bulunamadı."), 404
     if DEMO:
         return jsonify(ok=True)
+    garage = dev["category"] == "rf_garage_door" or "garaj" in lower_tr(dev["name"])
+    sc = find_scene(("garaj",), ("aç", "ac")) if garage else find_scene(("kapı", "kapi"), ("dış", "dis"), ("aç", "ac"))
+    if sc:   # Mert 2026-12-10: Tuya Smart'taki 'Tikla ve Calistir' senaryosu kapiyi direkt aciyor
+        try:
+            run_scene(sc)
+            return jsonify(ok=True, how="senaryo", scene=sc["name"])
+        except Exception as e:  # noqa: BLE001
+            scene_err = str(e)
+    else:
+        scene_err = ""
     cands = []
 
     def add(c):
@@ -2742,7 +2795,7 @@ def api_bz_door_press(device_id):
                     pass
             threading.Thread(target=release, daemon=True).start()
             return jsonify(ok=True, code=code, how=how)
-    return jsonify(error="Kapı sinyali gönderilemedi. Denenenler: " + "; ".join(errs)[:400]), 502
+    return jsonify(error="Kapı sinyali gönderilemedi. " + (f"Senaryo: {scene_err}; " if scene_err else "") + "Denenenler: " + "; ".join(errs)[:400]), 502
 
 
 @app.route("/api/burgaz/kapilar")
