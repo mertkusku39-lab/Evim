@@ -44,7 +44,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile .i{font-size:26px}
 .tile .n{font-size:17px;font-weight:600;margin-top:10px}
 .tile .s{font-size:14px;color:#ece6ea;margin-top:4px}
-.energy .eh{display:flex;gap:14px;align-items:center}.energy .eh .n{margin-top:0}
+.energy .eh{display:flex;gap:14px;align-items:center}.energy .eh .pastb{margin-left:auto;background:rgba(243,211,139,.16);border:1px solid rgba(243,211,139,.45);color:#f3d38b;border-radius:12px;padding:7px 14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}.energy .eh .n{margin-top:0}
 .tot,.em{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
 .tot.four{grid-template-columns:1fr 1fr 1fr 1.3fr}
 .t1.bill{background:rgba(243,211,139,.16);border:1px solid rgba(243,211,139,.45)}.t1 .bd{font-size:12.5px;color:#ece6ea;margin-top:2px;line-height:1.35}
@@ -321,7 +321,7 @@ function billBox(b) {
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   const est = b.est_tl != null ? ` · tahmini fatura ~${fmtTL(b.est_tl)}` : "";
   return `<div class="t1 bill" onclick="showBills()" title="Geçmiş faturalar"><span>Elektrik faturası · ${billMonth(b.start)}</span><b>${fmtK(b.kwh)} <small>kWh</small></b><em>${fmtTL(b.tl)}</em>
-    <div class="bd">${b.days_left} gün kaldı${est} · <u>geçmiş faturalar ›</u></div></div>`;
+    <div class="bd">${b.days_left} gün kaldı${est}</div></div>`;
 }
 // Fatura kutusuna dokununca: son 12 donem ay ay (5'ten 5'e)
 function showBills() {
@@ -385,7 +385,7 @@ function renderEnergy() {
     ${dchart(hh || h, idx, color, idx === 3 ? 1 : 2, minSpan, lim)}</div>`;
   $("energy").className = "tile energy" + (e.online ? "" : " off");
   $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
-      <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div></div>
+      <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div>${e.bill ? '<button class="pastb" onclick="showBills()">Geçmiş faturalar ›</button>' : ""}</div>
     <div class="tot${e.bill ? " four" : ""}">${box("Bugün", e.kwh_today, e.kwh_today != null ? tl(e.kwh_today) : "", subToday)}
       ${box("Bu ay", e.kwh_month, e.kwh_month != null ? tl(e.kwh_month) : "", subMonth)}
       ${box("Bu yıl", y ? y.kwh : null, y ? `<em>${fmtTL(y.tl)}</em>` : "", subYear)}${billBox(e.bill)}</div>
