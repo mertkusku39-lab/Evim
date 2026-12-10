@@ -52,6 +52,8 @@ class SmartLife:
         self.lock = threading.Lock()
         self._busy = False
         self._login = None
+        self.mq_count = 0
+        self.mq_last = {}           # cihaz -> (zaman, ham bildirim): teshis icin
         if self.data.get("token_info") and HAVE_SDK:
             threading.Thread(target=self.connect, daemon=True).start()
 
@@ -152,12 +154,23 @@ class SmartLife:
             self.error = ""
             try:
                 m.refresh_mq()
+                m.mq.add_message_listener(self._on_mq)
             except Exception as e:  # noqa: BLE001
                 self.error = "MQTT: " + str(e)
         except Exception as e:  # noqa: BLE001
             self.error = str(e)
         finally:
             self._busy = False
+
+    def _on_mq(self, msg):
+        try:
+            self.mq_count += 1
+            data = msg.get("data") or {}
+            dev = data.get("devId") or (data.get("bizData") or {}).get("devId")
+            if dev:
+                self.mq_last[dev] = (time.time(), json.dumps(data.get("status") or data.get("bizCode"))[:300])
+        except Exception:  # noqa: BLE001
+            pass
 
     def _light_refresh(self):
         """Ev basina tek sorgu: durumlar + yeni cihazlar (ozellik sorgusu yok)."""
@@ -216,6 +229,9 @@ class SmartLife:
             dct = {k: v for k, v in vars(dev).items()
                    if k not in ("function", "status_range", "local_strategy", "status")}
             dct["status"] = [{"code": c, "value": v} for c, v in (dev.status or {}).items()]
+            if dev.id in self.mq_last:
+                dct["_sl_mq"] = self.mq_last[dev.id]
+            dct["_sl_local"] = bool(getattr(dev, "support_local", False))
             dct["_sl_codes"] = list((dev.status_range or {}).keys())
             dct["_sl_functions"] = {c: getattr(f, "type", "") for c, f in (dev.function or {}).items()}
             out.append(dct)
@@ -263,6 +279,6 @@ class SmartLife:
             "active": self.active, "busy": self._busy, "error": self.error,
             "devices": len(m.device_map) if m else 0,
             "homes": [h.name for h in (m.user_homes if m else [])],
-            "mqtt": bool(m and m.mq is not None),
+            "mqtt": bool(m and m.mq is not None), "mqtt_msgs": self.mq_count,
             "username": self.data.get("username", ""),
         }

@@ -3093,6 +3093,10 @@ def page_device_test():
         if "_sl_functions" in d:
             funcs = ", ".join(f"{c} ({t})" for c, t in d["_sl_functions"].items()) or "yok"
             funcs += " | durum kodları: " + (", ".join(d.get("_sl_codes") or []) or "yok") + " [Tuya Smart]"
+            mq = d.get("_sl_mq")
+            funcs += f" | yerel={d.get('_sl_local')} | anlık bildirim: " + (
+                f"{int(time.time() - mq[0])} sn önce: {mq[1]}" if mq else
+                f"bu cihazdan hiç gelmedi (toplam {SL.mq_count if SL else 0})")
         sm = simplify(d)
         sw = sm.get("switch_code")
         if sm.get("motion") is not None:
