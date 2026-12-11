@@ -3657,7 +3657,7 @@ def api_lan():
         online = _lan["last"] and d.get("last", 0) >= _lan["last"] - 1
         out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("host", ""),
                     "vendor": d.get("vendor", ""), "first": d.get("first"), "last": d.get("last"), "online": bool(online),
-                    "new": not d.get("known") and not d.get("initial") and now - d.get("first", 0) < 86400})
+                    "new": not d.get("known") and not d.get("initial")})
     out.sort(key=lambda x: (not x["online"], not x["new"], [int(p) for p in (x["ip"] or "0.0.0.0").split(".")]))
     return jsonify(devices=out, scanning=_lan["scanning"], last=_lan["last"], error=_lan["err"], me=_lan.get("me"))
 

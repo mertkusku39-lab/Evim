@@ -119,6 +119,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .remdue .rd .ri{font-size:24px}.remdue .rd .rt{flex:1;font-size:17px;font-weight:700}.remdue .rd .rt small{display:block;font-size:13px;font-weight:500;opacity:.8}
 .remdue .rd button,.rlist .rb button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.7);color:#3a2608}
 .remdue .rd button.ok{background:#3a2608;color:#fff}
+#lanDue .rd{background:rgba(140,190,255,.92);color:#0d2236}#lanDue .rd button.ok{background:#0d2236}
 .rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
 .rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
 .rform input,.rform select{font:inherit;font-size:15px;border:0;border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.85);color:#2b2633;min-width:0}
@@ -266,6 +267,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
+<div class="remdue" id="lanDue"></div>
 <div class="tiles" id="tiles">
   <div class="presrow" id="presWrap"></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -1266,6 +1268,17 @@ function renderNetPill() {
   $("sNet").textContent = (l ? `↓${mbps(l[1])} ↑${mbps(l[2])}` : net && net.running ? "Ölçülüyor…" : "Ölçüm yok") +
     (nw ? ` · ${nw} yeni!` : "");
   $("tNet").classList.toggle("new", nw > 0);
+  // Ilk kez baglanan cihaz: ustte uyari (Mert 2026-12-11). Bilinen cihazlar baglanip kopunca uyari yok.
+  const news = lan ? lan.devices.filter(x => x.new) : [];
+  $("lanDue").classList.toggle("show", news.length > 0);
+  $("lanDue").innerHTML = news.map(x => `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez bir cihaz bağlandı
+      <small>${esc(x.host || (/^Gizli/.test(x.vendor) ? "Telefon / tablet (gizli MAC)" : x.vendor) || "Bilinmeyen cihaz")} · ${x.ip || ""} · ${new Date(x.first * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small></div>
+      <button onclick="lanKnow('${x.mac}')">Tanıyorum</button><button class="ok" onclick="section = 'net'; renderSections(); setTimeout(() => lanName('${x.mac}'), 300)">İsim ver</button></div>`).join("");
+}
+async function lanKnow(mac) {
+  const x = lan.devices.find(d => d.mac === mac);
+  await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mac, name: x && x.name || "" }) });
+  await loadNet();
 }
 function renderNet() {
   if (!$("netTop")) return;
