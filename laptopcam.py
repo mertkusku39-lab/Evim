@@ -19,7 +19,30 @@ class LaptopKamera:
         self.yeni = threading.Condition()
 
     def var(self):
-        return self.test or os.path.exists(self.cihaz)
+        if self.test or os.path.exists(self.cihaz):
+            return True
+        # /dev/video0 yoksa diger numaralari dene (Mert 2026-12-12: tus gorunmuyordu)
+        for i in range(1, 10):
+            if os.path.exists(f"/dev/video{i}"):
+                self.cihaz = f"/dev/video{i}"
+                return True
+        return False
+
+    @staticmethod
+    def teshis():
+        """Kamera neden yok: /dev/video*, /sys/class/video4linux, USB listesi, uvcvideo surucusu."""
+        import glob
+        out = {"dev": sorted(glob.glob("/dev/video*")), "v4l": {}, "usb": [], "uvcvideo": os.path.exists("/sys/module/uvcvideo")}
+        for d in sorted(glob.glob("/sys/class/video4linux/*")):
+            try:
+                out["v4l"][os.path.basename(d)] = open(os.path.join(d, "name")).read().strip()
+            except OSError:
+                pass
+        try:
+            out["usb"] = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=5).stdout.strip().splitlines()
+        except Exception as e:  # noqa: BLE001
+            out["usb"] = [f"lsusb yok: {e}"]
+        return out
 
     def _komut(self):
         giris = (["-f", "lavfi", "-i", "testsrc=size=640x480:rate=10"] if self.test else

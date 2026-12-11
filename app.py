@@ -3387,6 +3387,8 @@ LCAM = LaptopKamera(CONFIG.get("laptop_kamera", "/dev/video0"), test=bool(os.env
 @app.route("/api/laptop-kamera")
 @login_required
 def api_laptop_kamera():
+    if request.args.get("teshis"):
+        return jsonify(var=LCAM.var(), cihaz=LCAM.cihaz, hata=LCAM.hata, **LCAM.teshis())
     return jsonify(var=LCAM.var(), acik=LCAM.kare is not None, hata=LCAM.hata)
 
 
