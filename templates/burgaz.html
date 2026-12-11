@@ -1271,9 +1271,15 @@ function renderNetPill() {
   // Ilk kez baglanan cihaz: ustte uyari (Mert 2026-12-11). Bilinen cihazlar baglanip kopunca uyari yok.
   const news = lan ? lan.devices.filter(x => x.new) : [];
   $("lanDue").classList.toggle("show", news.length > 0);
-  $("lanDue").innerHTML = news.map(x => `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez bir cihaz bağlandı
+  $("lanDue").innerHTML = news.length > 2 ? `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez ${news.length} cihaz bağlandı
+      <small>${news.slice(0, 4).map(x => esc(x.host || x.vendor || x.ip)).join(", ")}${news.length > 4 ? "…" : ""}</small></div>
+      <button onclick="lanKnowAll()">Hepsini tanıyorum</button><button class="ok" onclick="section = 'net'; renderSections()">Listeye bak</button></div>` : news.map(x => `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez bir cihaz bağlandı
       <small>${esc(x.host || (/^Gizli/.test(x.vendor) ? "Telefon / tablet (gizli MAC)" : x.vendor) || "Bilinmeyen cihaz")} · ${x.ip || ""} · ${new Date(x.first * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small></div>
       <button onclick="lanKnow('${x.mac}')">Tanıyorum</button><button class="ok" onclick="section = 'net'; renderSections(); setTimeout(() => lanName('${x.mac}'), 300)">İsim ver</button></div>`).join("");
+}
+async function lanKnowAll() {
+  await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hepsi: 1 }) });
+  await loadNet();
 }
 async function lanKnow(mac) {
   const x = lan.devices.find(d => d.mac === mac);

@@ -3642,7 +3642,11 @@ def api_lan():
     if request.method == "POST":
         b = request.get_json(silent=True) or {}
         mac = str(b.get("mac", "")).lower()
-        if b.get("tara"):
+        if b.get("hepsi"):   # "Hepsini taniyorum"
+            for d in db.values():
+                d["known"] = True
+            _save_json(_lan_path(), {"devs": db})
+        elif b.get("tara"):
             threading.Thread(target=_lan_scan, daemon=True).start()
         elif mac in db:
             if b.get("sil"):
@@ -3653,11 +3657,14 @@ def api_lan():
             _save_json(_lan_path(), {"devs": db})
     now = time.time()
     out = []
+    # Ilk 24 saat "ogrenme": bu surede gorulen her cihaz bilinen sayilir (gece kapali telefonlar, gec cevap veren
+    # akilli prizler ilk taramada cikmayabiliyor; Mert 2026-12-11 "bir suru cihaz yeni gibi cikti")
+    start = min((d.get("first", now) for d in db.values()), default=now)
     for mac, d in db.items():
         online = _lan["last"] and d.get("last", 0) >= _lan["last"] - 1
         out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("host", ""),
                     "vendor": d.get("vendor", ""), "first": d.get("first"), "last": d.get("last"), "online": bool(online),
-                    "new": not d.get("known") and not d.get("initial")})
+                    "new": not d.get("known") and not d.get("initial") and d.get("first", 0) > start + 86400})
     out.sort(key=lambda x: (not x["online"], not x["new"], [int(p) for p in (x["ip"] or "0.0.0.0").split(".")]))
     return jsonify(devices=out, scanning=_lan["scanning"], last=_lan["last"], error=_lan["err"], me=_lan.get("me"))
 
