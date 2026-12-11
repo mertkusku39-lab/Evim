@@ -123,6 +123,13 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .rsuc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}.rsuc span{font-size:14px;color:#ece6ea;margin-right:4px}
 .rchip{border:0;border-radius:12px;padding:8px 14px;font-size:15px;font-weight:600;background:rgba(255,255,255,.3);color:#fff;cursor:pointer}.rchip.on{background:rgba(255,255,255,.9);color:#4a4258}.rchip:disabled{opacity:.5}
 .rbtn{border:0;border-radius:16px;padding:12px 20px;font-size:17px;font-weight:700;background:rgba(255,255,255,.85);color:#4a4258;cursor:pointer}.rbtn:disabled{opacity:.5}
+.ovl{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.72);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow-y:auto}
+.ovl.show{display:flex}
+.ovlbox{width:min(100%,1180px);background:linear-gradient(160deg,#2a2f3a,#2a2730 60%,#30282f);border-radius:28px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:14px 16px 16px}
+.ovlh{display:flex;align-items:center;gap:12px;padding:2px 4px 12px;color:#f1edf0;font-size:22px;font-weight:600}
+.ovlh button{margin-left:auto;width:48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer;flex:none}
+.ovlbox .panel{background:rgba(255,255,255,.06)}
+@media (max-width:700px){.ovl{padding:10px 8px}.ovlbox{padding:10px}}
 .panel{grid-column:span 6;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:16px 20px}
 .tile.sec.rem{background:rgba(255,226,170,.22)}.tile.sec.rem.due{background:rgba(255,190,90,.55);animation:rpulse 1.6s infinite}
 @keyframes rpulse{50%{box-shadow:0 0 0 6px rgba(255,190,90,.25)}}
@@ -161,7 +168,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tc.off{opacity:.55}
 .upd{font:inherit;font-size:14px;font-weight:600;color:#5e5470;background:#efe6f3;border:0;border-radius:12px;padding:8px 14px;cursor:pointer}
 .upd:disabled{opacity:.7}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:50}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:75}
 .foot{margin-top:14px;display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .crow{display:flex;align-items:center;gap:14px;margin-bottom:2px}.crow .back{margin-bottom:0}
 .hrow{display:flex;align-items:center;gap:10px}
@@ -301,8 +308,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Sadece ampul açık</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
-  <div class="panel" id="panel" style="display:none"></div>
+
 </div>
+<div class="ovl" id="ovl" onclick="if (event.target === this) toggleSec(section)"><div class="ovlbox">
+  <div class="ovlh"><span id="ovlT"></span><button onclick="toggleSec(section)" aria-label="Kapat">✕</button></div>
+  <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
@@ -686,7 +696,10 @@ function renderSections() {
   $("tSrv").classList.toggle("open", section === "srv");
   renderRemPill();
   const p = $("panel");
+  const OVL_T = { lights: "Işıklar", clima: "İklimlendirme", robot: "Robotlar", rem: "Hatırlatmalar", net: "İnternet", srv: "Sunucu" };
+  $("ovl").classList.toggle("show", !!section);
   if (!section) { p.style.display = "none"; p.dataset.sec = ""; return; }
+  $("ovlT").textContent = OVL_T[section] || "";
   p.style.display = "";
   if (section === "rem") {   // formu her 10 sn'de silmesin: sadece liste yenilenir
     if (p.dataset.sec !== "rem") { p.innerHTML = remFormHTML(); p.dataset.sec = "rem"; }
