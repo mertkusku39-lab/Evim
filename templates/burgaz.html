@@ -39,7 +39,18 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .top .t{font-size:18px;color:#e6e0e6}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
 .tile{grid-column:span 2;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border-radius:30px;padding:18px 20px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 10px 30px rgba(40,40,60,.15)}
-.tile.energy{grid-column:span 6;min-height:0}
+.tile.energy{grid-column:span 6;min-height:0;background:linear-gradient(160deg,#1f2c38,#16202a)}
+.gz{display:grid;grid-template-columns:1fr 1fr 1fr 1.75fr;gap:12px;margin-top:10px}
+.gz .g{background:rgba(255,255,255,.05);border-radius:18px;padding:10px 8px 8px;text-align:center}
+.gz .g .t{font-size:14px;color:#b9c7d2;text-align:left;padding-left:8px}
+.gz .g svg{width:170px;height:138px;display:block;margin:0 auto}
+.gz .g .st{font-size:12px;color:#8fa3b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gz .d{background:rgba(255,255,255,.05);border-radius:18px;padding:10px 16px;display:flex;gap:14px;align-items:center}
+.gz .d svg{width:150px;height:150px;flex:none}
+.gz .lg{flex:1;min-width:0}.gz .li{margin:4px 0;cursor:default}.gz .li.click{cursor:pointer}
+.gz .li span{font-size:12px;color:#8fa3b3;display:flex;align-items:center;gap:6px;white-space:nowrap}.gz .li i{width:9px;height:9px;border-radius:50%;flex:none}
+.gz .li b{font-size:21px;font-weight:500;color:#fff}.gz .li b small{font-size:12px;color:#8fa3b3;margin-left:3px}.gz .li em{font-style:normal;color:#f3d38b;font-weight:600;font-size:13px;margin-left:6px}
+.gz .yr{font-size:12px;color:#8fa3b3;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);padding-top:4px}.gz .yr b{color:#dfe8ef}
 .tile.wait{grid-column:span 6;min-height:0;text-align:center;color:#ece6ea;font-size:16px}
 .tile .i{font-size:26px}
 .tile .n{font-size:17px;font-weight:600;margin-top:10px}
@@ -415,6 +426,66 @@ async function saveTariff() {
   if (!r.ok) { toast(j.error || "Kaydedilemedi"); return; }
   toast("Tarife kaydedildi"); await load(); showBills();
 }
+
+// Yuvarlak gostergeler (Mert 2026-12-11, ornek: koyu kart, halka gostergeler, ic ice tuketim halkalari)
+function arcP(cx, cy, r, a0, a1) {
+  const p = a => [cx + r * Math.cos(a), cy + r * Math.sin(a)], [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+function ringGauge(key, title, val, unit, dg, min, max, c1, c2, vals, band, status, stc) {
+  const A0 = Math.PI * .75, A1 = Math.PI * 2.25, cx = 100, cy = 92, r = 70;
+  const ang = v => A0 + (Math.max(min, Math.min(max, v)) - min) / (max - min) * (A1 - A0);
+  let s = `<defs><linearGradient id="gg${key}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>
+    <path d="${arcP(cx, cy, r, A0, A1)}" stroke="rgba(255,255,255,.08)" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+  if (band) s += `<path d="${arcP(cx, cy, r + 13, ang(band[0]), ang(band[1]))}" stroke="rgba(91,214,138,.6)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  if (val != null) {
+    if (ang(val) - A0 > .02) s += `<path d="${arcP(cx, cy, r, A0, ang(val))}" stroke="url(#gg${key})" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+    if (vals.length) [Math.min(...vals), Math.max(...vals)].forEach(v => { const a = ang(v);
+      s += `<line x1="${cx + (r - 11) * Math.cos(a)}" y1="${cy + (r - 11) * Math.sin(a)}" x2="${cx + (r - 19) * Math.cos(a)}" y2="${cy + (r - 19) * Math.sin(a)}" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>`; });
+    const kx = cx + r * Math.cos(ang(val)), ky = cy + r * Math.sin(ang(val));
+    s += `<circle cx="${kx}" cy="${ky}" r="9" fill="#fff"/><circle cx="${kx}" cy="${ky}" r="4" fill="${c1}"/>`;
+  }
+  s += `<text x="${cx}" y="${cy + 8}" text-anchor="middle" fill="#fff" font-size="38" font-weight="500">${val == null ? "–" : num(val, dg)}</text>
+    <text x="${cx}" y="${cy + 30}" text-anchor="middle" fill="#8fa3b3" font-size="14">${unit}</text>
+    <text x="${cx - 50}" y="${cy + 66}" text-anchor="middle" fill="#7d8f9d" font-size="11">${min}</text><text x="${cx + 50}" y="${cy + 66}" text-anchor="middle" fill="#7d8f9d" font-size="11">${max}</text>`;
+  return `<div class="g"><div class="t">${title}</div><svg viewBox="0 0 200 165">${s}</svg><div class="st" style="${stc ? "color:" + stc : ""}">${status || "&nbsp;"}</div></div>`;
+}
+function rings(list, center, sub) {
+  let s = "";
+  list.forEach(([r, p, c1, c2], i) => {
+    s += `<defs><linearGradient id="dr${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+      <circle cx="105" cy="105" r="${r}" stroke="rgba(255,255,255,.07)" stroke-width="12" fill="none"/>`;
+    if (p > .005) s += `<path d="${arcP(105, 105, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(p, .999))}" stroke="url(#dr${i})" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+  });
+  return `<svg viewBox="0 0 210 210">${s}<text x="105" y="106" text-anchor="middle" fill="#fff" font-size="28" font-weight="500">${center}</text>
+    <text x="105" y="127" text-anchor="middle" fill="#8fa3b3" font-size="12">${sub}</text></svg>`;
+}
+function energyGauges(e, h, y, price) {
+  const last = h.filter(x => x[0] >= Date.now() / 1000 - 3600);
+  const col = (i, f) => last.map(x => x[i]).filter(v => v != null && !(i === 3 && v < 50)).map(f || (v => v));
+  const v = e.voltage, vBad = v != null && (v < 210 || v > 230);
+  const kw = e.power == null ? null : e.power / 1000;
+  const g1 = ringGauge("v", "Voltaj", v, "V", 1, 190, 250, vBad ? "#ff9a8a" : "#f3d38b", vBad ? "#c9473a" : "#c98a3a", col(3), [210, 230],
+    v == null ? "" : vBad ? "● normal aralığın dışında!" : "● normal aralıkta (210–230)", vBad ? "#ff8a8a" : "#5bd68a");
+  const g2 = ringGauge("a", "Akım", e.current, "A", 2, 0, 40, "#7fd3ff", "#2f86c9", col(1), null,
+    e.current != null ? `son 1 saat en yüksek ${num(Math.max(e.current, ...col(1)), 1)} A` : "");
+  const g3 = ringGauge("p", "Güç", kw, "kW", 2, 0, 9, "#d7c2f2", "#8b6fc0", col(2, w => w / 1000), null,
+    kw != null ? `saatte ~${num(kw, 2)} kWh${price ? " · " + fmtTL(kw * price) : ""}` : "");
+  const td = e.kwh_today, yd = e.kwh_yesterday, mo = e.kwh_month, b = e.bill;
+  const lim = e.tariff ? e.tariff.limit : 240;
+  const tl = k => price && k != null ? `<em>${fmtTL(k * price)}</em>` : "";
+  const ring = rings([
+    [92, td != null ? td / Math.max(yd || 0, td, .1) : 0, "#7fd3ff", "#2f86c9"],
+    [74, mo != null ? mo / lim : 0, "#f3d38b", "#c98a3a"],
+    [56, b ? b.kwh / Math.max(b.est_kwh || 0, b.kwh, .1) : 0, "#c9b6e4", "#8b6fc0"]], mo == null ? "–" : fmtK(mo), "kWh bu ay");
+  const li = (c, label, k, money, click) => `<div class="li${click ? " click" : ""}"${click ? ` onclick="${click}"` : ""}><span><i style="background:${c}"></i>${label}</span><b>${k == null ? "–" : fmtK(k)}<small>kWh</small></b>${money}</div>`;
+  const ym = y && y.months ? y.months.filter(x => x.kwh != null).length : 0;
+  return `<div class="gz">${g1}${g2}${g3}<div class="d">${ring}<div class="lg">
+      ${li("#7fd3ff", "Bugün" + (yd != null ? ` · dün ${fmtK(yd)}` : ""), td, tl(td))}
+      ${li("#f3d38b", "Bu ay" + (e.tariff ? (e.tariff.low ? ` · sınıra ${fmtK(e.tariff.left)} kWh` : " · ucuz kademe aşıldı") : ""), mo, tl(mo))}
+      ${b ? li("#c9b6e4", `Fatura · ${billMonth(b.start)}` + (b.est_kwh >= 1 ? ` · tahmini ${Math.round(b.est_kwh)}` : ""), b.kwh, b.est_tl != null ? `<em>~${fmtTL(b.est_tl)}</em>` : `<em>${fmtTL(b.tl)}</em>`, "showBills()") : ""}
+      ${y ? `<div class="yr">Bu yıl <b>${fmtK(y.kwh)} kWh</b> · ${fmtTL(y.tl)}${ym ? ` · ${ym} ay` : ""}</div>` : ""}</div></div></div>`;
+}
 function renderEnergy() {
   const e = bzAnalyzer();
   if (!e) { $("energy").querySelector(".s").textContent = "Analizör bulunamadı"; return; }
@@ -439,10 +510,8 @@ function renderEnergy() {
     ${dchart(hh || h, idx, color, idx === 3 ? 1 : 2, minSpan, lim)}</div>`;
   $("energy").className = "tile energy" + (e.online ? "" : " off");
   $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
-      <div class="s">${e.online ? "grafikler son 1 saat" : "Çevrim dışı"}</div></div>${e.bill ? '<button class="pastb" onclick="showBills()">Geçmiş faturalar ›</button>' : ""}</div>
-    <div class="tot${e.bill ? " four" : ""}">${box("Bugün", e.kwh_today, e.kwh_today != null ? tl(e.kwh_today) : "", subToday)}
-      ${box("Bu ay", e.kwh_month, e.kwh_month != null ? tl(e.kwh_month) : "", subMonth)}
-      ${box("Bu yıl", y ? y.kwh : null, y ? `<em>${fmtTL(y.tl)}</em>` : "", subYear)}${billBox(e.bill)}</div>
+      <div class="s">${e.online ? "anlık değerler · halkadaki çizgiler ve alttaki grafikler son 1 saat" : "Çevrim dışı"}</div></div>${e.bill ? '<button class="pastb" onclick="showBills()">Geçmiş faturalar ›</button>' : ""}</div>
+    ${energyGauges(e, h, y, price)}
     <div class="em">${bigMeter("Voltaj", e.voltage, "V", 1, 3, "#f3d38b", 4, [210, 230])}${bigMeter("Akım", e.current, "A", 2, 1, "#a8d5c2", .5)}
       ${bigMeter("Güç", e.power == null ? null : e.power / 1000, "kW", 2, 2, "#c9b6e4", .2, null,
         h.map(x => [x[0], x[1], x[2] == null ? null : x[2] / 1000, x[3]]))}</div>`;
