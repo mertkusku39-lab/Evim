@@ -264,7 +264,11 @@ v.addEventListener("playing", () => { clearTimeout(bekleT); msg(""); });
 v.addEventListener("error", () => {
   if (!v.getAttribute("src")) return;
   const c = v.error && v.error.code;
-  msg(c === 4 ? (S.hafif ? "Laptop görüntüyü hazırlayamadı (hata 4)." : "Bu telefon/tablet bu video biçimini açamıyor. Kalite: Hafif'e geç.")
+  if (c === 4 && S.hafif && S.playing) {   // nedenini laptoptan sor
+    fetch(`/api/kayit-bilgi/${S.kamera}/${S.playing.dosya}`).then(r => r.json()).then(b => {
+      if (b.hafif_hata) $("info").textContent = "Laptop hatası: " + b.hafif_hata; }).catch(() => {});
+  }
+  msg(c === 4 ? (S.hafif ? "Laptop görüntüyü küçültemedi. Kalite: Tam'a dokunup dene." : "Bu telefon/tablet bu video biçimini açamıyor. Kalite: Hafif'e geç.")
       : c === 2 ? "Bağlantı koptu, tekrar dokun." : "Bu kayıt oynatılamadı" + (c ? ` (hata ${c})` : "") + ".");
 });
 

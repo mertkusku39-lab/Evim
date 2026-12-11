@@ -3221,6 +3221,20 @@ def api_kayitlar():
     return jsonify(out)
 
 
+_hafif_hata = {}
+
+
+def _hafif_stderr(proc):
+    satirlar = []
+    for line in proc.stderr:
+        satirlar.append(line.decode("utf-8", "replace").strip())
+        satirlar = satirlar[-5:]
+    hata = " | ".join(x for x in satirlar if x)
+    if hata:
+        _hafif_hata.update(son=hata[-400:], t=time.time())
+        print("[kayit-hafif]", hata[-400:])
+
+
 _hafif_proc = []          # calisan kucultmeler (en fazla 2; yenisi gelince en eskisi durur)
 _hafif_kilit = threading.Lock()
 
@@ -3247,6 +3261,8 @@ def kayit_hafif(kid, dosya):
     except ValueError:
         ss = 0.0
     bil = KAYIT.bilgi_yol(yol) or {}
+    if bil.get("sure"):
+        ss = min(ss, max(0.0, bil["sure"] - 2))   # dosyanin sonundan oteye isteme (bos goruntu = hata 4)
     vf = "scale=-2:360:flags=fast_bilinear" + (",fps=12" if (bil.get("yukseklik") or 0) > 400 else "")
     cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-ss", f"{ss:.1f}", "-i", yol,
            "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
@@ -3261,13 +3277,26 @@ def kayit_hafif(kid, dosya):
             except Exception:  # noqa: BLE001
                 pass
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except Exception as e:  # noqa: BLE001
             return f"Küçültülemedi: {e}", 500
         _hafif_proc.append(proc)
+    threading.Thread(target=_hafif_stderr, args=(proc,), daemon=True).start()
+    ilk = proc.stdout.read(32768)    # hic goruntu cikmazsa nedeni ekranda yazsin
+    if not ilk:
+        proc.wait(timeout=10)
+        with _hafif_kilit:
+            if proc in _hafif_proc:
+                _hafif_proc.remove(proc)
+        time.sleep(0.3)
+        if not _hafif_hata.get("son") or time.time() - _hafif_hata.get("t", 0) > 5:
+            _hafif_hata["son"] = f"ffmpeg görüntü vermedi (çıkış kodu {proc.returncode})"
+        _hafif_hata["t"] = time.time()
+        return "Küçültülemedi: " + (_hafif_hata.get("son") or f"ffmpeg çıkış kodu {proc.returncode}"), 500
 
     def akit():
         try:
+            yield ilk
             while True:
                 parca = proc.stdout.read(32768)
                 if not parca:
@@ -3287,7 +3316,10 @@ def kayit_hafif(kid, dosya):
 @login_required
 def api_kayit_bilgi(kid, dosya):
     b = KAYIT.bilgi(kid, dosya) if KAYIT is not None else None
-    return jsonify(b or {"error": "Kayıt okunamadı"})
+    b = b or {"error": "Kayıt okunamadı"}
+    if _hafif_hata.get("son") and time.time() - _hafif_hata.get("t", 0) < 600:
+        b["hafif_hata"] = _hafif_hata["son"]
+    return jsonify(b)
 
 
 @app.route("/kayit/<kid>/<dosya>")
