@@ -261,6 +261,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .svd{font-size:22px;color:#8f879c;margin-top:4px}
 .svr{display:flex;justify-content:center;gap:48px;margin-top:26px}
 .svr div{display:flex;flex-direction:column;align-items:center}
+.svdots{display:flex;justify-content:center;gap:30px;margin-top:22px}
+.svdots span{display:flex;align-items:center;gap:9px;font-size:16px;color:#8f879c}
+.svdots i{width:14px;height:14px;border-radius:50%;background:#3a3644}
+.svdots .on{color:#cfeedd}.svdots .on i{background:#3ecf8e;box-shadow:0 0 10px #3ecf8e}
 .svl{font-size:15px;color:#8f879c}.svr b{font-size:44px;font-weight:300}
 .svw{margin-top:18px;font-size:18px;color:#f3a3a3;min-height:22px}
 .off{opacity:.6}
@@ -287,6 +291,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="toast" id="toast"></div>
 <div class="saver" id="saver"><div class="sv" id="svBox"><div class="svc" id="svClock">--:--</div><div class="svd" id="svDate"></div>
   <div class="svr"><div><span class="svl">Dışarı</span><b id="svOut">–</b></div><div><span class="svl">Anlık akım</span><b id="svAmp">–</b></div></div>
+  <div class="svdots" id="svDots"></div>
   <div class="svw" id="svWarn"></div></div></div>
 
 <div class="ask" id="weekBz" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b id="weekBzT">Hava · 7 gün</b><button class="lx" onclick="$('weekBz').classList.remove('show')">✕</button></div><div id="weekBzBody"></div></div></div>
@@ -1170,7 +1175,27 @@ function renderSaver() {
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
   remDueList().forEach(r => warn.push("🔔 " + r.text));
   $("svWarn").textContent = warn.join(" · ");
+  const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
+  $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik());
 }
+// Ekran koruyucu noktalari (Mert 2026-12-11): biri aciksa yesil
+// Koy ekranindaki Isiklar listesiyle ayni adlar (templates/index.html FAVORITES)
+const KOY_ISIKLAR = ["bahçe ışık aç", "bahce yol aydınlatması", "spot ışıklar", "kümes tarafı lambalar", "müşteminat",
+  "müşteminat 2", "kamelya ışıkları", "kanaryalar ampulü", "köy bahçe ışıkları", "şömine önü ampulü"];
+let koyZones = [];
+async function loadKoyZones() { try { koyZones = (await (await fetch("/api/sulama")).json()).zones || []; } catch (e) { /* */ } }
+loadKoyZones(); setInterval(loadKoyZones, 10 * 60000);
+const acikMi = d => d && d.online && (d.gangs && d.gangs.length ? d.gangs.some(g => g.on) : !!d.on);
+function koySulamaAcik() {
+  return koyZones.some(z => { const d = devices.find(x => x.id === z.device_id); if (!d || !d.online) return false;
+    const g = d.gangs && z.code ? d.gangs.find(x => x.code === z.code) : null; return g ? g.on : !!d.on; });
+}
+function koyIsikAcik() {
+  const ad = d => lowTr(d.name).trim();
+  return KOY_ISIKLAR.some(f => { f = lowTr(f).trim(); const ex = devices.filter(d => ad(d) === f);
+    return (ex.length ? ex : devices.filter(d => ad(d).includes(f))).some(acikMi); });
+}
+function bzIsikAcik() { return lightItems(pick(BZ_LIGHTS)).some(x => x.d.online && x.on); }
 function moveSaver() {   // ekran yanmasin diye yazilar yavasca yer degistirir
   const b = $("svBox"), W = innerWidth, H = innerHeight, w = b.offsetWidth, h = b.offsetHeight;
   b.style.left = Math.round(Math.random() * Math.max(0, W - w)) + "px";
