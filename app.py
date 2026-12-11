@@ -4057,8 +4057,9 @@ def api_lan():
     # akilli prizler ilk taramada cikmayabiliyor; Mert 2026-12-11 "bir suru cihaz yeni gibi cikti")
     start = min((d.get("first", now) for d in db.values()), default=now)
     for mac, d in db.items():
-        online = _lan["last"] and d.get("last", 0) >= _lan["last"] - 1
-        out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("host", ""),
+        online = (_lan["last"] and d.get("last", 0) >= _lan["last"] - 1) or d.get("mlast", 0) > now - 200
+        out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("mhost") or d.get("host", ""),
+                    "baglanti": d.get("baglanti", ""), "bant": d.get("bant", ""), "sinyal": d.get("sinyal"),
                     "vendor": d.get("vendor", ""), "first": d.get("first"), "last": d.get("last"), "online": bool(online),
                     "new": not d.get("known") and not d.get("initial") and d.get("first", 0) > start + 86400})
     out.sort(key=lambda x: (not x["online"], not x["new"], [int(p) for p in (x["ip"] or "0.0.0.0").split(".")]))
@@ -4070,12 +4071,57 @@ TRAFIK = Trafik(os.path.join(HERE, "veri", "modem.json"), os.path.join(HERE, "ve
                 _load_json, _save_json)
 
 
+def _modem_kesinti():
+    """Kesinti turu: modem yok (elektrik / modem kapali), hat yok (fiber / WAN dustu), internet yok (ping 2 kez gitmedi)."""
+    if not TRAFIK.ayar().get("sifre"):
+        return
+    pings = list(_net["pings"])[-2:]
+    ping_yok = len(pings) == 2 and all(x[1] is None for x in pings) and time.time() - pings[-1][0] < 150
+    if TRAFIK.erisim is False:
+        tur = "modem"
+    elif TRAFIK.hat is False:
+        tur = "hat"
+    elif ping_yok:
+        tur = "internet"
+    else:
+        tur = None
+    TRAFIK.kesinti(tur)
+
+
+def _modem_cihazlar():
+    """Modemin bagli cihaz listesini 'Agdaki cihazlar'a isle: ad, WiFi/kablo, bant, sinyal; uyuyan telefonlar da gorunur."""
+    if not TRAFIK.cihazlar:
+        return
+    db = _lan_db()
+    now = int(time.time())
+    first = not db
+    for c in TRAFIK.cihazlar:
+        d = db.get(c["mac"])
+        if d is None:
+            if not c["aktif"]:
+                continue
+            d = db.setdefault(c["mac"], {"first": now, "initial": first, "vendor": _vendor(c["mac"])})
+        if c["ad"]:
+            d["mhost"] = c["ad"]
+        if c["ip"]:
+            d["ip"] = c["ip"]
+        d.update(baglanti=c["baglanti"], bant=c["bant"], sinyal=c["sinyal"])
+        if c["aktif"]:
+            d["mlast"] = now
+            d["last"] = max(d.get("last", 0), now)
+    _save_json(_lan_path(), {"devs": db})
+
+
 def _modem_loop():
     time.sleep(20)
     while True:
         try:
             if not DEMO:
+                t = TRAFIK.cihaz_t
                 TRAFIK.oku()
+                _modem_kesinti()
+                if TRAFIK.cihaz_t != t:
+                    _modem_cihazlar()
         except Exception:  # noqa: BLE001
             pass
         time.sleep(60)
@@ -4113,9 +4159,10 @@ def page_modem():
     d = TRAFIK.durum()
     ham = ""
     if request.args.get("ham"):
+        oid = request.args["ham"] if re.fullmatch(r"[A-Za-z_]{2,40}", request.args["ham"]) else "Traffic_Status"
         try:
-            ham = "<h3>Ham trafik verisi</h3><pre style='white-space:pre-wrap;font-size:12px'>" + \
-                  html.escape(json.dumps(TRAFIK.ham(), ensure_ascii=False, indent=1)[:20000]) + "</pre>"
+            ham = f"<h3>Ham veri: {oid}</h3><pre style='white-space:pre-wrap;font-size:12px'>" + \
+                  html.escape(json.dumps(TRAFIK.ham(oid), ensure_ascii=False, indent=1)[:30000]) + "</pre>"
         except Exception as e:  # noqa: BLE001
             ham = f"<p style='color:#fca5a5'>Ham veri alınamadı: {html.escape(str(e))}</p>"
     secenek = "".join(
@@ -4139,7 +4186,8 @@ def page_modem():
                "<label style='display:block;margin:4px 0'><input type=radio name=sayac value=''> Otomatik seç</label></details>"
                if secenek else "") +
             "<button style='margin-top:12px;padding:12px 22px;border:0;border-radius:12px;background:#2f86c9;color:#fff;font-size:16px'>Kaydet ve bağlan</button>"
-            "</form><p><a href='/modem-ayar?ham=1' style='color:#93c5fd'>Teşhis: ham veriyi göster</a></p>" + ham)
+            "</form><p><a href='/modem-ayar?ham=1' style='color:#93c5fd'>Teşhis: ham veriyi göster</a> · "
+            "<a href='/modem-ayar?ham=lanhosts' style='color:#93c5fd'>cihaz listesi</a></p>" + ham)
 
 
 if __name__ == "__main__":

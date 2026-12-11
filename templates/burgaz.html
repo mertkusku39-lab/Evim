@@ -254,6 +254,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .dalarm.show{display:flex}.dalarm .big{font-size:54px;font-weight:700;margin:10px 0}.dalarm .sub{font-size:22px;opacity:.9}
 .dalarm button{margin-top:30px;font:inherit;font-size:22px;font-weight:700;border:0;border-radius:18px;padding:16px 34px;background:#fff;color:#7a1f2b;cursor:pointer}
 @keyframes dpulse{50%{background:#a32635}}
+.kesl{margin-top:6px}.kes{display:flex;gap:12px;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}.kes span:first-child{width:120px;color:#8fa3b3}.kes span:nth-child(2){flex:1}.kes.on{color:#ffb3a8;font-weight:600;border:0}.lm .sg.ok{color:#7fe3a5}.lm .sg.mid{color:#ffd27a}.lm .sg.bad{color:#ff9a8a}
 .mdm{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15)}.mdm .nv small{display:block;font-size:12px;opacity:.8}.mdm a{color:#bcd8ff}
 .saver{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
@@ -1403,7 +1404,7 @@ function modemHTML() {
       <div class="nv">Bu ay<b>${gb(a[0] + a[1])}</b><small>↓ ${gb(a[0])} · ↑ ${gb(a[1])}</small></div>
       <div class="nv">Şu an evde<b>${h ? mbps(h[1]) : "–"}<small>Mbps ↓</small></b><small>↑ ${h ? mbps(h[2]) : "–"} Mbps</small></div></div>
     ${g.length > 1 ? `<div class="nch">${g.map(x => `<i style="height:${Math.max(3, (x[1] + x[2]) / mx * 100)}%" title="${x[0]} ${gb(x[1] + x[2])}"></i>`).join("")}</div>
-      <div class="nsub"><span>${g[0][0].slice(5).split("-").reverse().join(".")}</span><span>günlük kullanım · son ${g.length} gün</span><span>bugün</span></div>` : `<div class="nsub">Günlük grafik yarından itibaren dolacak.</div>`}</div>`;
+      <div class="nsub"><span>${g[0][0].slice(5).split("-").reverse().join(".")}</span><span>günlük kullanım · son ${g.length} gün</span><span>bugün</span></div>` : `<div class="nsub">Günlük grafik yarından itibaren dolacak.</div>`}</div>` + kesHTML();
 }
 function renderNetPill() {
   const l = net && net.last, nw = lan ? lan.devices.filter(x => x.new).length : 0, on = lan ? lan.devices.filter(x => x.online).length : 0;
@@ -1460,8 +1461,34 @@ function renderNet() {
   $("lanList").innerHTML = ds.length ? ds.map(x => `<div class="ld${x.online ? "" : " off"}" onclick="lanName('${x.mac}')" id="ld_${x.mac.replace(/:/g, "")}">
       ${x.new ? '<span class="nw">YENİ</span>' : ""}<span class="dot"></span><b>${esc(x.name || (x.host === "HGW" ? "Modem" : x.host) || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
       <div class="lm">${x.ip || ""} · ${esc(/^Gizli/.test(x.vendor) ? "gizli MAC" : x.vendor || "üretici bilinmiyor")}${x.name && x.host ? " · " + esc(x.host) : ""}</div>
+      ${lanConn(x)}
       <div class="lm">${x.online ? "bağlı" : "son görülme " + new Date(x.last * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>`).join("")
     : `<div class="nv">${lan && lan.scanning ? "Ağ taranıyor…" : "Henüz tarama yok. Birkaç dakika içinde dolacak."}</div>`;
+}
+/* Modemden: WiFi/kablo, bant, sinyal (Mert 2026-12-12) */
+function lanConn(x) {
+  if (!x.baglanti && x.sinyal == null) return "";
+  if (x.baglanti === "kablo") return `<div class="lm">🔌 Kablolu</div>`;
+  let sg = "";
+  if (x.sinyal != null) {
+    const v = x.sinyal, dbm = v < 0, q = dbm ? (v >= -60 ? "iyi" : v >= -70 ? "orta" : "zayıf") : (v >= 60 ? "iyi" : v >= 35 ? "orta" : "zayıf");
+    sg = ` · sinyal <b class="sg ${q === "iyi" ? "ok" : q === "orta" ? "mid" : "bad"}">${q}</b> (${v}${dbm ? " dBm" : "%"})`;
+  }
+  return `<div class="lm">📶 WiFi${x.bant ? " " + esc(x.bant) : ""}${sg}</div>`;
+}
+/* Kesinti gecmisi (modem + ping) */
+const KES_TUR = { modem: "Modem kapalı / elektrik yok", hat: "Fiber hat düştü", internet: "İnternet yok (modem açık)", yeniden: "Modem yeniden başladı" };
+function kesHTML() {
+  if (!mdm || !mdm.ayarli) return "";
+  const k = (mdm.kesintiler || []).slice().reverse(), now = Date.now() / 1000;
+  const sure = s => s < 90 ? Math.round(s) + " sn" : s < 5400 ? Math.round(s / 60) + " dk" : num(s / 3600, 1) + " saat";
+  const ts = t => new Date(t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const acik = k.find(x => !x.bit && x.tur !== "yeniden");
+  const son30 = k.filter(x => x.bas > now - 30 * 86400 && x.tur !== "yeniden");
+  return `<div class="mdm"><b>Kesintiler</b> <span class="nv">${son30.length ? `son 30 günde ${son30.length} kez` : "kayıtlı kesinti yok"}</span>
+    ${acik ? `<div class="kes on">⚠ Şu an: ${KES_TUR[acik.tur]} · ${sure(now - acik.bas)}</div>` : ""}
+    ${k.length ? `<div class="kesl">${k.slice(0, 12).map(x => `<div class="kes"><span>${ts(x.bas)}</span><span>${KES_TUR[x.tur] || x.tur}</span><span>${x.tur === "yeniden" ? "" : x.bit ? sure(x.bit - x.bas) : "sürüyor"}</span></div>`).join("")}</div>`
+      : `<div class="nsub">Kesinti olunca burada tarih ve süresiyle görünecek.</div>`}</div>`;
 }
 function lanName(mac) {
   if (lanEdit) return;

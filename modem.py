@@ -19,6 +19,10 @@ class ModemHata(Exception):
     pass
 
 
+class ModemYok(ModemHata):
+    """Modeme hic ulasilamadi (kapali / elektrik yok / kablo)."""
+
+
 class Zyxel:
     def __init__(self, url, kullanici, sifre):
         self.url = (url or "http://192.168.1.1").rstrip("/")
@@ -74,7 +78,7 @@ class Zyxel:
             r = self.s.post(self.url + "/UserLogin", data=json.dumps(self._sifrele(veri)), timeout=10,
                             headers={"Content-Type": "application/json"})
         except requests.RequestException as e:
-            raise ModemHata(f"Modeme ulaşılamadı ({self.url}): {e.__class__.__name__}") from e
+            raise ModemYok(f"Modeme ulaşılamadı ({self.url}): {e.__class__.__name__}") from e
         try:
             cevap = self._coz(r.json())
         except (ValueError, KeyError):
@@ -140,7 +144,7 @@ def sayac_adaylari(obj):
                 bilgi = adlar[i] if i < len(adlar) and isinstance(adlar[i], dict) else {}
                 ad = " / ".join(str(bilgi.get(x)) for x in ("X_ZYXEL_SrvName", "Name", "X_ZYXEL_IfName", "Alias", "LowerLayers")
                                 if bilgi.get(x)) or f"{k[:-2]}[{i}]"
-                out.append({"tur": k[:-2], "i": i, "ad": ad, "rx": rx, "tx": tx,
+                out.append({"tur": k[:-2], "i": i, "ad": ad, "rx": rx, "tx": tx, "durum": str(bilgi.get("Status") or ""),
                             "wan": bool(bilgi.get("X_ZYXEL_ConnectionType") or bilgi.get("X_ZYXEL_DefaultGatewayIface")
                                         or any(w in ad.lower() for w in ("wan", "ppp", "internet", "nas")))})
     return out
@@ -157,6 +161,60 @@ def wan_sec(adaylar, secili=None):
     return max(havuz, key=lambda a: a["rx"] + a["tx"]) if havuz else None
 
 
+def _yuru(o, f):
+    if isinstance(o, dict):
+        f(o)
+        for v in o.values():
+            _yuru(v, f)
+    elif isinstance(o, list):
+        for v in o:
+            _yuru(v, f)
+
+
+def cihaz_listesi(obj):
+    """lanhosts -> [{mac, ad, ip, aktif, baglanti (wifi/kablo), bant, sinyal}]. Alan adlari yazilima gore degisir."""
+    out = {}
+
+    def bak(d):
+        mac = str(d.get("PhysAddress") or d.get("MACAddress") or "").lower()
+        if len(mac) != 17 or mac in out:
+            return
+        low = {k.lower(): v for k, v in d.items()}
+        ad = ""
+        for k in ("hostname", "x_zyxel_hostname", "devicename", "x_zyxel_devicename", "name"):
+            if low.get(k) and str(low[k]).lower() not in ("unknown", "-", "*"):
+                ad = str(low[k])
+                break
+        metin = " ".join(str(v) for k, v in low.items() if any(w in k for w in ("conn", "interface", "layer1", "type", "band", "ssid")))
+        ml = metin.lower()
+        wifi = any(w in ml for w in ("wi-fi", "wifi", "wlan", "802.11", "ssid", "wireless"))
+        bant = ""
+        for k, v in low.items():
+            if "band" in k and v:
+                bant = str(v)
+                break
+        if not bant and wifi:
+            if "5g" in ml or "5 g" in ml or "5ghz" in ml:
+                bant = "5 GHz"
+            elif "2.4" in ml or "2,4" in ml:
+                bant = "2.4 GHz"
+        sinyal = None
+        for k, v in low.items():
+            if ("rssi" in k or "signal" in k) and v not in (None, ""):
+                try:
+                    sinyal = int(float(v))
+                    break
+                except (TypeError, ValueError):
+                    pass
+        aktif = low.get("active")
+        out[mac] = {"mac": mac, "ad": ad, "ip": str(low.get("ipaddress") or ""),
+                    "aktif": aktif in (True, 1, "1", "true", "True") if aktif is not None else True,
+                    "baglanti": "wifi" if wifi or bant or sinyal is not None else ("kablo" if "ether" in ml or "lan" in ml else ""),
+                    "bant": bant.replace("GHz", " GHz").replace("  ", " ").strip() if bant else "", "sinyal": sinyal}
+    _yuru(obj, bak)
+    return list(out.values())
+
+
 class Trafik:
     """Sayaclari dakikada bir okur, gunluk GB toplar (veri/modem_trafik.json), anlik hizi hesaplar."""
 
@@ -170,6 +228,11 @@ class Trafik:
         self.adaylar = []
         self.veri = yukle(veri_yolu) or {}
         self.veri.setdefault("gunler", {})
+        self.veri.setdefault("kesintiler", [])   # [{bas, bit, tur}] tur: modem / hat / internet / yeniden
+        self.erisim = None       # modeme ulasildi mi (son okuma)
+        self.hat = None          # internet hatti (WAN) Up mi
+        self.cihazlar = []
+        self.cihaz_t = 0
 
     def ayar(self):
         return self.yukle(self.ayar_yolu) or {}
@@ -195,11 +258,11 @@ class Trafik:
             self.modem = Zyxel(a.get("url"), a.get("kullanici"), a.get("sifre"))
         return self.modem
 
-    def ham(self):
+    def ham(self, oid="Traffic_Status"):
         m = self._modem()
         if not m:
             raise ModemHata("Modem şifresi girilmemiş")
-        return m.dal("Traffic_Status")
+        return m.dal(oid if oid and oid != "1" else "Traffic_Status")
 
     def oku(self):
         m = self._modem()
@@ -208,12 +271,23 @@ class Trafik:
             return
         try:
             obj = m.dal("Traffic_Status")
+            self.erisim = True
             self.adaylar = sayac_adaylari(obj)
             w = wan_sec(self.adaylar, self.ayar().get("sayac"))
             if not w:
                 raise ModemHata("Modemde trafik sayacı bulunamadı")
             self.hata = ""
+            self.hat = None if not w.get("durum") else w["durum"].lower() in ("up", "connected")
             self._ekle(time.time(), w["rx"], w["tx"])
+            if time.time() - self.cihaz_t > 110:
+                self.cihaz_t = time.time()
+                try:
+                    self.cihazlar = cihaz_listesi(m.dal("lanhosts"))
+                except ModemHata:
+                    pass
+        except ModemYok as e:
+            self.erisim = False
+            self.hata = str(e)
         except ModemHata as e:
             self.hata = str(e)
         except Exception as e:  # noqa: BLE001
@@ -225,12 +299,15 @@ class Trafik:
             return yeni - eski
         if eski < 2 ** 32 and eski > 2 ** 31:   # 32 bit sayac basa sardi
             return yeni + 2 ** 32 - eski
-        return yeni   # modem yeniden basladi: sayac sifirdan
+        return -yeni - 1   # modem yeniden basladi: sayac sifirdan (isaret: negatif)
 
     def _ekle(self, t, rx, tx):
         if self.son:
             dt = t - self.son["t"]
             drx, dtx = self._fark(rx, self.son["rx"]), self._fark(tx, self.son["tx"])
+            if drx < 0 or dtx < 0:   # sayac sifirlandi = modem yeniden basladi
+                drx, dtx = (rx if drx < 0 else drx), (tx if dtx < 0 else dtx)
+                self.olay("yeniden", t)
             if 0 < dt < 900:
                 gun = time.strftime("%Y-%m-%d", time.localtime(t))
                 g = self.veri["gunler"].setdefault(gun, [0, 0])
@@ -245,6 +322,35 @@ class Trafik:
                 self.kaydet(self.veri_yolu, self.veri)
         self.son = {"t": t, "rx": rx, "tx": tx}
 
+    def olay(self, tur, t=None):
+        """Tek seferlik olay (modem yeniden basladi)."""
+        t = int(t or time.time())
+        self.veri["kesintiler"].append({"bas": t, "bit": t, "tur": tur})
+        self._kes_kaydet()
+
+    def kesinti(self, tur):
+        """Dakikada bir: tur None = her sey yolunda, yoksa 'modem' / 'hat' / 'internet'. Acik kesinti uzar ya da kapanir."""
+        k = self.veri["kesintiler"]
+        acik = k[-1] if k and k[-1].get("bit") is None else None
+        now = int(time.time())
+        if acik and (tur is None or acik["tur"] != tur):
+            acik["bit"] = now
+            acik["son"] = now
+        if tur and not (acik and acik["tur"] == tur):
+            k.append({"bas": now, "bit": None, "tur": tur, "son": now})
+        elif acik and tur == acik["tur"]:
+            if now - acik.get("son", now) > 600:   # Evim kapaliyken kalmis kesinti: son goruldugu anda kapat
+                acik["bit"] = acik.get("son")
+                k.append({"bas": now, "bit": None, "tur": tur, "son": now})
+            else:
+                acik["son"] = now
+        self._kes_kaydet()
+
+    def _kes_kaydet(self):
+        sinir = time.time() - 90 * 86400
+        self.veri["kesintiler"] = [x for x in self.veri["kesintiler"] if (x.get("bit") or time.time()) > sinir][-300:]
+        self.kaydet(self.veri_yolu, self.veri)
+
     def durum(self):
         a = self.ayar()
         bugun = time.strftime("%Y-%m-%d")
@@ -257,6 +363,8 @@ class Trafik:
                 "kullanici": a.get("kullanici") or "admin", "hata": self.hata,
                 "bugun": gunler.get(bugun, [0, 0]), "ay": ay_top, "gunler": son30,
                 "hiz": self.hiz, "hizlar": self.hizlar[-60:],
-                "sayac": a.get("sayac") or "",
+                "sayac": a.get("sayac") or "", "erisim": self.erisim, "hat": self.hat,
+                "kesintiler": [{"bas": x["bas"], "bit": x.get("bit"), "tur": x["tur"]}
+                               for x in self.veri.get("kesintiler", [])[-40:]],
                 "adaylar": [{"id": f"{x['tur']}[{x['i']}]", "ad": x["ad"], "gb": round((x["rx"] + x["tx"]) / 1e9, 2),
                              "wan": x["wan"]} for x in self.adaylar]}
