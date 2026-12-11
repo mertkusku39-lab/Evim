@@ -26,6 +26,7 @@ from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
 from kayit import Kayitci
 from laptopcam import LaptopKamera
+from modem import ModemHata, Trafik
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -4062,6 +4063,83 @@ def api_lan():
     return jsonify(devices=out, scanning=_lan["scanning"], last=_lan["last"], error=_lan["err"], me=_lan.get("me"))
 
 
+# --- modem trafik sayaclari (Mert 2026-12-11, Burgaz Zyxel EX3501-T0): gunluk / aylik GB + anlik hiz ------------
+TRAFIK = Trafik(os.path.join(HERE, "veri", "modem.json"), os.path.join(HERE, "veri", "modem_trafik.json"),
+                _load_json, _save_json)
+
+
+def _modem_loop():
+    time.sleep(20)
+    while True:
+        try:
+            if not DEMO:
+                TRAFIK.oku()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(60)
+
+
+@app.route("/api/modem", methods=["GET", "POST"])
+@login_required
+def api_modem():
+    if request.method == "POST":
+        d = request.get_json(silent=True) or request.form
+        TRAFIK.ayar_kaydet(str(d.get("url", "")).strip(), str(d.get("kullanici", "")).strip(),
+                           str(d.get("sifre", "")), d.get("sayac"))
+        if not DEMO:
+            TRAFIK.oku()
+    return jsonify(TRAFIK.durum())
+
+
+@app.route("/modem-ayar", methods=["GET", "POST"])
+@login_required
+def page_modem():
+    """Modem sifresi burada girilir (sohbete yazilmaz). Sifre veri/modem.json'da kalir, sayfaya geri gelmez."""
+    import html
+    msg = ""
+    if request.method == "POST":
+        f = request.form
+        TRAFIK.ayar_kaydet(f.get("url", "").strip(), f.get("kullanici", "").strip(), f.get("sifre", ""),
+                           f.get("sayac") if "sayac" in f else None)
+        if not DEMO:
+            TRAFIK.oku()
+            if not TRAFIK.hata:
+                time.sleep(3)
+                TRAFIK.oku()
+        msg = ("<p style='color:#86efac'>Bağlandı, sayaçlar okunuyor. Burgaz ekranında İnternet bölümünde görünecek.</p>"
+               if not TRAFIK.hata else f"<p style='color:#fca5a5'>{html.escape(TRAFIK.hata)}</p>")
+    d = TRAFIK.durum()
+    ham = ""
+    if request.args.get("ham"):
+        try:
+            ham = "<h3>Ham trafik verisi</h3><pre style='white-space:pre-wrap;font-size:12px'>" + \
+                  html.escape(json.dumps(TRAFIK.ham(), ensure_ascii=False, indent=1)[:20000]) + "</pre>"
+        except Exception as e:  # noqa: BLE001
+            ham = f"<p style='color:#fca5a5'>Ham veri alınamadı: {html.escape(str(e))}</p>"
+    secenek = "".join(
+        f"<label style='display:block;margin:4px 0'><input type=radio name=sayac value='{html.escape(a['id'])}'"
+        f"{' checked' if a['id'] == d['sayac'] else ''}> {html.escape(a['ad'])} · {a['gb']} GB{' (WAN)' if a['wan'] else ''}</label>"
+        for a in d["adaylar"])
+    st = ("<p style='color:#86efac'>Bağlı · bugün ↓ %.2f GB ↑ %.2f GB</p>" % (d["bugun"][0] / 1e9, d["bugun"][1] / 1e9)
+          if d["ayarli"] and not d["hata"] else
+          f"<p style='color:#fca5a5'>Durum: {html.escape(d['hata'])}</p>" if d["hata"] and d["hata"] != "ayar yok" else "")
+    inp = "width:100%;padding:10px;border-radius:10px;border:0;margin:4px 0 12px;font-size:16px;box-sizing:border-box"
+    return ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<body style='background:#111827;color:#e5e7eb;font-family:sans-serif;padding:18px;max-width:520px;margin:auto'>"
+            "<a href='/burgaz' style='color:#93c5fd'>← Burgaz ev</a><h2>Modem bağlantısı</h2>"
+            "<p style='color:#9ca3af'>Evin internet kullanımı (günlük GB, anlık hız) modemden okunur. "
+            "Şifre sadece bu bilgisayarda saklanır, sayfaya geri gösterilmez.</p>" + msg + st +
+            "<form method=post>"
+            f"Modem adresi<input name=url value='{html.escape(d['url'])}' style='{inp}'>"
+            f"Kullanıcı adı<input name=kullanici value='{html.escape(d['kullanici'])}' style='{inp}'>"
+            f"Şifre<input name=sifre type=password autocomplete=off placeholder='{'kayıtlı (değiştirmek için yaz)' if d['ayarli'] else 'modem yönetim şifresi'}' style='{inp}'>"
+            + (f"<details><summary>Hangi sayaç sayılsın? (gelişmiş)</summary>{secenek}"
+               "<label style='display:block;margin:4px 0'><input type=radio name=sayac value=''> Otomatik seç</label></details>"
+               if secenek else "") +
+            "<button style='margin-top:12px;padding:12px 22px;border:0;border-radius:12px;background:#2f86c9;color:#fff;font-size:16px'>Kaydet ve bağlan</button>"
+            "</form><p><a href='/modem-ayar?ham=1' style='color:#93c5fd'>Teşhis: ham veriyi göster</a></p>" + ham)
+
+
 if __name__ == "__main__":
     port = int(CONFIG.get("port", 5000))
     if os.environ.get("EVIM_RESTART"):
@@ -4074,6 +4152,7 @@ if __name__ == "__main__":
     threading.Thread(target=_energy_poller, daemon=True).start()
     threading.Thread(target=_net_loop, daemon=True).start()
     threading.Thread(target=_lan_loop, daemon=True).start()
+    threading.Thread(target=_modem_loop, daemon=True).start()
     threading.Thread(target=_sunucu_loop, daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()

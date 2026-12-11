@@ -254,6 +254,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .dalarm.show{display:flex}.dalarm .big{font-size:54px;font-weight:700;margin:10px 0}.dalarm .sub{font-size:22px;opacity:.9}
 .dalarm button{margin-top:30px;font:inherit;font-size:22px;font-weight:700;border:0;border-radius:18px;padding:16px 34px;background:#fff;color:#7a1f2b;cursor:pointer}
 @keyframes dpulse{50%{background:#a32635}}
+.mdm{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15)}.mdm .nv small{display:block;font-size:12px;opacity:.8}.mdm a{color:#bcd8ff}
 .saver{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
 .sv{position:absolute;text-align:center;transition:left 2s ease,top 2s ease}
@@ -1385,13 +1386,29 @@ let net = null, lan = null, lanEdit = null;
 async function loadNet() {
   try { net = await (await fetch("/api/internet")).json(); } catch (e) { /* */ }
   try { lan = await (await fetch("/api/ag")).json(); } catch (e) { /* */ }
+  try { mdm = await (await fetch("/api/modem")).json(); } catch (e) { /* */ }
   renderNetPill(); if (section === "net") renderNet();
 }
 const mbps = v => v == null ? "–" : v >= 100 ? Math.round(v) : num(v, 1);
+let mdm = null;
+const gb = b => b >= 1e9 ? num(b / 1e9, b >= 1e11 ? 0 : 1) + " GB" : Math.round(b / 1e6) + " MB";
+/* Evin internet kullanimi modemden (Mert 2026-12-11): bugun / bu ay GB, son 30 gun, anlik hiz */
+function modemHTML() {
+  if (!mdm) return "";
+  if (!mdm.ayarli) return `<div class="mdm"><b>Evin internet kullanımı</b><div class="nsub">Modem bağlı değil. <a href="/modem-ayar">Modem şifresini gir</a> (sohbete yazma, sadece bu sayfaya).</div></div>`;
+  const b = mdm.bugun, a = mdm.ay, g = mdm.gunler || [], mx = Math.max(1, ...g.map(x => x[1] + x[2]));
+  const h = mdm.hiz && Date.now() / 1000 - mdm.hiz[0] < 300 ? mdm.hiz : null;
+  return `<div class="mdm"><b>Evin internet kullanımı</b>${mdm.hata ? `<div class="nsub" style="color:#ffc9c9">Modem: ${esc(mdm.hata)} · <a href="/modem-ayar">ayarlar</a></div>` : ""}
+    <div class="ntop"><div class="nv">Bugün<b>${gb(b[0] + b[1])}</b><small>↓ ${gb(b[0])} · ↑ ${gb(b[1])}</small></div>
+      <div class="nv">Bu ay<b>${gb(a[0] + a[1])}</b><small>↓ ${gb(a[0])} · ↑ ${gb(a[1])}</small></div>
+      <div class="nv">Şu an evde<b>${h ? mbps(h[1]) : "–"}<small>Mbps ↓</small></b><small>↑ ${h ? mbps(h[2]) : "–"} Mbps</small></div></div>
+    ${g.length > 1 ? `<div class="nch">${g.map(x => `<i style="height:${Math.max(3, (x[1] + x[2]) / mx * 100)}%" title="${x[0]} ${gb(x[1] + x[2])}"></i>`).join("")}</div>
+      <div class="nsub"><span>${g[0][0].slice(5).split("-").reverse().join(".")}</span><span>günlük kullanım · son ${g.length} gün</span><span>bugün</span></div>` : `<div class="nsub">Günlük grafik yarından itibaren dolacak.</div>`}</div>`;
+}
 function renderNetPill() {
   const l = net && net.last, nw = lan ? lan.devices.filter(x => x.new).length : 0, on = lan ? lan.devices.filter(x => x.online).length : 0;
   $("sNet").textContent = (l ? `↓${mbps(l[1])} ↑${mbps(l[2])}` : net && net.running ? "Ölçülüyor…" : "Ölçüm yok") +
-    (nw ? ` · ${nw} yeni!` : "");
+    (mdm && mdm.ayarli && !mdm.hata ? ` · bugün ${gb(mdm.bugun[0] + mdm.bugun[1])}` : "") + (nw ? ` · ${nw} yeni!` : "");
   $("tNet").classList.toggle("new", nw > 0);
   // Baslik yanindaki hiz (Mert 2026-12-11): 40 alti kirmizi, 40-50 sari, 50 ustu yesil, 90+ roket
   const tn = $("tnet");
@@ -1429,7 +1446,7 @@ function renderNet() {
       <button class="nbtn" onclick="netTest()" ${net && net.running ? "disabled" : ""}>${net && net.running ? "Ölçülüyor…" : "Şimdi ölç"}</button></div>
     ${tests.length > 1 ? `<div class="nch">${tests.map(x => `<i style="height:${Math.max(3, x[1] / mx * 100)}%" title="${hm(x[0])} ↓${mbps(x[1])}"></i>`).join("")}</div>
       <div class="nsub"><span>${hm(tests[0][0])}</span><span>indirme hızı · son ${tests.length} ölçüm (30 dk'da bir)</span><span>${hm(tests[tests.length - 1][0])}</span></div>` : ""}
-    <div class="nsub">${l ? "Son ölçüm " + hm(l[0]) : ""}${net && net.error ? " · Hata: " + esc(net.error) : ""}<span>sunucunun bağlı olduğu ev</span></div>`;
+    <div class="nsub">${l ? "Son ölçüm " + hm(l[0]) : ""}${net && net.error ? " · Hata: " + esc(net.error) : ""}<span>sunucunun bağlı olduğu ev</span></div>` + modemHTML();
   if (lanEdit) return;   // isim yazarken liste yenilenmesin
   const ds = lan ? lan.devices : [];
   $("lanInfo").textContent = lan ? `${ds.filter(x => x.online).length} bağlı · ${ds.length} bilinen` + (lan.scanning ? " · taranıyor…" : "") : "";
