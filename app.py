@@ -4059,7 +4059,7 @@ def api_lan():
     for mac, d in db.items():
         online = (_lan["last"] and d.get("last", 0) >= _lan["last"] - 1) or d.get("mlast", 0) > now - 200
         out.append({"mac": mac, "ip": d.get("ip"), "name": d.get("name", ""), "host": d.get("mhost") or d.get("host", ""),
-                    "baglanti": d.get("baglanti", ""), "bant": d.get("bant", ""), "sinyal": d.get("sinyal"),
+                    "baglanti": d.get("baglanti", ""), "bant": d.get("bant", ""), "sinyal": d.get("sinyal"), "cubuk": d.get("cubuk"),
                     "vendor": d.get("vendor", ""), "first": d.get("first"), "last": d.get("last"), "online": bool(online),
                     "new": not d.get("known") and not d.get("initial") and d.get("first", 0) > start + 86400})
     out.sort(key=lambda x: (not x["online"], not x["new"], [int(p) for p in (x["ip"] or "0.0.0.0").split(".")]))
@@ -4101,11 +4101,11 @@ def _modem_cihazlar():
             if not c["aktif"]:
                 continue
             d = db.setdefault(c["mac"], {"first": now, "initial": first, "vendor": _vendor(c["mac"])})
-        if c["ad"]:
+        if c["ad"] and c["ad"].lower() not in _LAN_JUNK_HOSTS and c["ad"].lower() not in ("wlan0", "esp", "localhost"):
             d["mhost"] = c["ad"]
         if c["ip"]:
             d["ip"] = c["ip"]
-        d.update(baglanti=c["baglanti"], bant=c["bant"], sinyal=c["sinyal"])
+        d.update(baglanti=c["baglanti"], bant=c["bant"], sinyal=c["sinyal"], cubuk=c.get("cubuk"))
         if c["aktif"]:
             d["mlast"] = now
             d["last"] = max(d.get("last", 0), now)

@@ -1467,10 +1467,13 @@ function renderNet() {
 }
 /* Modemden: WiFi/kablo, bant, sinyal (Mert 2026-12-12) */
 function lanConn(x) {
-  if (!x.baglanti && x.sinyal == null) return "";
+  if (!x.baglanti && x.sinyal == null && x.cubuk == null) return "";
   if (x.baglanti === "kablo") return `<div class="lm">🔌 Kablolu</div>`;
   let sg = "";
-  if (x.sinyal != null) {
+  if (x.sinyal == null && x.cubuk != null) {   // modem 0-5 cubuk veriyor
+    const q = x.cubuk >= 4 ? "iyi" : x.cubuk === 3 ? "orta" : "zayıf";
+    sg = ` · sinyal <b class="sg ${q === "iyi" ? "ok" : q === "orta" ? "mid" : "bad"}">${q}</b> (${x.cubuk}/5)`;
+  } else if (x.sinyal != null) {
     const v = x.sinyal, dbm = v < 0, q = dbm ? (v >= -60 ? "iyi" : v >= -70 ? "orta" : "zayıf") : (v >= 60 ? "iyi" : v >= 35 ? "orta" : "zayıf");
     sg = ` · sinyal <b class="sg ${q === "iyi" ? "ok" : q === "orta" ? "mid" : "bad"}">${q}</b> (${v}${dbm ? " dBm" : "%"})`;
   }

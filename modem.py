@@ -5,6 +5,7 @@ Zyxel'in yeni yazilimlari giris ve cevaplari sifreler: RSA acik anahtar (/getRSA
 rastgele AES anahtari gonderilir, icerik AES-CBC. Eski yazilimlarda sifreleme yoksa duz JSON denenir.
 """
 import base64
+import re
 import json
 import os
 import time
@@ -189,28 +190,31 @@ def cihaz_listesi(obj):
         ml = metin.lower()
         wifi = any(w in ml for w in ("wi-fi", "wifi", "wlan", "802.11", "ssid", "wireless"))
         bant = ""
-        for k, v in low.items():
-            if "band" in k and v:
-                bant = str(v)
+        for k, v in low.items():   # sadece "2.4GHz" / "5GHz" gibi degerler (bant genisligi / hiz degil)
+            if "band" in k and v and re.search(r"(2[.,]4|\b5)\s*g", str(v).lower()):
+                bant = "2.4 GHz" if re.search(r"2[.,]4", str(v)) else "5 GHz"
                 break
         if not bant and wifi:
             if "5g" in ml or "5 g" in ml or "5ghz" in ml:
                 bant = "5 GHz"
             elif "2.4" in ml or "2,4" in ml:
                 bant = "2.4 GHz"
-        sinyal = None
+        sinyal = cubuk = None   # RSSI (dBm, eksi) ya da Zyxel cubuk sayisi (0-5)
         for k, v in low.items():
             if ("rssi" in k or "signal" in k) and v not in (None, ""):
                 try:
-                    sinyal = int(float(v))
-                    break
+                    n = int(float(v))
                 except (TypeError, ValueError):
-                    pass
+                    continue
+                if n < 0:
+                    sinyal = n
+                elif 0 <= n <= 5 and cubuk is None:
+                    cubuk = n
         aktif = low.get("active")
         out[mac] = {"mac": mac, "ad": ad, "ip": str(low.get("ipaddress") or ""),
                     "aktif": aktif in (True, 1, "1", "true", "True") if aktif is not None else True,
-                    "baglanti": "wifi" if wifi or bant or sinyal is not None else ("kablo" if "ether" in ml or "lan" in ml else ""),
-                    "bant": bant.replace("GHz", " GHz").replace("  ", " ").strip() if bant else "", "sinyal": sinyal}
+                    "baglanti": "wifi" if wifi or bant or sinyal is not None or cubuk is not None else ("kablo" if "ether" in ml or "lan" in ml else ""),
+                    "bant": bant, "sinyal": sinyal, "cubuk": cubuk}
     _yuru(obj, bak)
     return list(out.values())
 
