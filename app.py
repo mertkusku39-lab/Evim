@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import shutil
 import threading
 import time
 from functools import wraps
@@ -3649,6 +3650,90 @@ def _net_speedtest():
         _net["running"] = False
 
 
+# --- sunucu (laptop) durumu: islemci, sicaklik, bellek, disk, acik kalma suresi ----------------------
+_sunucu = {"cpu": None, "gecmis": collections.deque(maxlen=360), "_onceki": None}
+
+
+def _cpu_oku():
+    with open("/proc/stat") as f:
+        p = [int(x) for x in f.readline().split()[1:]]
+    bos = p[3] + (p[4] if len(p) > 4 else 0)
+    return sum(p), bos
+
+
+def _sicaklik():
+    """En sicak islemci sensoru (C). coretemp/acpitz; yoksa None."""
+    vals = []
+    import glob
+    for yol in glob.glob("/sys/class/hwmon/hwmon*/temp*_input") + glob.glob("/sys/class/thermal/thermal_zone*/temp"):
+        try:
+            with open(yol) as f:
+                v = int(f.read().strip()) / 1000
+            if 5 < v < 125:
+                vals.append(v)
+        except (OSError, ValueError):
+            pass
+    return round(max(vals)) if vals else None
+
+
+def _sunucu_loop():
+    while True:
+        try:
+            top, bos = _cpu_oku()
+            o = _sunucu["_onceki"]
+            if o and top > o[0]:
+                _sunucu["cpu"] = round(100 * (1 - (bos - o[1]) / (top - o[0])))
+            _sunucu["_onceki"] = (top, bos)
+            if _sunucu["cpu"] is not None:
+                _sunucu["gecmis"].append([int(time.time()), _sunucu["cpu"], _sicaklik()])
+        except Exception:  # noqa: BLE001  (Linux degilse sessizce gec)
+            pass
+        time.sleep(10)
+
+
+@app.route("/api/sunucu")
+@login_required
+def api_sunucu():
+    out = {"cpu": _sunucu["cpu"], "sicaklik": _sicaklik(), "gecmis": list(_sunucu["gecmis"])}
+    try:
+        mem = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                mem[k] = int(v.split()[0]) * 1024
+        out["ram_top"] = mem.get("MemTotal")
+        out["ram_kul"] = mem.get("MemTotal", 0) - mem.get("MemAvailable", 0)
+    except (OSError, ValueError):
+        pass
+    try:
+        du = shutil.disk_usage(HERE)
+        out.update(disk_top=du.total, disk_kul=du.used, disk_bos=du.free)
+    except OSError:
+        pass
+    try:
+        with open("/proc/uptime") as f:
+            out["acik_sn"] = int(float(f.read().split()[0]))
+        with open("/proc/loadavg") as f:
+            out["yuk"] = float(f.read().split()[0])
+        out["cekirdek"] = os.cpu_count()
+    except (OSError, ValueError):
+        pass
+    try:
+        import glob
+        for ps in glob.glob("/sys/class/power_supply/*"):
+            with open(os.path.join(ps, "type")) as f:
+                tip = f.read().strip()
+            if tip == "Mains":
+                with open(os.path.join(ps, "online")) as f:
+                    out["fis"] = f.read().strip() == "1"
+            elif tip == "Battery" and os.path.exists(os.path.join(ps, "capacity")):
+                with open(os.path.join(ps, "capacity")) as f:
+                    out["pil"] = int(f.read().strip())
+    except (OSError, ValueError):
+        pass
+    return jsonify(out)
+
+
 def _net_loop():
     time.sleep(60)
     while True:
@@ -3840,6 +3925,7 @@ if __name__ == "__main__":
     threading.Thread(target=_energy_poller, daemon=True).start()
     threading.Thread(target=_net_loop, daemon=True).start()
     threading.Thread(target=_lan_loop, daemon=True).start()
+    threading.Thread(target=_sunucu_loop, daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):

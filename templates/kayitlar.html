@@ -15,6 +15,17 @@
   .top h1 { font-size:22px; margin:0; font-weight:600; }
   .back { color:var(--muted); text-decoration:none; background:rgba(255,255,255,.08); border-radius:10px; padding:6px 12px; font-size:14px; }
   .disk { margin-left:auto; color:var(--muted); font-size:13px; }
+  .srv { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:8px; margin-bottom:12px; }
+  .srv:empty { display:none; }
+  .srv .k { background:var(--card); border-radius:12px; padding:8px 10px; position:relative; overflow:hidden; min-width:0; }
+  .srv .l { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .srv .val { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; position:relative; }
+  .srv .val small { font-size:12px; color:var(--muted); font-weight:400; }
+  .srv .bar { height:4px; background:rgba(255,255,255,.08); border-radius:2px; margin-top:5px; position:relative; }
+  .srv .bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; }
+  .srv svg { position:absolute; left:0; right:0; bottom:0; width:100%; height:60%; opacity:.35; }
+  .g { color:#3ecf8e; } .y { color:#ffd166; } .r { color:#ff6b6b; }
+  @media (max-width:700px) { .srv { grid-template-columns:repeat(3, minmax(0,1fr)); } }
   .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
   .chip { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; }
   .chip.sel { background:var(--acc); color:#1a1200; border-color:var(--acc); font-weight:600; }
@@ -54,6 +65,7 @@
   <h1>Kamera kayıtları</h1>
   <span class="disk" id="disk"></span>
 </div>
+<div class="srv" id="srv"></div>
 <div class="chips" id="cams"></div>
 <div class="err" id="eksik"></div>
 <div class="chips days" id="days"></div>
@@ -244,6 +256,38 @@ v.addEventListener("ended", () => {   // sonraki parcaya kendisi gecsin
   if (n && n.t - (S.playing.t + S.playing.sure) < 120) playAt(n.t);
 });
 v.addEventListener("error", () => { if (v.getAttribute("src")) msg("Bu kayıt oynatılamadı."); });
+
+// --- sunucu (laptop) durumu ---
+const GB = b => (b / 1073741824).toFixed(b >= 107374182400 ? 0 : 1);
+const renk = (v, y, r) => v == null ? "" : v >= r ? "r" : v >= y ? "y" : "g";
+function spark(pts, i, max) {
+  const p = pts.filter(x => x[i] != null); if (p.length < 2) return "";
+  const t0 = p[0][0], t1 = p[p.length - 1][0] || t0 + 1;
+  const d = p.map((x, k) => `${k ? "L" : "M"}${((x[0] - t0) / (t1 - t0 || 1) * 100).toFixed(1)},${(30 - Math.min(x[i], max) / max * 30).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function kutu(l, val, cls, pct, extra) {
+  return `<div class="k ${cls}">${extra || ""}<div class="l">${l}</div><div class="val">${val}</div>` +
+    (pct != null ? `<div class="bar"><i style="width:${Math.min(100, pct)}%;background:currentColor"></i></div>` : "") + "</div>";
+}
+async function srv() {
+  let d; try { d = await (await fetch("/api/sunucu")).json(); } catch (e) { return; }
+  if (d.error) return;
+  const h = [];
+  h.push(kutu("İşlemci", d.cpu != null ? d.cpu + "<small> %</small>" : "–", renk(d.cpu, 70, 90), d.cpu, spark(d.gecmis || [], 1, 100)));
+  h.push(kutu("Sıcaklık", d.sicaklik != null ? d.sicaklik + "<small> °C</small>" : "–", renk(d.sicaklik, 70, 85), d.sicaklik, spark(d.gecmis || [], 2, 100)));
+  if (d.ram_top) { const p = Math.round(d.ram_kul / d.ram_top * 100);
+    h.push(kutu("Bellek", GB(d.ram_kul) + `<small> / ${GB(d.ram_top)} GB</small>`, renk(p, 80, 92), p)); }
+  if (d.disk_top) { const p = Math.round(d.disk_kul / d.disk_top * 100);
+    h.push(kutu("Disk", GB(d.disk_bos) + "<small> GB boş</small>", renk(p, 85, 93), p)); }
+  if (d.acik_sn != null) { const g = Math.floor(d.acik_sn / 86400), s = Math.floor(d.acik_sn % 86400 / 3600), m = Math.floor(d.acik_sn % 3600 / 60);
+    h.push(kutu("Açık", g ? `${g}<small> gün </small>${s}<small> sa</small>` : `${s}<small> sa </small>${m}<small> dk</small>`, "", null)); }
+  if (d.fis != null || d.pil != null)
+    h.push(kutu("Güç", d.pil != null ? d.pil + "<small> % pil" + (d.fis ? " · şarjda" : "") + "</small>" : d.fis ? "Prizde" : "Fiş yok!", d.fis === false ? "r" : "g", null));
+  else if (d.yuk != null) h.push(kutu("Yük", d.yuk.toFixed(1) + `<small> / ${d.cekirdek || "?"} çekirdek</small>`, renk(d.yuk / (d.cekirdek || 2) * 100, 80, 120), null));
+  $("srv").innerHTML = h.join("");
+}
+srv(); setInterval(() => { if (document.visibilityState === "visible") srv(); }, 10000);
 
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(true); }, 60000);
