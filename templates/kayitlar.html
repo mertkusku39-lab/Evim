@@ -26,6 +26,9 @@
   .player .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:16px; text-align:center; padding:20px; pointer-events:none; }
   .player .ts { position:absolute; left:10px; top:8px; background:rgba(0,0,0,.55); padding:3px 8px; border-radius:8px; font-size:14px; font-variant-numeric:tabular-nums; }
   .info { color:var(--muted); font-size:12px; margin:-4px 0 8px; min-height:14px; }
+  .delrow { display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 4px; }
+  .btn.del { background:rgba(239,68,68,.10); color:#ff9c9c; font-size:14px; }
+  .btn.del.sure { background:#ef4444; color:#fff; font-weight:600; }
   .ctrl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
   .btn { border:0; background:var(--card); color:var(--text); border-radius:10px; padding:9px 14px; font-size:15px; cursor:pointer; }
   .btn.red { background:rgba(239,68,68,.18); color:#ffb4b4; }
@@ -85,6 +88,7 @@
 <div class="tl" id="tl"></div>
 <div class="leg"><span><i style="background:var(--rec)"></i>Kayıt var</span><span><i style="background:var(--mot)"></i>Hareket</span><span><i style="background:var(--acc)"></i>Oynatılan yer</span></div>
 
+<div class="delrow"><button class="btn del" id="delGun" onclick="silBas('gun')">🗑 Bu günü sil</button><button class="btn del" id="delHep" onclick="silBas('hep')">🗑 Bu kameranın tüm kayıtlarını sil</button></div>
 <h3 id="mh">Hareketler</h3>
 <div class="mlist" id="mlist"></div>
 
@@ -240,6 +244,29 @@ function updPos() {
   else { pos.style.display = "block"; pos.style.left = ((t - S.viewStart) / (S.zoomH * 3600) * 100) + "%"; }
   if (t != null) { $("ts").style.display = "block"; $("ts").textContent = hms(t); }
 }
+// --- silme: ilk dokunus "emin misin", 4 sn icinde ikinci dokunus siler ---
+let silBekle = null;
+async function silBas(tur) {
+  const b = $(tur === "gun" ? "delGun" : "delHep");
+  const kam = (S.data.kameralar.find(k => k.id === S.kamera) || {}).ad || "Kamera";
+  if (silBekle !== tur) {
+    silBekle = tur; document.querySelectorAll(".btn.del").forEach(x => x.classList.remove("sure"));
+    b.classList.add("sure"); b.dataset.eski = b.dataset.eski || b.textContent;
+    b.textContent = tur === "gun" ? `Emin misin? ${kam} · ${S.gun} silinecek, tekrar dokun` : `Emin misin? ${kam} kayıtlarının HEPSİ silinecek, tekrar dokun`;
+    setTimeout(() => { if (silBekle === tur) { silBekle = null; b.classList.remove("sure"); b.textContent = b.dataset.eski; } }, 4000);
+    return;
+  }
+  silBekle = null; b.classList.remove("sure"); b.textContent = "Siliniyor…";
+  try {
+    const r = await (await fetch("/api/kayit-sil", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(tur === "gun" ? { kamera: S.kamera, gun: S.gun } : { kamera: S.kamera }) })).json();
+    if (r.error) throw new Error(r.error);
+    stop(); b.textContent = `${r.silinen} parça silindi`;
+  } catch (e) { b.textContent = "Silinemedi: " + e.message; }
+  setTimeout(() => { b.textContent = b.dataset.eski; }, 3000);
+  load();
+}
+
 v.addEventListener("timeupdate", updPos);
 v.addEventListener("ended", () => {   // sonraki parcaya kendisi gecsin
   const ps = (S.data.parcalar || []).filter(p => p.dosya), i = ps.indexOf(S.playing);

@@ -3382,6 +3382,21 @@ def laptop_kamera_mjpg():
                               headers={"Cache-Control": "no-store"})
 
 
+@app.route("/api/kayit-sil", methods=["POST"])
+@login_required
+def api_kayit_sil():
+    if KAYIT is None:
+        return jsonify(error="Demo modunda kayıt yok."), 400
+    d = request.get_json(force=True) or {}
+    kid = str(d.get("kamera", ""))
+    if d.get("gun"):
+        t0, t1 = _gun_araligi(d["gun"])
+        n = KAYIT.toplu_sil(kid, t0, t1)
+    else:
+        n = KAYIT.toplu_sil(kid)
+    return jsonify(ok=True, silinen=n)
+
+
 @app.route("/kayit/<kid>/<dosya>")
 @login_required
 def kayit_dosya(kid, dosya):
