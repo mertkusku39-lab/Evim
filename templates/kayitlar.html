@@ -32,7 +32,11 @@
   .ctrl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
   .btn { border:0; background:var(--card); color:var(--text); border-radius:10px; padding:9px 14px; font-size:15px; cursor:pointer; }
   .btn.red { background:rgba(239,68,68,.18); color:#ffb4b4; }
-  .tl { position:relative; height:54px; background:#141a22; border:1px solid var(--line); border-radius:10px; cursor:pointer; touch-action:none; user-select:none; }
+  .tl .scrub { position:absolute; top:-30px; bottom:0; width:2px; margin-left:-1px; background:#fff; display:none; pointer-events:none; z-index:3; }
+  .tl .scrub span { position:absolute; top:0; left:0; background:#fff; color:#111; font-size:14px; font-weight:600; padding:2px 7px; border-radius:6px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .tl .scrub.onmot span { background:var(--mot); color:#fff; }
+  .tl { margin-top:30px; }
+  .tl { position:relative; height:64px; background:#141a22; border:1px solid var(--line); border-radius:10px; cursor:pointer; touch-action:none; user-select:none; }
   .tl .seg { position:absolute; top:10px; bottom:18px; background:var(--rec); }
   .tl .seg.now { background:repeating-linear-gradient(45deg,#56606e 0 4px,#3a414c 4px 8px); }
   .tl .mot { position:absolute; top:4px; bottom:12px; width:3px; margin-left:-1px; background:var(--mot); border-radius:2px; }
@@ -169,7 +173,7 @@ function drawTL() {
     if (x(t) > 2 && x(t) < 98) h += `<div class="hr" style="left:${x(t)}%">${hm(t)}</div>`;
   }
   if (S.data.simdi >= a && S.data.simdi < b) h += `<div class="nowline" style="left:${x(S.data.simdi)}%"></div>`;
-  h += '<div class="pos" id="pos"></div>';
+  h += '<div class="pos" id="pos"></div><div class="scrub" id="scrub"><span></span></div>';
   tl.innerHTML = h; updPos();
 }
 
@@ -185,14 +189,37 @@ function zoom(hrs) {
 function clampView(s) { const d = S.data; S.viewStart = Math.max(d.gun_basi, Math.min(s, d.gun_sonu - S.zoomH * 3600)); }
 function pan(dir) { clampView(S.viewStart + dir * S.zoomH * 3600 * 0.75); drawTL(); }
 
-$("tl").addEventListener("click", e => {
-  const r = $("tl").getBoundingClientRect(); if (!S.data) return;
-  const t = S.viewStart + (e.clientX - r.left) / r.width * S.zoomH * 3600;
-  // yakininda hareket varsa ona otur (parmakla tam isabet zor)
-  const tol = S.zoomH * 3600 * 12 / r.width;
-  const m = (S.data.hareketler || []).find(x => Math.abs(x - t) <= tol);
-  if (m) playAt(m - 10, m); else playAt(t);
+// Parmakla kaydir: basili tutup gezdirirken saat gorunur, birakinca o andan oynar. Kisa dokunus = o noktaya git.
+let surukle = null;
+function tlZaman(e) {
+  const r = $("tl").getBoundingClientRect();
+  const x = Math.max(0, Math.min(r.width, e.clientX - r.left));
+  return { t: S.viewStart + x / r.width * S.zoomH * 3600, x, w: r.width };
+}
+function scrubGoster(z) {
+  const c = $("scrub"); if (!c) return;
+  c.style.display = "block"; c.style.left = z.x + "px";
+  const lab = c.firstElementChild; lab.textContent = hms(z.t);
+  lab.style.transform = z.x < 40 ? "translateX(0)" : z.x > z.w - 40 ? "translateX(-100%)" : "translateX(-50%)";
+  const m = (S.data.hareketler || []).find(x => Math.abs(x - z.t) <= S.zoomH * 3600 * 12 / z.w);
+  c.classList.toggle("onmot", !!m);
+}
+$("tl").addEventListener("pointerdown", e => {
+  if (!S.data) return;
+  $("tl").setPointerCapture(e.pointerId);
+  surukle = tlZaman(e); scrubGoster(surukle);
 });
+$("tl").addEventListener("pointermove", e => { if (surukle) { surukle = tlZaman(e); scrubGoster(surukle); } });
+function birak(e, iptal) {
+  if (!surukle) return;
+  const z = tlZaman(e); surukle = null;
+  const c = $("scrub"); if (c) c.style.display = "none";
+  if (iptal) return;
+  const m = (S.data.hareketler || []).find(x => Math.abs(x - z.t) <= S.zoomH * 3600 * 12 / z.w);   // harekete yakinsa ona otur
+  if (m) playAt(m - 10, m); else playAt(z.t);
+}
+$("tl").addEventListener("pointerup", e => birak(e));
+$("tl").addEventListener("pointercancel", e => birak(e, true));
 
 function segFor(t) {
   const ps = (S.data.parcalar || []).filter(p => p.dosya);
