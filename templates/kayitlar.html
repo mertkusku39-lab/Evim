@@ -55,6 +55,7 @@
   <span class="disk" id="disk"></span>
 </div>
 <div class="chips" id="cams"></div>
+<div class="err" id="eksik"></div>
 <div class="chips days" id="days"></div>
 <div class="err" id="err"></div>
 
@@ -117,6 +118,8 @@ function render() {
     b.onclick = () => { S.kamera = k.id; S.gun = ""; try { localStorage.setItem("kayitKam", k.id); } catch (e) {} stop(); load(); };
     $("cams").appendChild(b);
   });
+  $("eksik").textContent = (d.eksik || []).map(k => `${k.ad}: kaydedilmiyor (${k.neden})`).join(" · ");
+  if (S.kamera && !d.kameralar.some(k => k.id === S.kamera) && d.kameralar.length) { S.kamera = d.kameralar[0].id; return load(); }
   const cur = d.kameralar.find(k => k.id === S.kamera);
   $("err").textContent = cur && cur.hata && !cur.kaydediyor ? "Son hata: " + cur.hata : "";
   const today = new Date(); const tstr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;

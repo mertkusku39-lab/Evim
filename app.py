@@ -3141,16 +3141,44 @@ def api_garage(device_id):
 
 
 # --- kamera kayitlari: surekli kayit + hareket isaretleri (kayit.py) -----------------------------------
+KAYIT_HARIC_VARSAYILAN = ["salon"]   # Mert istegi: salon kamerasi kaydedilmez (ana ekranda da gizli)
+
+
+def _kayit_haric(ad):
+    haric = [lower_tr(w) for w in CONFIG.get("kayit_haric", KAYIT_HARIC_VARSAYILAN)]
+    return any(w and w in lower_tr(ad or "") for w in haric)
+
+
 def _kayit_kameralari():
     """Kaydedilecek kameralar: cevrim ici, Tuya Smart yolundan acilabilen (gelistirici kotasi harcanmasin).
-    config.json "kayit": false hepsini kapatir; "kayit_haric": ["kanarya", ...] adinda gecenleri atlar."""
+    config.json "kayit": false hepsini kapatir; "kayit_haric": ["salon", ...] adinda gecenleri atlar."""
     if DEMO or not CONFIG.get("kayit", True) or SL is None or not SL.active:
         return []
-    haric = [lower_tr(w) for w in CONFIG.get("kayit_haric", [])]
     devs = _cache.get("devs") or []
     return [(d["id"], d["name"]) for d in devs
-            if d.get("category") == "sp" and d.get("online") and SL.has(d["id"])
-            and not any(w and w in lower_tr(d["name"]) for w in haric)]
+            if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]) and not _kayit_haric(d["name"])]
+
+
+def _kayit_eksik():
+    """Kaydedilmeyen kameralar ve nedeni (kayit sayfasinda gosterilir)."""
+    out = []
+    if DEMO:
+        return out
+    for d in _cache.get("devs") or []:
+        if d.get("category") != "sp" or _kayit_haric(d["name"]):
+            continue
+        if not CONFIG.get("kayit", True):
+            why = "kayıt ayarlardan kapalı"
+        elif SL is None or not SL.active:
+            why = "Tuya Smart bağlı değil"
+        elif not SL.has(d["id"]):
+            why = "Tuya Smart hesabında görünmüyor"
+        elif not d.get("online"):
+            why = "kamera çevrim dışı"
+        else:
+            continue
+        out.append({"id": d["id"], "ad": d["name"], "neden": why})
+    return out
 
 
 def _kayit_url(device_id):
@@ -3181,7 +3209,8 @@ def api_kayitlar():
     if KAYIT is None:
         return jsonify(error="Demo modunda kayıt yok.", kameralar=[])
     kid = request.args.get("kamera", "")
-    out = {"kameralar": KAYIT.kamera_listesi(), "durum": KAYIT.durum(), "simdi": int(time.time())}
+    out = {"kameralar": [k for k in KAYIT.kamera_listesi() if not _kayit_haric(k["ad"])],
+           "eksik": _kayit_eksik(), "durum": KAYIT.durum(), "simdi": int(time.time())}
     if kid:
         gun = request.args.get("gun") or time.strftime("%Y-%m-%d")
         t0, t1 = _gun_araligi(gun)
