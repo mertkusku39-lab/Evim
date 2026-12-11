@@ -907,7 +907,7 @@ async function tvOff() {
   const t = $("tTv"); if (t.dataset.busy) return; t.dataset.busy = 1;
   try {
     const r = await (await fetch("/api/burgaz/tv", { method: "POST" })).json();
-    toast(r.error ? r.error : "TV'ye kapatma sinyali gönderildi");
+    toast(r.error ? r.error : (r.scene ? "TV aç/kapa gönderildi (" + r.scene + ")" : "TV'ye kapatma sinyali gönderildi"));
   } catch (e) { toast("Bağlantı yok: " + e.message); }
   setTimeout(() => delete t.dataset.busy, 1500);
 }

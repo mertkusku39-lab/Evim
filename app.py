@@ -3004,7 +3004,22 @@ def find_tv(force=False):
 @app.route("/api/burgaz/tv", methods=["GET", "POST"])
 @login_required
 def api_burgaz_tv():
-    """GET: hangi kumanda/tus bulundu (teshis). POST: TV guc tusuna bas."""
+    """GET: hangi kumanda/tus bulundu (teshis). POST: TV guc tusuna bas.
+    Mert 2026-12-11: Tuya Smart'a TV ac/kapa 'Tikla ve Calistir' senaryosu ekledi -> once o calisir."""
+    tv_words = ("tv", "televizyon", "televizyonu", "tele", "samsung")
+    sc = find_scene(tv_words)
+    if sc is None and SL is not None and SL.active and time.time() - _scene_cache["t"] > 20:
+        _scene_cache["t"] = 0   # yeni eklenen senaryo icin listeyi tazele
+        sc = find_scene(tv_words)
+    if sc:
+        if request.method == "GET":
+            return jsonify(tv={"kind": "senaryo", "scene": sc["name"]})
+        try:
+            if not DEMO:
+                run_scene(sc)
+            return jsonify(ok=True, how="senaryo", scene=sc["name"])
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=f"TV senaryosu ({sc['name']}) çalışmadı: {e}"), 502
     try:
         tv = find_tv(force=request.method == "GET")
         if request.method == "GET":
@@ -3016,7 +3031,7 @@ def api_burgaz_tv():
                 cloud.remote_press(tv["hub"], tv["remote_id"], tv["category_id"], tv["key_id"], tv["key"])
         return jsonify(ok=True)
     except Exception as e:  # noqa: BLE001
-        return jsonify(error=f"TV'ye sinyal gönderilemedi: {e}"), 502
+        return jsonify(error=f"TV'ye sinyal gönderilemedi (Tuya Smart'ta adında 'TV' geçen senaryo da yok): {e}"), 502
 
 
 @app.route("/kumanda-tuslari")
