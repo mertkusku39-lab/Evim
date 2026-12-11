@@ -21,7 +21,7 @@ echo ">>> Kullanici: $KUL  Klasor: $HEDEF"
 echo ">>> Paketler kuruluyor (birkac dakika surebilir)..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y python3 python3-venv python3-pip git curl
+apt-get install -y python3 python3-venv python3-pip git curl ffmpeg
 
 echo ">>> Evim indiriliyor..."
 if [ -d "$HEDEF/.git" ]; then

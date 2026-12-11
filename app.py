@@ -23,6 +23,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
+from kayit import Kayitci
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -873,6 +874,8 @@ def get_devices(force=False):
                 if not noisy or len(hist) >= CAM_BURST_COUNT:
                     _last_motion[d["id"]] = now
                     d["camera_event"] = True
+                    if KAYIT is not None:
+                        KAYIT.hareket(d["id"], d["name"])
             _last_events[d["id"]] = ev
         if d.get("motion") and d["online"]:
             _last_motion[d["id"]] = now
@@ -3137,6 +3140,66 @@ def api_garage(device_id):
         return jsonify(error=f"Garaj komutu gönderilemedi: {e}"), 502
 
 
+# --- kamera kayitlari: surekli kayit + hareket isaretleri (kayit.py) -----------------------------------
+def _kayit_kameralari():
+    """Kaydedilecek kameralar: cevrim ici, Tuya Smart yolundan acilabilen (gelistirici kotasi harcanmasin).
+    config.json "kayit": false hepsini kapatir; "kayit_haric": ["kanarya", ...] adinda gecenleri atlar."""
+    if DEMO or not CONFIG.get("kayit", True) or SL is None or not SL.active:
+        return []
+    haric = [lower_tr(w) for w in CONFIG.get("kayit_haric", [])]
+    devs = _cache.get("devs") or []
+    return [(d["id"], d["name"]) for d in devs
+            if d.get("category") == "sp" and d.get("online") and SL.has(d["id"])
+            and not any(w and w in lower_tr(d["name"]) for w in haric)]
+
+
+def _kayit_url(device_id):
+    return SL.stream_url(device_id) if SL is not None and SL.active and SL.has(device_id) else None
+
+
+KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari)
+
+
+def _gun_araligi(gun):
+    try:
+        t0 = time.mktime(time.strptime(gun, "%Y-%m-%d"))
+    except (TypeError, ValueError):
+        t0 = time.mktime(time.strptime(time.strftime("%Y-%m-%d"), "%Y-%m-%d"))
+    t1 = time.mktime(time.localtime(t0 + 26 * 3600)[:3] + (0, 0, 0, 0, 0, -1))   # yaz saati degisse de ertesi gun 00:00
+    return t0, t1
+
+
+@app.route("/kayitlar")
+@login_required
+def kayitlar_page():
+    return render_template("kayitlar.html")
+
+
+@app.route("/api/kayitlar")
+@login_required
+def api_kayitlar():
+    if KAYIT is None:
+        return jsonify(error="Demo modunda kayıt yok.", kameralar=[])
+    kid = request.args.get("kamera", "")
+    out = {"kameralar": KAYIT.kamera_listesi(), "durum": KAYIT.durum(), "simdi": int(time.time())}
+    if kid:
+        gun = request.args.get("gun") or time.strftime("%Y-%m-%d")
+        t0, t1 = _gun_araligi(gun)
+        out.update(kamera=kid, gun=time.strftime("%Y-%m-%d", time.localtime(t0)), gun_basi=int(t0), gun_sonu=int(t1),
+                   gunler=KAYIT.gunler(kid), parcalar=KAYIT.parcalar(kid, t0, t1),
+                   hareketler=KAYIT.hareketler(kid, t0, t1))
+    return jsonify(out)
+
+
+@app.route("/kayit/<kid>/<dosya>")
+@login_required
+def kayit_dosya(kid, dosya):
+    yol = KAYIT.yol(kid, dosya) if KAYIT is not None else None
+    if not yol:
+        return "Kayıt yok.", 404
+    return send_file(yol, mimetype="video/mp4", conditional=True, max_age=3600)
+
+
 @app.route("/api/kamera/<device_id>")
 @login_required
 def api_camera(device_id):
@@ -3691,6 +3754,8 @@ if __name__ == "__main__":
     threading.Thread(target=_energy_poller, daemon=True).start()
     threading.Thread(target=_net_loop, daemon=True).start()
     threading.Thread(target=_lan_loop, daemon=True).start()
+    if KAYIT is not None:
+        KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):
         threading.Thread(target=_auto_updater, daemon=True).start()
     print("\n=== Akıllı Ev paneli çalışıyor ===")

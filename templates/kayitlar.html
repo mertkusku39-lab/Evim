@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kamera kayıtları</title>
+<meta name="theme-color" content="#0d1117">
+<style>
+  :root { --bg:#0d1117; --card:#1a212c; --text:#eef1f5; --muted:#8b95a5; --line:#2a3340; --rec:#56606e; --mot:#ef4444; --acc:#ffb648; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); }
+  body { font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; padding:14px 16px 30px; max-width:1300px; margin:0 auto; }
+  a { color:var(--acc); }
+  .top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .top h1 { font-size:22px; margin:0; font-weight:600; }
+  .back { color:var(--muted); text-decoration:none; background:rgba(255,255,255,.08); border-radius:10px; padding:6px 12px; font-size:14px; }
+  .disk { margin-left:auto; color:var(--muted); font-size:13px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; }
+  .chip.sel { background:var(--acc); color:#1a1200; border-color:var(--acc); font-weight:600; }
+  .chip .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--mot); margin-right:6px; vertical-align:1px; }
+  .chip .dot.off { background:#555; }
+  .days .chip { padding:6px 12px; font-size:14px; }
+  .player { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:16/9; max-height:62vh; margin:0 auto 10px; }
+  .player video { width:100%; height:100%; display:block; object-fit:contain; background:#000; }
+  .player .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:16px; text-align:center; padding:20px; pointer-events:none; }
+  .player .ts { position:absolute; left:10px; top:8px; background:rgba(0,0,0,.55); padding:3px 8px; border-radius:8px; font-size:14px; font-variant-numeric:tabular-nums; }
+  .ctrl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .btn { border:0; background:var(--card); color:var(--text); border-radius:10px; padding:9px 14px; font-size:15px; cursor:pointer; }
+  .btn.red { background:rgba(239,68,68,.18); color:#ffb4b4; }
+  .tl { position:relative; height:54px; background:#141a22; border:1px solid var(--line); border-radius:10px; cursor:pointer; touch-action:none; user-select:none; }
+  .tl .seg { position:absolute; top:10px; bottom:18px; background:var(--rec); }
+  .tl .seg.now { background:repeating-linear-gradient(45deg,#56606e 0 4px,#3a414c 4px 8px); }
+  .tl .mot { position:absolute; top:4px; bottom:12px; width:3px; margin-left:-1px; background:var(--mot); border-radius:2px; }
+  .tl .pos { position:absolute; top:0; bottom:0; width:2px; background:var(--acc); display:none; }
+  .tl .pos::before { content:""; position:absolute; top:-1px; left:-5px; border:6px solid transparent; border-top-color:var(--acc); }
+  .tl .hr { position:absolute; bottom:1px; font-size:11px; color:var(--muted); transform:translateX(-50%); }
+  .tl .tick { position:absolute; bottom:14px; height:4px; width:1px; background:#3a4350; }
+  .tl .nowline { position:absolute; top:0; bottom:0; width:1px; background:#7aa2ff; }
+  .zoom { display:flex; gap:6px; align-items:center; margin:8px 0 4px; color:var(--muted); font-size:13px; flex-wrap:wrap; }
+  .leg { display:flex; gap:14px; color:var(--muted); font-size:13px; margin:6px 0 12px; flex-wrap:wrap; }
+  .leg i { display:inline-block; width:14px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:5px; }
+  .mlist { display:flex; flex-wrap:wrap; gap:6px; }
+  .mlist button { border:0; background:rgba(239,68,68,.16); color:#ffc9c9; border-radius:8px; padding:6px 10px; font-size:14px; cursor:pointer; font-variant-numeric:tabular-nums; }
+  .mlist button.cur { background:var(--mot); color:#fff; }
+  .err { color:#ffb4b4; font-size:13px; margin:4px 0; }
+  h3 { font-size:15px; color:var(--muted); font-weight:600; margin:16px 0 8px; }
+  .empty { color:var(--muted); padding:30px 0; text-align:center; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="back" href="javascript:history.length>1?history.back():location.href='/'">← Geri</a>
+  <h1>Kamera kayıtları</h1>
+  <span class="disk" id="disk"></span>
+</div>
+<div class="chips" id="cams"></div>
+<div class="chips days" id="days"></div>
+<div class="err" id="err"></div>
+
+<div class="player">
+  <video id="v" playsinline controls muted></video>
+  <div class="msg" id="msg">Zaman çubuğunda bir yere ya da kırmızı bir harekete dokun.</div>
+  <div class="ts" id="ts" style="display:none"></div>
+</div>
+<div class="ctrl">
+  <button class="btn red" onclick="jumpMot(-1)">◀ Önceki hareket</button>
+  <button class="btn red" onclick="jumpMot(1)">Sonraki hareket ▶</button>
+  <button class="btn" onclick="seekRel(-30)">−30 sn</button>
+  <button class="btn" onclick="seekRel(30)">+30 sn</button>
+  <button class="btn" id="spd" onclick="speed()">Hız 1×</button>
+</div>
+
+<div class="zoom">
+  <span>Görünen:</span>
+  <button class="chip sel" data-z="24" onclick="zoom(24)">24 saat</button>
+  <button class="chip" data-z="6" onclick="zoom(6)">6 saat</button>
+  <button class="chip" data-z="1" onclick="zoom(1)">1 saat</button>
+  <button class="btn" onclick="pan(-1)">◀</button><button class="btn" onclick="pan(1)">▶</button>
+</div>
+<div class="tl" id="tl"></div>
+<div class="leg"><span><i style="background:var(--rec)"></i>Kayıt var</span><span><i style="background:var(--mot)"></i>Hareket</span><span><i style="background:var(--acc)"></i>Oynatılan yer</span></div>
+
+<h3 id="mh">Hareketler</h3>
+<div class="mlist" id="mlist"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const hm = t => { const d = new Date(t * 1000); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const hms = t => { const d = new Date(t * 1000); return hm(t) + ":" + pad(d.getSeconds()); };
+let S = { kamera: localStorage.getItem("kayitKam") || "", gun: "", data: null, playing: null, zoomH: 24, viewStart: 0, rate: 1 };
+const v = $("v");
+
+async function load(keepView) {
+  const q = new URLSearchParams(); if (S.kamera) q.set("kamera", S.kamera); if (S.gun) q.set("gun", S.gun);
+  let d;
+  try { d = await (await fetch("/api/kayitlar?" + q)).json(); } catch (e) { $("err").textContent = "Evim'e ulaşılamadı."; return; }
+  if (d.error) { $("err").textContent = d.error; return; }
+  if (!S.kamera && d.kameralar.length) { S.kamera = d.kameralar[0].id; return load(); }
+  S.data = d; if (d.gun) S.gun = d.gun;
+  if (!keepView) S.viewStart = d.gun_basi || 0;
+  render();
+}
+
+function render() {
+  const d = S.data;
+  const st = d.durum || {};
+  $("disk").textContent = st.ffmpeg === false ? "⚠ ffmpeg kurulu değil, kayıt yapılamıyor"
+    : `Kayıtlar ${st.kayit_gb ?? "?"} GB · diskte ${st.bos_gb ?? "?"} GB boş` + (st.en_eski ? ` · en eski: ${new Date(st.en_eski * 1000).toLocaleDateString("tr-TR")}` : "");
+  $("cams").innerHTML = "";
+  if (!d.kameralar.length) { $("cams").innerHTML = '<div class="empty">Henüz kaydedilen kamera yok. Kameralar Tuya Smart ile bağlı ve açıksa birkaç dakika içinde kayıt başlar.</div>'; }
+  d.kameralar.forEach(k => {
+    const b = document.createElement("button"); b.className = "chip" + (k.id === S.kamera ? " sel" : "");
+    b.innerHTML = `<span class="dot${k.kaydediyor ? "" : " off"}" title="${k.kaydediyor ? "kaydediyor" : "kaydetmiyor"}"></span>`;
+    b.append(k.ad);
+    b.onclick = () => { S.kamera = k.id; S.gun = ""; try { localStorage.setItem("kayitKam", k.id); } catch (e) {} stop(); load(); };
+    $("cams").appendChild(b);
+  });
+  const cur = d.kameralar.find(k => k.id === S.kamera);
+  $("err").textContent = cur && cur.hata && !cur.kaydediyor ? "Son hata: " + cur.hata : "";
+  const today = new Date(); const tstr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const gunler = Array.from(new Set([tstr, ...(d.gunler || [])])).sort().reverse();
+  $("days").innerHTML = "";
+  gunler.forEach(g => {
+    const b = document.createElement("button"); b.className = "chip" + (g === S.gun ? " sel" : "");
+    const dt = new Date(g + "T12:00:00");
+    b.textContent = g === tstr ? "Bugün" : dt.toLocaleDateString("tr-TR", { weekday: "short", day: "numeric", month: "short" });
+    b.onclick = () => { S.gun = g; stop(); load(); };
+    $("days").appendChild(b);
+  });
+  drawTL();
+  const ms = d.hareketler || [];
+  $("mh").textContent = `Hareketler (${ms.length})`;
+  $("mlist").innerHTML = ms.length ? "" : '<span style="color:var(--muted);font-size:14px">Bu gün hareket yok.</span>';
+  ms.slice().reverse().forEach(t => {
+    const b = document.createElement("button"); b.textContent = hm(t); b.dataset.t = t;
+    b.onclick = () => playAt(t - 10, t);
+    $("mlist").appendChild(b);
+  });
+}
+
+function drawTL() {
+  const d = S.data, tl = $("tl"); if (!d || !d.gun_basi) { tl.innerHTML = ""; return; }
+  const span = S.zoomH * 3600, a = S.viewStart, b = a + span;
+  const x = t => ((t - a) / span * 100);
+  let h = "";
+  (d.parcalar || []).forEach(p => {
+    const s = Math.max(p.t, a), e = Math.min(p.t + p.sure, b); if (e <= s) return;
+    h += `<div class="seg${p.simdi ? " now" : ""}" style="left:${x(s)}%;width:${Math.max(0.15, x(e) - x(s))}%"></div>`;
+  });
+  (d.hareketler || []).forEach(t => { if (t >= a && t < b) h += `<div class="mot" style="left:${x(t)}%"></div>`; });
+  const step = S.zoomH >= 24 ? 3 * 3600 : S.zoomH >= 6 ? 3600 : 600;
+  for (let t = Math.ceil(a / step) * step; t <= b; t += step) {
+    h += `<div class="tick" style="left:${x(t)}%"></div>`;
+    if (x(t) > 2 && x(t) < 98) h += `<div class="hr" style="left:${x(t)}%">${hm(t)}</div>`;
+  }
+  if (S.data.simdi >= a && S.data.simdi < b) h += `<div class="nowline" style="left:${x(S.data.simdi)}%"></div>`;
+  h += '<div class="pos" id="pos"></div>';
+  tl.innerHTML = h; updPos();
+}
+
+function zoom(hrs) {
+  const center = S.playing ? curT() : S.viewStart + S.zoomH * 1800;
+  S.zoomH = hrs;
+  document.querySelectorAll(".zoom .chip").forEach(c => c.classList.toggle("sel", +c.dataset.z === hrs));
+  clampView(center - hrs * 1800); drawTL();
+}
+function clampView(s) { const d = S.data; S.viewStart = Math.max(d.gun_basi, Math.min(s, d.gun_sonu - S.zoomH * 3600)); }
+function pan(dir) { clampView(S.viewStart + dir * S.zoomH * 3600 * 0.75); drawTL(); }
+
+$("tl").addEventListener("click", e => {
+  const r = $("tl").getBoundingClientRect(); if (!S.data) return;
+  const t = S.viewStart + (e.clientX - r.left) / r.width * S.zoomH * 3600;
+  // yakininda hareket varsa ona otur (parmakla tam isabet zor)
+  const tol = S.zoomH * 3600 * 12 / r.width;
+  const m = (S.data.hareketler || []).find(x => Math.abs(x - t) <= tol);
+  if (m) playAt(m - 10, m); else playAt(t);
+});
+
+function segFor(t) {
+  const ps = (S.data.parcalar || []).filter(p => p.dosya);
+  let p = ps.find(p => t >= p.t && t < p.t + p.sure);
+  if (!p) p = ps.find(p => p.t > t);   // bosluga dokunulduysa sonraki kayit
+  return p;
+}
+function playAt(t, motT) {
+  const p = segFor(t);
+  if (!p) { msg("Bu saatte kayıt yok" + ((S.data.parcalar || []).some(p => p.simdi) ? " (son 5 dakika henüz yazılıyor)" : "") + "."); return; }
+  const off = Math.max(0, t - p.t);
+  document.querySelectorAll(".mlist button").forEach(b => b.classList.toggle("cur", motT && +b.dataset.t === motT));
+  S.playing = p; msg("");
+  const url = `/kayit/${S.kamera}/${p.dosya}`;
+  if (!v.src.endsWith(url)) { v.src = url; v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(off, (v.duration || 1) - 0.5); v.playbackRate = S.rate; v.play().catch(() => {}); }, { once: true }); }
+  else { v.currentTime = off; v.play().catch(() => {}); }
+  if (t < S.viewStart || t > S.viewStart + S.zoomH * 3600) { clampView(t - S.zoomH * 1800); drawTL(); }
+}
+function curT() { return S.playing ? S.playing.t + (v.currentTime || 0) : null; }
+function stop() { S.playing = null; v.removeAttribute("src"); v.load(); $("ts").style.display = "none"; msg("Zaman çubuğunda bir yere ya da kırmızı bir harekete dokun."); }
+function msg(t) { $("msg").textContent = t; $("msg").style.display = t ? "flex" : "none"; }
+function seekRel(s) { const t = curT(); if (t != null) playAt(t + s); }
+function speed() { S.rate = S.rate === 1 ? 2 : S.rate === 2 ? 4 : 1; v.playbackRate = S.rate; $("spd").textContent = `Hız ${S.rate}×`; }
+function jumpMot(dir) {
+  const ms = S.data && S.data.hareketler || []; if (!ms.length) return;
+  const t = curT() ?? (dir > 0 ? S.data.gun_basi : S.data.gun_sonu);
+  const m = dir > 0 ? ms.find(x => x - 10 > t + 2) : ms.slice().reverse().find(x => x - 10 < t - 12);
+  if (m) playAt(m - 10, m);
+}
+function updPos() {
+  const pos = $("pos"), t = curT(); if (!pos) return;
+  if (t == null || t < S.viewStart || t > S.viewStart + S.zoomH * 3600) { pos.style.display = "none"; }
+  else { pos.style.display = "block"; pos.style.left = ((t - S.viewStart) / (S.zoomH * 3600) * 100) + "%"; }
+  if (t != null) { $("ts").style.display = "block"; $("ts").textContent = hms(t); }
+}
+v.addEventListener("timeupdate", updPos);
+v.addEventListener("ended", () => {   // sonraki parcaya kendisi gecsin
+  const ps = (S.data.parcalar || []).filter(p => p.dosya), i = ps.indexOf(S.playing);
+  const n = ps.find(p => p.t > S.playing.t);
+  if (n && n.t - (S.playing.t + S.playing.sure) < 120) playAt(n.t);
+});
+v.addEventListener("error", () => { if (v.getAttribute("src")) msg("Bu kayıt oynatılamadı."); });
+
+load();
+setInterval(() => { if (document.visibilityState === "visible") load(true); }, 60000);
+</script>
+</body>
+</html>
