@@ -95,12 +95,12 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.sec.open{outline:3px solid rgba(255,255,255,.7)}
 .secrow{gap:6px}.secrow .tile.sec{padding:8px 8px;gap:6px}.secrow .tile.sec .n{font-size:15px}.secrow .tile.sec .s{font-size:12px}.secrow .leave{padding-left:14px;padding-right:14px}
 .tile.sec.srvt{background:rgba(200,200,215,.16)}.tile.sec.srvt.warn{background:rgba(255,190,90,.45)}.tile.sec.srvt.bad{background:rgba(255,90,90,.5)}
-.srvp{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:20px;padding:14px 16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.srvp .k{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 12px;position:relative;overflow:hidden;min-width:0}
-.srvp .l{font-size:13px;color:#8fa3b3;white-space:nowrap}.srvp .val{font-size:26px;font-weight:500;white-space:nowrap;position:relative;font-variant-numeric:tabular-nums}.srvp .val small{font-size:13px;color:#8fa3b3;margin-left:2px}
-.srvp .bar{height:5px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:6px;position:relative}.srvp .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:currentColor}
-.srvp svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:55%;opacity:.35}.srvp .g{color:#5fe0a4}.srvp .y{color:#ffd166}.srvp .r{color:#ff7b7b}
-@media (max-width:700px){.srvp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.srvp{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:20px;padding:12px 14px}
+.srvp .srvgz{grid-template-columns:repeat(4,1fr);margin-top:0}
+.srvp .srvem{grid-template-columns:1fr 1fr}
+.srvp .m{background:rgba(255,255,255,.05)}
+.srvp .sinfo{font-size:13px;color:#8fa3b3;margin-top:8px}.srvp .sinfo b{color:#dfe8ef;font-weight:600}
+@media (max-width:700px){.srvp .srvgz{grid-template-columns:1fr 1fr}.srvp .srvem{grid-template-columns:1fr}}
 .tile.sec.net{background:rgba(140,190,255,.2)}.tile.sec.net.new{background:rgba(255,190,90,.5);animation:rpulse 1.6s infinite}
 .netp{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:20px;padding:16px 18px}
 .netp .ntop{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}.netp .nv{font-size:13px;color:#8fa3b3}.netp .nv b{display:block;font-size:30px;font-weight:500;color:#fff}.netp .nv b small{font-size:14px;color:#8fa3b3;margin-left:3px}
@@ -721,30 +721,31 @@ async function flip(id, code) {
 /* ---- Sunucu (laptop) durumu: islemci, sicaklik, bellek, disk ---- */
 let srvData = null;
 const srvGB = b => (b / 1073741824).toFixed(b >= 107374182400 ? 0 : 1);
-const srvRenk = (v, y, r) => v == null ? "" : v >= r ? "r" : v >= y ? "y" : "g";
-function srvSpark(pts, i, max) {
-  const q = pts.filter(x => x[i] != null); if (q.length < 2) return "";
-  const t0 = q[0][0], t1 = q[q.length - 1][0];
-  const d = q.map((x, k) => `${k ? "L" : "M"}${((x[0] - t0) / (t1 - t0 || 1) * 100).toFixed(1)},${(30 - Math.min(x[i], max) / max * 30).toFixed(1)}`).join("");
-  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
-}
-function srvKutu(l, val, cls, pct, extra) {
-  return `<div class="k ${cls}">${extra || ""}<div class="l">${l}</div><div class="val">${val}</div>` +
-    (pct != null ? `<div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div>` : "") + "</div>";
-}
 function srvHTML() {
-  const d = srvData; if (!d) return `<div class="srvp"><div class="k"><div class="l">Yükleniyor…</div></div></div>`;
-  const h = [], g = d.gecmis || [];
-  h.push(srvKutu("İşlemci", d.cpu != null ? d.cpu + "<small>%</small>" : "–", srvRenk(d.cpu, 70, 90), d.cpu, srvSpark(g, 1, 100)));
-  h.push(srvKutu("Sıcaklık", d.sicaklik != null ? d.sicaklik + "<small>°C</small>" : "–", srvRenk(d.sicaklik, 70, 85), d.sicaklik, srvSpark(g, 2, 100)));
-  if (d.ram_top) { const p = Math.round(d.ram_kul / d.ram_top * 100); h.push(srvKutu("Bellek", srvGB(d.ram_kul) + `<small>/ ${srvGB(d.ram_top)} GB</small>`, srvRenk(p, 80, 92), p)); }
-  if (d.disk_top) { const p = Math.round(d.disk_kul / d.disk_top * 100); h.push(srvKutu("Disk", srvGB(d.disk_bos) + "<small>GB boş</small>", srvRenk(p, 85, 93), p)); }
-  if (d.acik_sn != null) { const gn = Math.floor(d.acik_sn / 86400), sa = Math.floor(d.acik_sn % 86400 / 3600), dk = Math.floor(d.acik_sn % 3600 / 60);
-    h.push(srvKutu("Açık", gn ? `${gn}<small>gün</small> ${sa}<small>sa</small>` : `${sa}<small>sa</small> ${dk}<small>dk</small>`, "", null)); }
-  if (d.fis != null || d.pil != null)
-    h.push(srvKutu("Güç", d.pil != null ? d.pil + "<small>% pil" + (d.fis ? " · şarjda" : "") + "</small>" : d.fis ? "Prizde" : "Fiş yok!", d.fis === false ? "r" : "g", null));
-  else if (d.yuk != null) h.push(srvKutu("Yük", d.yuk.toFixed(1) + `<small>/ ${d.cekirdek || "?"} çekirdek</small>`, srvRenk(d.yuk / (d.cekirdek || 2) * 100, 80, 120), null));
-  return `<div class="srvp">${h.join("")}</div>`;
+  const d = srvData; if (!d) return `<div class="srvp"><div class="sinfo">Yükleniyor…</div></div>`;
+  const g = (d.gecmis || []).filter(x => x[0] >= Date.now() / 1000 - 3600);
+  const col = i => g.map(x => x[i]).filter(v => v != null);
+  const durum = (v, y, r, txt) => v == null ? ["", ""] : v >= r ? [txt[2], "#ff8a8a"] : v >= y ? [txt[1], "#ffd166"] : [txt[0], "#7fe0a8"];
+  const [cs, cc] = durum(d.cpu, 70, 90, ["rahat", "yoğun", "çok yoğun"]);
+  const [ts, tc] = durum(d.sicaklik, 70, 85, ["normal", "ısınıyor", "çok sıcak!"]);
+  const ramP = d.ram_top ? Math.round(d.ram_kul / d.ram_top * 100) : null;
+  const diskP = d.disk_top ? Math.round(d.disk_kul / d.disk_top * 100) : null;
+  const gs = [
+    ringGauge("sc", "İşlemci", d.cpu, "%", 0, 0, 100, "#7fd3ff", "#2f86c9", col(1), null, cs + (col(1).length ? ` · 1 saatte en çok %${Math.max(...col(1))}` : ""), cc),
+    ringGauge("st", "Sıcaklık", d.sicaklik, "°C", 0, 30, 100, d.sicaklik >= 85 ? "#ff9a8a" : "#f3d38b", d.sicaklik >= 85 ? "#c9473a" : "#c98a3a", col(2), [30, 70], ts || (d.sicaklik == null ? "okunamıyor" : ""), tc),
+    ringGauge("sr", "Bellek", ramP, "%", 0, 0, 100, "#d7c2f2", "#8b6fc0", [], null, d.ram_top ? `${srvGB(d.ram_kul)} / ${srvGB(d.ram_top)} GB kullanılıyor` : ""),
+    ringGauge("sd", "Disk", diskP, "% dolu", 0, 0, 100, diskP >= 93 ? "#ff9a8a" : "#a8e0c2", diskP >= 93 ? "#c9473a" : "#3f9f78", [], null, d.disk_bos != null ? `${srvGB(d.disk_bos)} GB boş` : "", diskP >= 85 ? "#ffd166" : "")
+  ];
+  const up = d.acik_sn != null ? (() => { const gn = Math.floor(d.acik_sn / 86400), sa = Math.floor(d.acik_sn % 86400 / 3600), dk = Math.floor(d.acik_sn % 3600 / 60);
+    return gn ? `${gn} gün ${sa} saat` : `${sa} saat ${dk} dk`; })() : null;
+  const bilgi = [up ? `Kapanmadan çalışıyor: <b>${up}</b>` : "",
+    d.fis != null || d.pil != null ? `Güç: <b>${d.pil != null ? "%" + d.pil + " pil" + (d.fis ? " · şarjda" : "") : d.fis ? "prizde" : "fiş çekik!"}</b>` : "",
+    d.yuk != null ? `Yük: <b>${d.yuk.toFixed(1)}</b> / ${d.cekirdek || "?"} çekirdek` : ""].filter(Boolean).join(" · ");
+  const ch = (label, idx, color, unit, dg, span, lim) => `<div class="m big"><div class="mhead"><span class="ml">${label} · son 1 saat</span>
+      <span class="mv">${g.length && g[g.length - 1][idx] != null ? num(g[g.length - 1][idx], dg) + ` <small>${unit}</small>` : "–"}</span></div>${dchart(g, idx, color, dg, span, lim)}</div>`;
+  return `<div class="srvp"><div class="gz srvgz">${gs.join("")}</div>
+    <div class="em srvem">${ch("İşlemci", 1, "#7fd3ff", "%", 0, 10, [90])}${ch("Sıcaklık", 2, "#f3d38b", "°C", 0, 4, [85])}</div>
+    <div class="sinfo">${bilgi}</div></div>`;
 }
 async function loadSrv() {
   try { const d = await (await fetch("/api/sunucu")).json(); if (d.error) throw 0; srvData = d; }
