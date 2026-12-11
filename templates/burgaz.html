@@ -181,14 +181,14 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .kchip.kombi.heat{background:#f3b3a3;color:#6b2a1c}.kchip.kombi.heat .tl{color:#94402a}
 .kchip.on{background:#f6c9a8;color:#6b3a1c}.kchip.on .tl{color:#94522a}
 .leave{font:inherit;background:#efe6f3;color:#5e5470;border:0;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(40,40,60,.15)}
-.ask{display:none;position:fixed;inset:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
+.ask{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:70;background:rgba(40,36,52,.45);align-items:center;justify-content:center;padding:16px}
 .ask.show{display:flex}
 .askbox{background:#f4eff6;color:#4a4258;border-radius:26px;padding:24px 26px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(20,20,40,.3)}
 .askq{font-size:20px;font-weight:600}.askq small{display:block;font-size:15px;font-weight:400;color:#7d7190;margin-top:6px}
 .askb{display:flex;gap:12px;justify-content:flex-end;margin-top:20px}
 .askb button{font:inherit;font-size:16px;font-weight:600;border:0;border-radius:14px;padding:11px 22px;cursor:pointer}
 .askb .no{background:#e4dcea;color:#5e5470}.askb .yes{background:#8a7aa6;color:#fff}
-.leavebox{display:none;position:fixed;inset:0;z-index:60;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;
+.leavebox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;
   background:linear-gradient(160deg,#3a4454,#4f4b62 60%,#635361)}
 .leavebox.show{display:flex}
 .leavebox .lt{font-size:36px;font-weight:600}
@@ -206,7 +206,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .bchart .bh{display:flex;justify-content:space-between;align-items:baseline}.bchart .bh b{font-size:17px;font-weight:600}.bchart .bh small{font-size:12px;color:#8fa3b3}
 .bchart .bplot{position:relative;height:170px;margin:10px 0 0 30px}
 .bchart .gl{position:absolute;left:0;right:0;border-top:1px solid rgba(255,255,255,.07)}.bchart .gl span{position:absolute;left:-30px;top:-7px;font-size:10px;color:#7d8f9d;width:26px;text-align:right}
-.bchart .bars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-around;gap:4px}
+.bchart .bars{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-around;gap:4px}
 .bchart .bc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer}
 .bchart .bar{width:70%;max-width:22px;border-radius:12px;background:linear-gradient(180deg,#f2f6f9,#8a9aa8);opacity:.85;min-height:6px}
 .bchart .bc.cur .bar{background:linear-gradient(180deg,#7fd3ff,#2f86c9);opacity:1;box-shadow:0 0 14px rgba(80,180,255,.45)}
@@ -250,11 +250,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .ac .kset button{background:rgba(255,255,255,.2);color:#f5f1ee}.ac .kv{font-size:40px}
 .acerr{width:100%;text-align:center;color:#ffd0d0;font-size:14px}
 .acnote{width:100%;text-align:center;font-size:12px;color:#ece6ea}
-.dalarm{display:none;position:fixed;inset:0;z-index:95;background:#7a1f2b;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:dpulse 1.2s infinite}
+.dalarm{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;background:#7a1f2b;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:dpulse 1.2s infinite}
 .dalarm.show{display:flex}.dalarm .big{font-size:54px;font-weight:700;margin:10px 0}.dalarm .sub{font-size:22px;opacity:.9}
 .dalarm button{margin-top:30px;font:inherit;font-size:22px;font-weight:700;border:0;border-radius:18px;padding:16px 34px;background:#fff;color:#7a1f2b;cursor:pointer}
 @keyframes dpulse{50%{background:#a32635}}
-.saver{display:none;position:fixed;inset:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
+.saver{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
 .sv{position:absolute;text-align:center;transition:left 2s ease,top 2s ease}
 .svc{font-size:150px;font-weight:200;letter-spacing:-6px;line-height:1}

@@ -189,7 +189,7 @@
   .lvl-low { color:var(--ok); } .lvl-mid { color:var(--on); } .lvl-high { color:var(--err); }
 
   /* onay penceresi */
-  .ask { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; place-items:center; z-index:50; padding:16px; }
+  .ask { position:fixed; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,.6); display:none; place-items:center; z-index:50; padding:16px; }
   .ask.show { display:grid; }
   .ask .box { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:24px; width:100%; max-width:380px; text-align:center; }
   .ask .q { font-size:20px; font-weight:600; margin-bottom:6px; }
@@ -206,7 +206,7 @@
   .gbtn .gtx { position:relative; z-index:1; }
   .gbtn .gname { font-size:17px; font-weight:600; }
   .gbtn .ghint { font-size:12px; color:var(--muted); margin-top:3px; }
-  .gbtn .gfill { position:absolute; inset:0; width:0; background:rgba(92,200,255,.18); }
+  .gbtn .gfill { position:absolute; top:0;left:0;right:0;bottom:0; width:0; background:rgba(92,200,255,.18); }
     .gbtn.sent { border-color:var(--ok); } .gbtn.sent .gico { background:var(--ok); color:#06210f; }
   .gbtn.open .ghint { color:var(--on); }
   .gbtn.offline { opacity:.45; }
@@ -238,7 +238,7 @@
   .cams { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; margin-bottom:16px; }
   .cam { background:#05070a; border:1px solid var(--line); border-radius:20px; overflow:hidden; position:relative; aspect-ratio:16/9; }
   .cam video { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
-  .cam .cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); }
+  .cam .cover { position:absolute; top:0;left:0;right:0;bottom:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--muted); }
   .cam .cover svg { width:34px; height:34px; }
   .cam .ctop { position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:center; padding:10px 12px;
                background:linear-gradient(180deg, rgba(0,0,0,.6), transparent); font-size:13px; }
@@ -252,7 +252,7 @@
   .cam.offline { opacity:.5; }
   .cam .cbot .btns { display:flex; gap:6px; }
   /* buyutulmus kamera: tam ekran */
-  .cam.big { position:fixed; inset:0; margin:0; z-index:60; border-radius:0; border:0; aspect-ratio:auto; box-shadow:none; }
+  .cam.big { position:fixed; top:0;left:0;right:0;bottom:0; margin:0; z-index:60; border-radius:0; border:0; aspect-ratio:auto; box-shadow:none; }
   .cam.big video { object-fit:contain; }
   .cam.big .ctop, .cam.big .cbot { font-size:16px; padding:14px 18px; }
   .cam.big .cbot button { font-size:16px; padding:10px 16px; }
@@ -289,7 +289,7 @@
   .alert .recent { display:block; font-size:12px; color:#fca5a5; margin-top:3px; }
   /* evden ayrilma geri sayimi */
   .btn.leave { border-color:rgba(96,165,250,.6); color:#bfdbfe; }
-  .leavebox { display:none; position:fixed; inset:0; z-index:60; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  .leavebox { display:none; position:fixed; top:0;left:0;right:0;bottom:0; z-index:60; flex-direction:column; align-items:center; justify-content:center; text-align:center;
               background:radial-gradient(900px 600px at 50% 40%, #1e3a8a, #0a0f1a 70%); padding:24px; }
   .leavebox.show { display:flex; }
   .leavebox .lt { font-size:40px; font-weight:700; }
@@ -1836,7 +1836,7 @@ async function loadMove() {
     if (!d.move) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement("div"); el.id = "moveBox";
-      el.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(5,8,14,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;text-align:center";
+      el.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:rgba(5,8,14,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;text-align:center";
       document.body.appendChild(el);
     }
     el.innerHTML = `<div style="font-size:26px;margin-bottom:14px">Laptop ayarları istiyor. Bu kodu laptopa yaz:</div>
