@@ -25,6 +25,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
 from kayit import Kayitci
+from laptopcam import LaptopKamera
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -3320,6 +3321,38 @@ def api_kayit_bilgi(kid, dosya):
     if _hafif_hata.get("son") and time.time() - _hafif_hata.get("t", 0) < 600:
         b["hafif_hata"] = _hafif_hata["son"]
     return jsonify(b)
+
+
+# --- laptopun kendi kamerasi (Burgaz ekraninda kenardaki dugme) -------------------------------------
+LCAM = LaptopKamera(CONFIG.get("laptop_kamera", "/dev/video0"), test=bool(os.environ.get("EVIM_TEST_KAMERA")))
+
+
+@app.route("/api/laptop-kamera")
+@login_required
+def api_laptop_kamera():
+    return jsonify(var=LCAM.var(), acik=LCAM.kare is not None, hata=LCAM.hata)
+
+
+@app.route("/laptop-kamera.mjpg")
+@login_required
+def laptop_kamera_mjpg():
+    if not LCAM.var():
+        return "Laptopta kamera bulunamadı.", 404
+    LCAM.iste()
+
+    def akis():
+        no, bas = -1, time.time()
+        while time.time() - bas < 600:          # en fazla 10 dk; ekran yeniden baglanir
+            LCAM.iste()
+            no, kare = LCAM.bekle(no)
+            if kare is None:
+                if LCAM.hata:
+                    break
+                continue
+            yield b"--kare\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(kare)).encode() + b"\r\n\r\n" + kare + b"\r\n"
+
+    return app.response_class(akis(), mimetype="multipart/x-mixed-replace; boundary=kare",
+                              headers={"Cache-Control": "no-store"})
 
 
 @app.route("/kayit/<kid>/<dosya>")
