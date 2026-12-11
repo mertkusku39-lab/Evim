@@ -125,9 +125,9 @@
   .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
   /* sulama krokisi (3B cizim) */
   .klima { margin-bottom:14px; }
-  .kovl { position:fixed; inset:0; z-index:45; background:rgba(5,8,12,.75); display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; }
+  .kovl { position:fixed; top:0; left:0; right:0; bottom:0; z-index:45; background:rgba(5,8,12,.75); display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; }
   .kovl.show { display:flex; }
-  .kovlbox { width:min(100%,1240px); background:var(--bg2); border:1px solid var(--line); border-radius:24px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.55); }
+  .kovlbox { width:100%; max-width:1240px; background:var(--bg2); border:1px solid var(--line); border-radius:24px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.55); }
   .kovlh { display:flex; align-items:center; gap:12px; padding:2px 2px 12px; font-size:22px; font-weight:600; }
   .kovlh button { margin-left:auto; width:48px; height:48px; border:0; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:22px; cursor:pointer; flex:none; }
   @media (max-width:600px) { .kovl { padding:8px; } .kovlbox { padding:10px; } }
