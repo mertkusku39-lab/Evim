@@ -125,6 +125,12 @@
   .ecard .price { background:none; border:0; color:var(--muted); font:inherit; font-size:12px; padding:6px 0 0; text-decoration:underline dotted; }
   /* sulama krokisi (3B cizim) */
   .klima { margin-bottom:14px; }
+  .kovl { position:fixed; inset:0; z-index:45; background:rgba(5,8,12,.75); display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; }
+  .kovl.show { display:flex; }
+  .kovlbox { width:min(100%,1240px); background:var(--bg2); border:1px solid var(--line); border-radius:24px; padding:14px 16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.55); }
+  .kovlh { display:flex; align-items:center; gap:12px; padding:2px 2px 12px; font-size:22px; font-weight:600; }
+  .kovlh button { margin-left:auto; width:48px; height:48px; border:0; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:22px; cursor:pointer; flex:none; }
+  @media (max-width:600px) { .kovl { padding:8px; } .kovlbox { padding:10px; } }
   .krow2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
   .kcard { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
   .kl { color:var(--muted); font-size:13px; }
@@ -402,7 +408,7 @@
   .msg { text-align:center; color:var(--muted); padding:40px 0; grid-column:1/-1; }
   footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:28px; font-size:12px; color:var(--muted); }
   .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 18px); max-width:calc(100% - 32px);
-           background:var(--err); color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; display:none; z-index:5; }
+           background:var(--err); color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; display:none; z-index:52; }
   .toast.ok { background:#15803d; }
 
   @media (max-width:520px) { .clock { font-size:48px; } .grid { grid-template-columns:repeat(2, 1fr); } }
@@ -455,6 +461,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="garages gtop" id="garages"></div>
 <div class="spots" id="spots"></div>
 <div class="tabs" id="tabs"></div>
+<div class="kovl" id="kovl" onclick="if (event.target === this) { section = ''; render(); }"><div class="kovlbox">
+  <div class="kovlh"><span id="kovlT"></span><button onclick="section = ''; render();" aria-label="Kapat">✕</button></div>
 <div class="smap" id="smap" style="display:none">
   <div class="sbar"><b>💧 Köy bahçesi</b><span><button class="btn" id="sEdit" onclick="toggleSEdit()">✎ Bölgeleri düzenle</button></span></div>
   <div class="sview"><button class="sclose" onclick="section=''; render(); window.scrollTo({top:0, behavior:'smooth'})">✕ Kapat</button><svg id="ssvg"></svg></div>
@@ -477,6 +485,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="klog" id="kLog"></div>
 </div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
+</div></div>
 <div style="height:10px"></div>
 <div class="energy" id="energy"></div>
 <button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
@@ -1672,9 +1681,9 @@ const lowTr = t => (t || "").toLocaleLowerCase("tr").replace(/[çğıöşü]/g, 
 // Koy sulama bolumu (sifresiz): Mert'in verecegi cihaz adlari
 const SULAMA = [
 ];
-let section = "";        // bos = hicbir sekme acik degil; dokununca acilir, 5 dk dokunulmazsa kapanir
+let section = "";        // bos = hicbir sekme acik degil; dokununca ustte pencere acilir, 2 dk dokunulmazsa kapanir
 let lastTouch = Date.now();
-const CLOSE_MS = 5 * 60000;
+const CLOSE_MS = 2 * 60000;   // Mert: 2 dk bir sey yapilmazsa kapansin
 ["pointerdown", "keydown", "wheel"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
 setInterval(() => { if (section && Date.now() - lastTouch > CLOSE_MS) { section = ""; render(); } }, 15000);
 let unlockedUntil = 0;                 // Tum cihazlar acik kalma suresi
@@ -1726,6 +1735,8 @@ function render() {
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "";
+  $("kovl").classList.toggle("show", !!section);
+  $("kovlT").textContent = { fav: "Işıklar", klima: "İklimlendirme", sulama: "Köy sulama", all: "Tüm cihazlar" }[section] || "";
   renderSulama();
   renderKlima();
 
