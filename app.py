@@ -820,6 +820,19 @@ def track_well(d, now):
         d["well_since"] = start
 
 
+def _well_prune(ids):
+    """Artik kuyu olmayan (silinmis / adi degismis) cihazlarin 'calisiyor' kaydi kalmasin (2026-12-11: 6 Aralik'tan
+    beri calisiyor gorunuyordu, oysa Kuyu anahtari kapali)."""
+    log = _load_json(_well_path())
+    cur = log.get("cur", {})
+    eski = [k for k in cur if k not in ids]
+    if eski:
+        for k in eski:
+            cur.pop(k, None)
+        log["cur"] = cur
+        _save_json(_well_path(), log)
+
+
 _shadow = {}   # cihaz id -> (zaman, durum listesi)
 
 
@@ -900,6 +913,7 @@ def get_devices(force=False):
             d["history"] = list(_history[d["id"]])
         if "well" in d:
             track_well(d, now)
+    _well_prune({d["id"] for d in devs if "well" in d})
     for key, (name, ds) in outage_sites(devs).items():   # hangi evde: "Köy" / "Lüleburgaz ev" (Burgaz ekrani icin)
         for d in ds:
             d["site"] = name
