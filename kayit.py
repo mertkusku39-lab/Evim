@@ -40,6 +40,7 @@ class Kayitci:
         self.kilit = threading.Lock()
         self._hareket_son = {}          # ayni hareketi tekrar tekrar yazmamak icin
         self._temizlik = 0
+        self._saglam = set()
         os.makedirs(kok, exist_ok=True)
         self._ad_yolu = os.path.join(kok, "adlar.json")
         try:
@@ -106,37 +107,55 @@ class Kayitci:
         os.makedirs(klasor, exist_ok=True)
         basla = time.time()
         ad = time.strftime("%Y%m%d-%H%M%S", time.localtime(basla))
+        ham = os.path.join(klasor, "." + ad + ".ts")       # once MPEG-TS: yarida kesilse de okunur
         gecici = os.path.join(klasor, "." + ad + ".mp4")
         son = os.path.join(klasor, ad + ".mp4")
         cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
                "-rw_timeout", "20000000", "-i", url, "-t", str(PARCA_SN),
                "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "48k",
-               "-movflags", "+faststart", gecici]
+               "-f", "mpegts", ham]
         self.aktif[kid] = {"basla": basla, "dosya": son}
+        err = []
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=PARCA_SN + 90)
-            err = (p.stderr or "").strip().splitlines()
-        except subprocess.TimeoutExpired:
-            err = ["ffmpeg zaman aşımı"]
-        if not os.path.exists(gecici) or os.path.getsize(gecici) < 20000:
+            p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             try:
-                os.remove(gecici)
-            except OSError:
-                pass
+                _, e = p.communicate(timeout=PARCA_SN + 60)
+            except subprocess.TimeoutExpired:   # takildiysa nazikce durdur (dosya kapanabilsin)
+                p.send_signal(2)
+                try:
+                    _, e = p.communicate(timeout=15)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    _, e = p.communicate()
+            err = (e or "").strip().splitlines()
+        except Exception as ex:  # noqa: BLE001
+            err = [str(ex)]
+
+        def sil(*yollar):
+            for y in yollar:
+                try:
+                    os.remove(y)
+                except OSError:
+                    pass
+
+        if not os.path.exists(ham) or os.path.getsize(ham) < 50000:
+            sil(ham)
             self.aktif.pop(kid, None)
             self.hatalar[kid] = (err[-1] if err else "kayıt boş çıktı")[:300]
             self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
             return False
-        if (self.bilgi_yol(gecici) or {}).get("video") in ("hevc", "h265"):
-            # H.265: tarayicilar (Chrome/Safari) MP4'te "hvc1" etiketi ister, ffmpeg "hev1" yazar -> etiketi duzelt
-            g2 = gecici[:-4] + ".t.mp4"
-            r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", gecici,
-                                "-map", "0", "-c", "copy", "-tag:v", "hvc1", "-movflags", "+faststart", g2],
-                               capture_output=True, timeout=120)
-            if r.returncode == 0 and os.path.exists(g2) and os.path.getsize(g2) > 20000:
-                os.replace(g2, gecici)
-            elif os.path.exists(g2):
-                os.remove(g2)
+        # MP4'e cevir (kodlama yok, sadece kutu degisir): tarayicida ileri sarilabilsin; H.265 ise "hvc1" etiketi
+        hevc = (self.bilgi_yol(ham) or {}).get("video") in ("hevc", "h265")
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", ham,
+                            "-map", "0", "-c", "copy"] + (["-tag:v", "hvc1"] if hevc else []) +
+                           ["-movflags", "+faststart", gecici], capture_output=True, text=True, timeout=180)
+        sil(ham)
+        if r.returncode != 0 or not os.path.exists(gecici) or os.path.getsize(gecici) < 50000:
+            sil(gecici)
+            self.aktif.pop(kid, None)
+            self.hatalar[kid] = ("MP4'e çevrilemedi: " + (r.stderr or "").strip()[-200:])[:300]
+            self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
+            return False
         os.replace(gecici, son)
         self.aktif.pop(kid, None)
         self.hatalar.pop(kid, None)
@@ -233,13 +252,25 @@ class Kayitci:
                     m = os.path.getmtime(yol)
                 except OSError:
                     continue
-                if f.startswith(".") and f.endswith(".mp4") and now - m > PARCA_SN + 600:   # yarim kalmis
+                if f.startswith(".") and f.endswith((".mp4", ".ts")) and now - m > PARCA_SN + 600:   # yarim kalmis
                     os.remove(yol)
                 elif _DOSYA_RE.match(f):
                     if now - m > SAKLA_GUN * 86400:
                         os.remove(yol)
                     else:
                         dosyalar.append((m, yol))
+        for _, yol in dosyalar:   # acilamayan (yarim kapanmis) eski kayitlari bir kez kontrol et, bozuksa sil
+            if yol in self._saglam:
+                continue
+            b = self.bilgi_yol(yol)
+            if b is not None and not b.get("video"):
+                try:
+                    os.remove(yol)
+                except OSError:
+                    pass
+            elif b is not None:
+                self._saglam.add(yol)
+        dosyalar = [x for x in dosyalar if os.path.exists(x[1])]
         dosyalar.sort()
         while dosyalar and shutil.disk_usage(self.kok).free < MIN_BOS_GB * 1024 ** 3:
             _, yol = dosyalar.pop(0)
