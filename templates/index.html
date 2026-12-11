@@ -617,6 +617,7 @@ async function playCam(id) {
       st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always || st.wall) setTimeout(() => playCam(id), 5000); } });
     }
     v.play().catch(() => {});
+    { const lv = st.el.querySelector(".live"); if (lv) { lv.textContent = d.via === "smartlife" ? "CANLI · Tuya Smart" : "CANLI · Geliştirici"; lv.title = lv.textContent; } }
     st.el.classList.add("playing");
     st.el.querySelector(".play").textContent = "■ Durdur";
     // 20 sn icinde goruntu gelmezse siyah ekranda kalmasin: kapat, bir kez yeni adresle tekrar dene

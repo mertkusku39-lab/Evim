@@ -3156,7 +3156,7 @@ def api_camera(device_id):
         url = cloud.stream_url(device_id, dev.get("uid") if dev else None)
         if not url:
             raise TuyaError("adres boş geldi")
-        return jsonify(url=url)
+        return jsonify(url=url, via="gelistirici")
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"Kamera açılamadı: {e}" + (f" ({sl_err})" if sl_err else "") +
                        ". Tuya projesinde 'IoT Video Live Stream' servisi süresi dolmuş olabilir."), 502
