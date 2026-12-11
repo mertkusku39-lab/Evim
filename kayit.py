@@ -127,6 +127,16 @@ class Kayitci:
             self.hatalar[kid] = (err[-1] if err else "kayıt boş çıktı")[:300]
             self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
             return False
+        if (self.bilgi_yol(gecici) or {}).get("video") in ("hevc", "h265"):
+            # H.265: tarayicilar (Chrome/Safari) MP4'te "hvc1" etiketi ister, ffmpeg "hev1" yazar -> etiketi duzelt
+            g2 = gecici[:-4] + ".t.mp4"
+            r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", gecici,
+                                "-map", "0", "-c", "copy", "-tag:v", "hvc1", "-movflags", "+faststart", g2],
+                               capture_output=True, timeout=120)
+            if r.returncode == 0 and os.path.exists(g2) and os.path.getsize(g2) > 20000:
+                os.replace(g2, gecici)
+            elif os.path.exists(g2):
+                os.remove(g2)
         os.replace(gecici, son)
         self.aktif.pop(kid, None)
         self.hatalar.pop(kid, None)
@@ -139,6 +149,45 @@ class Kayitci:
         except Exception:  # noqa: BLE001
             pass
         return True
+
+    @staticmethod
+    def bilgi_yol(yol):
+        """Dosyanin video/ses bicimi, cozunurlugu, suresi (ffprobe)."""
+        try:
+            p = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                                "stream=codec_type,codec_name,codec_tag_string,width,height,avg_frame_rate,bit_rate:format=duration,size,bit_rate",
+                                "-of", "json", yol], capture_output=True, text=True, timeout=30)
+            j = json.loads(p.stdout or "{}")
+        except Exception:  # noqa: BLE001
+            return None
+        out = {"sure": float(j.get("format", {}).get("duration") or 0), "mb": round(int(j.get("format", {}).get("size") or 0) / 1048576, 1),
+               "kbps": int(int(j.get("format", {}).get("bit_rate") or 0) / 1000)}
+        for st in j.get("streams", []):
+            if st.get("codec_type") == "video" and "video" not in out:
+                out.update(video=st.get("codec_name"), etiket=st.get("codec_tag_string"),
+                           genislik=st.get("width"), yukseklik=st.get("height"), fps=st.get("avg_frame_rate"))
+            elif st.get("codec_type") == "audio" and "ses" not in out:
+                out["ses"] = st.get("codec_name")
+        return out
+
+    def hvc1_duzelt(self, yol):
+        b = self.bilgi_yol(yol) or {}
+        if b.get("video") != "hevc" or b.get("etiket") == "hvc1":
+            return
+        g2 = os.path.join(os.path.dirname(yol), ".duz-" + os.path.basename(yol))
+        m = os.path.getmtime(yol)
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", yol,
+                            "-map", "0", "-c", "copy", "-tag:v", "hvc1", "-movflags", "+faststart", g2],
+                           capture_output=True, timeout=120)
+        if r.returncode == 0 and os.path.exists(g2) and os.path.getsize(g2) > 20000:
+            os.replace(g2, yol)
+            os.utime(yol, (m, m))
+        elif os.path.exists(g2):
+            os.remove(g2)
+
+    def bilgi(self, kid, dosya):
+        yol = self.yol(kid, dosya)
+        return self.bilgi_yol(yol) if yol else None
 
     # ---- hareket isaretleri ----
     def hareket(self, kid, ad=""):

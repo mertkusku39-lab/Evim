@@ -3221,7 +3221,7 @@ def api_kayitlar():
     return jsonify(out)
 
 
-_hafif_sayi = {"n": 0}
+_hafif_proc = []          # calisan kucultmeler (en fazla 2; yenisi gelince en eskisi durur)
 _hafif_kilit = threading.Lock()
 
 
@@ -3246,21 +3246,25 @@ def kayit_hafif(kid, dosya):
         ss = max(0.0, min(float(request.args.get("ss", 0)), 3600))
     except ValueError:
         ss = 0.0
-    with _hafif_kilit:
-        if _hafif_sayi["n"] >= 2:      # laptop yorulmasin: ayni anda en fazla 2 kucultme
-            return "Meşgul, biraz sonra tekrar dene.", 503
-        _hafif_sayi["n"] += 1
-    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", f"{ss:.1f}", "-i", yol,
-           "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:360", "-c:v", "libx264", "-preset", "ultrafast",
-           "-tune", "zerolatency", "-b:v", "450k", "-maxrate", "550k", "-bufsize", "1100k", "-g", "30",
+    bil = KAYIT.bilgi_yol(yol) or {}
+    vf = "scale=-2:360:flags=fast_bilinear" + (",fps=12" if (bil.get("yukseklik") or 0) > 400 else "")
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-ss", f"{ss:.1f}", "-i", yol,
+           "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast",
+           "-tune", "zerolatency", "-b:v", "450k", "-maxrate", "550k", "-bufsize", "1100k", "-g", "24",
            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "40k", "-ac", "1",
            "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
-    try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    except Exception as e:  # noqa: BLE001
-        with _hafif_kilit:
-            _hafif_sayi["n"] -= 1
-        return f"Küçültülemedi: {e}", 500
+    with _hafif_kilit:
+        while len(_hafif_proc) >= 2:          # yeni istek eskisini durdurur (ileri sarinca eski akis bosuna calismasin)
+            eski = _hafif_proc.pop(0)
+            try:
+                eski.kill()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except Exception as e:  # noqa: BLE001
+            return f"Küçültülemedi: {e}", 500
+        _hafif_proc.append(proc)
 
     def akit():
         try:
@@ -3273,9 +3277,17 @@ def kayit_hafif(kid, dosya):
             proc.kill()
             proc.wait()
             with _hafif_kilit:
-                _hafif_sayi["n"] -= 1
+                if proc in _hafif_proc:
+                    _hafif_proc.remove(proc)
 
     return app.response_class(akit(), mimetype="video/mp4", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/kayit-bilgi/<kid>/<dosya>")
+@login_required
+def api_kayit_bilgi(kid, dosya):
+    b = KAYIT.bilgi(kid, dosya) if KAYIT is not None else None
+    return jsonify(b or {"error": "Kayıt okunamadı"})
 
 
 @app.route("/kayit/<kid>/<dosya>")
@@ -3284,7 +3296,8 @@ def kayit_dosya(kid, dosya):
     yol = KAYIT.yol(kid, dosya) if KAYIT is not None else None
     if not yol:
         return "Kayıt yok.", 404
-    return send_file(yol, mimetype="video/mp4", conditional=True, max_age=3600)
+    KAYIT.hvc1_duzelt(yol)   # eski H.265 kayitlar tarayicida acilsin diye etiketi bir kez duzelt
+    return send_file(yol, mimetype="video/mp4", conditional=True, max_age=0)
 
 
 @app.route("/api/kamera/<device_id>")
