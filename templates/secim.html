@@ -52,6 +52,10 @@ async function checkVersion() {
     running = v.running || running; } catch (e) { /* */ }
 }
 checkVersion(); setInterval(checkVersion, 60000);
+// 10 dk dokunulmazsa Burgaz ekranina gecip ekran koruyucuyu hemen ac
+let lastTouch = Date.now();
+["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
+setInterval(() => { if (Date.now() - lastTouch > 10 * 60000) location.href = "/burgaz?saver=1"; }, 10000);
 </script>
 </body>
 </html>

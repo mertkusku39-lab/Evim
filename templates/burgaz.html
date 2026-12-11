@@ -1155,7 +1155,7 @@ loadAc(); setInterval(() => { if (!acT || section !== "clima") loadAc(); }, 1200
 
 /* ---- Ekran koruyucu: 10 dk dokunulmazsa koyu ekran (saat, dis hava, anlik akim) ---- */
 const SAVER_MIN = 10;
-let lastTouch = Date.now(), saverOn = false, outTemp = null;
+let lastTouch = /[?&]saver=1/.test(location.search) ? 0 : Date.now(), saverOn = false, outTemp = null;
 const DAYS_TR = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
 const MONTHS_TR = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 ["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => {
