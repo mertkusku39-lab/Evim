@@ -679,7 +679,7 @@ async function robotCmd(did, cmd, value, rooms, mode) {
 loadRobot(); setInterval(loadRobot, 60000);
 function toggleSec(s) { section = section === s ? null : s; renderSections(); armClose(); }
 // 5 dk dokunulmazsa kapansin (koy ekrani gibi)
-function armClose() { clearTimeout(secTimer); if (section) secTimer = setTimeout(() => { section = null; renderSections(); }, 300000); }
+function armClose() { clearTimeout(secTimer); if (section) secTimer = setTimeout(() => { section = null; renderSections(); }, 120000); }   // 2 dk dokunulmazsa kapanir (Mert)
 document.addEventListener("pointerdown", () => { if (section) armClose(); });
 function renderSections() {
   const lights = pick(BZ_LIGHTS), clima = pick(BZ_CLIMA);
