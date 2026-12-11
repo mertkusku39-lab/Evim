@@ -483,7 +483,7 @@ function energyGauges(e, h, y, price) {
   return `<div class="gz">${g1}${g2}${g3}<div class="d">${ring}<div class="lg">
       ${li("#7fd3ff", "Bugün" + (yd != null ? ` · dün ${fmtK(yd)}` : ""), td, tl(td))}
       ${li("#f3d38b", "Bu ay" + (e.tariff ? (e.tariff.low ? ` · sınıra ${fmtK(e.tariff.left)} kWh` : " · ucuz kademe aşıldı") : ""), mo, tl(mo))}
-      ${b ? li("#c9b6e4", `Fatura · ${billMonth(b.start)}` + (b.est_kwh >= 1 ? ` · tahmini ${Math.round(b.est_kwh)}` : ""), b.kwh, b.est_tl != null ? `<em>~${fmtTL(b.est_tl)}</em>` : `<em>${fmtTL(b.tl)}</em>`, "showBills()") : ""}
+      ${b ? li("#c9b6e4", `Fatura · ${billMonth(b.start)}` + (b.est_tl ? ` · tahmini ~${fmtTL(b.est_tl)}` : ""), b.kwh, `<em>${fmtTL(b.tl)}</em>`, "showBills()") : ""}
       ${y ? `<div class="yr">Bu yıl <b>${fmtK(y.kwh)} kWh</b> · ${fmtTL(y.tl)}${ym ? ` · ${ym} ay` : ""}</div>` : ""}</div></div></div>`;
 }
 function renderEnergy() {
