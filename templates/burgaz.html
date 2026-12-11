@@ -1176,10 +1176,7 @@ function renderSaver() {
   remDueList().forEach(r => warn.push("🔔 " + r.text));
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
-  const tk = devices.find(d => d.tank), tf = tk && tk.online ? tk.tank.full : null;   // koy su deposu samandirasi
-  const tTxt = !tk ? "" : "Su deposu" + (!tk.online ? " · çevrim dışı" : tf === true ? " dolu" : tf === false ? " dolu değil" : "") + (tk.online && tk.tank.pct != null ? ` %${tk.tank.pct}` : "");
-  $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik()) +
-    (tk ? nok(tTxt, tf === true) : "");
+  $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik());
 }
 // Ekran koruyucu noktalari (Mert 2026-12-11): biri aciksa yesil
 // Koy ekranindaki Isiklar listesiyle ayni adlar (templates/index.html FAVORITES)
