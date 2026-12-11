@@ -27,11 +27,12 @@ def _zaman(dosya):
 
 
 class Kayitci:
-    def __init__(self, kok, url_al, kameralar, log=print):
+    def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None):
         self.kok = kok                  # kayitlar klasoru
         self.url_al = url_al            # fn(kamera_id) -> HLS adresi
         self.kameralar = kameralar      # fn() -> [(id, ad)] kaydedilecek (cevrim ici) kameralar
         self.log = log
+        self.basarisiz = basarisiz      # fn(kamera_id): bu yoldan kayit olmadi (ornegin RTSP yerine HLS denensin)
         self.aktif = {}                 # kamera id -> {"basla": t (bu parca), "dosya": yol}
         self.isler = {}                 # kamera id -> Thread
         self.hatalar = {}               # kamera id -> son hata metni
@@ -110,8 +111,10 @@ class Kayitci:
         ham = os.path.join(klasor, "." + ad + ".ts")       # once MPEG-TS: yarida kesilse de okunur
         gecici = os.path.join(klasor, "." + ad + ".mp4")
         son = os.path.join(klasor, ad + ".mp4")
-        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-               "-rw_timeout", "20000000", "-i", url, "-t", str(PARCA_SN),
+        giris = (["-rtsp_transport", "tcp", "-timeout", "20000000"] if url.lower().startswith("rtsp")
+                 else ["-rw_timeout", "20000000"])
+        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts"] + giris + \
+              ["-i", url, "-t", str(PARCA_SN),
                "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "48k",
                "-f", "mpegts", ham]
         self.aktif[kid] = {"basla": basla, "dosya": son}
@@ -140,14 +143,19 @@ class Kayitci:
 
         if not os.path.exists(ham) or os.path.getsize(ham) < 50000:
             sil(ham)
+            if self.basarisiz:
+                try:
+                    self.basarisiz(kid)
+                except Exception:  # noqa: BLE001
+                    pass
             self.aktif.pop(kid, None)
             self.hatalar[kid] = (err[-1] if err else "kayıt boş çıktı")[:300]
             self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
             return False
         # MP4'e cevir (kodlama yok, sadece kutu degisir): tarayicida ileri sarilabilsin; H.265 ise "hvc1" etiketi
         hevc = (self.bilgi_yol(ham) or {}).get("video") in ("hevc", "h265")
-        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", ham,
-                            "-map", "0", "-c", "copy"] + (["-tag:v", "hvc1"] if hevc else []) +
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-i", ham,
+                            "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero"] + (["-tag:v", "hvc1"] if hevc else []) +
                            ["-movflags", "+faststart", gecici], capture_output=True, text=True, timeout=180)
         sil(ham)
         if r.returncode != 0 or not os.path.exists(gecici) or os.path.getsize(gecici) < 50000:
@@ -174,7 +182,7 @@ class Kayitci:
         """Dosyanin video/ses bicimi, cozunurlugu, suresi (ffprobe)."""
         try:
             p = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
-                                "stream=codec_type,codec_name,codec_tag_string,width,height,avg_frame_rate,bit_rate:format=duration,size,bit_rate",
+                                "stream=codec_type,codec_name,codec_tag_string,width,height,avg_frame_rate,bit_rate,start_time:format=duration,size,bit_rate,start_time",
                                 "-of", "json", yol], capture_output=True, text=True, timeout=30)
             j = json.loads(p.stdout or "{}")
         except Exception:  # noqa: BLE001
@@ -183,11 +191,28 @@ class Kayitci:
                "kbps": int(int(j.get("format", {}).get("bit_rate") or 0) / 1000)}
         for st in j.get("streams", []):
             if st.get("codec_type") == "video" and "video" not in out:
+                out["v_basla"] = float(st.get("start_time") or 0)
                 out.update(video=st.get("codec_name"), etiket=st.get("codec_tag_string"),
                            genislik=st.get("width"), yukseklik=st.get("height"), fps=st.get("avg_frame_rate"))
             elif st.get("codec_type") == "audio" and "ses" not in out:
                 out["ses"] = st.get("codec_name")
         return out
+
+    @staticmethod
+    def anahtar_kareler(yol):
+        """Goruntunun tam (anahtar) karelerinin zamanlari: ilki gec ise o zamana kadar siyah gorunur."""
+        try:
+            p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", yol],
+                               capture_output=True, text=True, timeout=60)
+            out = []
+            for line in p.stdout.splitlines():
+                parca = line.split(",")
+                if len(parca) >= 2 and "K" in parca[1] and parca[0] not in ("", "N/A"):
+                    out.append(round(float(parca[0]), 1))
+            return out[:50]
+        except Exception:  # noqa: BLE001
+            return []
 
     def hvc1_duzelt(self, yol):
         b = self.bilgi_yol(yol) or {}

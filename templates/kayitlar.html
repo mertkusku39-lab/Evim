@@ -254,7 +254,9 @@ async function bilgiGoster(p) {
     const v265 = b.video === "hevc";
     $("info").textContent = `Dosya: ${(b.video || "?").toUpperCase()}${v265 ? " (H.265)" : ""} ${b.genislik || "?"}×${b.yukseklik || "?"}` +
       ` · ${Math.round(b.sure)} sn · ${b.mb} MB · ${b.kbps} kbps` + (b.ses ? ` · ses ${b.ses}` : " · ses yok") +
-      (v265 && !S.hafif ? " · bu telefon H.265 açamıyorsa Kalite: Hafif'e geç" : "");
+      (v265 && !S.hafif ? " · bu telefon H.265 açamıyorsa Kalite: Hafif'e geç" : "") +
+      (b.anahtar ? (b.anahtar.length ? ` · tam kare: ${b.anahtar.length} adet, ilki ${b.anahtar[0]} sn` : " · hiç tam kare yok (görüntü açılamaz)") : "") +
+      (b.yol_turu ? ` · yol ${b.yol_turu.toUpperCase()}` : "");
   } catch (e) { /* */ }
 }
 let bekleT = null;

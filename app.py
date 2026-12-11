@@ -3183,11 +3183,35 @@ def _kayit_eksik():
     return out
 
 
+_kayit_tur = {}   # kamera id -> "rtsp" ya da "hls" (calisan yol hatirlanir)
+
+
 def _kayit_url(device_id):
-    return SL.stream_url(device_id) if SL is not None and SL.active and SL.has(device_id) else None
+    """Kayit icin yayin adresi: once RTSP (surekli akar), olmazsa HLS (Tuya HLS ~30 sn'de kesiliyor)."""
+    if SL is None or not SL.active or not SL.has(device_id):
+        return None
+    turler = ["rtsp", "hls"] if _kayit_tur.get(device_id) != "hls" else ["hls"]
+    hata = None
+    for tur in turler:
+        try:
+            url = SL.stream_url(device_id, tur)
+            if url:
+                _kayit_tur[device_id] = tur
+                return url
+        except Exception as e:  # noqa: BLE001
+            hata = e
+    if hata:
+        raise hata
+    return None
 
 
-KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari)
+def _kayit_basarisiz(device_id):
+    if _kayit_tur.get(device_id) == "rtsp":   # RTSP calismadi: bu kamerada HLS ile devam
+        _kayit_tur[device_id] = "hls"
+
+
+KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
+                                   basarisiz=_kayit_basarisiz)
 
 
 def _gun_araligi(gun):
@@ -3318,6 +3342,9 @@ def kayit_hafif(kid, dosya):
 def api_kayit_bilgi(kid, dosya):
     b = KAYIT.bilgi(kid, dosya) if KAYIT is not None else None
     b = b or {"error": "Kayıt okunamadı"}
+    if KAYIT is not None and "error" not in b:
+        b["anahtar"] = KAYIT.anahtar_kareler(KAYIT.yol(kid, dosya))
+        b["yol_turu"] = _kayit_tur.get(kid)
     if _hafif_hata.get("son") and time.time() - _hafif_hata.get("t", 0) < 600:
         b["hafif_hata"] = _hafif_hata["son"]
     return jsonify(b)
