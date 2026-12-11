@@ -3143,13 +3143,23 @@ def api_camera(device_id):
     if DEMO:
         return jsonify(error="Demo modunda kamera görüntüsü yok."), 400
     dev = next((d for d in get_devices() if d["id"] == device_id), None)
+    sl_err = ""
+    if SL is not None and SL.active and SL.has(device_id):   # Tuya Smart hesabiyla (gelistirici video servisi gerekmez)
+        try:
+            url = SL.stream_url(device_id)
+            if url:
+                return jsonify(url=url, via="smartlife")
+            sl_err = "Tuya Smart adres vermedi"
+        except Exception as e:  # noqa: BLE001
+            sl_err = f"Tuya Smart: {e}"
     try:
         url = cloud.stream_url(device_id, dev.get("uid") if dev else None)
         if not url:
             raise TuyaError("adres boş geldi")
         return jsonify(url=url)
     except Exception as e:  # noqa: BLE001
-        return jsonify(error=f"Kamera açılamadı: {e}. Tuya projesine 'IoT Video Live Stream' servisi ekli mi?"), 502
+        return jsonify(error=f"Kamera açılamadı: {e}" + (f" ({sl_err})" if sl_err else "") +
+                       ". Tuya projesinde 'IoT Video Live Stream' servisi süresi dolmuş olabilir."), 502
 
 
 @app.route("/api/devices/<device_id>", methods=["POST"])

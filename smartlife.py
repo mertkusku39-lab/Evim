@@ -255,6 +255,15 @@ class SmartLife:
             dev.status[code] = value
         return res.get("result")
 
+    def stream_url(self, device_id, kind="hls"):
+        m = self.manager
+        if m is None:
+            raise RuntimeError("Tuya Smart bağlı değil")
+        res = m.customer_api.post(f"/v1.0/m/ipc/{device_id}/stream/actions/allocate", None, {"type": kind})
+        if not res or not res.get("success"):
+            raise RuntimeError((res or {}).get("msg") or "adres alınamadı")
+        return (res.get("result") or {}).get("url")
+
     def scenes(self):
         """Tuya Smart'taki 'Dokun-Calistir' (bas calistir) senaryolari."""
         m = self.manager
