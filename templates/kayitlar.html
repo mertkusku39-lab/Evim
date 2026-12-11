@@ -70,6 +70,7 @@
   <button class="btn" onclick="seekRel(-30)">−30 sn</button>
   <button class="btn" onclick="seekRel(30)">+30 sn</button>
   <button class="btn" id="spd" onclick="speed()">Hız 1×</button>
+  <button class="btn" id="kal" onclick="kalite()">Kalite: Tam</button>
 </div>
 
 <div class="zoom">
@@ -90,7 +91,8 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const hm = t => { const d = new Date(t * 1000); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 const hms = t => { const d = new Date(t * 1000); return hm(t) + ":" + pad(d.getSeconds()); };
-let S = { kamera: localStorage.getItem("kayitKam") || "", gun: "", data: null, playing: null, zoomH: 24, viewStart: 0, rate: 1 };
+let S = { kamera: localStorage.getItem("kayitKam") || "", gun: "", data: null, playing: null, zoomH: 24, viewStart: 0, rate: 1, hafif: null, ss: 0 };
+try { const h = localStorage.getItem("kayitHafif"); if (h) S.hafif = h === "1"; } catch (e) {}
 const v = $("v");
 
 async function load(keepView) {
@@ -100,6 +102,8 @@ async function load(keepView) {
   if (d.error) { $("err").textContent = d.error; return; }
   if (!S.kamera && d.kameralar.length) { S.kamera = d.kameralar[0].id; return load(); }
   S.data = d; if (d.gun) S.gun = d.gun;
+  if (S.hafif === null) S.hafif = !!d.uzak;   // disaridan (Tailscale) izleniyorsa kucuk goruntu
+  $("kal").textContent = "Kalite: " + (S.hafif ? "Hafif" : "Tam");
   if (!keepView) S.viewStart = d.gun_basi || 0;
   render();
 }
@@ -164,7 +168,10 @@ function drawTL() {
 }
 
 function zoom(hrs) {
-  const center = S.playing ? curT() : S.viewStart + S.zoomH * 1800;
+  // oynatilan yer; yoksa en son kayit (bugunse "simdi"): 1 saate inince bos bir saat gorunmesin
+  const ps = S.data && S.data.parcalar || [];
+  const last = ps.length ? ps[ps.length - 1].t + ps[ps.length - 1].sure : null;
+  const center = S.playing ? curT() : last != null ? last - hrs * 1800 * 0.8 : S.viewStart + S.zoomH * 1800;
   S.zoomH = hrs;
   document.querySelectorAll(".zoom .chip").forEach(c => c.classList.toggle("sel", +c.dataset.z === hrs));
   clampView(center - hrs * 1800); drawTL();
@@ -193,12 +200,27 @@ function playAt(t, motT) {
   const off = Math.max(0, t - p.t);
   document.querySelectorAll(".mlist button").forEach(b => b.classList.toggle("cur", motT && +b.dataset.t === motT));
   S.playing = p; msg("");
+  if (S.hafif) {   // laptop kucultup akitarak gonderir: ileri sarma icin bastan istenir
+    S.ss = Math.floor(off);
+    v.src = `/kayit-hafif/${S.kamera}/${p.dosya}?ss=${S.ss}`;
+    v.playbackRate = S.rate; v.play().catch(() => {});
+    msg("Yükleniyor…"); v.addEventListener("playing", () => msg(""), { once: true });
+    if (t < S.viewStart || t > S.viewStart + S.zoomH * 3600) { clampView(t - S.zoomH * 1800); drawTL(); }
+    return;
+  }
+  S.ss = 0;
   const url = `/kayit/${S.kamera}/${p.dosya}`;
   if (!v.src.endsWith(url)) { v.src = url; v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(off, (v.duration || 1) - 0.5); v.playbackRate = S.rate; v.play().catch(() => {}); }, { once: true }); }
   else { v.currentTime = off; v.play().catch(() => {}); }
   if (t < S.viewStart || t > S.viewStart + S.zoomH * 3600) { clampView(t - S.zoomH * 1800); drawTL(); }
 }
-function curT() { return S.playing ? S.playing.t + (v.currentTime || 0) : null; }
+function curT() { return S.playing ? S.playing.t + S.ss + (v.currentTime || 0) : null; }
+function kalite() {
+  const t = curT(); S.hafif = !S.hafif;
+  try { localStorage.setItem("kayitHafif", S.hafif ? "1" : "0"); } catch (e) {}
+  $("kal").textContent = "Kalite: " + (S.hafif ? "Hafif" : "Tam");
+  if (t != null) playAt(t);
+}
 function stop() { S.playing = null; v.removeAttribute("src"); v.load(); $("ts").style.display = "none"; msg("Zaman çubuğunda bir yere ya da kırmızı bir harekete dokun."); }
 function msg(t) { $("msg").textContent = t; $("msg").style.display = t ? "flex" : "none"; }
 function seekRel(s) { const t = curT(); if (t != null) playAt(t + s); }

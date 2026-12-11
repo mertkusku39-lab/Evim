@@ -3210,7 +3210,7 @@ def api_kayitlar():
         return jsonify(error="Demo modunda kayıt yok.", kameralar=[])
     kid = request.args.get("kamera", "")
     out = {"kameralar": [k for k in KAYIT.kamera_listesi() if not _kayit_haric(k["ad"])],
-           "eksik": _kayit_eksik(), "durum": KAYIT.durum(), "simdi": int(time.time())}
+           "eksik": _kayit_eksik(), "durum": KAYIT.durum(), "simdi": int(time.time()), "uzak": _uzaktan()}
     if kid:
         gun = request.args.get("gun") or time.strftime("%Y-%m-%d")
         t0, t1 = _gun_araligi(gun)
@@ -3218,6 +3218,63 @@ def api_kayitlar():
                    gunler=KAYIT.gunler(kid), parcalar=KAYIT.parcalar(kid, t0, t1),
                    hareketler=KAYIT.hareketler(kid, t0, t1))
     return jsonify(out)
+
+
+_hafif_sayi = {"n": 0}
+_hafif_kilit = threading.Lock()
+
+
+def _uzaktan():
+    """Istek Tailscale (100.64.0.0/10) uzerinden mi geldi (evin disindan izleniyor)."""
+    ip = request.remote_addr or ""
+    try:
+        a, b = (int(x) for x in ip.split(".")[:2])
+        return a == 100 and 64 <= b <= 127
+    except ValueError:
+        return False
+
+
+@app.route("/kayit-hafif/<kid>/<dosya>")
+@login_required
+def kayit_hafif(kid, dosya):
+    """Disaridan izlerken: kaydi kucultup (360p, ~500 kbps) akitarak gonder. ?ss= baslangic saniyesi."""
+    yol = KAYIT.yol(kid, dosya) if KAYIT is not None else None
+    if not yol:
+        return "Kayıt yok.", 404
+    try:
+        ss = max(0.0, min(float(request.args.get("ss", 0)), 3600))
+    except ValueError:
+        ss = 0.0
+    with _hafif_kilit:
+        if _hafif_sayi["n"] >= 2:      # laptop yorulmasin: ayni anda en fazla 2 kucultme
+            return "Meşgul, biraz sonra tekrar dene.", 503
+        _hafif_sayi["n"] += 1
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", f"{ss:.1f}", "-i", yol,
+           "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:360", "-c:v", "libx264", "-preset", "ultrafast",
+           "-tune", "zerolatency", "-b:v", "450k", "-maxrate", "550k", "-bufsize", "1100k", "-g", "30",
+           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "40k", "-ac", "1",
+           "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except Exception as e:  # noqa: BLE001
+        with _hafif_kilit:
+            _hafif_sayi["n"] -= 1
+        return f"Küçültülemedi: {e}", 500
+
+    def akit():
+        try:
+            while True:
+                parca = proc.stdout.read(32768)
+                if not parca:
+                    break
+                yield parca
+        finally:
+            proc.kill()
+            proc.wait()
+            with _hafif_kilit:
+                _hafif_sayi["n"] -= 1
+
+    return app.response_class(akit(), mimetype="video/mp4", headers={"Cache-Control": "no-store"})
 
 
 @app.route("/kayit/<kid>/<dosya>")
