@@ -350,6 +350,10 @@ function bzAnalyzer() {
       return !t.includes("koy") && (t.includes("evim") || t.includes("burgaz") || ws.includes("ev")); })
     || list.find(d => isBurgaz(d));
 }
+function koyAnalyzer() {   // koy enerji analizoru (adinda koy gecen enerji cihazi)
+  return devices.find(d => ENERGY_CATS.includes(d.category) && lowTr(d.name).includes("koy"));
+}
+const HIGH_AMP = 20;   // Mert 2026-12-12: 20 A ustu ekran koruyucuda uyari
 function isBurgaz(d) {
   const t = lowTr(d.name), ws = t.split(/[^a-z0-9]+/);
   if (t.includes("koy")) return false;
@@ -1191,6 +1195,9 @@ function renderSaver() {
   const warn = [];
   if (e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
+  [["Burgaz ev", e], ["Köy", koyAnalyzer()]].forEach(([ad, a]) => {
+    if (a && a.online && typeof a.current === "number" && a.current > HIGH_AMP) warn.push(`⚡ ${ad} yüksek akım çekiyor: ${num(a.current, 1)} A`);
+  });
   remDueList().forEach(r => warn.push("🔔 " + r.text));
   wellAlarms().forEach(d => warn.push(`💧 ${d.name} ${wellDk(d)} çalışıyor!`));
   $("svWarn").textContent = warn.join(" · ");
