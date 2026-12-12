@@ -301,6 +301,24 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .secrow .tile.sec.robot.on,.secrow .tile.sec.rem.due,.secrow .tile.sec.net.new,.secrow .tile.sec.srvt.warn{background:linear-gradient(145deg,rgba(var(--a),.42),rgba(20,24,34,.55) 80%)}
 .secrow .tile.sec.rem.due,.secrow .tile.sec.net.new,.secrow .tile.sec.srvt.warn{--a:255,180,80}.secrow .tile.sec.srvt.bad{--a:255,100,100;background:linear-gradient(145deg,rgba(255,100,100,.45),rgba(20,24,34,.55) 80%)}
 .secrow .tile.sec.open{outline:0;border-color:rgb(var(--a));box-shadow:0 0 0 2px rgb(var(--a)),0 0 22px rgba(var(--a),.5)}
+/* Ust kisim da ayni teknolojik tarz (Mert 2026-12-12) */
+.tvbtn,.kchip,.tc,.upd,.back,.pres{--a:150,170,210;background:linear-gradient(145deg,rgba(var(--a),.18),rgba(20,24,34,.55) 75%);color:#eef3fa;border:1px solid rgba(var(--a),.45);box-shadow:0 0 12px rgba(var(--a),.14),inset 0 1px 0 rgba(255,255,255,.08)}
+.kchip .tl,.tc .tl,.pres .tl,.tvt span{color:rgba(var(--a),1);opacity:.95}
+.tc .tv small{color:#c9d3e0}
+.kchip .ki,.pres .pi{width:32px;height:32px;border-radius:50%;align-items:center;justify-content:center;color:rgb(var(--a));background:rgba(var(--a),.16);box-shadow:0 0 0 1px rgba(var(--a),.55),0 0 10px rgba(var(--a),.35)}
+.kchip .ki svg{width:19px;height:19px}.pres .pi{width:26px;height:26px}
+.tvbtn{--a:255,110,160}.tvbtn .pw{color:rgb(255,120,140)}.tvt b{color:#fff}
+.kchip{--a:255,180,120}.kchip.kombi{--a:255,140,110}.kchip.door{--a:190,150,255}
+.kchip.on,.kchip.kombi.heat,.kchip.door.sent{color:#fff;background:linear-gradient(145deg,rgba(var(--a),.5),rgba(20,24,34,.5) 85%);box-shadow:0 0 0 1px rgba(var(--a),.9),0 0 18px rgba(var(--a),.5)}
+.kchip.on .tl,.kchip.kombi.heat .tl,.kchip.door.sent .tl{color:#fff}
+.kchip.door.sent{--a:120,230,150}
+.kchip.door:not(.sent){background:linear-gradient(145deg,rgba(var(--a),.18),rgba(20,24,34,.55) 75%);color:#eef3fa}.kchip.door:not(.sent) .tl{color:rgba(var(--a),1)}
+.tc{--a:110,200,255}.tc .tv{color:#fff}
+.upd{--a:200,150,255;color:#fff}.back{--a:150,170,210;color:#dfe6f0}
+.pres{--a:150,170,210}.pres.now{--a:120,230,150;color:#fff;background:linear-gradient(145deg,rgba(var(--a),.45),rgba(20,24,34,.5) 85%)}.pres.now .tl{color:#c8f5d4}
+.top h1{background:linear-gradient(90deg,#9fd8ff,#e2b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+.clock{color:#e8f2ff;text-shadow:0 0 18px rgba(120,190,255,.35)}
+.tile.energy{border:1px solid rgba(110,200,255,.28);box-shadow:0 0 22px rgba(110,200,255,.1),inset 0 1px 0 rgba(255,255,255,.06)}
 /* Canli TV + YouTube (2026-12-12) */
 .tile.tvt{background:#e3d6e8;color:#4a3a58}.tile.tvt .s{color:#7d6790}
 .tvbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:58;background:linear-gradient(160deg,#1c2129,#272630 60%,#322a31);color:#f5f1ee;flex-direction:column;padding:14px 22px}
