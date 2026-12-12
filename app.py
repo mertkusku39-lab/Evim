@@ -511,7 +511,7 @@ AYARLAR = [
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
-     "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu hariç, oranın sistemi farklı)."),
+     "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu ve Ev musluğu hariç)."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -2889,7 +2889,7 @@ _sulama_acik = {}             # bolge id -> ilk "acik" goruldugu zaman
 
 
 def _sulama_hidrofor(devs):
-    """Mert istegi: sulamalardan biri acikken hidrofor 100 W'in altindaysa uyari. Cit boyu haric (sistemi farkli)."""
+    """Mert istegi: sulamalardan biri acikken hidrofor 100 W'in altindaysa uyari. Cit boyu ve Ev muslugu haric."""
     data = _load_json(SULAMA_PATH) or {}
     zones = data.get("zones") or []
     by_id = {d["id"]: d for d in devs}
@@ -2897,7 +2897,7 @@ def _sulama_hidrofor(devs):
     for z in zones:
         zn = _ascii_low(z.get("name") or "")
         d = by_id.get(z.get("device_id"))
-        if not d or "cit" in zn.split() or zn.startswith("cit"):
+        if not d or "cit" in zn.split() or zn.startswith("cit") or "musluk" in zn or "muslug" in zn:   # Cit boyu ve Ev muslugu haric
             continue
         on = d.get("on")
         if z.get("code") and d.get("gangs"):
