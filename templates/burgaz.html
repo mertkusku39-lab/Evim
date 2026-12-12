@@ -1580,7 +1580,7 @@ checkVersion(); setInterval(checkVersion, 60000);
 </script>
 <div class="tvbox" id="tvBox"><div class="tvh"><b>TV</b><button class="tab" id="tvTabCh" onclick="tvTab('ch')">Kanallar</button><button class="tab" id="tvTabYt" onclick="tvTab('yt')">YouTube</button><button class="x" onclick="tvClose()">✕ Kapat</button></div>
   <div class="tvbody" id="tvBody"></div></div>
-<div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
+<div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button id="tvYtSite" style="display:none" onclick="event.stopPropagation(); if (tvCur && tvCur.type === 'yt') ytOpenSite(tvCur.id)">YouTube'da aç</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
   <div class="tvmsg" id="tvMsg"></div><div id="tvScreen"></div></div>
 <script>
 /* ---- TV: resmi ucretsiz canli yayinlar + YouTube arama (Mert 2026-12-12). Sadece tablette izlenir. ---- */
@@ -1690,7 +1690,7 @@ async function tvPlayCh(i, step, tried) {
   const tok = Math.random();
   tvCur = { type: "ch", i, tok };
   tvStore.set("tvLast", c.id);
-  $("tvName").textContent = c.ad; $("tvBar").classList.remove("yt"); $("tvPrev").style.display = $("tvNext").style.display = "";
+  $("tvName").textContent = c.ad; $("tvBar").classList.remove("yt"); $("tvYtSite").style.display = "none"; $("tvPrev").style.display = $("tvNext").style.display = "";
   $("tvPlay").classList.add("show"); tvBarShow();
   $("tvMsg").textContent = step ? "Açılıyor… (başka yoldan deneniyor)" : "Açılıyor…";
   const v = document.createElement("video"); v.controls = true; v.autoplay = true; v.setAttribute("playsinline", ""); $("tvScreen").appendChild(v);
@@ -1721,18 +1721,34 @@ async function tvPlayCh(i, step, tried) {
   }
   tvWatch = setTimeout(() => { if (!started) next("20 sn görüntü yok"); }, 20000);
 }
+// YouTube: resmi gomulu oynatici. Video gomulu oynatmaya kapaliysa (ya da oynatici hata verirse)
+// "YouTube'da ac" ile tablet youtube.com'da (Premium oturumuyla) acar; Android geri tusu Evim'e doner.
+const ytWatchUrl = id => "https://m.youtube.com/watch?v=" + encodeURIComponent(id);
+function ytOpenSite(id) { tvTeardown(); location.href = ytWatchUrl(id); }
 function ytPlay(v) {
   tvTeardown();
   tvCur = { type: "yt", id: v.id };
   const hist = tvStore.get("ytHist", []).filter(x => x.id !== v.id); hist.unshift({ id: v.id, baslik: v.baslik, kanal: v.kanal, resim: v.resim }); tvStore.set("ytHist", hist.slice(0, 8));
   $("tvName").textContent = v.baslik || "YouTube"; $("tvBar").classList.add("yt"); $("tvPrev").style.display = $("tvNext").style.display = "none";
   const f = document.createElement("iframe");
-  f.src = `https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1`;
+  const org = encodeURIComponent(location.protocol + "//" + location.host);
+  f.src = `https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1&enablejsapi=1&origin=${org}&widget_referrer=${org}`;
   f.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture"); f.setAttribute("allowfullscreen", "");
-  f.style.top = "46px"; f.style.height = "calc(100% - 46px)";
+  f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+  f.id = "ytFrame"; f.style.top = "46px"; f.style.height = "calc(100% - 46px)";
+  f.onload = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) {} };
   $("tvScreen").appendChild(f);
+  $("tvYtSite").style.display = "";
   $("tvPlay").classList.add("show"); tvBarShow();
 }
+window.addEventListener("message", ev => {
+  if (!/youtube(-nocookie)?\.com$/.test((ev.origin || "").replace(/^https?:\/\//, "").split(":")[0])) return;
+  let d; try { d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+  if (!d || d.event !== "onError" || !tvCur || tvCur.type !== "yt") return;
+  const id = tvCur.id;
+  $("tvMsg").innerHTML = `Bu video Evim içinde oynatılamıyor.<br><small>Hata ${esc(d.info)}: sahibi başka sitede oynatılmasına izin vermiyor olabilir.</small><br><button onclick="event.stopPropagation(); ytOpenSite('${esc(id)}')">YouTube'da aç</button>`;
+  const f = $("ytFrame"); if (f) f.style.visibility = "hidden";
+});
 // Oynarken ekran koruyucu acilmasin
 setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 tvLoad();
