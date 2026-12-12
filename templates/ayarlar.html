@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ayarlar</title>
+<style>
+*{box-sizing:border-box}
+html{background:#8a8597}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(160deg,#6b7a8c,#8a8597 60%,#a3909a);color:#f5f1ee;min-height:100vh;padding:18px 16px 40px}
+.top{display:flex;align-items:center;gap:14px;max-width:900px;margin:0 auto 14px}
+.back{font:inherit;font-size:16px;color:#fff;text-decoration:none;background:rgba(255,255,255,.18);border-radius:14px;padding:10px 16px}
+h1{font-size:28px;font-weight:600;margin:0;flex:1}
+.note{max-width:900px;margin:0 auto 16px;font-size:15px;color:#ece6ea;line-height:1.4}
+.grp{max-width:900px;margin:0 auto 18px}
+.grp h2{font-size:15px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#f3eaf0;opacity:.85;margin:0 0 8px 6px}
+.row{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.15);border-radius:20px;padding:14px 18px;margin-bottom:8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.row:active{background:rgba(255,255,255,.24)}
+.row .t{flex:1;min-width:0}
+.row .n{font-size:18px;font-weight:600}
+.row .d{font-size:13.5px;color:#ece6ea;margin-top:3px;line-height:1.35}
+.row.off .n{opacity:.7}
+.sw{flex:none;width:62px;height:34px;border-radius:17px;background:rgba(40,40,60,.35);position:relative;transition:background .15s}
+.sw i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .15s}
+.row.on .sw{background:#5bbf7a}.row.on .sw i{left:31px}
+.st{font-size:13px;font-weight:600;width:44px;text-align:right;flex:none}
+.row.on .st{color:#d9f7e2}.row.off .st{color:#f3d0d0}
+.msg{max-width:900px;margin:0 auto;font-size:14px;color:#fff}
+</style>
+<style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
+<script>/* yakinlastirma kapali */
+(function(){var o={passive:false};
+document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault();},o);
+document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
+document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
+</head>
+<body>
+<div class="top"><a class="back" href="/secim">← Ekran seçimi</a><h1>Ayarlar · Uyarılar ve kurallar</h1></div>
+<div class="note">Kapattığın uyarı iki tablette de en geç 1 dakika içinde gösterilmez olur. Yeni bir kural istersen sohbetten yaz, buraya eklenir.</div>
+<div class="msg" id="err" style="color:#ffd6d6;font-weight:600;margin-bottom:8px"></div>
+<div id="list"><div class="msg">Yükleniyor…</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let items = [];
+function render() {
+  const groups = [];
+  items.forEach(x => { let g = groups.find(g => g.n === x.group); if (!g) groups.push(g = { n: x.group, l: [] }); g.l.push(x); });
+  $("list").innerHTML = groups.map(g => `<div class="grp"><h2>${esc(g.n)}</h2>${g.l.map(x =>
+    `<div class="row ${x.on ? "on" : "off"}" onclick="toggle('${x.key}')"><div class="t"><div class="n">${esc(x.name)}</div><div class="d">${esc(x.desc)}</div></div>
+      <span class="st">${x.on ? "Açık" : "Kapalı"}</span><span class="sw"><i></i></span></div>`).join("")}</div>`).join("");
+}
+async function load() {
+  try { items = (await (await fetch("/api/ayarlar")).json()).list || []; render(); }
+  catch (e) { $("list").innerHTML = `<div class="msg">Ayarlar yüklenemedi: ${esc(e.message)}</div>`; }
+}
+async function toggle(key) {
+  const x = items.find(i => i.key === key); if (!x) return;
+  x.on = !x.on; render();
+  try {
+    const r = await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, on: x.on }) });
+    if (!r.ok) throw new Error(r.status);
+    items = (await r.json()).list || items; render();
+  } catch (e) { x.on = !x.on; render(); $("err").textContent = "Kaydedilemedi, tekrar dene"; setTimeout(() => { $("err").textContent = ""; }, 4000); }
+}
+load();
+// 10 dk dokunulmazsa ekran secimine don (oradan Burgaz ekran koruyucusuna gecer)
+let lastTouch = Date.now();
+["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
+setInterval(() => { if (Date.now() - lastTouch > 10 * 60000) location.href = "/burgaz?saver=1"; }, 10000);
+</script>
+</body>
+</html>

@@ -139,6 +139,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .remdue .rd button,.rlist .rb button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.7);color:#3a2608}
 .remdue .rd button.ok{background:#3a2608;color:#fff}
 #wellDue .rd{background:rgba(255,120,110,.95);color:#3a0d0a}#wellDue .rd button.ok{background:#3a0d0a}
+#kural .rd{background:rgba(255,150,80,.95);color:#2a1405}#kural .rd button.ok{background:#2a1405}#kural .ri{display:flex}
 #lanDue .rd{background:rgba(140,190,255,.92);color:#0d2236}#lanDue .rd button.ok{background:#0d2236}
 .rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
 .rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
@@ -440,7 +441,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
-<div class="remdue" id="wellDue"></div><div class="remdue" id="lanDue"></div>
+<div class="remdue" id="kural"></div><div class="remdue" id="wellDue"></div><div class="remdue" id="lanDue"></div>
 <div class="tiles" id="tiles">
   <div class="prline"><div class="presrow" id="presWrap"></div><button class="leave leavetop" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -490,6 +491,24 @@ function bzAnalyzer() {
 }
 function koyAnalyzer() {   // koy enerji analizoru (adinda koy gecen enerji cihazi)
   return devices.find(d => ENERGY_CATS.includes(d.category) && lowTr(d.name).includes("koy"));
+}
+/* ---- Ayarlar (Mert 2026-12-12): /ayarlar sayfasinda kapatilan uyarilar gosterilmez; dakikada bir okunur ---- */
+let AYAR = {};
+const ayar = k => AYAR[k] !== false;
+async function loadAyar(after) {
+  try { const r = await (await fetch("/api/ayarlar")).json(); if (r && r.on) { const ch = JSON.stringify(r.on) !== JSON.stringify(AYAR); AYAR = r.on; if (ch) after(); } } catch (e) { /* */ }
+}
+/* ---- Kurallar (Mert'in yazdirdigi, sunucuda hesaplanir): or. koyde 2 saat hareket yok + 10 A ustu ---- */
+let kurallar = [];
+function renderKural() {
+  const el = $("kural"), list = kurallar.filter(k => ayar(k.key));
+  el.classList.toggle("show", list.length > 0);
+  el.innerHTML = list.map(k => `<div class="rd"><span class="ri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt">${esc(k.text)}<small>${esc(k.sub || "")}</small></div>
+    <button class="ok" onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");
+}
+async function kuralTamam(key) {
+  kurallar = kurallar.filter(k => k.key !== key); renderKural();
+  try { await fetch("/api/kural/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }); } catch (e) { /* */ }
 }
 const HIGH_AMP = 20;   // Mert 2026-12-12: 20 A ustu ekran koruyucuda uyari
 function isBurgaz(d) {
@@ -648,7 +667,7 @@ function rings(list, center, sub) {
 function energyGauges(e, h, y, price) {
   const last = h.filter(x => x[0] >= Date.now() / 1000 - 3600);
   const col = (i, f) => last.map(x => x[i]).filter(v => v != null && !(i === 3 && v < 50)).map(f || (v => v));
-  const v = e.voltage, vBad = v != null && (v < 210 || v > 230);
+  const v = e.voltage, vBad = ayar("voltaj") && v != null && (v < 210 || v > 230);
   const kw = e.power == null ? null : e.power / 1000;
   const g1 = ringGauge("v", "Voltaj", v, "V", 1, 190, 250, vBad ? "#ff9a8a" : "#f3d38b", vBad ? "#c9473a" : "#c98a3a", col(3), [210, 230],
     v == null ? "" : vBad ? "● normal aralığın dışında!" : "● normal aralıkta (210–230)", vBad ? "#ff8a8a" : "#5bd68a");
@@ -687,7 +706,7 @@ function renderEnergy() {
   const ym = y && y.months ? y.months.filter(x => x.kwh != null).length : 0;
   const subYear = ym ? `${ym} ay kayıtlı · aylık ort. ${fmtK(y.kwh / ym)} kWh` : "";
   // voltaj 210'un altinda ya da 230'un ustunde: kirmizi + unlem (koy ekraniyla ayni)
-  const vBad = v => v != null && (v < 210 || v > 230);
+  const vBad = v => ayar("voltaj") && v != null && (v < 210 || v > 230);
   const meter = (label, val, unit, dg, idx, color) => `<div class="m"><div class="ml">${label}</div>
     <div class="mv">${val == null ? "–" : idx === 3 && vBad(val) ? `<span class="vbad">${num(val, 0)} ${unit}</span><span class="vex">!</span>` : `${num(val, dg)} <small>${unit}</small>`}</div>${spark(h.map(x => idx === 2 && x[2] != null ? x[2] / 1000 : x[idx]), color)}</div>`;
   const bigMeter = (label, val, unit, dg, idx, color, minSpan, lim, hh) => `<div class="m big"><div class="mhead"><span class="ml">${label} · son 1 saat</span>
@@ -723,9 +742,10 @@ async function load() {
     if (d.error) throw new Error(d.error);
     devices = d.devices || [];
     if (d.leave_burgaz) leave = d.leave_burgaz;
+    kurallar = d.kurallar || [];
     $("err").style.display = "none";
   } catch (e) { $("err").textContent = "Bağlantı yok: " + e.message; $("err").style.display = "block"; }
-  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle(); renderKombi(); renderPres();
+  renderEnergy(); renderTemp(); renderSections(); renderLeave(); renderKettle(); renderKombi(); renderPres(); renderKural();
 }
 async function loadYear() {
   try { year = await (await fetch("/api/enerji-yil")).json(); renderEnergy(); } catch (e) { /* sonra tekrar */ }
@@ -1241,6 +1261,7 @@ function soundOff() {
 }
 let dLast = 0;
 async function checkDoors() {
+  if (!ayar("gece_kapi")) return;   // Ayarlar'dan kapatildi
   try {
     const r = await (await fetch("/api/burgaz/kapi-durum")).json();
     const hit = (r.doors || []).filter(d => d.last_open && d.last_open > dAck && isNight(d.last_open))
@@ -1260,6 +1281,8 @@ function doorAlarmOff() {
   $("dAlarm").classList.remove("show"); soundOff();
 }
 checkDoors(); setInterval(checkDoors, 5000);
+const ayarRender = () => { renderEnergy(); renderKural(); renderWellDue(); renderRemDue(); renderNetPill(); renderSaver(); if (!ayar("gece_kapi") && $("dAlarm").classList.contains("show")) doorAlarmOff(); };
+loadAyar(ayarRender); setInterval(() => loadAyar(ayarRender), 60000);
 
 /* ---- Burgaz klimasi (Ev RF Kumanda icindeki IR klima) ---- */
 let bzAc = null, acT = null;
@@ -1304,7 +1327,7 @@ loadAc(); setInterval(() => { if (!acT || section !== "clima") loadAc(); }, 1200
 
 /* ---- Kuyu 30 dk'dan uzun calisiyor (Mert 2026-12-12): ustte kirmizi uyari + ekran koruyucuda; Tamam kapatir ---- */
 const wellDk = d => { const m = Math.round((Date.now() / 1000 - d.well_since) / 60); return m < 60 ? m + " dakikadır" : Math.floor(m / 60) + (m % 60 ? " saat " + m % 60 + " dakikadır" : " saattir"); };
-const wellAlarms = () => devices.filter(d => d.well && d.well_since && d.well_alarm);
+const wellAlarms = () => ayar("kuyu_30dk") ? devices.filter(d => d.well && d.well_since && d.well_alarm) : [];
 function renderWellDue() {
   const w = wellAlarms(), hm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   $("wellDue").classList.toggle("show", w.length > 0);
@@ -1335,12 +1358,13 @@ function renderSaver() {
   const e = bzAnalyzer();
   $("svAmp").textContent = e && e.online && typeof e.current === "number" ? num(e.current, 2) + " A" : "–";
   const warn = [];
-  if (e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
+  if (ayar("voltaj") && e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
   [["Burgaz ev", e], ["Köy", koyAnalyzer()]].forEach(([ad, a]) => {
-    if (a && a.online && typeof a.current === "number" && a.current > HIGH_AMP) warn.push(`⚡ ${ad} yüksek akım çekiyor: ${num(a.current, 1)} A`);
+    if (ayar("yuksek_akim") && a && a.online && typeof a.current === "number" && a.current > HIGH_AMP) warn.push(`⚡ ${ad} yüksek akım çekiyor: ${num(a.current, 1)} A`);
   });
-  remDueList().forEach(r => warn.push("🔔 " + r.text));
+  if (ayar("hatirlatma")) remDueList().forEach(r => warn.push("🔔 " + r.text));
+  kurallar.filter(k => ayar(k.key)).forEach(k => warn.push("⚡ " + k.text));
   wellAlarms().forEach(d => warn.push(`💧 ${d.name} ${wellDk(d)} çalışıyor!`));
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
@@ -1457,7 +1481,7 @@ function renderRemPill() {
   $("sRem").textContent = due.length ? `${due.length} hatırlatma var!` : next ? `${next.text} · ${remLeft(next)}` : "Hatırlatma yok";
 }
 function renderRemDue() {
-  const due = remDueList(), el = $("remDue");
+  const due = ayar("hatirlatma") ? remDueList() : [], el = $("remDue");
   el.classList.toggle("show", due.length > 0);
   el.innerHTML = due.map(r => `<div class="rd"><span class="ri">${remCat(r.cat).i}</span>
     <div class="rt">${esc(r.text)}<small>${fmtDay(r)}${r.time ? " " + r.time : ""} · ${remLeft(r)}</small></div>
@@ -1592,7 +1616,7 @@ function renderNetPill() {
     td.innerHTML = a >= 1e9 ? `${num(a / 1e9, a >= 1e11 ? 0 : 1)} <small>GB bu ay</small>` : `${Math.round(a / 1e6)} <small>MB bu ay</small>`;
   } else td.className = "tnet data";
   // Ilk kez baglanan cihaz: ustte uyari (Mert 2026-12-11). Bilinen cihazlar baglanip kopunca uyari yok.
-  const news = lan ? lan.devices.filter(x => x.new) : [];
+  const news = lan && ayar("yeni_cihaz") ? lan.devices.filter(x => x.new) : [];
   $("lanDue").classList.toggle("show", news.length > 0);
   $("lanDue").innerHTML = news.length > 2 ? `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez ${news.length} cihaz bağlandı
       <small>${news.slice(0, 4).map(x => esc(x.host || x.vendor || x.ip)).join(", ")}${news.length > 4 ? "…" : ""}</small></div>

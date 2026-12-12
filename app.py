@@ -477,6 +477,58 @@ def _save_json(path, data):
     os.replace(tmp, path)
 
 
+# --- Ayarlar: Mert'in yazdirdigi uyari / kurallar, tikla ac-kapat (Mert 2026-12-12) ---------------
+# Tek liste: ayarlar sayfasi bunu gosterir, iki tablet de /api/ayarlar ile okur. Yeni kural eklenince buraya da eklenir.
+# Kayit veri/ayarlar.json ({anahtar: true/false}); kayitta olmayan kural varsayilan olarak acik.
+AYARLAR = [
+    # (anahtar, grup, ad, aciklama)
+    ("hareket_sensor", "Köy ekranı", "Hareket var uyarısı · sensörler",
+     "Hareket sensörü bir şey görünce üstte kırmızı \"Hareket var\" yazısı (WC ve Burgaz insan sensörü zaten hariç)."),
+    ("hareket_kamera", "Köy ekranı", "Hareket var uyarısı · kameralar",
+     "Kamera hareket görünce kırmızı \"Hareket var\" yazısında kamera adı çıkar."),
+    ("kamera_oto_canli", "Köy ekranı", "Hareket gören kamera kendiliğinden açılsın",
+     "Hiçbir kamera \"Sürekli açık\" değilken hareket gören kamera canlı açılır, hareket bitince kapanır."),
+    ("kanarya", "Köy ekranı", "Kanarya uyarısı",
+     "Kanarya kamerası 4 günden fazla hareket görmezse sarı \"Kanaryalara bakılmadı\" yazısı."),
+    ("don", "Köy ekranı", "Don uyarısı",
+     "Hava 1° ve altındayken kuyu, hidrofor ya da sulama vanası açıksa mavi uyarı ve Kapat düğmesi."),
+    ("kesinti", "Köy ekranı", "Elektrik / internet kesintisi şeridi",
+     "Bir evde elektrik ya da internet gidince turuncu şerit."),
+    ("kuyu_serit", "Köy ekranı", "Kuyu çalışıyor şeridi",
+     "Kuyu çalışırken mavi \"çalışıyor\" şeridi ve süresi."),
+    ("kuyu_30dk", "İki ekran", "Kuyu 30 dakikayı geçti uyarısı",
+     "Kuyu 30 dakikadan uzun çalışınca kırmızı uyarı (köy şeridinde, Burgaz'da üstte ve ekran koruyucuda)."),
+    ("voltaj", "İki ekran", "Voltaj uyarısı",
+     "Voltaj 210'un altına ya da 230'un üstüne çıkınca kırmızı yazı ve ünlem."),
+    ("gece_kapi", "Burgaz ekranı", "Gece kapı alarmı",
+     "01:00–07:00 arası Burgaz kapısı açılırsa tam ekran kırmızı uyarı ve ses."),
+    ("yuksek_akim", "Burgaz ekranı", "Yüksek akım uyarısı",
+     "Ekran koruyucuda, analizör 20 A'nın üstünde akım çekerse uyarı."),
+    ("hatirlatma", "Burgaz ekranı", "Hatırlatma uyarıları",
+     "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
+    ("yeni_cihaz", "Burgaz ekranı", "WiFi'ye yeni cihaz bağlandı uyarısı",
+     "Ağa ilk kez bir cihaz bağlanınca üstte uyarı."),
+    ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
+     "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
+    ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
+     "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
+]
+AYAR_KEYS = {a[0] for a in AYARLAR}
+
+
+def _ayar_path():
+    return os.path.join(DATA_DIR, "ayarlar.json")
+
+
+def ayarlar():
+    kayit = _load_json(_ayar_path()) or {}
+    return {k: kayit.get(k, True) is not False for k in AYAR_KEYS}
+
+
+def ayar(key):
+    return ayarlar().get(key, True)
+
+
 # 1 saatlik grafik verisi dakikada bir diske yazilir: guncelleme / yeniden baslama sonrasi grafik bosalmasin
 HISTORY_PATH = os.path.join(HERE, "veri", "grafik.json")
 _hist_saved = {"t": 0}
@@ -890,7 +942,7 @@ def get_devices(force=False):
                 # tek tuk alarmlari sayma; 5 dk icinde en az 3 alarm gelirse hareket say. Diger kameralar eskisi gibi.
                 hist = [t for t in _cam_alarms[d["id"]] if now - t < CAM_BURST_WINDOW] + [now]
                 _cam_alarms[d["id"]] = hist
-                noisy = any(w in lower_tr(d["name"]) for w in CAM_FILTER_WORDS)
+                noisy = any(w in lower_tr(d["name"]) for w in CAM_FILTER_WORDS) and ayar("kamera_filtre")
                 if not noisy or len(hist) >= CAM_BURST_COUNT:
                     _last_motion[d["id"]] = now
                     d["camera_event"] = True
@@ -1738,6 +1790,29 @@ def index():
 def secim():
     """Burgaz tabletinin acilis ekrani: Koy ekrani mi, Burgaz ev ekrani mi?"""
     return render_template("secim.html")
+
+
+@app.route("/ayarlar")
+@login_required
+def ayarlar_sayfa():
+    """Ekran seciminden acilan ayarlar: uyarilari / kurallari tikla ac-kapat (iki tablet de uyar)."""
+    return render_template("ayarlar.html")
+
+
+@app.route("/api/ayarlar", methods=["GET", "POST"])
+@login_required
+def api_ayarlar():
+    if request.method == "POST":
+        body = request.get_json(silent=True) or {}
+        key = body.get("key")
+        if key not in AYAR_KEYS:
+            return jsonify({"error": "bilinmeyen ayar"}), 400
+        kayit = _load_json(_ayar_path()) or {}
+        kayit[key] = bool(body.get("on"))
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_ayar_path(), kayit)
+    on = ayarlar()
+    return jsonify({"on": on, "list": [{"key": k, "group": g, "name": n, "desc": t, "on": on[k]} for k, g, n, t in AYARLAR]})
 
 
 @app.route("/burgaz")
@@ -2717,12 +2792,62 @@ def page_tuya_usage():
             "<p style='color:#999'>Sayaç Evim yeniden başlayınca sıfırlanır.</p></body>")
 
 
+# --- Kurallar (Mert'in yazdirdigi): sunucuda hesaplanir, iki ekran da /api/devices "kurallar" ile gosterir ---------
+_EVIM_START = time.time()
+KOY_BOS_SANIYE = 2 * 3600    # bu kadar hareket yoksa "kimse yok"
+KOY_BOS_AMPER = 10           # bu akimin ustu "cihaz calisiyor"
+_kural_ack = {}              # kural -> True: Tamam denildi; durum duzelince sifirlanir
+
+
+def _koy_analizor(devs):
+    for d in devs:
+        if d.get("category") not in ENERGY_CATS:
+            continue
+        t = lower_tr(d["name"])
+        if "evim" in t or "burgaz" in t or "ev" in re.split(r"[^a-z0-9]+", t) or "bahce" in t.replace("ç", "c"):
+            continue
+        if is_koy(d["name"]) or "enerji analiz" in t:
+            return d
+    return None
+
+
+def kural_info(devs):
+    out = []
+    if ayar("koy_bos_akim"):
+        a = _koy_analizor(devs)
+        sens = [d for d in devs if (d.get("site") == "Köy" or is_koy(d["name"])) and d.get("category") not in ("sp", "dghsxj")
+                and ("motion" in d or d.get("category") == "pir" or "insan" in lower_tr(d["name"]))]
+        saved = _load_json(_lastseen_path()) or {}
+        son = max([_EVIM_START] + [_last_motion.get(d["id"], 0) for d in sens] + [saved.get(d["id"]) or 0 for d in sens])
+        if any(d.get("motion_now") for d in sens):
+            son = time.time()
+        aktif = bool(a and a.get("online") and isinstance(a.get("current"), (int, float))
+                     and a["current"] > KOY_BOS_AMPER and sens and time.time() - son >= KOY_BOS_SANIYE)
+        if not aktif:
+            _kural_ack.pop("koy_bos_akim", None)
+        elif not _kural_ack.get("koy_bos_akim"):
+            out.append({"key": "koy_bos_akim", "since": int(son), "amp": round(a["current"], 1),
+                        "text": f"Köyde evde kimse yok ama akım çeken bir cihaz var: {a['current']:.1f} A".replace(".", ","),
+                        "sub": f"{int((time.time() - son) // 60)} dakikadır hareket yok"})
+    return out
+
+
+@app.route("/api/kural/tamam", methods=["POST"])
+@login_required
+def api_kural_tamam():
+    key = (request.get_json(silent=True) or {}).get("key")
+    if key in AYAR_KEYS:
+        _kural_ack[key] = True
+    return jsonify(ok=True)
+
+
 @app.route("/api/devices")
 @login_required
 def api_devices():
     try:
         devs = get_devices()
         return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"), move=move_info(),
+                       kurallar=kural_info(devs),
                        tuya_error=_cache.get("error"))
     except (TuyaError, Exception) as e:  # noqa: BLE001
         return jsonify(error=f"Cihazlar alınamadı: {e}"), 502

@@ -18,6 +18,8 @@ a.c .n{font-size:26px;font-weight:600}
 a.c .s{font-size:15px;color:#ece6ea}
 a.koy{background:#cfe0c8;color:#3f4f3b}a.koy .s{color:#5c7454}
 a.bz{background:#efe6f3;color:#5e5470}a.bz .s{color:#7d7190}
+a.set{position:fixed;top:16px;right:16px;display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;background:rgba(255,255,255,.18);border-radius:16px;padding:10px 16px;font-size:17px;font-weight:600}
+a.set:active{transform:scale(.97)}
 @media (max-width:600px){.choices{grid-template-columns:1fr}}
 </style>
 <style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
@@ -28,6 +30,7 @@ document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 </head>
 <body>
+<a class="set" href="/ayarlar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ayarlar</a>
 <div class="clock" id="clock">--:--</div>
 <div class="date" id="date"></div>
 <div class="q">Hangi ekran açılsın?</div>

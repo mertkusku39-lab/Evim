@@ -299,6 +299,11 @@
                        padding:16px 28px; font-size:24px; font-weight:700; cursor:pointer; box-shadow:0 6px 24px rgba(0,0,0,.5); }
   .leavebox .lok { margin-top:28px; background:#2563eb; color:#fff; border:0; border-radius:16px; padding:14px 34px; font-size:22px; font-weight:700; cursor:pointer; }
   .leavebox.donemsg .lc { font-size:44px; font-weight:600; letter-spacing:0; margin-top:14px; }
+  /* kural uyarilari (Ayarlar'dan acilip kapanir) */
+  .kural { display:none; flex-direction:column; gap:8px; margin-bottom:16px; } .kural.show { display:flex; }
+  .kural .kr { display:flex; align-items:center; gap:12px; background:rgba(249,115,22,.16); border:1px solid rgba(251,146,60,.75); color:#ffedd5; border-radius:16px; padding:12px 16px; font-size:16px; }
+  .kural .ki { color:#fb923c; flex:none; display:flex; } .kural .kt { flex:1; } .kural b { color:#fff; } .kural small { display:block; font-size:13px; opacity:.85; margin-top:2px; }
+  .kural button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:8px 16px; background:#fb923c; color:#2a1405; cursor:pointer; }
   /* kanarya uyarisi */
   .birds { display:none; align-items:center; gap:12px; background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.6); color:#fef3c7;
            border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
@@ -450,6 +455,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="frost" id="frost"><span class="fico">❄️</span><div id="frostText"></div>
   <span class="fbtns"><button class="btn fyes" onclick="frostOff()">Kapat</button><button class="btn" onclick="frostLater()">Açık kalsın</button></span></div>
 <div class="birds" id="birds"><span class="bico">🐦</span><div id="birdsText"></div></div>
+<div class="kural" id="kural"></div>
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
 <div class="bar">
@@ -717,10 +723,10 @@ function renderCams() {
   for (const d of list) {
     const st = camState[d.id], playing = st.el.classList.contains("playing");
     if (!st.auto || camWall) continue;
-    if (!d.motion_now || anyAlways || !d.online) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
+    if (!d.motion_now || anyAlways || !d.online || !ayar("kamera_oto_canli")) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
     else if (!playing && !st.busy) playCam(d.id);   // 3 dk sinirina takildiysa ve hareket suruyorsa yeniden ac
   }
-  if (!camWall && !anyAlways && !list.some(d => camState[d.id].auto)) {
+  if (!camWall && !anyAlways && ayar("kamera_oto_canli") && !list.some(d => camState[d.id].auto)) {
     const m = list.find(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); });
     if (m) { camState[m.id].auto = true; playCam(m.id); }
   }
@@ -745,7 +751,7 @@ function agoLong(t) {
 const BIRD_DAYS = 4;
 function renderBirds() {
   const now = Date.now() / 1000;
-  const late = lastSeen.filter(x => x.bird && !x.error && (!x.last || now - x.last > BIRD_DAYS * 86400));
+  const late = !ayar("kanarya") ? [] : lastSeen.filter(x => x.bird && !x.error && (!x.last || now - x.last > BIRD_DAYS * 86400));
   $("birds").classList.toggle("show", late.length > 0);
   if (!late.length) return;
   const x = late[0], days = x.last ? Math.floor((now - x.last) / 86400) : null;
@@ -768,7 +774,8 @@ function renderLastSeen() {
 // Mert istegi: WC sensoru kirmizi "Hareket var" uyarisinda gosterilmesin
 // Burgaz evindeki "İnsan Sensorü" köy ekranında görünmesin (Mert 2026-12-07); köy'ün kendi insan sensörü kalır
 const BZ_INSAN = n => { const t = lowTr(n || ""); return t.includes("insan") && !t.includes("koy"); };
-const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name)) || BZ_INSAN(d.name);
+const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name)) || BZ_INSAN(d.name)
+  || !ayar(isCam(d) ? "hareket_kamera" : "hareket_sensor");   // Ayarlar: kamera / sensor uyarisi kapatilabilir
 function renderAlert() {
   const now = devices.filter(d => d.motion_now && !ALERT_HIDE(d));
   const recent = devices.filter(d => !d.motion_now && !ALERT_HIDE(d) && d.last_motion && Date.now() / 1000 - d.last_motion < 15 * 60)
@@ -1040,7 +1047,7 @@ function frostDevs() {
 }
 function renderFrost() {
   const el = $("frost"), cold = weather && typeof weather.temp === "number" && weather.temp <= FROST_TEMP;
-  const list = cold && Date.now() > frostSnooze ? frostDevs() : [];
+  const list = cold && ayar("don") && Date.now() > frostSnooze ? frostDevs() : [];
   el.classList.toggle("show", list.length > 0);
   if (!list.length) return;
   const names = [...new Set(list.map(x => x.name ? `${x.name} vanası` : x.d.name))];
@@ -1064,6 +1071,7 @@ function renderOutage() {
     parts.push(`<b>Evim Tuya'ya ulaşamıyor</b> · bu evde internet gitmiş olabilir (başladı ${hhmm(failSince / 1000)})`);
   for (const o of outages.open) parts.push(`<b>${esc(o.site)}: ${OUT_KIND[o.kind] || OUT_KIND.unknown}</b> · ${durTxt(now - o.start)} oldu (başladı ${hhmm(o.start)})`);
   const recent = outages.log.filter(o => now - o.end < 3 * 3600);
+  if (!ayar("kesinti")) { parts.length = 0; recent.length = 0; }
   el.classList.toggle("show", parts.length > 0 || recent.length > 0);
   el.classList.toggle("past", !parts.length);
   $("outageText").innerHTML = parts.length ? parts.join("<br>")
@@ -1092,11 +1100,12 @@ const hhmm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digi
 function renderWell() {
   const wells = devices.filter(d => d.well);
   $("wellBtn").style.display = wells.length ? "" : "none";
-  const run = wells.filter(d => d.well_since);
+  const al = d => d.well_alarm && ayar("kuyu_30dk");
+  const run = wells.filter(d => d.well_since && (ayar("kuyu_serit") || al(d)));
   $("well").classList.toggle("show", run.length > 0);
   $("wellText").innerHTML = run.map(d => `<b>${esc(d.name)} çalışıyor</b> · ${fmtMin(Date.now() / 1000 - d.well_since)} oldu <span style="opacity:.75">(başladı ${hhmm(d.well_since)})</span>` +
-    (d.well_alarm ? ` <b class="walarm">⚠ 30 dakikayı geçti!</b> <button class="btn wok" onclick="event.stopPropagation(); wellAck('${d.id}')">Tamam</button>` : "")).join("<br>");
-  $("well").classList.toggle("alarm", run.some(d => d.well_alarm));
+    (al(d) ? ` <b class="walarm">⚠ 30 dakikayı geçti!</b> <button class="btn wok" onclick="event.stopPropagation(); wellAck('${d.id}')">Tamam</button>` : "")).join("<br>");
+  $("well").classList.toggle("alarm", run.some(al));
 }
 async function showWell() {
   const m = $("wellAsk"); m.classList.add("show"); $("wellBody").textContent = "Yükleniyor…";
@@ -1125,7 +1134,7 @@ async function showWell() {
 // Mert istegi: koy analizorunde voltaj 210'un altina ya da 230'un ustune cikinca kirmizi
 function voltHTML(d) {
   const t = d.voltage.toFixed(1).replace(".", ",") + " V";
-  const bad = energyLabel(d.name) === "Köy enerji analizörü" && (d.voltage < 210 || d.voltage > 230);
+  const bad = ayar("voltaj") && energyLabel(d.name) === "Köy enerji analizörü" && (d.voltage < 210 || d.voltage > 230);
   return bad ? `<span class="vbad">${t}</span><span class="vex">!</span>` : t;
 }
 function renderEnergy() {
@@ -1152,6 +1161,24 @@ function renderEnergy() {
   }).join("");
 }
 
+/* ---- Ayarlar (Mert 2026-12-12): /ayarlar sayfasinda kapatilan uyarilar gosterilmez; dakikada bir okunur ---- */
+let AYAR = {};
+const ayar = k => AYAR[k] !== false;
+async function loadAyar(after) {
+  try { const r = await (await fetch("/api/ayarlar")).json(); if (r && r.on) { const ch = JSON.stringify(r.on) !== JSON.stringify(AYAR); AYAR = r.on; if (ch) after(); } } catch (e) { /* */ }
+}
+/* ---- Kurallar (Mert'in yazdirdigi, sunucuda hesaplanir): or. koyde 2 saat hareket yok + 10 A ustu ---- */
+let kurallar = [];
+function renderKural() {
+  const el = $("kural"), list = kurallar.filter(k => ayar(k.key));
+  el.classList.toggle("show", list.length > 0);
+  el.innerHTML = list.map(k => `<div class="kr"><span class="ki"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="kt"><b>${esc(k.text)}</b><small>${esc(k.sub || "")}</small></div>
+    <button onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");
+}
+async function kuralTamam(key) {
+  kurallar = kurallar.filter(k => k.key !== key); renderKural();
+  try { await fetch("/api/kural/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }); } catch (e) { /* */ }
+}
 let devices = [], filter = "Tümü";
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
@@ -1178,7 +1205,7 @@ async function load() {
     if (r.status === 401) { location.href = "/giris"; return; }
     const d = await r.json();
     if (d.error) throw new Error(d.error);
-    devices = d.devices; applyPending(devices); if (d.leave) leave = d.leave; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
+    devices = d.devices; applyPending(devices); if (d.leave) leave = d.leave; kurallar = d.kurallar || []; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
   } catch (e) {
     $("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`;
     if (!failSince) failSince = Date.now();
@@ -1719,6 +1746,7 @@ function render() {
   renderFrost();
   renderOutage();
   renderAlert();
+  renderKural();
   renderLastSeen();
   renderWell();
   renderEnergy();
@@ -1852,6 +1880,7 @@ loadLastSeen(); setInterval(loadLastSeen, 2 * 60000);
 loadKlima(); setInterval(() => { if (section !== "klima") loadKlima(); }, 2 * 60000);   // klima acik mi (sekmedeki nokta icin)   // don uyarisi icin sulama vanalarini da bil
 setInterval(loadRfGarages, 10 * 60000);
 setInterval(load, 10000);
+loadAyar(() => render()); setInterval(() => loadAyar(() => render()), 60000);
 loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
