@@ -973,6 +973,10 @@ def get_devices(force=False):
         if "well" in d:
             track_well(d, now)
     _well_prune({d["id"] for d in devs if "well" in d})
+    try:
+        track_pump(devs, now)
+    except Exception:  # noqa: BLE001
+        pass
     for key, (name, ds) in outage_sites(devs).items():   # hangi evde: "Köy" / "Lüleburgaz ev" (Burgaz ekrani icin)
         for d in ds:
             d["site"] = name
@@ -1849,6 +1853,74 @@ def api_well():
         runs.append({"id": dev_id, "start": start, "end": now, "running": True})
     runs.sort(key=lambda r: r["start"], reverse=True)
     return jsonify(runs=runs)
+
+
+# --- hidrofor raporu (Mert 2026-12-12): son 1 hafta, gun gun kac dakika calisti, kac kWh, kac TL -------------
+PUMP_RUN_W = 20          # bunun ustu "calisiyor" (lamba ile ayni)
+PUMP_KEEP_DAYS = 8
+PUMP_MAX_GAP = 300       # iki okuma arasi bundan uzunsa (Evim kapaliydi) arayi sayma
+
+
+def _pump_path():
+    return os.path.join(DATA_DIR, "hidrofor.json")
+
+
+def _koy_pump(devs):
+    pumps = [d for d in devs if d.get("pump")]
+    return next((d for d in pumps if d.get("site") == "Köy" or is_koy(d["name"])), pumps[0] if pumps else None)
+
+
+def track_pump(devs, now):
+    """Hidroforun cektigi gucten gunluk calisma suresi, kWh ve TL. Iki okuma arasi ortalama guc x sure."""
+    p = _koy_pump(devs)
+    if not p:
+        return
+    w = p.get("power") if p.get("online") else 0
+    if not isinstance(w, (int, float)):
+        return
+    log = _load_json(_pump_path())
+    last = log.get("last") or {}
+    days = log.get("days") or {}
+    day = time.strftime("%Y-%m-%d", time.localtime(now))
+    running = w > PUMP_RUN_W
+    lt, lw = last.get("t"), last.get("w")
+    if lt and isinstance(lw, (int, float)) and 0 < now - lt <= PUMP_MAX_GAP:
+        dt = now - lt
+        e = days.setdefault(day, {"sec": 0, "wh": 0.0, "tl": 0.0, "starts": 0, "max_w": 0})
+        wh = (lw + w) / 2 * dt / 3600
+        # TL: koy analizorunun bu ayki tuketimine gore kademe (240 kWh ustu yuksek fiyat)
+        a = _koy_analizor(devs)
+        ay = (_energy_log.get(a["id"], {}) if a else {}).get("month_kwh", 0) or 0
+        price = TARIFF["high"] if ay > TARIFF["limit"] else TARIFF["low"]
+        e["wh"] = round(e["wh"] + wh, 2)
+        e["tl"] = round(e.get("tl", 0) + wh / 1000 * price, 3)
+        if running or lw > PUMP_RUN_W:
+            e["sec"] = int(e["sec"] + dt)
+        if running and not last.get("run"):
+            e["starts"] = e.get("starts", 0) + 1
+        e["max_w"] = int(max(e.get("max_w", 0), w))
+    cutoff = time.strftime("%Y-%m-%d", time.localtime(now - PUMP_KEEP_DAYS * 86400))
+    days = {k: v for k, v in days.items() if k >= cutoff}
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _save_json(_pump_path(), {"name": p["name"], "days": days, "last": {"t": int(now), "w": w, "run": running}})
+
+
+@app.route("/api/hidrofor-rapor")
+@login_required
+def api_pump_report():
+    """Son 7 gun, gun gun (Mert: bir aya gerek yok, kuyu gibi son 1 hafta)."""
+    log = _load_json(_pump_path())
+    days = log.get("days") or {}
+    now = time.time()
+    rows = []
+    for i in range(7):
+        k = time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))
+        e = days.get(k) or {}
+        rows.append({"day": k, "sec": e.get("sec", 0), "kwh": round(e.get("wh", 0) / 1000, 3),
+                     "tl": round(e.get("tl", 0), 2), "starts": e.get("starts", 0), "has": bool(e)})
+    tot = {"sec": sum(r["sec"] for r in rows), "kwh": round(sum(r["kwh"] for r in rows), 2),
+           "tl": round(sum(r["tl"] for r in rows), 2), "starts": sum(r["starts"] for r in rows)}
+    return jsonify(name=log.get("name"), rows=rows, total=tot, since=min(days) if days else None)
 
 
 # --- iklimlendirme: kumanda merkezindeki klima + koy ev sicakligina gore termostat ----

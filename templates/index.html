@@ -513,6 +513,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="energy" id="energy"></div>
 <button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
 <button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
+<button class="btn yearbtn" id="pumpBtn" onclick="showPump()" style="display:none">⚡ Hidrofor · son 1 hafta çalışma</button>
 <div class="camrow" id="camRow" style="display:none"><button class="btn camallbtn" id="camAllBtn" onclick="camWallOpen()"></button><a class="btn camallbtn camrec" href="/kayitlar">● Kayıtlar</a></div>
 <div class="camwallbar" id="camWallBar"><span>Tüm kameralar · canlı</span><button onclick="camWallClose()">✕ Kapat</button></div>
 <div class="cams" id="cams"></div>
@@ -532,6 +533,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="row" style="margin-top:16px"><button id="outClose">Kapat</button></div></div></div>
 <div class="ask year" id="weekAsk"><div class="box"><div class="q" id="weekTitle">Hava · 7 gün</div><div id="weekBody"></div>
   <div class="row" style="margin-top:16px"><button id="weekClose">Kapat</button></div></div></div>
+<div class="ask year" id="pumpAsk"><div class="box"><div class="q" id="pumpQ">⚡ Hidrofor · son 1 hafta</div><div id="pumpBody">Yükleniyor…</div>
+  <div class="row" style="margin-top:16px"><button id="pumpClose">Kapat</button></div></div></div>
 <div class="ask year" id="wellAsk"><div class="box"><div class="q">💧 Kuyu · son 1 hafta</div><div id="wellBody">Yükleniyor…</div>
   <div class="row" style="margin-top:16px"><button id="wellClose">Kapat</button></div></div></div>
 <div class="ask" id="zoneAsk"><div class="box"><div class="q">Bölge ayarı</div>
@@ -1120,6 +1123,7 @@ const hhmm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digi
 function renderWell() {
   const wells = devices.filter(d => d.well);
   $("wellBtn").style.display = wells.length ? "" : "none";
+  $("pumpBtn").style.display = devices.some(d => d.pump) ? "" : "none";
   const al = d => d.well_alarm && ayar("kuyu_30dk");
   const run = wells.filter(d => d.well_since && (ayar("kuyu_serit") || al(d)));
   $("well").classList.toggle("show", run.length > 0);
@@ -1149,6 +1153,29 @@ async function showWell() {
         `<tr class="wellrun ${x.running ? "on" : ""}"><td>${hhmm(x.start)} – ${x.running ? "şu an" : hhmm(x.end)}</td><td class="r">${fmtMin(x.end - x.start)}${x.running ? " · çalışıyor" : ""}</td></tr>`).join("")}</table>`;
     }).join("");
   } catch (e) { $("wellBody").textContent = "Yüklenemedi: " + e.message; }
+}
+
+/* ---- hidrofor: son 1 hafta, gun gun calisma suresi, kac kez, kWh, TL (kuyu penceresiyle ayni gorunum) ---- */
+async function showPump() {
+  const m = $("pumpAsk"); m.classList.add("show"); $("pumpBody").textContent = "Yükleniyor…";
+  const close = () => m.classList.remove("show");
+  $("pumpClose").onclick = close; m.onclick = e => { if (e.target === m) close(); };
+  const num = (x, n) => Number(x || 0).toFixed(n).replace(".", ",");
+  const dur = sec => sec < 60 ? (sec ? "1 dk'dan az" : "çalışmadı") : fmtMin(sec);
+  try {
+    const r = await (await fetch("/api/hidrofor-rapor")).json();
+    if (!r.since) { $("pumpBody").innerHTML = `<div class="note">Kayıt yeni başladı. Hidrofor çalıştıkça gün gün buraya yazılacak.</div>`; return; }
+    const today = new Date().toDateString(), yest = new Date(Date.now() - 86400000).toDateString();
+    $("pumpBody").innerHTML = r.rows.filter(x => x.has).map(x => {
+      const dt = new Date(x.day + "T12:00:00"), k = dt.toDateString();
+      const title = k === today ? "Bugün" : k === yest ? "Dün" : dt.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+      return `<h4>${title}<span class="r">${num(x.tl, 2)} TL</span></h4><table>
+        <tr><td>Çalışma süresi</td><td class="r">${dur(x.sec)}</td></tr>
+        <tr><td>Kaç kez çalıştı</td><td class="r">${x.starts}</td></tr>
+        <tr><td>Harcadığı elektrik</td><td class="r">${num(x.kwh, 2)} kWh</td></tr></table>`;
+    }).join("") + `<table style="margin-top:10px"><tr class="tot"><td>Son 1 hafta toplam</td><td class="r">${dur(r.total.sec)} · ${num(r.total.kwh, 2)} kWh · ${num(r.total.tl, 2)} TL</td></tr></table>
+      <div class="note">Hidroforun çektiği watt'tan hesaplanır (20 W üstü çalışıyor sayılır). Fiyat köyün bu ayki tüketimine göre kademeli. Evim kapalıyken geçen süre sayılmaz.</div>`;
+  } catch (e) { $("pumpBody").textContent = "Yüklenemedi: " + e.message; }
 }
 
 // Mert istegi: koy analizorunde voltaj 210'un altina ya da 230'un ustune cikinca kirmizi
