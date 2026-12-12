@@ -2778,6 +2778,49 @@ def api_matches():
     return jsonify(matches=_matches["data"])
 
 
+# --- Super Lig puan durumu: ilk 5 takim, saatin altinda kayan yazi (Mert 2026-12-12) -------------------
+_puan = {"time": 0, "data": None}
+
+
+def fetch_standings():
+    import requests
+    d = requests.get("https://site.api.espn.com/apis/v2/sports/soccer/tur.1/standings", timeout=10).json()
+    entries = []
+    for ch in d.get("children") or [d]:
+        entries += (ch.get("standings") or {}).get("entries") or []
+    rows = []
+    for e in entries:
+        st = {x.get("name") or x.get("type"): x.get("value") for x in e.get("stats", [])}
+        t = e.get("team") or {}
+        ad = t.get("shortDisplayName") or t.get("displayName") or t.get("name") or "?"
+        ad = TEAM_TR.get(_ascii_low(ad), ad)
+        rows.append({"takim": ad, "puan": int(st.get("points") or 0), "oynanan": int(st.get("gamesPlayed") or 0),
+                     "sira": int(st.get("rank") or 0)})
+    rows.sort(key=lambda r: (r["sira"] or 99, -r["puan"]))
+    for i, r in enumerate(rows):
+        r["sira"] = i + 1
+    return rows
+
+
+@app.route("/api/puan")
+@login_required
+def api_puan():
+    """Ilk 5 takim. Mac oynanirken 2 dk'da, degilse 15 dk'da bir ESPN'den yenilenir."""
+    live = _matches["data"] and any(m["state"] == "in" and m["league"] != "tur.cup" for m in _matches["data"])
+    if _puan["data"] is None or time.time() - _puan["time"] > (120 if live else 900):
+        try:
+            rows = fetch_standings()
+            if rows:
+                _puan.update(data=rows, time=time.time())
+            else:
+                _puan["time"] = time.time() - 600
+        except Exception as e:  # noqa: BLE001
+            _puan["time"] = time.time() - 600   # 5 dk sonra tekrar dene
+            if _puan["data"] is None:
+                return jsonify(takimlar=[], error=str(e))
+    return jsonify(takimlar=(_puan["data"] or [])[:5], canli=bool(live))
+
+
 @app.route("/tuya-sayac")
 @login_required
 def page_tuya_usage():
