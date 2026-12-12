@@ -1198,10 +1198,10 @@ function koyIsikAcik() {
     return (ex.length ? ex : devices.filter(d => ad(d).includes(f))).some(acikMi); });
 }
 function bzIsikAcik() { return lightItems(pick(BZ_LIGHTS)).some(x => x.d.online && x.on); }
-function moveSaver() {   // ekran yanmasin diye yazilar yavasca yer degistirir
+function moveSaver() {   // Mert 2026-12-12: gezmesin, ortada dursun (icerik degisince yeniden ortalanir)
   const b = $("svBox"), W = innerWidth, H = innerHeight, w = b.offsetWidth, h = b.offsetHeight;
-  b.style.left = Math.round(Math.random() * Math.max(0, W - w)) + "px";
-  b.style.top = Math.round(Math.random() * Math.max(0, H - h)) + "px";
+  b.style.left = Math.round(Math.max(0, W - w) / 2) + "px";
+  b.style.top = Math.round(Math.max(0, H - h) / 2) + "px";
 }
 let wx = null;
 async function loadOut() { try { const w = await (await fetch("/api/hava")).json(); if (typeof w.temp === "number") { outTemp = w.temp; wx = w; } } catch (e) { /* */ } renderSaver(); renderWx(); }
@@ -1235,7 +1235,7 @@ setInterval(() => {
   }
   renderSaver();
 }, 5000);
-setInterval(() => { if (saverOn) moveSaver(); }, 120000);
+setInterval(() => { if (saverOn) moveSaver(); }, 5000);
 loadOut(); setInterval(loadOut, 600000);
 tick(); setInterval(tick, 5000);
 load(); setInterval(load, 10000);
