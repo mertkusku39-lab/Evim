@@ -805,7 +805,7 @@ async function loadRfGarages() {
   try { const d = await (await fetch("/api/garaj-rf")).json(); list = d.buttons || []; } catch (e) {}
   try {   // Mert 2026-12-12: "Köy tekli kapı aç" senaryosu da garaj tusunun yaninda
     const t = await (await fetch("/api/koy-tekli-kapi")).json();
-    if (t.found) list.push({ id: "tekli", name: "Köy tekli kapı", online: true, url: "/api/koy-tekli-kapi", icon: DOOR_ICON });
+    if (t.found) list.push({ id: "tekli", name: "Köy tekli kapı", online: true, url: "/api/koy-tekli-kapi", icon: DOOR_ICON, noAsk: true });   // Mert: onay sormasin
   } catch (e) {}
   rfGarages = list; renderGarages();
 }
@@ -824,7 +824,7 @@ function renderGarages() {
         e.preventDefault();
         const dev = el._dev;
         if (!dev.online) return;
-        if (!(await askConfirm(`${dev.name} açılsın mı?`))) return;
+        if (!dev.noAsk && !(await askConfirm(`${dev.name} açılsın mı?`))) return;
         el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
         try { const r = await (await fetch(dev.url || (dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`), { method:"POST" })).json();
           if (r.error) throw new Error(r.error);
