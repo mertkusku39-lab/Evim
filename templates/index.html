@@ -325,6 +325,8 @@
   .well { display:none; align-items:center; gap:12px; background:rgba(56,152,236,.14); border:1px solid rgba(56,152,236,.6); color:#cfe6fb;
           border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; cursor:pointer; }
   .well.show { display:flex; }
+  .well.alarm { background:rgba(239,68,68,.22); border-color:#ef4444; animation:wpulse 1.6s infinite; }
+  .well .walarm { color:#fca5a5; } .well .wok { padding:6px 16px; margin-left:8px; background:#ef4444; color:#fff; }
   .well b { color:#fff; }
   .well .pulse { width:12px; height:12px; border-radius:50%; background:#3898ec; flex:none; animation:wpulse 1.2s infinite; }
   .well .more { margin-left:auto; font-size:13px; color:#9fcbf3; }
@@ -1087,6 +1089,10 @@ function showOutages() {
 }
 
 /* ---- kuyu: calisiyor seridi + 1 haftalik kayit ---- */
+async function wellAck(id) {   // kuyu 30 dk uyarisi: Tamam (tum ekranlarda gider)
+  try { await fetch("/api/kuyu/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); } catch (e) { /* */ }
+  devices.forEach(d => { if (d.id === id) d.well_alarm = false; }); render();
+}
 const fmtMin = sec => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " dk" : Math.floor(m / 60) + " sa " + (m % 60 ? m % 60 + " dk" : ""); };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 function renderWell() {
@@ -1094,7 +1100,9 @@ function renderWell() {
   $("wellBtn").style.display = wells.length ? "" : "none";
   const run = wells.filter(d => d.well_since);
   $("well").classList.toggle("show", run.length > 0);
-  $("wellText").innerHTML = run.map(d => `<b>${esc(d.name)} çalışıyor</b> · ${fmtMin(Date.now() / 1000 - d.well_since)} oldu <span style="opacity:.75">(başladı ${hhmm(d.well_since)})</span>`).join("<br>");
+  $("wellText").innerHTML = run.map(d => `<b>${esc(d.name)} çalışıyor</b> · ${fmtMin(Date.now() / 1000 - d.well_since)} oldu <span style="opacity:.75">(başladı ${hhmm(d.well_since)})</span>` +
+    (d.well_alarm ? ` <b class="walarm">⚠ 30 dakikayı geçti!</b> <button class="btn wok" onclick="event.stopPropagation(); wellAck('${d.id}')">Tamam</button>` : "")).join("<br>");
+  $("well").classList.toggle("alarm", run.some(d => d.well_alarm));
 }
 async function showWell() {
   const m = $("wellAsk"); m.classList.add("show"); $("wellBody").textContent = "Yükleniyor…";

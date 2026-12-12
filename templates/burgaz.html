@@ -138,6 +138,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .remdue .rd .ri{font-size:24px}.remdue .rd .rt{flex:1;font-size:17px;font-weight:700}.remdue .rd .rt small{display:block;font-size:13px;font-weight:500;opacity:.8}
 .remdue .rd button,.rlist .rb button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.7);color:#3a2608}
 .remdue .rd button.ok{background:#3a2608;color:#fff}
+#wellDue .rd{background:rgba(255,120,110,.95);color:#3a0d0a}#wellDue .rd button.ok{background:#3a0d0a}
 #lanDue .rd{background:rgba(140,190,255,.92);color:#0d2236}#lanDue .rd button.ok{background:#0d2236}
 .rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
 .rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
@@ -301,7 +302,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
-<div class="remdue" id="lanDue"></div>
+<div class="remdue" id="wellDue"></div><div class="remdue" id="lanDue"></div>
 <div class="tiles" id="tiles">
   <div class="presrow" id="presWrap"></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -1155,6 +1156,21 @@ function acStep(d) {
 }
 loadAc(); setInterval(() => { if (!acT || section !== "clima") loadAc(); }, 120000);
 
+/* ---- Kuyu 30 dk'dan uzun calisiyor (Mert 2026-12-12): ustte kirmizi uyari + ekran koruyucuda; Tamam kapatir ---- */
+const wellDk = d => { const m = Math.round((Date.now() / 1000 - d.well_since) / 60); return m < 60 ? m + " dakikadır" : Math.floor(m / 60) + " saat " + (m % 60 ? m % 60 + " dakikadır" : "dir"); };
+const wellAlarms = () => devices.filter(d => d.well && d.well_since && d.well_alarm);
+function renderWellDue() {
+  const w = wellAlarms(), hm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  $("wellDue").classList.toggle("show", w.length > 0);
+  $("wellDue").innerHTML = w.map(d => `<div class="rd"><span class="ri">💧</span><div class="rt">${esc(d.name)} ${wellDk(d)} çalışıyor!
+      <small>${hm(d.well_since)}'den beri açık · 30 dakikayı geçti</small></div><button class="ok" onclick="wellAck('${d.id}')">Tamam</button></div>`).join("");
+}
+async function wellAck(id) {
+  try { await fetch("/api/kuyu/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); } catch (e) { /* */ }
+  devices.forEach(d => { if (d.id === id) d.well_alarm = false; }); renderWellDue(); renderSaver();
+}
+setInterval(renderWellDue, 5000);
+
 /* ---- Ekran koruyucu: 10 dk dokunulmazsa koyu ekran (saat, dis hava, anlik akim) ---- */
 const SAVER_MIN = 10;
 let lastTouch = /[?&]saver=1/.test(location.search) ? 0 : Date.now(), saverOn = false, outTemp = null;
@@ -1176,6 +1192,7 @@ function renderSaver() {
   if (e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
   remDueList().forEach(r => warn.push("🔔 " + r.text));
+  wellAlarms().forEach(d => warn.push(`💧 ${d.name} ${wellDk(d)} çalışıyor!`));
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
   $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik());

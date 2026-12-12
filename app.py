@@ -792,6 +792,7 @@ def outage_info():
 
 # --- kuyu calisma kaydi: son 7 gun, veri/kuyu.json -----------------------------
 WELL_KEEP_DAYS = 7
+WELL_ALARM_MIN = 30   # Mert 2026-12-12: 30 dk'dan uzun calisirsa uyari (Tamam'a basinca o calisma icin gider)
 
 
 def _well_path():
@@ -814,11 +815,14 @@ def track_well(d, now):
         start, changed = None, True
     if changed:
         cutoff = now - WELL_KEEP_DAYS * 86400
-        log = {"runs": [r for r in runs if r["end"] >= cutoff], "cur": cur}
+        ack = {k: v for k, v in log.get("ack", {}).items() if k in cur}
+        log = {"runs": [r for r in runs if r["end"] >= cutoff], "cur": cur, "ack": ack}
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_well_path(), log)
     if start:
         d["well_since"] = start
+        if now - start >= WELL_ALARM_MIN * 60 and log.get("ack", {}).get(d["id"]) != start:
+            d["well_alarm"] = True
 
 
 def _well_prune(ids):
@@ -1726,6 +1730,20 @@ def secim():
 def burgaz():
     """Burgaz evindeki ikinci tabletin ekrani (sade tema). Koy ekrani (/) degismez."""
     return render_template("burgaz.html", demo=DEMO)
+
+
+@app.route("/api/kuyu/tamam", methods=["POST"])
+@login_required
+def api_well_ack():
+    """Uzun calisma uyarisini kapat (bu calisma icin; tum ekranlarda gider)."""
+    dev_id = str((request.get_json(silent=True) or {}).get("id", ""))
+    log = _load_json(_well_path())
+    cur = log.get("cur", {})
+    if dev_id in cur:
+        log.setdefault("ack", {})[dev_id] = cur[dev_id]
+        _save_json(_well_path(), log)
+        _cache["devs"] = None
+    return jsonify(ok=True)
 
 
 @app.route("/api/kuyu")
