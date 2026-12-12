@@ -739,6 +739,13 @@ def month_cost(device_id, kwh):
 _tuya_stats = {}   # cihaz id -> (zaman, {"2026-01": kWh})
 
 
+# Koy enerji analizoru gecmis aylik toplamlari (kWh), Mert'in Smart Life ekranlarindan (2026-12-12).
+# Bizim sayim 2026-11-29'da basladi; bu degerler "Bu yil" tablosunda o aylari doldurur (buyuk olan kullanilir).
+KOY_GECMIS = {"2026-01": 738.42, "2026-02": 452.82, "2026-03": 433.04, "2026-04": 756.94, "2026-05": 365.3,
+              "2026-06": 346.57, "2026-07": 445.97, "2026-08": 581.89, "2026-09": 291.08, "2026-10": 336.77,
+              "2026-11": 341.1}
+
+
 def tuya_month_stats(device_id, year):
     """Tuya'nin kendi aylik istatistigi (varsa). Yoksa bos doner, bizim kaydimiz kullanilir."""
     if DEMO or cloud is None:
@@ -1494,6 +1501,8 @@ def api_energy_year():
             continue
         mine = {k: v for k, v in (_energy_log.get(d["id"], {}).get("months") or {}).items() if k.startswith(year)}
         tuya = tuya_month_stats(d["id"], year)
+        if _koy_analizor([d]) is d:   # Mert'in Smart Life'tan gonderdigi gecmis aylar (koy analizoru)
+            tuya = {**{k: v for k, v in KOY_GECMIS.items() if k.startswith(year)}, **tuya}
         months = []
         for m in range(1, 13):
             key = f"{year}-{m:02d}"
