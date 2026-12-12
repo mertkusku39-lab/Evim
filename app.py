@@ -2062,7 +2062,10 @@ def find_scene(*groups, koy=False):
             _scene_cache.update(t=time.time(), list=SL.scenes())
         except Exception:  # noqa: BLE001
             return None
-    for sc in _scene_cache["list"]:
+    # kapali (devre disi) senaryolari atla; koy disi aramada adinda "burgaz" gecenler once
+    lst = sorted((x for x in _scene_cache["list"] if x.get("enabled", True) is not False),
+                 key=lambda x: 0 if "burgaz" in lower_tr(x["name"]) else 1)
+    for sc in lst:
         if is_koy(sc["name"]) != koy:   # koy=True: sadece adinda koy gecenler
             continue
         ws = re.split(r"[^0-9a-zçğıöşü]+", lower_tr(sc["name"]))
@@ -2130,7 +2133,8 @@ def api_burgaz_klima():
                 st["on"] = bool(data["on"])
             os.makedirs(DATA_DIR, exist_ok=True)
             _save_json(_bz_klima_path(), st)
-        return jsonify(name="Burgaz klima", hub="Tuya Smart senaryosu", kind="senaryo", scene=True, **st)
+        return jsonify(name="Burgaz klima", hub=f"Senaryo: {sc_on['name']} / {sc_off['name']}", kind="senaryo", scene=True,
+                       ran=(sc_on if st.get("on") else sc_off)["name"] if request.method == "POST" else None, **st)
     try:
         rem = burgaz_remote()
     except Exception as e:  # noqa: BLE001

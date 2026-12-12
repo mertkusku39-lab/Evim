@@ -1284,7 +1284,7 @@ async function acSend(body) {
   try {
     const r = await (await fetch("/api/burgaz/klima", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
     bzAc = { ...bzAc, ...r };
-    toast(r.error ? r.error : r.on ? `Klima ${r.temp}° ${r.mode === "heat" ? "ısıtma" : "soğutma"}` : "Klima kapatıldı");
+    toast(r.error ? r.error : (r.on ? `Klima ${r.temp}° ${r.mode === "heat" ? "ısıtma" : "soğutma"}` : "Klima kapatıldı") + (r.ran ? ` · ${r.ran}` : ""));
   } catch (e) { toast("Bağlantı yok: " + e.message); }
   renderSections();
 }
