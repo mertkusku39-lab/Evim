@@ -333,6 +333,30 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 @keyframes steam{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}60%{transform:translate(-4px,-20px) scale(1.5);opacity:.7}100%{transform:translate(4px,-34px) scale(2);opacity:0}}
 #tKettle.boil{animation:kglow 1.6s ease-in-out infinite}
 @keyframes kglow{50%{box-shadow:0 0 0 1px rgba(255,180,120,.9),0 0 26px rgba(255,160,90,.75)}}
+/* Menu pencerelerinin ici de koyu cam + renk (Mert 2026-12-12) */
+.ovl{--a:150,170,210;background:rgba(6,8,12,.78)}
+.ovl[data-sec=lights]{--a:150,230,140}.ovl[data-sec=clima]{--a:120,200,255}.ovl[data-sec=robot]{--a:120,235,200}
+.ovl[data-sec=rem]{--a:255,205,110}.ovl[data-sec=net]{--a:110,170,255}.ovl[data-sec=srv]{--a:190,190,215}
+.ovlbox{background:linear-gradient(150deg,rgba(var(--a),.12),rgba(22,26,36,.96) 40%,rgba(18,20,28,.97));border:1px solid rgba(var(--a),.45);box-shadow:0 0 40px rgba(var(--a),.18),0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
+.ovlh{color:#fff;border-bottom:1px solid rgba(var(--a),.25);margin-bottom:12px;letter-spacing:.3px}
+.ovlh span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:2px;background:rgb(var(--a));box-shadow:0 0 10px rgb(var(--a))}
+.ovlh button{background:rgba(var(--a),.12);box-shadow:0 0 0 1px rgba(var(--a),.55),0 0 12px rgba(var(--a),.3)}
+.ovlbox .panel,.ovlbox .netp,.ovlbox .srvp{background:transparent;backdrop-filter:none;padding-left:4px;padding-right:4px}
+.ovlbox .item{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(var(--a),.28);color:#eef3fa;border-radius:18px;transition:box-shadow .2s}
+.ovlbox .item .s{color:#aab6c6}
+.ovlbox .item.on{background:linear-gradient(145deg,rgba(var(--a),.38),rgba(var(--a),.08));border-color:rgba(var(--a),.9);box-shadow:0 0 18px rgba(var(--a),.35);color:#fff}
+.ovlbox .item.on .s{color:rgb(var(--a))}
+.ovlbox .item.on .n::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:2px;background:rgb(var(--a));box-shadow:0 0 8px rgb(var(--a))}
+.ovlbox .rbtn,.ovlbox .acpow,.ovlbox .rform .add,.ovlbox .netp .nbtn{background:linear-gradient(145deg,rgba(var(--a),.35),rgba(var(--a),.12));color:#fff;border:1px solid rgba(var(--a),.7);box-shadow:0 0 14px rgba(var(--a),.25)}
+.ovlbox .rchip,.ovlbox .acmode button,.ovlbox .rcats button,.ovlbox .ac .kset button,.ovlbox .netp h4 button,.ovlbox .rlist .rb button{background:rgba(255,255,255,.06);color:#e6edf6;border:1px solid rgba(var(--a),.35)}
+.ovlbox .rchip.on,.ovlbox .acmode button.sel,.ovlbox .rcats button.sel,.ovlbox .acpow.on{background:rgba(var(--a),.4);color:#fff;border-color:rgb(var(--a));box-shadow:0 0 12px rgba(var(--a),.4)}
+.ovlbox .rform input,.ovlbox .rform select{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(var(--a),.35)}
+.ovlbox .rform select option{color:#222}
+.ovlbox .rlist .rr,.ovlbox .lanl .ld,.ovlbox .m,.ovlbox .gz .g,.ovlbox .gz .d{background:rgba(255,255,255,.05);border:1px solid rgba(var(--a),.2)}
+.ovlbox .rob+.rob{border-top-color:rgba(var(--a),.25)}
+.ovlbox .rinfo small,.ovlbox .rsuc span,.ovlbox .rform label{color:rgb(var(--a))}
+.ovlbox .netp .nch i{background:linear-gradient(180deg,rgb(var(--a)),rgba(var(--a),.35))}
+.ovlbox .ac .kv{color:#fff;text-shadow:0 0 18px rgba(var(--a),.6)}
 /* Canli TV + YouTube (2026-12-12) */
 .tile.tvt{background:#e3d6e8;color:#4a3a58}.tile.tvt .s{color:#7d6790}
 .tvbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:58;background:linear-gradient(160deg,#1c2129,#272630 60%,#322a31);color:#f5f1ee;flex-direction:column;padding:14px 22px}
@@ -805,6 +829,7 @@ function renderSections() {
   const p = $("panel");
   const OVL_T = { lights: "Işıklar", clima: "İklimlendirme", robot: "Robotlar", rem: "Hatırlatmalar", net: "İnternet", srv: "Sunucu" };
   $("ovl").classList.toggle("show", !!section);
+  $("ovl").dataset.sec = section || "";
   if (!section) { p.style.display = "none"; p.dataset.sec = ""; return; }
   $("ovlT").textContent = OVL_T[section] || "";
   p.style.display = "";
