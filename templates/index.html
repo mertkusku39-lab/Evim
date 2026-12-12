@@ -801,7 +801,13 @@ function renderDoors() {   // kapi sensorleri: termosifonun yaninda ufak simgele
 
 let rfGarages = [];
 async function loadRfGarages() {
-  try { const d = await (await fetch("/api/garaj-rf")).json(); rfGarages = d.buttons || []; renderGarages(); } catch (e) {}
+  let list = [];
+  try { const d = await (await fetch("/api/garaj-rf")).json(); list = d.buttons || []; } catch (e) {}
+  try {   // Mert 2026-12-12: "Köy tekli kapı aç" senaryosu da garaj tusunun yaninda
+    const t = await (await fetch("/api/koy-tekli-kapi")).json();
+    if (t.found) list.push({ id: "tekli", name: "Köy tekli kapı", online: true, url: "/api/koy-tekli-kapi", icon: DOOR_ICON });
+  } catch (e) {}
+  rfGarages = list; renderGarages();
 }
 function renderGarages() {
   const list = [...devices.filter(isGarage), ...rfGarages];
@@ -811,7 +817,7 @@ function renderGarages() {
     if (!el) {
       el = garageEls[d.id] = document.createElement("button");
       el.className = "gbtn";
-      el.innerHTML = `<span class="gfill"></span><span class="gico">${GARAGE_ICON}</span><span class="gtx"><div class="gname"></div><div class="ghint"></div></span>`;
+      el.innerHTML = `<span class="gfill"></span><span class="gico">${d.icon || GARAGE_ICON}</span><span class="gtx"><div class="gname"></div><div class="ghint"></div></span>`;
       el.querySelector(".gname").textContent = d.name;
       // Dokununca "Emin misin?" sorar, Evet'e basinca sinyal gider
       el.addEventListener("click", async e => {
@@ -820,7 +826,7 @@ function renderGarages() {
         if (!dev.online) return;
         if (!(await askConfirm(`${dev.name} açılsın mı?`))) return;
         el.querySelector(".ghint").textContent = "Sinyal gönderiliyor…";
-        try { const r = await (await fetch(dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`, { method:"POST" })).json();
+        try { const r = await (await fetch(dev.url || (dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`), { method:"POST" })).json();
           if (r.error) throw new Error(r.error);
           el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
           setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);

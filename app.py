@@ -1523,6 +1523,21 @@ def api_scene_run(home_id, scene_id):
     return jsonify(ok=True)
 
 
+@app.route("/api/koy-tekli-kapi", methods=["GET", "POST"])
+@login_required
+def api_koy_tekli_kapi():
+    """Mert 2026-12-12: koy ekraninda 'Köy tekli kapı aç' Tikla-Calistir senaryosu icin dugme."""
+    sc = find_scene(("tekli",), ("kapı", "kapi"), koy=True)
+    if not sc:
+        return jsonify(found=False)
+    if request.method == "POST":
+        try:
+            run_scene(sc)
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=f"Senaryo çalışmadı: {e}"), 502
+    return jsonify(found=True, name=sc["name"])
+
+
 @app.route("/senaryolar")
 @login_required
 def page_scenes():
