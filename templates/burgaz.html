@@ -1157,7 +1157,7 @@ function acStep(d) {
 loadAc(); setInterval(() => { if (!acT || section !== "clima") loadAc(); }, 120000);
 
 /* ---- Kuyu 30 dk'dan uzun calisiyor (Mert 2026-12-12): ustte kirmizi uyari + ekran koruyucuda; Tamam kapatir ---- */
-const wellDk = d => { const m = Math.round((Date.now() / 1000 - d.well_since) / 60); return m < 60 ? m + " dakikadır" : Math.floor(m / 60) + " saat " + (m % 60 ? m % 60 + " dakikadır" : "dir"); };
+const wellDk = d => { const m = Math.round((Date.now() / 1000 - d.well_since) / 60); return m < 60 ? m + " dakikadır" : Math.floor(m / 60) + (m % 60 ? " saat " + m % 60 + " dakikadır" : " saattir"); };
 const wellAlarms = () => devices.filter(d => d.well && d.well_since && d.well_alarm);
 function renderWellDue() {
   const w = wellAlarms(), hm = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
