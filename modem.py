@@ -365,6 +365,10 @@ class Trafik:
 
     def durum(self):
         a = self.ayar()
+        k = self.veri.get("kesintiler", [])
+        for x in k[:-1]:   # sonda olmayan acik kesinti: dongu beklemeden hemen kapat
+            if x.get("bit") is None:
+                x["bit"] = x.get("son") or x["bas"]
         bugun = time.strftime("%Y-%m-%d")
         ay = bugun[:7]
         gunler = self.veri.get("gunler", {})
