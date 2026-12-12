@@ -1272,7 +1272,8 @@ function acHTML() {
   if (bzAc.error && !bzAc.name) return `<div class="empty">${esc(bzAc.error)}</div>`;
   const a = bzAc;
   return `<div class="ac">
-    <button class="acpow ${a.on ? "on" : ""}" onclick="acSet({ on: ${!a.on} })">${a.on ? "Klima açık · kapat" : "Klimayı aç"}</button>
+    <div class="acmode"><button class="acpow ${a.on ? "on" : ""}" onclick="acSet({ on: true })">Aç</button>
+      <button class="acpow ${a.on ? "" : "on"}" onclick="acSet({ on: false })">Kapat</button></div>
     <div class="acmode"><button class="${a.mode === "cool" ? "sel" : ""}" onclick="acSet({ mode: 'cool' })">❄️ Soğutma</button>
       <button class="${a.mode === "heat" ? "sel" : ""}" onclick="acSet({ mode: 'heat' })">☀️ Isıtma</button></div>
     <div class="kset"><button onclick="acStep(-1)">−</button><div class="kv">${a.temp}°</div><button onclick="acStep(1)">+</button></div>
