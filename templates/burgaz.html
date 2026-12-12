@@ -319,6 +319,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tvbar b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
 .tvbar button{border:0;border-radius:12px;padding:8px 14px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;cursor:pointer}
 .tvbar .x{margin-left:auto;background:rgba(255,255,255,.3);font-weight:600}
+.tvx{position:absolute;top:10px;right:12px;z-index:5;border:0;border-radius:14px;padding:12px 20px;font-size:19px;font-weight:700;background:rgba(0,0,0,.55);color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.5);cursor:pointer}
+.tvbar .x{display:none}.tvbar{padding-right:150px}
 .tvmsg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#fff;font-size:20px;z-index:1;max-width:80%}
 .tvmsg button,.tvmsg a{display:inline-block;margin:12px 6px 0;border:0;border-radius:12px;padding:10px 16px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;text-decoration:none;cursor:pointer}
 @media (max-width:900px){.chg{grid-template-columns:repeat(3,1fr)}.ytg{grid-template-columns:repeat(2,1fr)}}
@@ -1581,7 +1583,7 @@ checkVersion(); setInterval(checkVersion, 60000);
 <div class="tvbox" id="tvBox"><div class="tvh"><b>TV</b><button class="tab" id="tvTabCh" onclick="tvTab('ch')">Kanallar</button><button class="tab" id="tvTabYt" onclick="tvTab('yt')">YouTube</button><button class="x" onclick="tvClose()">✕ Kapat</button></div>
   <div class="tvbody" id="tvBody"></div></div>
 <div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button id="tvYtSite" style="display:none" onclick="event.stopPropagation(); if (tvCur && tvCur.type === 'yt') ytOpenSite(tvCur.id)">YouTube'da aç</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
-  <div class="tvmsg" id="tvMsg"></div><div id="tvScreen"></div></div>
+  <div class="tvmsg" id="tvMsg"></div><div id="tvScreen"></div><button class="tvx" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
 <script>
 /* ---- TV: resmi ucretsiz canli yayinlar + YouTube arama (Mert 2026-12-12). Sadece tablette izlenir. ---- */
 let tvChans = [], tvYtOk = false, tvTabNow = "ch", tvCur = null, tvHls = null, tvWatch = null, tvBarT = null, tvIdleT = null, tvYtRes = null, tvYtErr = "";
