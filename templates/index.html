@@ -476,6 +476,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <select id="kSensor" class="ksel"></select></div>
     <div class="kcard"><div class="kl">Klima</div><div class="kbig" id="kAc">–</div><div class="kl" id="kAcSub"></div></div>
   </div>
+  <div class="kcard" id="kScRow" style="display:none">
+    <div class="kline"><span>Hemen çalıştır</span><span class="kseg" id="kScBtns"></span></div>
+    <div class="khint" id="kScHint"></div>
+  </div>
   <div class="kcard">
     <div class="kline"><span>Klima kontrolü</span><button class="kpow" id="kPow">Kapalı</button></div>
     <div class="kline"><span>Mevsim</span><span class="kseg"><button data-m="cool">❄️ Yaz · Soğutma</button><button data-m="heat">🔥 Kış · Isıtma</button></span></div>
@@ -956,14 +960,25 @@ function drawKlima() {
   $("kSensor").innerHTML = (k.sensors.length ? "" : `<option value="">Sıcaklık sensörü yok</option>`)
     + k.sensors.map(x => `<option value="${esc(x.id)}" ${x.id === k.sensor ? "selected" : ""}>${esc(x.name)}</option>`).join("");
   $("kSensor").onchange = e => saveKlima({ sensor: e.target.value });
-  const heat = k.mode === "heat";
-  $("kAc").textContent = !k.remotes.length ? "Bulunamadı" : k.ac_on ? (heat ? "🔥 Isıtıyor" : "❄️ Soğutuyor") : "Kapalı";
+  const heat = k.mode === "heat", sc = k.scenes || {}, hasSc = !!(sc.cool || sc.heat), avail = hasSc || k.remotes.length > 0;
+  $("kScRow").style.display = hasSc ? "" : "none";
+  const deg = x => x && x.temp ? " " + x.temp + "°" : "";
+  $("kScBtns").innerHTML = (sc.cool ? `<button data-r="cool">❄️ Soğuk${deg(sc.cool)}</button>` : "")
+    + (sc.heat ? `<button data-r="heat">🔥 Sıcak${deg(sc.heat)}</button>` : "")
+    + (sc.off ? `<button data-r="off">Kapat</button>` : "");
+  $("kScBtns").querySelectorAll("button").forEach(b => {
+    b.classList.toggle("sel", b.dataset.r === "off" ? !k.ac_on : k.ac_on && b.dataset.r === k.mode);
+    b.onclick = () => { b.disabled = true; saveKlima({ run: b.dataset.r }); };
+  });
+  $("kScHint").textContent = "Tuya Smart Tıkla-Çalıştır ile çalışır; derece senaryonun içinde ayarlı."
+    + (sc.off ? "" : " Kapatmak için Tuya Smart'ta 'Köy klima kapat' adlı bir Tıkla-Çalıştır ekleyin.");
+  $("kAc").textContent = !avail ? "Bulunamadı" : k.ac_on ? (heat ? "🔥 Isıtıyor" : "❄️ Soğutuyor") : "Kapalı";
   $("kAc").className = "kbig " + (k.ac_on ? (heat ? "heat" : "on") : "");
-  $("kAcSub").textContent = !k.remotes.length ? "Köydeki kumanda merkezinde klima görünmüyor" : !k.enabled ? "Kontrol kapalı, otomatik açılmaz" : k.ac_on ? `oda ${f1(heat ? k.target + 0.5 : k.target - 0.5)}° olunca kapanacak` : "Gerekince kendisi açılacak";
+  $("kAcSub").textContent = !avail ? "Köydeki kumanda merkezinde klima görünmüyor" : !k.enabled ? "Kontrol kapalı, otomatik açılmaz" : k.ac_on ? `oda ${f1(heat ? k.target + 0.5 : k.target - 0.5)}° olunca kapanacak` : "Gerekince kendisi açılacak";
   $("kPow").textContent = k.enabled ? "Açık" : "Kapalı";
   $("kPow").classList.toggle("on", k.enabled);
   $("kPow").onclick = () => saveKlima({ enabled: !k.enabled });
-  document.querySelectorAll(".kseg button").forEach(b => { b.classList.toggle("sel", b.dataset.m === k.mode); b.onclick = () => saveKlima({ mode: b.dataset.m }); });
+  document.querySelectorAll(".kseg button[data-m]").forEach(b => { b.classList.toggle("sel", b.dataset.m === k.mode); b.onclick = () => saveKlima({ mode: b.dataset.m }); });
   $("kTgt").textContent = f1(k.target) + "°";
   const step = d => { k.target = Math.max(10, Math.min(32, k.target + d)); $("kTgt").textContent = f1(k.target) + "°"; drawHint();
                       clearTimeout(kSaveT); kSaveT = setTimeout(() => saveKlima({ target: k.target }), 900); };
@@ -972,8 +987,8 @@ function drawKlima() {
   $("kRemRow").style.display = k.remotes.length > 1 ? "" : "none";
   $("kRemote").innerHTML = k.remotes.map((r, i) => `<option value="${i}" ${k.remote && r.hub === k.remote.hub && r.remote_id === k.remote.remote_id ? "selected" : ""}>${esc(r.hub_name)} · ${esc(r.name)}</option>`).join("");
   $("kRemote").onchange = e => { const r = k.remotes[+e.target.value]; saveKlima({ remote: { hub: r.hub, remote_id: r.remote_id } }); };
-  $("kErr").textContent = k.error ? "⚠️ " + k.error : (!k.remotes.length && k.remote_error ? "⚠️ " + k.remote_error : "");
-  $("kLog").innerHTML = k.log.length ? "<b>Son komutlar</b><br>" + k.log.map(x => `${new Date(x.t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${x.on ? (x.mode === "heat" ? "🔥 ısıtma açıldı" : "❄️ soğutma açıldı") : "kapatıldı"} <span style="opacity:.7">(${esc(x.why)})</span>`).join("<br>") : "";
+  $("kErr").textContent = k.error ? "⚠️ " + k.error : (!avail && k.remote_error ? "⚠️ " + k.remote_error : "");
+  $("kLog").innerHTML = k.log.length ? "<b>Son komutlar</b><br>" + k.log.map(x => `${new Date(x.t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${x.on ? (x.mode === "heat" ? "🔥 ısıtma açıldı" : "❄️ soğutma açıldı") : "kapatıldı"} <span style="opacity:.7">(${esc(x.why)}${x.how === "senaryo" ? " · senaryo" : ""})</span>`).join("<br>") : "";
 }
 function drawHint() {
   const k = klima, lo = f1(k.target - 0.5), hi = f1(k.target + 0.5);
@@ -1738,7 +1753,7 @@ function render() {
   const zDots = sZones.map(zoneCtl).filter(Boolean).map(c => `<i class="${!c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
   const dots = favDevs.map(d => `<i class="${!d.online ? "off" : d.on ? "on" : ""}"></i>`).join("");
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar${dots ? `<span class="ldots">${dots}</span>` : ""}</button>
-    <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme${klima && klima.remotes && klima.remotes.length ? `<span class="ldots one"><i class="${klima.ac_on ? "on" : ""}"></i></span>` : ""}</button>
+    <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme${klima && ((klima.remotes && klima.remotes.length) || (klima.scenes && (klima.scenes.cool || klima.scenes.heat))) ? `<span class="ldots one"><i class="${klima.ac_on ? "on" : ""}"></i></span>` : ""}</button>
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama${zDots ? `<span class="ldots">${zDots}</span>` : ""}</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));

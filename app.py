@@ -1891,8 +1891,11 @@ def _ac_std(rem, st, power, mode):
 
 def ac_send(st, power, why):
     """Klimaya komut gonder. power True ise st['mode'] ve st['target'] ile acar."""
-    # Mert 2026-12-12: koy klimasi icin de Tuya Smart Tikla-Calistir senaryosu (adinda koy + klima + on/ac, off/kapat)
-    sc = find_scene(("klima",), ("on", "aç", "ac") if power else ("off", "kapat", "kapa"), koy=True)
+    # Mert 2026-12-12: koy klimasi Tuya Smart Tikla-Calistir senaryolariyla ("köy kliması 22 derece soğuk çalıştır",
+    # "köy klima 29 derece sıcak çalıştır"; kapatma icin adinda kapat/off gecen senaryo). Derece senaryonun icinde.
+    sc = (koy_klima_scene(st.get("mode", "heat")) or koy_klima_scene("on")) if power else koy_klima_scene("off")
+    if not sc and not power and any(koy_klima_scene(k) for k in ("cool", "heat")):
+        raise TuyaError("Kapatma senaryosu yok: Tuya Smart'ta 'Köy klima kapat' adlı bir Tıkla-Çalıştır ekleyin")
     if sc and not DEMO:
         run_scene(sc)
         st["ac_on"] = bool(power)
@@ -1997,7 +2000,11 @@ def api_klima():
             if "enabled" in data:
                 st["enabled"] = bool(data["enabled"])
             try:
-                if was_enabled and not st["enabled"]:
+                if data.get("run") in ("cool", "heat", "off"):   # elle: senaryoyu hemen calistir
+                    if data["run"] != "off":
+                        st["mode"] = data["run"]
+                    ac_send(st, data["run"] != "off", "elle başlatıldı" if data["run"] != "off" else "elle kapatıldı")
+                elif was_enabled and not st["enabled"]:
                     ac_send(st, False, "elle kapatıldı")      # Mert kapattiysa klimayi da kapat
                 elif st["enabled"] and not was_enabled:
                     st["last_cmd"], st["ac_on"] = 0, False    # hemen degerlendir
@@ -2014,18 +2021,20 @@ def api_klima():
         st = klima_settings()
     devs = get_devices()
     d = klima_sensor_temp(st, devs)
-    try:
-        rems = ac_remotes()
+    scenes = {k: koy_klima_scene(k) for k in ("cool", "heat", "off")}
+    try:   # senaryo varsa IR kumanda listesini sorma (gelistirici API kotasi harcanmasin)
+        rems = [] if (scenes["cool"] or scenes["heat"]) else ac_remotes()
     except Exception as e:  # noqa: BLE001
         rems, st["error"] = [], str(e)
     return jsonify(
+        scenes={k: ({"name": v["name"], "temp": _scene_temp(v)} if v else None) for k, v in scenes.items()},
         enabled=st["enabled"], mode=st["mode"], target=st["target"], ac_on=st["ac_on"], error=st.get("error"),
         sensor=d["id"] if d else None, temp=d["temp"] if d else None, sensor_name=d["name"] if d else None,
         sensors=[{"id": x["id"], "name": x["name"]} for x in devs if isinstance(x.get("temp"), (int, float))],
         remotes=[{"hub": r["hub"], "remote_id": r["remote_id"], "name": r["name"], "hub_name": r["hub_name"], "kind": r["kind"],
                   "keys": [k["name"] for k in r["keys"]]} for r in rems],
         remote=(lambda r: {"hub": r["hub"], "remote_id": r["remote_id"]} if r else None)(_pick_remote(st) if rems else None),
-        log=st.get("log", [])[-8:][::-1], remote_error=_ac_cache.get("error"))
+        log=st.get("log", [])[-8:][::-1], remote_error=None if (scenes["cool"] or scenes["heat"]) else _ac_cache.get("error"))
 
 
 # --- Burgaz klimasi: Ev RF Kumanda icindeki IR klima (elle ac/kapa, mod, derece) ----------
@@ -2060,6 +2069,40 @@ def find_scene(*groups, koy=False):
         if all(any(w in ws for w in g) for g in groups):
             return sc
     return None
+
+
+KOY_KLIMA_WORDS = {
+    "cool": ("soğuk", "soguk", "soğut", "sogut", "soğutma", "cool", "yaz"),
+    "heat": ("sıcak", "sicak", "ısıt", "isit", "ısıtma", "heat", "kış", "kis"),
+    "off": ("kapat", "kapa", "off", "durdur", "kapalı"),
+    "on": ("on", "aç", "ac", "başlat", "baslat", "çalıştır", "calistir"),
+}
+
+
+def koy_klima_scene(kind):
+    """Koy klimasi senaryosu: adinda koy + 'klim...' (klima/kliması) + tur kelimesi (soğuk / sıcak / kapat / aç)."""
+    if SL is None or not SL.active:
+        return None
+    if time.time() - _scene_cache["t"] > 600 or not _scene_cache["list"]:
+        try:
+            _scene_cache.update(t=time.time(), list=SL.scenes())
+        except Exception:  # noqa: BLE001
+            return None
+    for sc in _scene_cache["list"]:
+        if not is_koy(sc["name"]):
+            continue
+        ws = re.split(r"[^0-9a-zçğıöşü]+", lower_tr(sc["name"]))
+        if not any(w.startswith("klim") for w in ws) or not any(w in ws for w in KOY_KLIMA_WORDS[kind]):
+            continue
+        if kind == "on" and any(w in ws for w in KOY_KLIMA_WORDS["off"]):
+            continue
+        return sc
+    return None
+
+
+def _scene_temp(sc):
+    m = re.search(r"(\d{2})", (sc or {}).get("name", ""))
+    return int(m.group(1)) if m else None
 
 
 def run_scene(sc):
