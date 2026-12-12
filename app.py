@@ -510,6 +510,8 @@ AYARLAR = [
      "Ağa ilk kez bir cihaz bağlanınca üstte uyarı."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
+    ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
+     "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu hariç, oranın sistemi farklı)."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -2872,7 +2874,56 @@ def kural_info(devs):
             out.append({"key": "koy_bos_akim", "since": int(son), "amp": round(a["current"], 1),
                         "text": f"Köyde evde kimse yok ama akım çeken bir cihaz var: {a['current']:.1f} A".replace(".", ","),
                         "sub": f"{int((time.time() - son) // 60)} dakikadır hareket yok"})
+    if ayar("sulama_hidrofor"):
+        info = _sulama_hidrofor(devs)
+        if not info:
+            _kural_ack.pop("sulama_hidrofor", None)
+        elif not _kural_ack.get("sulama_hidrofor"):
+            out.append({"key": "sulama_hidrofor", **info})
     return out
+
+
+SULAMA_HIDROFOR_W = 100       # hidrofor bunun altindaysa "calismiyor"
+SULAMA_HIDROFOR_BEKLE = 60    # vana acildiktan sonra hidroforun devreye girmesi icin sure (sn)
+_sulama_acik = {}             # bolge id -> ilk "acik" goruldugu zaman
+
+
+def _sulama_hidrofor(devs):
+    """Mert istegi: sulamalardan biri acikken hidrofor 100 W'in altindaysa uyari. Cit boyu haric (sistemi farkli)."""
+    data = _load_json(SULAMA_PATH) or {}
+    zones = data.get("zones") or []
+    by_id = {d["id"]: d for d in devs}
+    now, acik = time.time(), []
+    for z in zones:
+        zn = _ascii_low(z.get("name") or "")
+        d = by_id.get(z.get("device_id"))
+        if not d or "cit" in zn.split() or zn.startswith("cit"):
+            continue
+        on = d.get("on")
+        if z.get("code") and d.get("gangs"):
+            g = next((x for x in d["gangs"] if x.get("code") == z["code"]), None)
+            on = g.get("on") if g else on
+        if on and d.get("online", True):
+            _sulama_acik.setdefault(z.get("id"), now)
+            if now - _sulama_acik[z.get("id")] >= SULAMA_HIDROFOR_BEKLE:
+                acik.append(z.get("name") or "Sulama")
+        else:
+            _sulama_acik.pop(z.get("id"), None)
+    if not acik:
+        return None
+    pumps = [d for d in devs if d.get("pump")]
+    pumps = [d for d in pumps if d.get("site") == "Köy" or is_koy(d["name"])] or pumps
+    if not pumps:
+        return None
+    p = pumps[0]
+    w = p.get("power")
+    if p.get("online", True) and not isinstance(w, (int, float)):
+        return None            # hidrofor guc olcmuyorsa karar veremeyiz
+    if isinstance(w, (int, float)) and w >= SULAMA_HIDROFOR_W:
+        return None
+    durum = "çevrimdışı" if not p.get("online", True) else f"{int(w)} W"
+    return {"text": f"Sulama açık ama hidrofor çalışmıyor: {', '.join(acik)}",
+            "sub": f"{p['name']} şu an {durum} (100 W altı)"}
 
 
 @app.route("/api/kural/tamam", methods=["POST"])
