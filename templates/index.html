@@ -473,22 +473,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="klima" id="klima" style="display:none">
   <div class="krow2">
     <div class="kcard"><div class="kl">Köy ev şu an</div><div class="kbig" id="kTemp">–</div>
-      <select id="kSensor" class="ksel"></select></div>
+      <select id="kSensor" class="ksel" style="display:none"></select></div>
     <div class="kcard"><div class="kl">Klima</div><div class="kbig" id="kAc">–</div><div class="kl" id="kAcSub"></div></div>
   </div>
   <div class="kcard" id="kScRow" style="display:none">
     <div class="kline"><span>Hemen çalıştır</span><span class="kseg" id="kScBtns"></span></div>
     <div class="khint" id="kScHint"></div>
   </div>
-  <div class="kcard">
-    <div class="kline"><span>Klima kontrolü</span><button class="kpow" id="kPow">Kapalı</button></div>
-    <div class="kline"><span>Mevsim</span><span class="kseg"><button data-m="cool">❄️ Yaz · Soğutma</button><button data-m="heat">🔥 Kış · Isıtma</button></span></div>
-    <div class="kline"><span>İstenen sıcaklık</span><span class="ktgt"><button id="kMinus">−</button><b id="kTgt">–</b><button id="kPlus">+</button></span></div>
-    <div class="khint" id="kHint"></div>
-    <div class="kline" id="kRemRow" style="display:none"><span>Kumanda</span><select id="kRemote" class="ksel"></select></div>
-  </div>
   <div class="kerr" id="kErr"></div>
-  <div class="klog" id="kLog"></div>
 </div>
 <div class="grid" id="grid"><div class="msg">Yükleniyor…</div></div>
 </div></div>
@@ -974,27 +966,8 @@ function drawKlima() {
     + (sc.off ? "" : " Kapatmak için Tuya Smart'ta 'Köy klima kapat' adlı bir Tıkla-Çalıştır ekleyin.");
   $("kAc").textContent = !avail ? "Bulunamadı" : k.ac_on ? (heat ? "🔥 Isıtıyor" : "❄️ Soğutuyor") : "Kapalı";
   $("kAc").className = "kbig " + (k.ac_on ? (heat ? "heat" : "on") : "");
-  $("kAcSub").textContent = !avail ? "Köydeki kumanda merkezinde klima görünmüyor" : !k.enabled ? "Kontrol kapalı, otomatik açılmaz" : k.ac_on ? `oda ${f1(heat ? k.target + 0.5 : k.target - 0.5)}° olunca kapanacak` : "Gerekince kendisi açılacak";
-  $("kPow").textContent = k.enabled ? "Açık" : "Kapalı";
-  $("kPow").classList.toggle("on", k.enabled);
-  $("kPow").onclick = () => saveKlima({ enabled: !k.enabled });
-  document.querySelectorAll(".kseg button[data-m]").forEach(b => { b.classList.toggle("sel", b.dataset.m === k.mode); b.onclick = () => saveKlima({ mode: b.dataset.m }); });
-  $("kTgt").textContent = f1(k.target) + "°";
-  const step = d => { k.target = Math.max(10, Math.min(32, k.target + d)); $("kTgt").textContent = f1(k.target) + "°"; drawHint();
-                      clearTimeout(kSaveT); kSaveT = setTimeout(() => saveKlima({ target: k.target }), 900); };
-  $("kMinus").onclick = () => step(-0.5); $("kPlus").onclick = () => step(0.5);
-  drawHint();
-  $("kRemRow").style.display = k.remotes.length > 1 ? "" : "none";
-  $("kRemote").innerHTML = k.remotes.map((r, i) => `<option value="${i}" ${k.remote && r.hub === k.remote.hub && r.remote_id === k.remote.remote_id ? "selected" : ""}>${esc(r.hub_name)} · ${esc(r.name)}</option>`).join("");
-  $("kRemote").onchange = e => { const r = k.remotes[+e.target.value]; saveKlima({ remote: { hub: r.hub, remote_id: r.remote_id } }); };
+  $("kAcSub").textContent = !avail ? "Köydeki Tıkla-Çalıştır senaryoları bulunamadı" : "";
   $("kErr").textContent = k.error ? "⚠️ " + k.error : (!avail && k.remote_error ? "⚠️ " + k.remote_error : "");
-  $("kLog").innerHTML = k.log.length ? "<b>Son komutlar</b><br>" + k.log.map(x => `${new Date(x.t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${x.on ? (x.mode === "heat" ? "🔥 ısıtma açıldı" : "❄️ soğutma açıldı") : "kapatıldı"} <span style="opacity:.7">(${esc(x.why)}${x.how === "senaryo" ? " · senaryo" : ""})</span>`).join("<br>") : "";
-}
-function drawHint() {
-  const k = klima, lo = f1(k.target - 0.5), hi = f1(k.target + 0.5);
-  $("kHint").textContent = k.mode === "heat"
-    ? `Kış: oda ${lo}°'ye düşünce klima ısıtmada açılır, ${hi}°'ye çıkınca kapanır.`
-    : `Yaz: oda ${hi}°'ye çıkınca klima soğutmada açılır, ${lo}°'ye düşünce kapanır.`;
 }
 
 /* ---- dis hava (Luleburgaz) ---- */

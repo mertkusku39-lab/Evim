@@ -1958,7 +1958,7 @@ def klima_tick():
     """Dakikada bir: Mert klimayi 'acik' yaptiysa koy ev sicakligina gore klimayi ac/kapa."""
     with _ac_lock:
         st = klima_settings()
-        if not st["enabled"]:
+        if True:   # Mert 2026-12-12: koyde otomatik termostat kaldirildi, sadece Soguk/Sicak/Kapat senaryo dugmeleri
             return
         d = klima_sensor_temp(st)
         if not d or not d["online"]:
