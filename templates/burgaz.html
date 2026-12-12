@@ -271,7 +271,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .svd{font-size:22px;color:#8f879c;margin-top:4px}
 .svr{display:flex;justify-content:center;gap:48px;margin-top:26px}
 .svr div{display:flex;flex-direction:column;align-items:center}
-.svdots{display:flex;justify-content:center;gap:30px;margin-top:22px}
+.svdots{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 26px;margin-top:22px}
 .svdots span{display:flex;align-items:center;gap:9px;font-size:16px;color:#8f879c}
 .svdots i{width:14px;height:14px;border-radius:50%;background:#3a3644}
 .svdots .on{color:#cfeedd}.svdots .on i{background:#3ecf8e;box-shadow:0 0 10px #3ecf8e}
@@ -1387,7 +1387,8 @@ function renderSaver() {
   wellAlarms().forEach(d => warn.push(`💧 ${d.name} ${wellDk(d)} çalışıyor!`));
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
-  $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik());
+  $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik())
+    + nok("Kuyu", kuyuAcik()) + nok("Hidrofor", hidroforCalisiyor());
 }
 // Ekran koruyucu noktalari (Mert 2026-12-11): biri aciksa yesil
 // Koy ekranindaki Isiklar listesiyle ayni adlar (templates/index.html FAVORITES)
@@ -1406,6 +1407,9 @@ function koyIsikAcik() {
   return KOY_ISIKLAR.some(f => { f = lowTr(f).trim(); const ex = devices.filter(d => ad(d) === f);
     return (ex.length ? ex : devices.filter(d => ad(d).includes(f))).some(acikMi); });
 }
+// Mert 2026-12-12: kuyu anahtar acik/kapali; hidrofor 100 W ustu cekiyorsa calisiyor
+function kuyuAcik() { return devices.some(d => d.well && d.online && !!d.on); }
+function hidroforCalisiyor() { return devices.some(d => d.pump && d.online && typeof d.power === "number" && d.power > 100); }
 function bzIsikAcik() { return lightItems(pick(BZ_LIGHTS)).some(x => x.d.online && x.on); }
 function moveSaver() {   // Mert 2026-12-12: gezmesin, ortada dursun (icerik degisince yeniden ortalanir)
   const b = $("svBox"), W = innerWidth, H = innerHeight, w = b.offsetWidth, h = b.offsetHeight;
