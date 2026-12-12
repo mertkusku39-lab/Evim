@@ -4231,6 +4231,169 @@ def page_modem():
             "<a href='/modem-ayar?ham=lanhosts' style='color:#93c5fd'>cihaz listesi</a></p>" + ham)
 
 
+# --- Canli TV + YouTube (Burgaz tableti, 2026-12-12) --------------------------
+# Sadece kanallarin KENDI sitelerinde kullandiklari ucretsiz resmi yayin adresleri.
+# Adres degisirse veri/tv_kanallar.json ile (ayni bicimde liste) ustune yazilabilir.
+TV_KANALLAR = [
+    {"id": "trt1", "ad": "TRT 1", "renk": "#1f6fd1", "url": "https://tv-trt1.medya.trt.com.tr/master.m3u8", "site": "https://www.tabii.com/tr/watch/live/trt1"},
+    {"id": "show", "ad": "Show TV", "renk": "#e2231a", "url": "https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showtv/showtv_1080p.m3u8", "site": "https://www.showtv.com.tr/canli-yayin"},
+    {"id": "atv", "ad": "ATV", "renk": "#0f4c9c", "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/atv/atv_1080p.m3u8", "site": "https://www.atv.com.tr/canli-yayin"},
+    {"id": "kanald", "ad": "Kanal D", "renk": "#1b1b1b", "url": "https://demiroren.daioncdn.net/kanald/kanald.m3u8?app=kanald_web&ce=3", "site": "https://www.kanald.com.tr/canli-yayin"},
+    {"id": "star", "ad": "Star TV", "renk": "#f4a300", "url": "https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3", "site": "https://www.startv.com.tr/canli-yayin"},
+    {"id": "now", "ad": "NOW", "renk": "#6a2bd9", "url": "https://uycyyuuzyh.turknet.ercdn.net/nphindgytw/nowtv/nowtv.m3u8", "site": "https://www.nowtv.com.tr/canli-yayin"},
+    {"id": "tv8", "ad": "TV8", "renk": "#00a2e8", "url": "https://tv8.daioncdn.net/tv8/tv8.m3u8?app=7ddc255a-ef47-4e81-ab14-c0e5f2949788&ce=3", "site": "https://www.tv8.com.tr/canli-yayin"},
+    {"id": "kanal7", "ad": "Kanal 7", "renk": "#c8102e", "url": "https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8", "site": "https://www.kanal7.com/canli-izle"},
+    {"id": "beyaz", "ad": "Beyaz TV", "renk": "#5a6b7d", "url": "https://beyaztv-live.daioncdn.net/beyaztv/beyaztv.m3u8", "site": "https://beyaztv.com.tr/canli-yayin"},
+    {"id": "trthaber", "ad": "TRT Haber", "renk": "#b0182a", "url": "https://tv-trthaber.medya.trt.com.tr/master.m3u8", "site": "https://www.trthaber.com/canli-yayin/"},
+    {"id": "ntv", "ad": "NTV", "renk": "#0a3d8f", "url": "https://dogus.daioncdn.net/ntv/ntv.m3u8?app=ntv_web", "site": "https://www.ntv.com.tr/canli-yayin/ntv"},
+    {"id": "ahaber", "ad": "A Haber", "renk": "#d0021b", "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8", "site": "https://www.ahaber.com.tr/canli-yayin"},
+    {"id": "halk", "ad": "Halk TV", "renk": "#e30613", "url": "https://halktv-live.daioncdn.net/halktv/halktv.m3u8", "site": "https://halktv.com.tr/canli-yayin"},
+    {"id": "tgrt", "ad": "TGRT Haber", "renk": "#7a1416", "url": "https://canli.tgrthaber.com/tgrt.m3u8", "site": "https://www.tgrthaber.com/canli-yayin"},
+    {"id": "bloomberg", "ad": "Bloomberg HT", "renk": "#2a2a2a", "url": "https://ciner-live.daioncdn.net/bloomberght/bloomberght.m3u8", "site": "https://www.bloomberght.com/tv"},
+    {"id": "aspor", "ad": "A Spor", "renk": "#e94e1b", "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8", "site": "https://www.aspor.com.tr/canli-yayin"},
+    {"id": "trtbelgesel", "ad": "TRT Belgesel", "renk": "#2e7d32", "url": "https://tv-trtbelgesel.medya.trt.com.tr/master.m3u8", "site": "https://www.trtbelgesel.com.tr/canli-yayin"},
+    {"id": "trtcocuk", "ad": "TRT Çocuk", "renk": "#ff8f00", "url": "https://tv-trtcocuk.medya.trt.com.tr/master.m3u8", "site": "https://www.trtcocuk.net.tr/canli"},
+    {"id": "trtmuzik", "ad": "TRT Müzik", "renk": "#8e24aa", "url": "https://tv-trtmuzik.medya.trt.com.tr/master.m3u8", "site": "https://www.trtmuzik.net.tr/canli"},
+]
+
+
+def _tv_list():
+    p = os.path.join(DATA_DIR, "tv_kanallar.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            own = json.load(f)
+        if isinstance(own, list) and own:
+            return own
+    except Exception:  # noqa: BLE001
+        pass
+    return TV_KANALLAR
+
+
+@app.route("/api/tv/kanallar")
+@login_required
+def api_tv_channels():
+    return jsonify(kanallar=_tv_list(), youtube=bool(_yt_key()))
+
+
+def _yt_path():
+    return os.path.join(DATA_DIR, "youtube.json")
+
+
+def _yt_key():
+    try:
+        with open(_yt_path(), encoding="utf-8") as f:
+            return (json.load(f).get("key") or "").strip()
+    except Exception:  # noqa: BLE001
+        return str(CONFIG.get("youtube_key", "")).strip()
+
+
+_yt_cache = {}   # sorgu -> (zaman, sonuc); kota: arama basina 100 birim, gunde ~100 arama
+
+
+def _yt_search(key, q, live=False):
+    params = {"part": "snippet", "q": q, "type": "video", "maxResults": 24, "key": key,
+              "regionCode": "TR", "relevanceLanguage": "tr", "videoEmbeddable": "true", "safeSearch": "none"}
+    if live:
+        params["eventType"] = "live"
+    r = requests.get("https://www.googleapis.com/youtube/v3/search", params=params, timeout=10)
+    j = r.json()
+    if r.status_code != 200 or "error" in j:
+        err = (j.get("error") or {})
+        reason = ((err.get("errors") or [{}])[0]).get("reason", "")
+        if reason in ("quotaExceeded", "dailyLimitExceeded"):
+            raise RuntimeError("Bugünlük YouTube arama hakkı doldu (yarın sabah 10'da yenilenir). Link yapıştırarak izleyebilirsin.")
+        if reason in ("keyInvalid", "badRequest") or "API key not valid" in str(err.get("message", "")):
+            raise RuntimeError("YouTube anahtarı geçersiz. /youtube-anahtar sayfasından tekrar gir.")
+        raise RuntimeError("YouTube: " + str(err.get("message") or r.status_code)[:160])
+    import html as _h
+    out = []
+    for it in j.get("items", []):
+        vid = (it.get("id") or {}).get("videoId")
+        sn = it.get("snippet") or {}
+        if not vid:
+            continue
+        th = sn.get("thumbnails") or {}
+        out.append({"id": vid, "baslik": _h.unescape(sn.get("title", "")), "kanal": _h.unescape(sn.get("channelTitle", "")),
+                    "resim": (th.get("medium") or th.get("high") or th.get("default") or {}).get("url", f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"),
+                    "tarih": (sn.get("publishedAt") or "")[:10], "canli": sn.get("liveBroadcastContent") == "live"})
+    return out
+
+
+@app.route("/api/youtube/ara")
+@login_required
+def api_youtube_search():
+    q = (request.args.get("q") or "").strip()[:120]
+    live = request.args.get("canli") == "1"
+    if not q:
+        return jsonify(ok=False, error="Aranacak bir şey yaz")
+    key = _yt_key()
+    if not key:
+        return jsonify(ok=False, setup=True, error="YouTube araması için önce anahtar girilmeli")
+    ck = (q.lower(), live)
+    hit = _yt_cache.get(ck)
+    if hit and time.time() - hit[0] < 3600:
+        return jsonify(ok=True, sonuc=hit[1], onbellek=True)
+    try:
+        res = _yt_search(key, q, live)
+    except Exception as ex:  # noqa: BLE001
+        return jsonify(ok=False, error=str(ex))
+    if len(_yt_cache) > 200:
+        _yt_cache.clear()
+    _yt_cache[ck] = (time.time(), res)
+    return jsonify(ok=True, sonuc=res)
+
+
+@app.route("/youtube-anahtar", methods=["GET", "POST"])
+@login_required
+def page_youtube_key():
+    """YouTube Data API anahtari: sadece burada, yerel olarak girilir (sohbete yazilmaz)."""
+    import html
+    e = html.escape
+    msg = ""
+    if request.method == "POST":
+        if request.form.get("sil"):
+            try:
+                os.remove(_yt_path())
+            except OSError:
+                pass
+            msg = "Anahtar silindi."
+        else:
+            key = re.sub(r"\s+", "", request.form.get("key", ""))
+            if not key:
+                msg = "Kutu boş. Anahtarı yapıştır."
+            else:
+                try:
+                    test = _yt_search(key, "TRT 1")
+                    os.makedirs(DATA_DIR, exist_ok=True)
+                    with open(_yt_path(), "w", encoding="utf-8") as f:
+                        json.dump({"key": key, "kaydedildi": time.strftime("%Y-%m-%d %H:%M")}, f)
+                    _yt_cache.clear()
+                    msg = f"Kaydedildi ✓ Deneme araması {len(test)} video buldu. Burgaz ekranında TV → YouTube'dan arayabilirsin."
+                except Exception as ex:  # noqa: BLE001
+                    msg = "Kaydedilmedi: " + e(str(ex))
+    have = _yt_key()
+    shown = (have[:6] + "…" + have[-4:]) if have else ""
+    st = "font-size:17px;padding:10px 14px;border-radius:10px;border:0"
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#1c2129;color:#eee;padding:16px;max-width:760px'>"
+            "<h2>YouTube arama anahtarı</h2>"
+            + (f"<p style='background:#2a3340;padding:12px;border-radius:10px'>{msg}</p>" if msg else "")
+            + (f"<p>Şu an kayıtlı anahtar: <b>{e(shown)}</b></p>" if have else "<p>Henüz anahtar yok.</p>")
+            + "<form method=post><input name=key autocomplete=off placeholder='AIza... ile başlayan anahtarı buraya yapıştır' "
+              f"style='width:100%;font-size:17px;padding:10px;border-radius:10px;border:0;margin-bottom:10px'><button style='{st};background:#ffb648'>Dene ve kaydet</button>"
+            + (f" <button name=sil value=1 style='{st};background:#555;color:#fff'>Anahtarı sil</button>" if have else "")
+            + "</form><h3>Anahtar nasıl alınır? (ücretsiz, 5 dakika)</h3><ol style='line-height:1.7'>"
+              "<li>Bilgisayar ya da telefonda <b>console.cloud.google.com</b> adresine Google hesabınla gir.</li>"
+              "<li>Üstte <b>Proje seç → Yeni proje</b>. Adı: <i>Evim</i>. <b>Oluştur</b>.</li>"
+              "<li>Üstteki arama kutusuna <b>YouTube Data API v3</b> yaz, çıkana tıkla, <b>Etkinleştir</b>.</li>"
+              "<li>Soldan <b>Kimlik bilgileri</b> (Credentials) → <b>Kimlik bilgisi oluştur → API anahtarı</b>.</li>"
+              "<li>Çıkan <b>AIza…</b> ile başlayan anahtarı kopyala, bu sayfadaki kutuya yapıştır, <b>Dene ve kaydet</b>.</li>"
+              "<li>İstersen anahtarı düzenleyip <b>API kısıtlamaları → YouTube Data API v3</b> seç (daha güvenli).</li></ol>"
+              "<p style='color:#aaa'>Ücret istemez, kart gerekmez. Günde yaklaşık 100 arama hakkı verir. Aynı arama 1 saat hatırlanır, hak harcamaz. "
+              "Anahtarı kimseye (sohbete de) yazma; sadece bu sayfaya yapıştır.</p>"
+              "<p><a href='/burgaz' style='color:#9cf'>← Burgaz ekranına dön</a></p></body>")
+
+
+
 if __name__ == "__main__":
     port = int(CONFIG.get("port", 5000))
     if os.environ.get("EVIM_RESTART"):

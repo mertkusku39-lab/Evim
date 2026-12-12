@@ -281,6 +281,47 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .lcbox .lch button{margin-left:auto;border:0;border-radius:12px;background:#3a4252;color:#fff;font-size:17px;padding:10px 18px;cursor:pointer;font-family:inherit}
 .lcbox img{max-width:min(100%,1100px);max-height:calc(100vh - 110px);border-radius:14px;background:#000;min-width:320px;min-height:240px;object-fit:contain}
 .lcbox .lcm{color:#9aa6b8;font-size:15px;text-align:center;max-width:700px}
+/* Canli TV + YouTube (2026-12-12) */
+.tile.tvt{background:#e3d6e8;color:#4a3a58}.tile.tvt .s{color:#7d6790}
+.tvbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:58;background:linear-gradient(160deg,#1c2129,#272630 60%,#322a31);color:#f5f1ee;flex-direction:column;padding:14px 22px}
+.tvbox.show{display:flex}
+.tvh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.tvh b{font-size:22px;font-weight:600;margin-right:8px}
+.tvh .tab{border:0;border-radius:14px;padding:8px 18px;font-size:16px;background:rgba(255,255,255,.12);color:#f5f1ee;cursor:pointer}
+.tvh .tab.on{background:#f5f1ee;color:#2a2533;font-weight:600}
+.tvh .x{margin-left:auto;border:0;border-radius:14px;padding:8px 16px;font-size:16px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
+.tvbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.chg{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.ch{border:0;border-radius:18px;height:84px;color:#fff;font-size:20px;font-weight:700;cursor:pointer;position:relative;box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.ch.last{box-shadow:inset 0 0 0 3px #fff}
+.ch.bad{opacity:.5}.ch small{position:absolute;left:0;right:0;bottom:6px;font-size:11px;font-weight:500;opacity:.9}
+.tvnote{font-size:13px;color:#cfc6d6;margin-top:12px}
+.yts{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.yts input[type=text]{flex:1;font-size:18px;padding:10px 14px;border-radius:14px;border:0;background:#f5f1ee;color:#2a2533}
+.yts button{border:0;border-radius:14px;padding:10px 18px;font-size:17px;background:#ff5a4f;color:#fff;font-weight:600;cursor:pointer}
+.yts label{font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.ytg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.yv{cursor:pointer;background:rgba(255,255,255,.08);border-radius:14px;overflow:hidden}
+.yv .im{position:relative;padding-top:56.25%;background:#000}.yv img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.yv .lv{position:absolute;left:6px;top:6px;background:#e53935;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px}
+.yv .t{font-size:14px;line-height:1.25;padding:6px 8px 2px;max-height:2.6em;overflow:hidden}
+.yv .c{font-size:12px;color:#cfc6d6;padding:0 8px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ytmsg{background:rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.5}
+.ytmsg a{color:#ffd27a;font-weight:700}
+.ytsub{font-size:14px;color:#cfc6d6;margin:14px 0 8px}
+.tvplay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:59;background:#000}
+.tvplay.show{display:block}
+.tvplay video,.tvplay iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#000}
+.tvplay video{object-fit:contain}
+.tvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff;transition:opacity .3s;z-index:2}
+.tvbar.hide{opacity:0;pointer-events:none}
+.tvbar.yt{background:rgba(0,0,0,.6);padding:4px 10px}
+.tvbar b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.tvbar button{border:0;border-radius:12px;padding:8px 14px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;cursor:pointer}
+.tvbar .x{margin-left:auto;background:rgba(255,255,255,.3);font-weight:600}
+.tvmsg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#fff;font-size:20px;z-index:1;max-width:80%}
+.tvmsg button,.tvmsg a{display:inline-block;margin:12px 6px 0;border:0;border-radius:12px;padding:10px 16px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;text-decoration:none;cursor:pointer}
+@media (max-width:900px){.chg{grid-template-columns:repeat(3,1fr)}.ytg{grid-template-columns:repeat(2,1fr)}}
 </style>
 <style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
 <script>/* yakinlastirma kapali: iki parmak, cift dokunma, ctrl+tekerlek */
@@ -313,6 +354,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec rem" id="tRem" onclick="toggleSec('rem')"><span class="i">🔔</span><div><div class="n">Hatırlatmalar</div><div class="s" id="sRem">Yükleniyor…</div></div></div>
   <div class="tile sec net" id="tNet" onclick="toggleSec('net')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg></span><div><div class="n">İnternet</div><div class="s" id="sNet">Ölçülüyor…</div></div></div>
   <div class="tile sec srvt" id="tSrv" onclick="toggleSec('srv')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span><div><div class="n">Sunucu</div><div class="s" id="sSrv">Yükleniyor…</div></div></div>
+  <div class="tile sec tvt" id="tTvSec" onclick="tvShow()"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4"/><path d="M10 10l5 2.5-5 2.5z" fill="currentColor"/></svg></span><div><div class="n">TV</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Sadece ampul açık</div></div></div>
   <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
@@ -1253,7 +1295,7 @@ function showWeekBz() {
   $("weekBz").classList.add("show");
 }
 setInterval(() => {
-  const busy = leave.end || $("ask").classList.contains("show") || $("lamp").classList.contains("show");
+  const busy = leave.end || $("ask").classList.contains("show") || $("lamp").classList.contains("show") || (typeof tvOpen === "function" && tvOpen() && $("tvPlay").classList.contains("show"));
   if (!saverOn && !busy && Date.now() - lastTouch > SAVER_MIN * 60000) {
     saverOn = true; section = null; renderSections(); $("saver").classList.add("show"); renderSaver(); moveSaver();
   }
@@ -1535,6 +1577,140 @@ async function netTest() { await fetch("/api/internet", { method: "POST" }); awa
 loadNet(); setInterval(loadNet, 60000);
 
 checkVersion(); setInterval(checkVersion, 60000);
+</script>
+<div class="tvbox" id="tvBox"><div class="tvh"><b>TV</b><button class="tab" id="tvTabCh" onclick="tvTab('ch')">Kanallar</button><button class="tab" id="tvTabYt" onclick="tvTab('yt')">YouTube</button><button class="x" onclick="tvClose()">✕ Kapat</button></div>
+  <div class="tvbody" id="tvBody"></div></div>
+<div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
+  <div class="tvmsg" id="tvMsg"></div><div id="tvScreen"></div></div>
+<script>
+/* ---- TV: resmi ucretsiz canli yayinlar + YouTube arama (Mert 2026-12-12). Sadece tablette izlenir. ---- */
+let tvChans = [], tvYtOk = false, tvTabNow = "ch", tvCur = null, tvHls = null, tvWatch = null, tvBarT = null, tvIdleT = null, tvYtRes = null, tvYtErr = "";
+const tvStore = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let tvHlsLib = null;
+function tvLoadHls() {
+  if (tvHlsLib) return tvHlsLib;
+  tvHlsLib = new Promise((res, rej) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"; sc.onload = () => res(window.Hls); sc.onerror = () => { tvHlsLib = null; rej(); };
+    document.head.appendChild(sc); });
+  return tvHlsLib;
+}
+const tvOpen = () => $("tvBox").classList.contains("show") || $("tvPlay").classList.contains("show");
+async function tvLoad() {
+  try { const r = await (await fetch("/api/tv/kanallar")).json(); tvChans = r.kanallar || []; tvYtOk = !!r.youtube; } catch (e) {}
+}
+function tvShow() {
+  $("tvBox").classList.add("show"); tvTab(tvTabNow); tvKick();
+  tvLoad().then(() => { if (tvTabNow === "ch" || !tvYtRes) tvRender(); });
+}
+function tvClose() { tvStop(); $("tvBox").classList.remove("show"); clearTimeout(tvIdleT); }
+// Liste acik ama dokunulmazsa 2 dk sonra kapanir; bir sey oynarken kapanmaz
+function tvKick() { clearTimeout(tvIdleT); tvIdleT = setTimeout(() => { if (!$("tvPlay").classList.contains("show")) tvClose(); }, 120000); }
+document.addEventListener("pointerdown", () => { if (tvOpen()) tvKick(); });
+function tvTab(t) { tvTabNow = t; $("tvTabCh").classList.toggle("on", t === "ch"); $("tvTabYt").classList.toggle("on", t === "yt"); tvRender(); }
+function tvRender() {
+  const b = $("tvBody");
+  if (tvTabNow === "ch") {
+    const last = tvStore.get("tvLast", ""), bad = tvStore.get("tvBad", {});
+    b.innerHTML = tvChans.length ? `<div class="chg">${tvChans.map((c, i) => `<button class="ch ${c.id === last ? "last" : ""} ${bad[c.id] && Date.now() - bad[c.id] < 6 * 3600000 ? "bad" : ""}" style="background:${esc(c.renk || "#444")}" onclick="tvPlayCh(${i})">${esc(c.ad)}${c.id === last ? "<small>son izlenen</small>" : ""}</button>`).join("")}</div>
+      <div class="tvnote">Kanalların kendi sitelerindeki ücretsiz canlı yayınlar. Bir kanal açılmazsa yayın adresi değişmiş olabilir; söylemen yeterli.</div>` : `<div class="ytmsg">Kanal listesi yükleniyor…</div>`;
+    return;
+  }
+  const hist = tvStore.get("ytHist", []);
+  const q = tvStore.get("ytQ", "");
+  b.innerHTML = `<div class="yts"><input type="text" id="ytQ" placeholder="YouTube'da ara ya da video linki yapıştır" value="${esc(q)}" onkeydown="if (event.key === 'Enter') ytSearch()">
+      <label><input type="checkbox" id="ytLive"> Sadece canlı</label><button onclick="ytSearch()">Ara</button></div><div id="ytOut"></div>`;
+  ytOut();
+}
+function ytCard(v) {
+  return `<div class="yv" onclick='ytPlay(${JSON.stringify({ id: v.id, baslik: v.baslik, kanal: v.kanal, resim: v.resim }).replace(/'/g, "&#39;")})'><div class="im"><img src="${esc(v.resim || "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg")}" alt="" loading="lazy">${v.canli ? `<span class="lv">CANLI</span>` : ""}</div>
+    <div class="t">${esc(v.baslik || "")}</div><div class="c">${esc(v.kanal || "")}</div></div>`;
+}
+function ytOut() {
+  const o = $("ytOut"); if (!o) return;
+  const hist = tvStore.get("ytHist", []);
+  let h = "";
+  if (tvYtErr) h += `<div class="ytmsg">${tvYtErr}</div>`;
+  else if (!tvYtOk && !tvYtRes) h += `<div class="ytmsg">YouTube'da arama yapmak için bir kez ücretsiz anahtar girilmesi gerekiyor. <a href="/youtube-anahtar">Anahtar sayfasını aç →</a><br><small>O zamana kadar video linki yapıştırarak izleyebilirsin.</small></div>`;
+  if (tvYtRes) h += tvYtRes.length ? `<div class="ytg">${tvYtRes.map(ytCard).join("")}</div>` : `<div class="ytmsg">Hiç video bulunamadı.</div>`;
+  if (hist.length) h += `<div class="ytsub">Son izlenenler</div><div class="ytg">${hist.map(ytCard).join("")}</div>`;
+  o.innerHTML = h;
+}
+function ytIdFrom(s) {
+  const m = String(s).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+async function ytSearch() {
+  const q = ($("ytQ").value || "").trim(); if (!q) return;
+  const id = ytIdFrom(q);
+  if (id) { ytPlay({ id, baslik: "YouTube videosu", kanal: "" }); return; }
+  tvStore.set("ytQ", q);
+  tvYtErr = ""; $("ytOut").innerHTML = `<div class="ytmsg">Aranıyor…</div>`;
+  try {
+    const r = await (await fetch(`/api/youtube/ara?q=${encodeURIComponent(q)}${$("ytLive").checked ? "&canli=1" : ""}`)).json();
+    if (r.ok) { tvYtRes = r.sonuc; tvYtOk = true; }
+    else { tvYtRes = null; tvYtErr = r.setup ? "" : esc(r.error || "Arama yapılamadı"); if (r.setup) tvYtOk = false; }
+  } catch (e) { tvYtRes = null; tvYtErr = "Arama yapılamadı (internet?)"; }
+  ytOut();
+}
+function tvBarShow() {
+  const bar = $("tvBar"); bar.classList.remove("hide"); clearTimeout(tvBarT);
+  if (tvCur && tvCur.type === "ch") tvBarT = setTimeout(() => bar.classList.add("hide"), 4000);
+}
+function tvTeardown() {
+  clearTimeout(tvWatch);
+  if (tvHls) { try { tvHls.destroy(); } catch (e) {} tvHls = null; }
+  const v = $("tvScreen").querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); try { v.load(); } catch (e) {} }
+  $("tvScreen").innerHTML = ""; $("tvMsg").innerHTML = "";
+}
+function tvStop() { tvTeardown(); tvCur = null; $("tvPlay").classList.remove("show"); lastTouch = Date.now(); if (tvOpen()) { tvKick(); tvRender(); } }
+function tvStep(d) { if (!tvCur || tvCur.type !== "ch" || !tvChans.length) return; tvPlayCh((tvCur.i + d + tvChans.length) % tvChans.length); }
+function tvFail(c) {
+  const bad = tvStore.get("tvBad", {}); bad[c.id] = Date.now(); tvStore.set("tvBad", bad);
+  tvTeardown();
+  $("tvMsg").innerHTML = `${esc(c.ad)} şu an açılmadı.<br><small>Yayın adresi değişmiş olabilir.</small><br><button onclick="event.stopPropagation(); tvPlayCh(${tvCur.i})">Tekrar dene</button>${c.site ? `<a href="${esc(c.site)}" target="_blank" onclick="event.stopPropagation()">Kanalın sitesinde aç</a>` : ""}`;
+  $("tvBar").classList.remove("hide"); clearTimeout(tvBarT);
+}
+async function tvPlayCh(i, native) {
+  const c = tvChans[i]; if (!c) return;
+  tvTeardown();
+  tvCur = { type: "ch", i };
+  tvStore.set("tvLast", c.id);
+  $("tvName").textContent = c.ad; $("tvBar").classList.remove("yt"); $("tvPrev").style.display = $("tvNext").style.display = "";
+  $("tvPlay").classList.add("show"); tvBarShow();
+  $("tvMsg").textContent = "Açılıyor…";
+  const v = document.createElement("video"); v.controls = true; v.autoplay = true; v.setAttribute("playsinline", ""); $("tvScreen").appendChild(v);
+  v.addEventListener("playing", () => { $("tvMsg").innerHTML = ""; const bad = tvStore.get("tvBad", {}); if (bad[c.id]) { delete bad[c.id]; tvStore.set("tvBad", bad); } });
+  const Hls = native ? null : await tvLoadHls().catch(() => null);
+  if (!tvCur || tvCur.i !== i) return;
+  if (Hls && Hls.isSupported()) {
+    tvHls = new Hls({ maxBufferLength: 20, backBufferLength: 10 });
+    tvHls.loadSource(c.url); tvHls.attachMedia(v);
+    tvHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
+    tvHls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { tvHls.recoverMediaError(); return; }
+      // Adres hls.js'e izin vermiyorsa (CORS) tabletin kendi oynaticisiyla bir kez dene
+      if (!native && v.canPlayType("application/vnd.apple.mpegurl")) tvPlayCh(i, true); else tvFail(c);
+    });
+  } else if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = c.url; v.play().catch(() => {}); }
+  else { tvFail(c); return; }
+  tvWatch = setTimeout(() => { if (tvCur && tvCur.i === i && !(v.currentTime > 0)) { if (!native && v.canPlayType("application/vnd.apple.mpegurl")) tvPlayCh(i, true); else tvFail(c); } }, 20000);
+}
+function ytPlay(v) {
+  tvTeardown();
+  tvCur = { type: "yt", id: v.id };
+  const hist = tvStore.get("ytHist", []).filter(x => x.id !== v.id); hist.unshift({ id: v.id, baslik: v.baslik, kanal: v.kanal, resim: v.resim }); tvStore.set("ytHist", hist.slice(0, 8));
+  $("tvName").textContent = v.baslik || "YouTube"; $("tvBar").classList.add("yt"); $("tvPrev").style.display = $("tvNext").style.display = "none";
+  const f = document.createElement("iframe");
+  f.src = `https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1`;
+  f.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture"); f.setAttribute("allowfullscreen", "");
+  f.style.top = "46px"; f.style.height = "calc(100% - 46px)";
+  $("tvScreen").appendChild(f);
+  $("tvPlay").classList.add("show"); tvBarShow();
+}
+// Oynarken ekran koruyucu acilmasin
+setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
+tvLoad();
 </script>
 </body>
 </html>
