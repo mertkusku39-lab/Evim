@@ -1891,6 +1891,15 @@ def _ac_std(rem, st, power, mode):
 
 def ac_send(st, power, why):
     """Klimaya komut gonder. power True ise st['mode'] ve st['target'] ile acar."""
+    # Mert 2026-12-12: koy klimasi icin de Tuya Smart Tikla-Calistir senaryosu (adinda koy + klima + on/ac, off/kapat)
+    sc = find_scene(("klima",), ("on", "aç", "ac") if power else ("off", "kapat", "kapa"), koy=True)
+    if sc and not DEMO:
+        run_scene(sc)
+        st["ac_on"] = bool(power)
+        st["last_cmd"] = int(time.time())
+        st.setdefault("log", []).append({"t": int(time.time()), "on": bool(power), "mode": st.get("mode", "heat"),
+                                         "why": why, "how": "senaryo"})
+        return
     rem = _pick_remote(st)
     if not rem:
         raise TuyaError("Kumanda merkezinde klima bulunamadı")
