@@ -948,16 +948,42 @@ async function showYear() {
   $("yearClose").onclick = close; m.onclick = e => { if (e.target === m) close(); };
   try {
     const r = await (await fetch("/api/enerji-yil")).json();
+    // Mert: bahce sigortasi tabloda olmasin; sadece kosede kucuk "bu ay X TL" (her ay sifirlanir)
+    const bahce = r.devices.filter(d => /bah[cç]e/i.test(d.name));
+    r.devices = r.devices.filter(d => !/bah[cç]e/i.test(d.name));
     const nowM = new Date().getMonth() + 1;
+    const bahceHTML = bahce.map(d => { const x = d.months.find(y => y.month === nowM) || {};
+      return `<div style="float:right;font-size:13px;background:rgba(255,255,255,.07);border-radius:10px;padding:4px 10px;margin-left:8px">🌿 ${esc(d.name)} · bu ay <b>${fmtTL(x.tl || 0)}</b></div>`; }).join("");
     $("yearQ").textContent = "📊 " + r.year + " tüketimi";
     const all = r.devices.reduce((a, d) => [a[0] + d.kwh, a[1] + d.tl], [0, 0]);
-    $("yearBody").innerHTML = r.devices.map(d => `<h4>⚡ ${esc(energyLabel(d.name))}</h4><table>
+    $("yearBody").innerHTML = bahceHTML + r.devices.map(d => `<h4>⚡ ${esc(energyLabel(d.name))}</h4><table>
       ${d.months.filter(x => x.month <= nowM).map(x => `<tr class="${x.month === nowM ? "cur" : ""}"><td>${MONTHS[x.month - 1]}</td>
         <td class="r">${x.kwh === null ? "–" : fmtK(x.kwh) + " kWh"}</td><td class="r">${x.tl === null ? "" : fmtTL(x.tl)}</td></tr>`).join("")}
       <tr class="tot"><td>Yıl toplamı</td><td class="r">${fmtK(d.kwh)} kWh</td><td class="r">${fmtTL(d.tl)}</td></tr></table>
       ${d.source === "evim" ? `<div class="note">Evim'in kurulduğu günden itibaren sayılıyor. "–" olan aylarda kayıt yok.</div>` : ""}`).join("")
-      + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "");
+      + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "")
+      + `<div id="kfBox" style="margin-top:16px;border:1px solid rgba(251,191,36,.6);border-radius:14px;padding:12px 14px"></div>`;
+    loadKoyFatura();
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
+}
+/* Koy fatura kesimi: Mert son okuma tarihini girer, o tarihten beri kac kWh / TL (sunucuda saklanir) */
+async function loadKoyFatura(tarih) {
+  const box = $("kfBox"); if (!box) return;
+  let r = {};
+  try {
+    r = await (await fetch("/api/koy-fatura", tarih ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tarih }) } : {})).json();
+  } catch (e) { r = { error: e.message }; }
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const inp = `<input type="date" id="kfDate" value="${r.tarih || ""}" max="${today}" style="font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;letter-spacing:0;width:auto">`;
+  const trDate = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  let h = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1;min-width:200px">🧾 Köy · son fatura kesimi</b>${inp}<button class="btn" id="kfSave" style="padding:6px 16px;flex:none;width:auto;font-size:15px">Kaydet</button></div>`;
+  if (r.error) h += `<div class="note" style="color:#fca5a5">${esc(r.error)}</div>`;
+  else if (!r.tarih) h += `<div class="note">Faturanın son kesildiği (sayacın okunduğu) tarihi gir, o günden bu yana ne kadar tuttuğunu hesaplayayım.</div>`;
+  else h += `<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:10px"><span style="font-size:28px;font-weight:700;color:#fbbf24">${fmtTL(r.tl)}</span>
+      <span>${fmtK(r.kwh)} kWh · ${r.days} gün</span></div>
+      <div class="note">${trDate(r.tarih)} tarihinden bugüne. Her ay kendi tüketimine göre fiyatlandı (240 kWh üstü yüksek fiyat).${r.est_days ? ` ${r.est_days} günün tüketimi o ayın toplamından ortalama alındı.` : ""}</div>`;
+  box.innerHTML = h;
+  $("kfSave").onclick = () => { const v = $("kfDate").value; if (v) { box.style.opacity = .6; loadKoyFatura(v).then(() => box.style.opacity = 1); } };
 }
 
 /* ---- iklimlendirme: koy klimasi + termostat ---- */

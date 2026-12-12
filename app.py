@@ -1516,6 +1516,69 @@ def api_energy_year():
     return jsonify(year=int(year), devices=result)
 
 
+# --- Koy fatura kesimi (Mert 2026-12-12): okuma 3-4 ayda bir; son kesim tarihinden bu yana kac kWh / TL ---------
+def _koy_fatura_path():
+    return os.path.join(DATA_DIR, "koy_fatura.json")
+
+
+def koy_since(dev_id, start):
+    """start (YYYY-MM-DD) gununden bugune kWh ve TL. Gun kaydi varsa o, yoksa ayin toplami gune bolunur.
+    TL: her ay kendi toplamina gore kademe (240 kWh ustu yuksek fiyat)."""
+    import calendar
+    import datetime
+    e = _energy_log.get(dev_id, {})
+    days = e.get("days") or {}
+    months = {**KOY_GECMIS, **{k: v for k, v in (e.get("months") or {}).items() if v >= KOY_GECMIS.get(k, 0)}}
+    d0 = datetime.date.fromisoformat(start)
+    today = datetime.date.today()
+    per_month, est_days = {}, 0
+    d = d0
+    while d <= today:
+        k, mk = d.isoformat(), d.strftime("%Y-%m")
+        if k in days:
+            v = days[k]
+        elif mk in months and mk not in {x[:7] for x in days}:
+            v = months[mk] / calendar.monthrange(d.year, d.month)[1]
+            est_days += 1
+        else:
+            v = 0.0
+        per_month[mk] = per_month.get(mk, 0.0) + v
+        d += datetime.timedelta(days=1)
+    tl = 0.0
+    for mk, kwh in per_month.items():
+        full = max(months.get(mk, 0.0), kwh)
+        tl += kwh * (TARIFF["high"] if full > TARIFF["limit"] else TARIFF["low"])
+    kwh = sum(per_month.values())
+    return {"start": start, "days": (today - d0).days + 1, "kwh": round(kwh, 1), "tl": round(tl, 2),
+            "est_days": est_days, "months": [{"month": k, "kwh": round(v, 1)} for k, v in sorted(per_month.items())]}
+
+
+@app.route("/api/koy-fatura", methods=["GET", "POST"])
+@login_required
+def api_koy_bill():
+    import datetime
+    st = _load_json(_koy_fatura_path())
+    if request.method == "POST":
+        t = str((request.get_json(silent=True) or {}).get("tarih", ""))
+        try:
+            if datetime.date.fromisoformat(t) > datetime.date.today():
+                return jsonify(error="Tarih ileride olamaz"), 400
+        except ValueError:
+            return jsonify(error="Tarih anlaşılmadı"), 400
+        st["tarih"] = t
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_koy_fatura_path(), st)
+    if not st.get("tarih"):
+        return jsonify(tarih=None)
+    try:
+        a = _koy_analizor(get_devices())
+    except Exception:  # noqa: BLE001
+        a = None
+    if not a:
+        return jsonify(tarih=st["tarih"], error="Köy analizörü bulunamadı")
+    return jsonify(tarih=st["tarih"], **koy_since(a["id"], st["tarih"]))
+
+
 # --- Tuya Smart / Smart Life hesabi: QR ile giris (Mert 2026-12-10, gelistirici kotasi doldu) ---------
 @app.route("/smartlife-giris")
 @login_required
