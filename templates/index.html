@@ -211,7 +211,8 @@
   .gbtn.open .ghint { color:var(--on); }
   .gbtn.offline { opacity:.45; }
   /* ust kosedeki renkli kucuk garaj tusu */
-  .gtop { display:flex; justify-content:flex-end; gap:8px; margin:-6px 0 12px; }
+  .gtop { display:flex; justify-content:flex-end; gap:8px; margin:0; }
+  .rbtns { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
   .gtop .gbtn { padding:6px 14px 6px 6px; gap:8px; border-radius:16px; border:0; color:#fff;
                background:linear-gradient(135deg, #2f8cff, #8b5cf6); box-shadow:0 4px 14px rgba(80,110,255,.35); }
   .gtop .gbtn .gico { width:34px; height:34px; border-radius:11px; background:rgba(255,255,255,.22); color:#fff; }
@@ -466,6 +467,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px; flex:1 1 320px; min-width:0">
     <div style="display:flex; align-items:center; gap:14px"><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
+    <!-- Mert 2026-12-12: garaj / tekli kapi ve Yenile derecelerin hemen altinda -->
+    <div class="rbtns"><div class="garages gtop" id="garages"></div><button class="btn" onclick="load()">Yenile</button></div>
   </div>
 </div>
 
@@ -481,11 +484,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
 <div class="bar">
   <div class="summary" id="summary"></div>
-  <div style="display:flex; gap:8px">
-    <button class="btn" onclick="load()">Yenile</button>
-  </div>
 </div>
-<div class="garages gtop" id="garages"></div>
 <div class="spots" id="spots"></div>
 <div class="tabs" id="tabs"></div>
 <div class="kovl" id="kovl" onclick="if (event.target === this) { section = ''; render(); }"><div class="kovlbox">
