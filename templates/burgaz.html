@@ -319,6 +319,11 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .top h1{background:linear-gradient(90deg,#9fd8ff,#e2b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
 .clock{color:#e8f2ff;text-shadow:0 0 18px rgba(120,190,255,.35)}
 .tile.energy{border:1px solid rgba(110,200,255,.28);box-shadow:0 0 22px rgba(110,200,255,.1),inset 0 1px 0 rgba(255,255,255,.06)}
+/* Evden ayriliyorum yukarida, hareket satirinin saginda (Mert 2026-12-12) */
+.prline{grid-column:span 6;display:flex;align-items:center;gap:10px;margin-bottom:-6px}
+.prline .presrow{flex:1;margin-bottom:0}
+.leave.leavetop{--a:200,150,255;margin-left:auto;flex:none;padding:8px 18px;font-size:15px;font-weight:600;border-radius:14px;color:#fff;background:linear-gradient(145deg,rgba(var(--a),.3),rgba(20,24,34,.55) 80%);border:1px solid rgba(var(--a),.6);box-shadow:0 0 14px rgba(var(--a),.25),inset 0 1px 0 rgba(255,255,255,.08)}
+.secrow{grid-template-columns:repeat(4,1fr) !important}
 /* Canli TV + YouTube (2026-12-12) */
 .tile.tvt{background:#e3d6e8;color:#4a3a58}.tile.tvt .s{color:#7d6790}
 .tvbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:58;background:linear-gradient(160deg,#1c2129,#272630 60%,#322a31);color:#f5f1ee;flex-direction:column;padding:14px 22px}
@@ -385,7 +390,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="remdue" id="remDue"></div>
 <div class="remdue" id="wellDue"></div><div class="remdue" id="lanDue"></div>
 <div class="tiles" id="tiles">
-  <div class="presrow" id="presWrap"></div>
+  <div class="prline"><div class="presrow" id="presWrap"></div><button class="leave leavetop" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
   <div class="secrow">
   <div class="tile sec light" id="tLights" onclick="toggleSec('lights')"><span class="i">💡</span><div><div class="n">Işıklar</div><div class="s" id="sLights"></div></div></div>
@@ -396,7 +401,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="tile sec srvt" id="tSrv" onclick="toggleSec('srv')"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span><div><div class="n">Sunucu</div><div class="s" id="sSrv">Yükleniyor…</div></div></div>
   <div class="tile sec tvt" id="tTvSec" onclick="tvShow()"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4"/><path d="M10 10l5 2.5-5 2.5z" fill="currentColor"/></svg></span><div><div class="n">TV</div><div class="s">Kanallar · YouTube</div></div></div>
   <div class="tile sec soft push" id="tSoft" onclick="softMode()"><span class="i">🌙</span><div><div class="n">Soft ışık</div><div class="s" id="sSoft">Sadece ampul açık</div></div></div>
-  <button class="leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
   </div>
 
 </div>
