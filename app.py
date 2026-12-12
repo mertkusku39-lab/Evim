@@ -2034,7 +2034,7 @@ def burgaz_remote():
 _scene_cache = {"t": 0, "list": []}
 
 
-def find_scene(*groups):
+def find_scene(*groups, koy=False):
     """Tuya Smart 'Tikla ve Calistir' senaryosu: her gruptaki kelimelerden biri adinda kelime olarak gecmeli (koy haric).
     Mert 2026-12-10: 'Ev dış kapı aç', 'Burgaz Garaj aç', 'Burgaz klima on/off' senaryolari direkt calisiyor."""
     if SL is None or not SL.active:
@@ -2045,7 +2045,7 @@ def find_scene(*groups):
         except Exception:  # noqa: BLE001
             return None
     for sc in _scene_cache["list"]:
-        if is_koy(sc["name"]):
+        if is_koy(sc["name"]) != koy:   # koy=True: sadece adinda koy gecenler
             continue
         ws = re.split(r"[^0-9a-zçğıöşü]+", lower_tr(sc["name"]))
         if all(any(w in ws for w in g) for g in groups):
@@ -2762,6 +2762,12 @@ def api_bz_door_press(device_id):
         return jsonify(ok=True)
     garage = dev["category"] == "rf_garage_door" or "garaj" in lower_tr(dev["name"])
     sc = find_scene(("garaj",), ("aç", "ac")) if garage else find_scene(("kapı", "kapi"), ("dış", "dis"), ("aç", "ac"))
+    return _rf_door_press(dev, devs, sc)
+
+
+def _rf_door_press(dev, devs, sc):
+    """RF kapi/garaj alt cihazina bas-birak: once senaryo, sonra aday komut kodlari (Burgaz kapilari + koy garaji)."""
+    device_id = dev["id"]
     if sc:   # Mert 2026-12-10: Tuya Smart'taki 'Tikla ve Calistir' senaryosu kapiyi direkt aciyor
         try:
             run_scene(sc)
@@ -3171,9 +3177,17 @@ def page_device_test():
 @login_required
 def api_garage(device_id):
     """Garaj kapisi: kisa bir 'bas-birak' sinyali gonder."""
-    dev = next((d for d in get_devices() if d["id"] == device_id and d.get("garage")), None)
-    if not dev or not dev.get("switch_code"):
+    devs = get_devices()
+    dev = next((d for d in devs if d["id"] == device_id and d.get("garage")), None)
+    if not dev:
         return jsonify(error="Garaj cihazı bulunamadı."), 404
+    if DEMO:
+        return jsonify(ok=True)
+    # Mert 2026-12-12: koy garaji calismadi (gelistirici kotasi bitik). Tuya Smart'ta adinda koy + garaj gecen
+    # Tikla-Calistir senaryosu varsa o; RF alt cihazsa Burgaz kapilari gibi aday kodlar (Smart Life uzerinden).
+    sc = find_scene(("garaj", "garage"), koy=is_koy(dev["name"]))
+    if sc or dev["category"] in BZ_DOOR_CATS or not dev.get("switch_code"):
+        return _rf_door_press(dev, devs, sc)
     try:
         send_command(device_id, dev["switch_code"], True)
         if dev["category"] != "ckmkzq":
