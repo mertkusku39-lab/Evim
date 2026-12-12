@@ -304,13 +304,20 @@
   .kural .kr { display:flex; align-items:center; gap:12px; background:rgba(249,115,22,.16); border:1px solid rgba(251,146,60,.75); color:#ffedd5; border-radius:16px; padding:12px 16px; font-size:16px; }
   .kural .ki { color:#fb923c; flex:none; display:flex; } .kural .kt { flex:1; } .kural b { color:#fff; } .kural small { display:block; font-size:13px; opacity:.85; margin-top:2px; }
   .kural button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:8px 16px; background:#fb923c; color:#2a1405; cursor:pointer; }
-  .puan{display:none;overflow:hidden;white-space:nowrap;max-width:420px;font-size:14px;margin-top:4px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-  .puan.show{display:block}
-  .puan .pi{display:inline-block;padding-left:100%;-webkit-animation:pkay 22s linear infinite;animation:pkay 22s linear infinite}
-  .puan span{margin-right:22px;opacity:.92}.puan b{font-weight:700}.puan .pl{opacity:.6;margin-right:10px}.puan .lv{color:#ff7a7a;font-weight:700;margin-right:10px}
-  @-webkit-keyframes pkay{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-100%)}}
-  @keyframes pkay{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-  .puan { color:#cbd5e1; max-width:380px; }
+  .lcol { display:flex; flex-direction:column; gap:14px; min-width:0; flex:1 1 700px; }
+  .lbtns { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .lbtns .match { align-items:flex-start; margin-left:8px; }
+  .lbtns .btn { font-size:16px; padding:11px 18px; }
+  .spor { display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
+  .spor .match { align-items:flex-start; }
+  .puan { display:none; align-items:center; gap:6px; flex-wrap:wrap; }
+  .puan.show { display:flex; }
+  .puan .pl { font-size:13px; color:var(--muted); margin-right:4px; }
+  .puan .lv { color:#f87171; font-weight:700; font-size:12px; margin-right:4px; }
+  .puan .pc { display:flex; align-items:center; gap:5px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:11px; padding:5px 8px; font-size:14px; white-space:nowrap; }
+  .puan .pc .r { font-weight:700; color:var(--muted); }
+  .puan .pc .p { font-weight:700; color:#fde68a; font-variant-numeric:tabular-nums; }
+  .puan .pc.first { border-color:rgba(253,230,138,.55); }
   /* kanarya uyarisi */
   .birds { display:none; align-items:center; gap:12px; background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.6); color:#fef3c7;
            border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
@@ -438,20 +445,26 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </head>
 <body>
 <div class="top">
+  <div class="lcol">
   <div style="display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap">
     <div>
       <a class="backsel" id="backSel" href="/secim" style="display:none">← Ekran seçimi</a>
       <div class="greet" id="greet">Evim</div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
-      <div class="puan" id="puan"></div>
     </div>
     <div class="outw" id="outw" onclick="showWeek()"></div>
     <div class="heater" id="heater" onclick="heaterTap()"></div>
     <div class="doors" id="doors"></div>
   </div>
+  <!-- Mert 2026-12-12: saatin altindaki bos yer: Super Lig ilk 5 + bugunku maclar -->
+  <div class="spor" id="spor"><div class="puan" id="puan"></div></div>
+  <!-- Mert 2026-12-12: Evden ayriliyorum + Tum isiklari kapat da buraya (bos yer) -->
+  <div class="lbtns"><button class="btn leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
+    <button class="btn warn" id="allOff" onclick="allLightsOff()">Tüm ışıkları kapat</button><div class="match" id="match"></div></div>
+  </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px; flex:1 1 320px; min-width:0">
-    <div style="display:flex; align-items:center; gap:14px"><div class="match" id="match"></div><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
+    <div style="display:flex; align-items:center; gap:14px"><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
   </div>
 </div>
@@ -469,8 +482,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="bar">
   <div class="summary" id="summary"></div>
   <div style="display:flex; gap:8px">
-    <button class="btn leave" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button>
-    <button class="btn warn" id="allOff" onclick="allLightsOff()">Tüm ışıkları kapat</button>
     <button class="btn" onclick="load()">Yenile</button>
   </div>
 </div>
@@ -1188,16 +1199,14 @@ async function kuralTamam(key) {
   kurallar = kurallar.filter(k => k.key !== key); renderKural();
   try { await fetch("/api/kural/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }); } catch (e) { /* */ }
 }
-/* ---- Super Lig puan durumu: ilk 5, saatin altinda kayan yazi (Mert 2026-12-12) ---- */
-let puanKey = "";
+/* ---- Super Lig puan durumu: ilk 5, saatin altindaki bos yerde kutucuklar (Mert 2026-12-12) ---- */
 async function loadPuan() {
   try {
     const r = await (await fetch("/api/puan")).json(), t = r.takimlar || [];
     const el = document.getElementById("puan");
     el.classList.toggle("show", t.length > 0);
-    const html = `<span class="pl">Süper Lig</span>${r.canli ? '<span class="lv">● CANLI</span>' : ""}`
-      + t.map(x => `<span><b>${x.sira}.</b> ${esc(x.takim)} <b>${x.puan}</b></span>`).join("");
-    if (html !== puanKey) { puanKey = html; el.innerHTML = `<div class="pi">${html}</div>`; }
+    el.innerHTML = `<span class="pl">Süper Lig</span>${r.canli ? '<span class="lv">● CANLI</span>' : ""}`
+      + t.map((x, i) => `<span class="pc${i ? "" : " first"}"><span class="r">${x.sira}.</span>${esc(x.takim)}<span class="p">${x.puan}</span></span>`).join("");
   } catch (e) { /* */ }
 }
 loadPuan(); setInterval(loadPuan, 2 * 60000);
