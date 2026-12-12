@@ -4394,6 +4394,106 @@ def page_youtube_key():
 
 
 
+# Kanal yayinlari dogrudan acilmazsa (CORS / Referer kontrolu) Evim uzerinden gecer.
+# Sadece kanal listesindeki ve onlarin listelerinden cikan adreslere izin verilir (acik proxy olmasin).
+_tv_hosts = set()
+_TV_UA = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+
+
+def _tv_allowed(u):
+    from urllib.parse import urlparse
+    h = urlparse(u).hostname or ""
+    if not _tv_hosts:
+        for c in _tv_list():
+            _tv_hosts.add(urlparse(c.get("url", "")).hostname or "")
+    return h in _tv_hosts
+
+
+def _tv_headers(site):
+    from urllib.parse import urlparse
+    h = {"User-Agent": _TV_UA, "Accept": "*/*"}
+    if site:
+        pu = urlparse(site)
+        h["Referer"] = f"{pu.scheme}://{pu.netloc}/"
+        h["Origin"] = f"{pu.scheme}://{pu.netloc}"
+    return h
+
+
+def _tv_rewrite(text, base, site):
+    from urllib.parse import urljoin, urlparse, quote
+    def prox(u):
+        a = urljoin(base, u)
+        _tv_hosts.add(urlparse(a).hostname or "")
+        return "/api/tv/p?u=" + quote(a, safe="") + ("&s=" + quote(site, safe="") if site else "")
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            out.append(prox(s))
+        elif 'URI="' in s:
+            out.append(re.sub(r'URI="([^"]+)"', lambda m: 'URI="' + prox(m.group(1)) + '"', line))
+        else:
+            out.append(line)
+    return "\n".join(out) + "\n"
+
+
+@app.route("/api/tv/p")
+@login_required
+def api_tv_proxy():
+    from flask import Response
+    u = request.args.get("u", "")
+    site = request.args.get("s", "")
+    if not u.startswith(("http://", "https://")) or not _tv_allowed(u):
+        return "izin yok", 403
+    try:
+        r = requests.get(u, headers=_tv_headers(site), timeout=15, stream=True)
+    except Exception as ex:  # noqa: BLE001
+        return f"baglanamadi: {ex}", 502
+    ct = r.headers.get("Content-Type", "")
+    if ".m3u8" in u.split("?")[0] or "mpegurl" in ct.lower():
+        body = _tv_rewrite(r.text, r.url, site)
+        return Response(body, status=r.status_code, content_type="application/vnd.apple.mpegurl",
+                        headers={"Cache-Control": "no-cache"})
+    return Response(r.iter_content(64 * 1024), status=r.status_code, content_type=ct or "video/mp2t")
+
+
+@app.route("/tv-test")
+@login_required
+def page_tv_test():
+    """Her kanal icin: dogrudan ve kanal sitesi adiyla yayin adresi cevap veriyor mu?"""
+    import html
+    from urllib.parse import urljoin
+    e = html.escape
+    rows = []
+    for c in _tv_list():
+        res = []
+        for label, hdr in (("düz", {"User-Agent": _TV_UA, "Origin": "http://192.168.1.163:5000", "Referer": "http://192.168.1.163:5000/"}),
+                           ("site adıyla", _tv_headers(c.get("site")))):
+            try:
+                r = requests.get(c["url"], headers=hdr, timeout=8)
+                txt = r.text[:4000] if r.status_code == 200 else ""
+                ok = r.status_code == 200 and "#EXTM3U" in txt
+                extra = ""
+                if ok:   # ilk alt listeye de bak
+                    sub = next((l.strip() for l in txt.splitlines() if l.strip() and not l.startswith("#")), "")
+                    if sub:
+                        try:
+                            r2 = requests.get(urljoin(r.url, sub), headers=hdr, timeout=8)
+                            extra = f" · alt liste {r2.status_code}"
+                        except Exception as ex2:  # noqa: BLE001
+                            extra = f" · alt liste hata {e(str(ex2)[:60])}"
+                cors = r.headers.get("Access-Control-Allow-Origin", "-")
+                res.append(f"<b style='color:{'#7e7' if ok else '#f77'}'>{label}: {r.status_code}</b> CORS={e(cors)}{extra}")
+            except Exception as ex:  # noqa: BLE001
+                res.append(f"<b style='color:#f77'>{label}: hata</b> {e(str(ex)[:80])}")
+        rows.append(f"<tr><td style='padding:6px 10px'><b>{e(c['ad'])}</b></td><td>{'<br>'.join(res)}</td></tr>")
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#1c2129;color:#eee;padding:14px'>"
+            "<h2>TV kanal testi</h2><p style='color:#aaa'>Evim sunucusunun kanallara ulaşıp ulaşamadığı. Yeşil = cevap veriyor.</p>"
+            f"<table style='border-collapse:collapse;font-size:14px'>{''.join(rows)}</table>"
+            "<p><a href='/burgaz' style='color:#9cf'>← Burgaz ekranına dön</a></p></body>")
+
+
+
 if __name__ == "__main__":
     port = int(CONFIG.get("port", 5000))
     if os.environ.get("EVIM_RESTART"):

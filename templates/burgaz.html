@@ -1664,37 +1664,62 @@ function tvTeardown() {
 }
 function tvStop() { tvTeardown(); tvCur = null; $("tvPlay").classList.remove("show"); lastTouch = Date.now(); if (tvOpen()) { tvKick(); tvRender(); } }
 function tvStep(d) { if (!tvCur || tvCur.type !== "ch" || !tvChans.length) return; tvPlayCh((tvCur.i + d + tvChans.length) % tvChans.length); }
-function tvFail(c) {
+function tvFail(c, why) {
   const bad = tvStore.get("tvBad", {}); bad[c.id] = Date.now(); tvStore.set("tvBad", bad);
   tvTeardown();
-  $("tvMsg").innerHTML = `${esc(c.ad)} şu an açılmadı.<br><small>Yayın adresi değişmiş olabilir.</small><br><button onclick="event.stopPropagation(); tvPlayCh(${tvCur.i})">Tekrar dene</button>${c.site ? `<a href="${esc(c.site)}" target="_blank" onclick="event.stopPropagation()">Kanalın sitesinde aç</a>` : ""}`;
+  $("tvMsg").innerHTML = `${esc(c.ad)} şu an açılmadı.<br><small>${esc(why || "")}</small><br><button onclick="event.stopPropagation(); tvPlayCh(${tvCur.i})">Tekrar dene</button>${c.site ? `<a href="${esc(c.site)}" target="_blank" onclick="event.stopPropagation()">Kanalın sitesinde aç</a>` : ""}`;
   $("tvBar").classList.remove("hide"); clearTimeout(tvBarT);
 }
-async function tvPlayCh(i, native) {
+// Sirayla dener: dogrudan (hls.js) -> Evim uzerinden (kanal sitesi adiyla) -> tabletin kendi oynaticisi. Ise yarayani kanal icin hatirlar.
+const TV_MODES = ["direct", "proxy", "native"];
+const tvProxyUrl = c => "/api/tv/p?u=" + encodeURIComponent(c.url) + (c.site ? "&s=" + encodeURIComponent(c.site) : "");
+function tvKick2(v) {   // ses yuzunden otomatik oynatma engellenirse sessiz baslat, "sesi ac" goster
+  const p = v.play(); if (!p || !p.catch) return;
+  p.catch(() => { v.muted = true; v.play().then(() => {
+    $("tvMsg").innerHTML = `<button onclick="event.stopPropagation(); const v = $('tvScreen').querySelector('video'); if (v) { v.muted = false; v.play(); } this.remove()">Sesi aç</button>`; }).catch(() => {}); });
+}
+async function tvPlayCh(i, step, tried) {
   const c = tvChans[i]; if (!c) return;
+  const good = tvStore.get("tvMode", {});
+  const order = good[c.id] ? [good[c.id], ...TV_MODES.filter(m => m !== good[c.id])] : TV_MODES;
+  step = step || 0; tried = tried || [];
+  if (step >= order.length) { tvFail(c, "Denenen yollar: " + tried.join(" · ")); return; }
+  const mode = order[step];
+  const next = why => { if (tvCur && tvCur.i === i && tvCur.tok === tok) { tried.push(mode + ": " + why); tvPlayCh(i, step + 1, tried); } };
   tvTeardown();
-  tvCur = { type: "ch", i };
+  const tok = Math.random();
+  tvCur = { type: "ch", i, tok };
   tvStore.set("tvLast", c.id);
   $("tvName").textContent = c.ad; $("tvBar").classList.remove("yt"); $("tvPrev").style.display = $("tvNext").style.display = "";
   $("tvPlay").classList.add("show"); tvBarShow();
-  $("tvMsg").textContent = "Açılıyor…";
+  $("tvMsg").textContent = step ? "Açılıyor… (başka yoldan deneniyor)" : "Açılıyor…";
   const v = document.createElement("video"); v.controls = true; v.autoplay = true; v.setAttribute("playsinline", ""); $("tvScreen").appendChild(v);
-  v.addEventListener("playing", () => { $("tvMsg").innerHTML = ""; const bad = tvStore.get("tvBad", {}); if (bad[c.id]) { delete bad[c.id]; tvStore.set("tvBad", bad); } });
-  const Hls = native ? null : await tvLoadHls().catch(() => null);
-  if (!tvCur || tvCur.i !== i) return;
-  if (Hls && Hls.isSupported()) {
-    tvHls = new Hls({ maxBufferLength: 20, backBufferLength: 10 });
-    tvHls.loadSource(c.url); tvHls.attachMedia(v);
-    tvHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
+  let started = false;
+  v.addEventListener("timeupdate", () => {
+    if (started || !(v.currentTime > 0)) return;
+    started = true; clearTimeout(tvWatch);
+    if (!v.muted) $("tvMsg").innerHTML = "";
+    const bad = tvStore.get("tvBad", {}); if (bad[c.id]) { delete bad[c.id]; tvStore.set("tvBad", bad); }
+    const gm = tvStore.get("tvMode", {}); gm[c.id] = mode; tvStore.set("tvMode", gm);
+  });
+  v.addEventListener("error", () => { if (mode === "native" && !started) next("oynatıcı hatası " + (v.error ? v.error.code : "")); });
+  if (mode === "native") {
+    if (!v.canPlayType("application/vnd.apple.mpegurl")) { next("tablet desteklemiyor"); return; }
+    v.src = tvProxyUrl(c); tvKick2(v);
+  } else {
+    const Hls = await tvLoadHls().catch(() => null);
+    if (!tvCur || tvCur.tok !== tok) return;
+    if (!(Hls && Hls.isSupported())) { next(Hls ? "hls desteklenmiyor" : "oynatıcı yüklenemedi"); return; }
+    tvHls = new Hls({ maxBufferLength: 20, backBufferLength: 10, manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 2 });
+    tvHls.loadSource(mode === "proxy" ? tvProxyUrl(c) : c.url); tvHls.attachMedia(v);
+    tvHls.on(Hls.Events.MANIFEST_PARSED, () => tvKick2(v));
     tvHls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
-      if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { tvHls.recoverMediaError(); return; }
-      // Adres hls.js'e izin vermiyorsa (CORS) tabletin kendi oynaticisiyla bir kez dene
-      if (!native && v.canPlayType("application/vnd.apple.mpegurl")) tvPlayCh(i, true); else tvFail(c);
+      if (started && d.type === Hls.ErrorTypes.MEDIA_ERROR) { tvHls.recoverMediaError(); return; }
+      if (!started) next((d.details || d.type) + (d.response && d.response.code ? " " + d.response.code : ""));
     });
-  } else if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = c.url; v.play().catch(() => {}); }
-  else { tvFail(c); return; }
-  tvWatch = setTimeout(() => { if (tvCur && tvCur.i === i && !(v.currentTime > 0)) { if (!native && v.canPlayType("application/vnd.apple.mpegurl")) tvPlayCh(i, true); else tvFail(c); } }, 20000);
+  }
+  tvWatch = setTimeout(() => { if (!started) next("20 sn görüntü yok"); }, 20000);
 }
 function ytPlay(v) {
   tvTeardown();
