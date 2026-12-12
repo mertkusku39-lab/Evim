@@ -329,14 +329,22 @@ class Trafik:
     def olay(self, tur, t=None):
         """Tek seferlik olay (modem yeniden basladi)."""
         t = int(t or time.time())
+        for x in self.veri["kesintiler"]:   # modem geri geldiyse acik kalan kesinti burada biter
+            if x.get("bit") is None:
+                x["bit"] = max(x["bas"], min(t, x.get("son") or t))
         self.veri["kesintiler"].append({"bas": t, "bit": t, "tur": tur})
         self._kes_kaydet()
 
     def kesinti(self, tur):
         """Dakikada bir: tur None = her sey yolunda, yoksa 'modem' / 'hat' / 'internet'. Acik kesinti uzar ya da kapanir."""
         k = self.veri["kesintiler"]
-        acik = k[-1] if k and k[-1].get("bit") is None else None
         now = int(time.time())
+        # Acik kesinti listenin sonunda olmayabilir (arkasina "yeniden basladi" olayi eklenince eskisi acik kalip
+        # "Su an: modem kapali" diye saatlerce uzuyordu, Mert 2026-12-12). Sonda olmayan acik kesinti son goruldugu anda kapanir.
+        for x in k[:-1]:
+            if x.get("bit") is None:
+                x["bit"] = x.get("son") or x["bas"]
+        acik = k[-1] if k and k[-1].get("bit") is None else None
         if acik and (tur is None or acik["tur"] != tur):
             acik["bit"] = now
             acik["son"] = now
