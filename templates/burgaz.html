@@ -1388,7 +1388,7 @@ function renderSaver() {
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
   $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik())
-    + nok("Kuyu", kuyuAcik()) + nok("Hidrofor", hidroforCalisiyor());
+    + nok("Kuyu" + dkYaz(kuyuSince()), kuyuAcik()) + nok("Hidrofor" + dkYaz(hidroforSince()), hidroforCalisiyor());
 }
 // Ekran koruyucu noktalari (Mert 2026-12-11): biri aciksa yesil
 // Koy ekranindaki Isiklar listesiyle ayni adlar (templates/index.html FAVORITES)
@@ -1410,6 +1410,12 @@ function koyIsikAcik() {
 // Mert 2026-12-12: kuyu anahtar acik/kapali; hidrofor 100 W ustu cekiyorsa calisiyor
 function kuyuAcik() { return devices.some(d => d.well && d.online && !!d.on); }
 function hidroforCalisiyor() { return devices.some(d => d.pump && d.online && typeof d.power === "number" && d.power > 100); }
+function kuyuSince() { const d = devices.find(d => d.well && d.online && d.on && d.well_since); return d ? d.well_since : null; }
+function hidroforSince() { const d = devices.find(d => d.pump && d.pump_since && d.online && typeof d.power === "number" && d.power > 100); return d ? d.pump_since : null; }
+function dkYaz(t) {   // " · 12 dk" / " · 1 sa 5 dk"
+  if (!t) return ""; const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+  return " · " + (m < 60 ? m + " dk" : Math.floor(m / 60) + " sa" + (m % 60 ? " " + m % 60 + " dk" : ""));
+}
 function bzIsikAcik() { return lightItems(pick(BZ_LIGHTS)).some(x => x.d.online && x.on); }
 function moveSaver() {   // Mert 2026-12-12: gezmesin, ortada dursun (icerik degisince yeniden ortalanir)
   const b = $("svBox"), W = innerWidth, H = innerHeight, w = b.offsetWidth, h = b.offsetHeight;

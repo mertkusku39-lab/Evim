@@ -1974,7 +1974,12 @@ def track_pump(devs, now):
     cutoff = time.strftime("%Y-%m-%d", time.localtime(now - PUMP_KEEP_DAYS * 86400))
     days = {k: v for k, v in days.items() if k >= cutoff}
     os.makedirs(DATA_DIR, exist_ok=True)
-    _save_json(_pump_path(), {"name": p["name"], "days": days, "last": {"t": int(now), "w": w, "run": running}})
+    # ekran koruyucu icin: 100 W ustu ne zamandan beri (Mert 2026-12-12)
+    since = (last.get("since100") or int(now)) if w > 100 else None
+    if since:
+        p["pump_since"] = since
+    _save_json(_pump_path(), {"name": p["name"], "days": days,
+                              "last": {"t": int(now), "w": w, "run": running, "since100": since}})
 
 
 @app.route("/api/hidrofor-rapor")
