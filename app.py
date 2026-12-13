@@ -512,6 +512,10 @@ AYARLAR = [
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
      "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu ve Ev musluğu hariç)."),
+    ("planli_kesinti_koy", "Köy ekranı", "Planlı elektrik kesintisi · Turgutbey",
+     "TREDAŞ'ın planlı kesinti listesinde Turgutbey geçiyorsa önümüzdeki 7 gün için uyarı (kesinti.com.tr, saatte bir bakılır)."),
+    ("planli_kesinti_burgaz", "Burgaz ekranı", "Planlı elektrik kesintisi · Lüleburgaz ev",
+     "TREDAŞ'ın planlı kesinti listesinde evin mahallesi geçiyorsa önümüzdeki 7 gün için uyarı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -3187,7 +3191,96 @@ def kural_info(devs):
             _kural_ack.pop("sulama_hidrofor", None)
         elif not _kural_ack.get("sulama_hidrofor"):
             out.append({"key": "sulama_hidrofor", **info})
+    for ekran in ("koy", "burgaz"):
+        key = "planli_kesinti_" + ekran
+        if not ayar(key):
+            continue
+        items = planli_kesinti(ekran)
+        if not items:
+            _kural_ack.pop(key, None)
+            continue
+        sig = "|".join(x["start"] for x in items)
+        _kural_sig[key] = sig
+        if _kural_ack.get(key) == sig:
+            continue
+        x = items[0]
+        yer = "Turgutbey" if ekran == "koy" else "Lüleburgaz ev"
+        out.append({"key": key, "ekran": ekran,
+                    "text": f"Planlı elektrik kesintisi · {yer}: {x['when']}" + (f" (+{len(items) - 1} kesinti daha)" if len(items) > 1 else ""),
+                    "sub": x["area"][:160]})
     return out
+
+
+# --- Planli elektrik kesintisi (Mert 2026-12-13): TREDAS listesi kesinti.com.tr Luleburgaz sayfasindan ---
+KESINTI_URL = "https://www.kesinti.com.tr/kirklareli-luleburgaz-elektrik-kesintisi-468.html"
+KESINTI_KOY = ("turgutbey",)
+KESINTI_BURGAZ = ()   # Lüleburgaz evin mahallesi (Mert soyleyince); config.json "burgaz_mahalle" de olur
+_planli = {"time": 0, "items": [], "error": None, "busy": False}
+_kural_sig = {}
+
+
+def parse_planli(html):
+    import datetime
+    txt = "\n".join(_html_text(html))
+    out = []
+    pat = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s*Saati\s*:?\s*(\d{1,2}:\d{2})\s*ile\s*(\d{2}\.\d{2}\.\d{4})\s*Saati\s*:?\s*(\d{1,2}:\d{2})"
+                     r"(.*?)(?=\d{2}\.\d{2}\.\d{4}\s*Saati|$)", re.S)
+    for m in pat.finditer(txt):
+        try:
+            a = datetime.datetime.strptime(m.group(1) + " " + m.group(2), "%d.%m.%Y %H:%M")
+            b = datetime.datetime.strptime(m.group(3) + " " + m.group(4), "%d.%m.%Y %H:%M")
+        except ValueError:
+            continue
+        rest = m.group(5)
+        mm = re.search(r"(?is)Kesinti B[öo]lgeleri\s*:?\s*(.*?)(?:Kesinti Nedeni|İlçe\s*:|Ilce\s*:|$)", rest)
+        area = re.sub(r"\s+", " ", (mm.group(1) if mm else rest)).strip(" :-")
+        out.append({"start": a.isoformat(), "end": b.isoformat(), "area": area})
+    return out
+
+
+def _planli_fetch():
+    import requests
+    try:
+        r = requests.get(KESINTI_URL, headers=_UA, timeout=15)
+        _planli.update(items=parse_planli(r.text), error=None)
+    except Exception as e:  # noqa: BLE001
+        _planli["error"] = str(e)
+    finally:
+        _planli["time"] = time.time()
+        _planli["busy"] = False
+
+
+def planli_kesinti(ekran):
+    """Onumuzdeki 7 gun icindeki (ya da suren) kesintiler; koy: Turgutbey, burgaz: config'teki mahalle."""
+    import datetime
+    if not _planli["busy"] and time.time() - _planli["time"] > 3600:
+        _planli["busy"] = True
+        threading.Thread(target=_planli_fetch, daemon=True).start()
+    now = datetime.datetime.now()
+    words = KESINTI_KOY if ekran == "koy" else KESINTI_BURGAZ + tuple(w for w in (CONFIG.get("burgaz_mahalle") or "").split(",") if w.strip())
+    if not words:
+        return []
+    out = []
+    for x in _planli["items"]:
+        a, b = datetime.datetime.fromisoformat(x["start"]), datetime.datetime.fromisoformat(x["end"])
+        if b < now or a > now + datetime.timedelta(days=7):
+            continue
+        if not any(_ascii_low(w.strip()) in _ascii_low(x["area"]) for w in words):
+            continue
+        gun = "Bugün" if a.date() == now.date() else "Yarın" if a.date() == (now + datetime.timedelta(days=1)).date() \
+            else a.strftime("%d.%m")
+        when = f"{gun} {a:%H:%M}–{b:%H:%M}" + (" (şu an sürüyor)" if a <= now else "")
+        out.append({**x, "when": when})
+    out.sort(key=lambda x: x["start"])
+    return out
+
+
+@app.route("/api/planli-kesinti")
+@login_required
+def api_planli():
+    planli_kesinti("koy")
+    return jsonify(koy=planli_kesinti("koy"), burgaz=planli_kesinti("burgaz"), all=_planli["items"], error=_planli["error"],
+                   mahalle=CONFIG.get("burgaz_mahalle"))
 
 
 SULAMA_HIDROFOR_W = 100       # hidrofor bunun altindaysa "calismiyor"
@@ -3238,7 +3331,7 @@ def _sulama_hidrofor(devs):
 def api_kural_tamam():
     key = (request.get_json(silent=True) or {}).get("key")
     if key in AYAR_KEYS:
-        _kural_ack[key] = True
+        _kural_ack[key] = _kural_sig.get(key, True)
     return jsonify(ok=True)
 
 

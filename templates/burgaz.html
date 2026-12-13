@@ -521,7 +521,7 @@ async function loadAyar(after) {
 /* ---- Kurallar (Mert'in yazdirdigi, sunucuda hesaplanir): or. koyde 2 saat hareket yok + 10 A ustu ---- */
 let kurallar = [];
 function renderKural() {
-  const el = $("kural"), list = kurallar.filter(k => ayar(k.key));
+  const el = $("kural"), list = kurallar.filter(k => ayar(k.key) && (!k.ekran || k.ekran === "burgaz"));
   el.classList.toggle("show", list.length > 0);
   el.innerHTML = list.map(k => `<div class="rd"><span class="ri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt">${esc(k.text)}<small>${esc(k.sub || "")}</small></div>
     <button class="ok" onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");
@@ -1397,7 +1397,7 @@ function renderSaver() {
     if (ayar("yuksek_akim") && a && a.online && typeof a.current === "number" && a.current > HIGH_AMP) warn.push(`⚡ ${ad} yüksek akım çekiyor: ${num(a.current, 1)} A`);
   });
   if (ayar("hatirlatma")) remDueList().forEach(r => warn.push("🔔 " + r.text));
-  kurallar.filter(k => ayar(k.key)).forEach(k => warn.push("⚡ " + k.text));
+  kurallar.filter(k => ayar(k.key) && (!k.ekran || k.ekran === "burgaz")).forEach(k => warn.push("⚡ " + k.text));
   wellAlarms().forEach(d => warn.push(`💧 ${d.name} ${wellDk(d)} çalışıyor!`));
   $("svWarn").textContent = warn.join(" · ");
   const nok = (ad, on) => `<span class="${on ? "on" : ""}"><i></i>${ad}</span>`;
