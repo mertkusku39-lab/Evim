@@ -2788,6 +2788,164 @@ def fetch_rates():
     return out
 
 
+# --- Nobetci eczane (Luleburgaz) + akaryakit fiyatlari (Kirklareli) -- Mert 2026-12-13, Burgaz ekraninin en alti ---
+_eczane = {"time": 0, "data": None, "key": None, "error": None}
+_yakit = {"time": 0, "data": None, "error": None}
+ECZANE_URLS = ("https://www.gazetevatan.com/nobetci-eczaneler/kirklareli/luleburgaz/",
+               "https://www.turkgun.com/nobetci-eczaneler/kirklareli/luleburgaz",
+               "https://www.hukukihaber.net/kirklareli-luleburgaz-nobetci-eczaneler",
+               "https://www.politikam.com/kirklareli-luleburgaz-nobetci-eczaneler")
+_UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36",
+       "Accept-Language": "tr-TR,tr;q=0.9"}
+
+
+def _html_text(html):
+    import html as _h
+    html = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", html)
+    html = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h\d|td|tr|span|a|strong|b)>", "\n", html)
+    t = _h.unescape(re.sub(r"<[^>]+>", " ", html))
+    lines = [re.sub(r"\s+", " ", x).strip() for x in t.split("\n")]
+    return [x for x in lines if x]
+
+
+_PHONE = re.compile(r"0?\s*\(?\s*288\s*\)?[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}")
+
+
+def parse_eczane(html):
+    """Sayfanin metninden: 'X Eczanesi' satiri, sonra adres, sonra 0(288) telefon. Site tasarimi degisse de calissin diye metinden."""
+    lines = _html_text(html)
+    out, seen = [], set()
+    for i, ln in enumerate(lines):
+        m = _PHONE.search(ln)
+        if not m:
+            continue
+        name, addr = None, []
+        for j in range(i - (0 if ln[:m.start()].strip() else 1), max(-1, i - 6), -1):
+            x = lines[j] if j != i else ln[:m.start()]
+            if re.search(r"(?i)eczane(si)?\b", x) and len(x) < 60:
+                name = re.sub(r"(?i)\s*(tel(efon)?|adres)\s*:?.*$", "", x).strip(" -:")
+                break
+            if x and not re.search(r"(?i)^(tel|telefon|adres|harita|yol tarifi)\s*:?$", x):
+                addr.insert(0, re.sub(r"(?i)^adres\s*:?\s*", "", x))
+        addr = [a for a in (re.sub(r"(?i)\s*(tel|telefon)\s*:?\s*$", "", a).strip(" ,-") for a in addr) if a]
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        tel = re.sub(r"\D", "", m.group(0))
+        tel = "0" + tel if not tel.startswith("0") else tel
+        out.append({"name": name, "address": " ".join(addr)[:160], "phone": f"{tel[:4]} {tel[4:7]} {tel[7:9]} {tel[9:11]}"})
+    return out[:4]
+
+
+def _eczane_key():
+    """Nobet sabah ~08:30'da degisir: 08:30'dan once dunku nobet gecerli."""
+    import datetime
+    n = datetime.datetime.now() - datetime.timedelta(hours=8, minutes=30)
+    return n.strftime("%Y-%m-%d")
+
+
+@app.route("/api/eczane")
+@login_required
+def api_eczane():
+    import requests
+    key = _eczane_key()
+    fresh = _eczane["key"] == key and _eczane["data"] and time.time() - _eczane["time"] < 3 * 3600
+    if not fresh and (time.time() - _eczane["time"] > 600 or _eczane["key"] != key or not _eczane["data"]):
+        errs = []
+        for url in ECZANE_URLS:
+            try:
+                r = requests.get(url, headers=_UA, timeout=12)
+                items = parse_eczane(r.text)
+                if items:
+                    _eczane.update(data=items, key=key, error=None, src=url)
+                    break
+                errs.append(f"{url.split('/')[2]}: eczane bulunamadı")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{url.split('/')[2]}: {e}")
+        else:
+            _eczane["error"] = " · ".join(errs)
+        _eczane["time"] = time.time()
+    if request.args.get("ham"):
+        return jsonify(_eczane)
+    return jsonify(items=_eczane["data"] or [], stale=_eczane["key"] != key, error=_eczane["error"])
+
+
+YAKIT_IL = "39"   # Kirklareli plaka kodu
+
+
+def _yakit_from_opet(data):
+    """Opet API cevabi: ilce listesi, icinde urun fiyatlari. Alan adlarini toleransli ariyoruz."""
+    rows = data if isinstance(data, list) else (data.get("data") or data.get("prices") or [data]) if isinstance(data, dict) else []
+    def ad(x):
+        return _ascii_low(str(x.get("districtName") or x.get("countyName") or x.get("name") or ""))
+    row = next((x for x in rows if isinstance(x, dict) and "luleburgaz" in ad(x)), None) \
+        or next((x for x in rows if isinstance(x, dict) and "merkez" in ad(x)), None) or (rows[0] if rows else None)
+    if not isinstance(row, dict):
+        return None
+    out = {}
+    for p in row.get("prices") or row.get("products") or []:
+        n = _ascii_low(str(p.get("productName") or p.get("name") or ""))
+        v = p.get("amount") or p.get("price") or p.get("value")
+        try:
+            v = float(str(v).replace(",", "."))
+        except (TypeError, ValueError):
+            continue
+        k = "lpg" if ("lpg" in n or "otogaz" in n or "autogas" in n) else "motorin" if ("motorin" in n or "diesel" in n) \
+            else "benzin" if ("benzin" in n or "gasoline" in n or "95" in n) else None
+        if k and k not in out and not any(w in n for w in ("ultra", "premium", "excellium", "gazyag", "kalorifer", "fuel oil", "100")):
+            out[k] = round(v, 2)
+    if not out:
+        return None
+    return {"src": "Opet", "yer": (row.get("districtName") or "Kırklareli").title(), **out}
+
+
+def _yakit_from_page(html):
+    """Yedek: isinolsa.com Kirklareli sayfasi metninden ilk Benzin / Motorin / LPG fiyatlari."""
+    txt = " ".join(_html_text(html))
+    out = {}
+    for k, pat in (("benzin", r"Benzin(?:\s*95)?[^0-9]{0,40}?(\d{2,3}[.,]\d{2})"), ("motorin", r"Motorin[^0-9]{0,40}?(\d{2,3}[.,]\d{2})"),
+                   ("lpg", r"(?:LPG|Otogaz)[^0-9]{0,40}?(\d{2,3}[.,]\d{2})")):
+        m = re.search(pat, txt)
+        if m:
+            out[k] = float(m.group(1).replace(",", "."))
+    return {"src": "Kırklareli ortalama", "yer": "Kırklareli", **out} if out else None
+
+
+@app.route("/api/yakit")
+@login_required
+def api_yakit():
+    import requests
+    if _yakit["data"] is None or time.time() - _yakit["time"] > 3600:
+        res, errs = None, []
+        try:
+            r = requests.get("https://api.opet.com.tr/api/fuelprices/prices", params={"ProvinceCode": YAKIT_IL},
+                             headers={**_UA, "Accept": "application/json"}, timeout=12)
+            res = _yakit_from_opet(r.json())
+            if not res:
+                errs.append("Opet: fiyat okunamadı")
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"Opet: {e}")
+        if not res or "lpg" not in res:
+            try:
+                r = requests.get("https://www.isinolsa.com/akaryakit-fiyatlari/kirklareli/", headers=_UA, timeout=12)
+                page = _yakit_from_page(r.text)
+                if res and page and page.get("lpg"):
+                    res["lpg"] = page["lpg"]          # Opet'te LPG yok: Kirklareli ortalamasindan
+                elif not res:
+                    res = page
+                if not res:
+                    errs.append("isinolsa: fiyat okunamadı")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"isinolsa: {e}")
+        if res:
+            res["time"] = int(time.time())
+            _yakit.update(data=res, error=None)
+        else:
+            _yakit["error"] = " · ".join(errs)
+        _yakit["time"] = time.time() if res else time.time() - 3000   # hata: 10 dk sonra tekrar
+    return jsonify(data=_yakit["data"], error=_yakit["error"])
+
+
 @app.route("/api/kur")
 @login_required
 def api_rates():
