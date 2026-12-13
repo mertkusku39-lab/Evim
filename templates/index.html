@@ -220,8 +220,8 @@
   .gtop .gbtn .gname { font-size:14px; font-weight:700; white-space:nowrap; }
   .gtop .gbtn .ghint { font-size:11px; color:rgba(255,255,255,.85); margin-top:1px; white-space:nowrap; }
   .gtop .gbtn .gfill { display:none; }
-  .gtop .gbtn.musbtn { background:linear-gradient(135deg, #0ea5b7, #2563eb); box-shadow:0 4px 14px rgba(14,165,183,.35); }
-  .gtop .gbtn.musbtn.on { background:linear-gradient(135deg, #16a34a, #0ea5b7); box-shadow:0 4px 14px rgba(22,163,74,.45); }
+  .gtop .gbtn.musbtn { background:linear-gradient(135deg, #dc2626, #9f1239); box-shadow:0 4px 14px rgba(220,38,38,.35); }
+  .gtop .gbtn.musbtn.on { background:linear-gradient(135deg, #16a34a, #15803d); box-shadow:0 4px 14px rgba(22,163,74,.45); }
   .gtop .gbtn.musbtn.off { opacity:.55; }
 
   .gtop .gbtn.sent { background:linear-gradient(135deg, #22c55e, #10b981); box-shadow:0 4px 14px rgba(34,197,94,.4); }
@@ -1837,9 +1837,12 @@ function renderMusluk() {
   if (!c) return;
   const b = $("musBtn");
   b.classList.toggle("on", !!c.on); b.classList.toggle("off", !c.d.online);
-  $("musName").textContent = !c.d.online ? "Ev musluğu · çevrim dışı" : c.on ? "Ev musluğu açık · kapat" : "Ev musluğu · aç";
+  $("musName").textContent = !c.d.online ? "Ev musluğu · çevrim dışı" : c.on ? "Ev musluğu açık" : "Ev musluğu kapalı";
 }
-function musTap() { const z = musZone(); if (z) zoneTap(z); }
+async function musTap() {   // Mert: once "Emin misin?" sorsun
+  const z = musZone(), c = z && zoneCtl(z); if (!c) return;
+  if (await askConfirm(c.on ? "Ev musluğu kapatılsın" : "Ev musluğu açılsın")) zoneTap(z);
+}
 loadSulama();
 
 function render() {
