@@ -220,6 +220,10 @@
   .gtop .gbtn .gname { font-size:14px; font-weight:700; white-space:nowrap; }
   .gtop .gbtn .ghint { font-size:11px; color:rgba(255,255,255,.85); margin-top:1px; white-space:nowrap; }
   .gtop .gbtn .gfill { display:none; }
+  .gtop .gbtn.musbtn { background:linear-gradient(135deg, #0ea5b7, #2563eb); box-shadow:0 4px 14px rgba(14,165,183,.35); }
+  .gtop .gbtn.musbtn.on { background:linear-gradient(135deg, #16a34a, #0ea5b7); box-shadow:0 4px 14px rgba(22,163,74,.45); }
+  .gtop .gbtn.musbtn.off { opacity:.55; }
+
   .gtop .gbtn.sent { background:linear-gradient(135deg, #22c55e, #10b981); box-shadow:0 4px 14px rgba(34,197,94,.4); }
   .gtop .gbtn.sent .gico { background:rgba(255,255,255,.25); color:#fff; }
   .gtop .gbtn:active { transform:scale(.96); }
@@ -469,7 +473,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div style="display:flex; align-items:center; gap:14px"><div class="gold" id="gold"></div><div class="tbat" id="tbat"></div><button class="btn upd" id="updBtn" onclick="update()">⟳ Güncelle</button></div>
     <div class="weather" id="climate"></div>
     <!-- Mert 2026-12-12: garaj / tekli kapi ve Yenile derecelerin hemen altinda -->
-    <div class="rbtns"><div class="garages gtop" id="garages"></div><button class="btn" onclick="load()">Yenile</button></div>
+    <div class="rbtns"><div class="gtop" id="musWrap" style="display:none"><button class="gbtn musbtn" id="musBtn" onclick="musTap()"><span class="gico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h9a3 3 0 0 1 3 3v1"/><path d="M8 9V6M5 6h6"/><path d="M4 13h5"/><path d="M16 17c0 1.2-.8 2-1.5 2S13 18.2 13 17s1.5-3 1.5-3 1.5 1.8 1.5 3z"/></svg></span><span class="gtx"><div class="gname" id="musName">Ev musluğu</div><div class="ghint">Evde sular kesikken açabilirsin</div></span></button></div><div class="garages gtop" id="garages"></div><button class="btn" onclick="load()">Yenile</button></div>
   </div>
 </div>
 
@@ -1825,7 +1829,21 @@ function askPin() {
   });
 }
 
+/* ---- Ev muslugu kisayolu (Mert 2026-12-13): sulamadaki "Ev musluğu" bolgesinin vanasi, ana ekrandan ac/kapat ---- */
+const musZone = () => sZones.find(z => /musl/i.test(lowTr(z.name || "")));
+function renderMusluk() {
+  const z = musZone(), c = z && zoneCtl(z);
+  $("musWrap").style.display = c ? "" : "none";
+  if (!c) return;
+  const b = $("musBtn");
+  b.classList.toggle("on", !!c.on); b.classList.toggle("off", !c.d.online);
+  $("musName").textContent = !c.d.online ? "Ev musluğu · çevrim dışı" : c.on ? "Ev musluğu açık · kapat" : "Ev musluğu · aç";
+}
+function musTap() { const z = musZone(); if (z) zoneTap(z); }
+loadSulama();
+
 function render() {
+  try { renderMusluk(); } catch (e) { /* */ }
   renderLeave();
   renderHeater();
   renderSpots();
