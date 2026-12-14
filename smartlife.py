@@ -26,6 +26,8 @@ LIGHT_EVERY = 120        # sn: hafif durum listesi
 FULL_EVERY = 6 * 3600    # sn: tam yenileme
 
 
+EVENT_CODES = ("initiative_message", "alarm_message", "movement_detect_pic", "human_detect_pic", "doorbell_pic")
+
 class _TokenSaver(SharingTokenListener):
     def __init__(self, owner):
         self.owner = owner
@@ -142,6 +144,13 @@ class SmartLife:
                     dev.set_up = True       # MQTT bu cihazlara abone olsun
                     full[dev.id] = dev
             if full:
+                eski = self.manager.device_map if self.manager is not None else {}
+                for did, dev in full.items():   # tam yenilemede de kamera olay kodlarini eski haliyle koru
+                    o = eski.get(did)
+                    if o is not None:
+                        for c in EVENT_CODES:
+                            if c in (o.status or {}):
+                                dev.status[c] = o.status[c]
                 m.device_map = full
             old, self.manager = self.manager, m
             if old is not None and old is not m and old.mq is not None:
@@ -190,7 +199,9 @@ class SmartLife:
                         item = dict(item, status=st)
                         m.device_map[item["id"]] = CustomerDevice(**item)
                         continue
-                    dev.status.update(st)
+                    # kamera olay kodlari sadece anlik bildirimden (MQTT) gelsin: liste yenilemesi eski/toplu degerler
+                    # getirip butun kameralarda ayni anda sahte "hareket" yapiyordu (Mert 2026-12-14)
+                    dev.status.update({c: v for c, v in st.items() if c not in EVENT_CODES or c not in dev.status})
                     dev.online = item.get("online", dev.online)
                     dev.name = item.get("name", dev.name)
             self.error = ""
