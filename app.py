@@ -516,6 +516,8 @@ AYARLAR = [
      "TREDAŞ'ın planlı kesinti listesinde Turgutbey geçiyorsa önümüzdeki 7 gün için uyarı (kesinti.com.tr, saatte bir bakılır)."),
     ("planli_kesinti_burgaz", "Burgaz ekranı", "Planlı elektrik kesintisi · Lüleburgaz ev",
      "TREDAŞ'ın planlı kesinti listesinde evin mahallesi geçiyorsa önümüzdeki 7 gün için uyarı."),
+    ("salon_kamera_ses", "Burgaz ekranı", "Salon kamerası hareket sesi",
+     "Salon kamerası penceresi açıkken kamera hareket görürse kısık, kısa bir \"ding-dong\" çalar (en fazla 30 sn'de bir)."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
