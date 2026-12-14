@@ -1836,9 +1836,14 @@ function renderMusluk() {
   $("musWrap").style.display = c ? "" : "none";
   if (!c) return;
   const b = $("musBtn");
-  b.classList.toggle("on", !!c.on); b.classList.toggle("off", !c.d.online);
-  $("musName").textContent = !c.d.online ? "Ev musluğu · çevrim dışı" : c.on ? "Ev musluğu açık" : "Ev musluğu kapalı";
+  // Mert 2026-12-14: anahtar arada bir anlik "acik" gorunup kapaniyor; ancak 5 sn boyunca acik kalirsa yesil olsun
+  if (c.on && c.d.online) { if (!musOnSince) { musOnSince = Date.now(); clearTimeout(musT); musT = setTimeout(renderMusluk, 5100); } }
+  else { musOnSince = 0; clearTimeout(musT); }
+  const on = !!musOnSince && Date.now() - musOnSince >= 5000;
+  b.classList.toggle("on", on); b.classList.toggle("off", !c.d.online);
+  $("musName").textContent = !c.d.online ? "Ev musluğu · çevrim dışı" : on ? "Ev musluğu açık" : "Ev musluğu kapalı";
 }
+let musOnSince = 0, musT = null;
 async function musTap() {   // Mert: once "Emin misin?" sorsun
   const z = musZone(), c = z && zoneCtl(z); if (!c) return;
   if (await askConfirm(c.on ? "Ev musluğu kapatılsın" : "Ev musluğu açılsın")) zoneTap(z);
