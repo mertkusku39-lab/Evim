@@ -487,7 +487,7 @@ AYARLAR = [
     ("hareket_kamera", "Köy ekranı", "Hareket var uyarısı · kameralar",
      "Kamera hareket görünce kırmızı \"Hareket var\" yazısında kamera adı çıkar."),
     ("kamera_oto_canli", "Köy ekranı", "Hareket gören kamera kendiliğinden açılsın",
-     "Hiçbir kamera \"Sürekli açık\" değilken hareket gören kamera canlı açılır, hareket bitince kapanır."),
+     "Hareket gören her kamera canlı açılır (birden fazlaysa hepsi), hareket bitince kapanır."),
     ("kanarya", "Köy ekranı", "Kanarya uyarısı",
      "Kanarya kamerası 4 günden fazla hareket görmezse sarı \"Kanaryalara bakılmadı\" yazısı."),
     ("don", "Köy ekranı", "Don uyarısı",
