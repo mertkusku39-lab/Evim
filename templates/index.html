@@ -704,6 +704,7 @@ function camWallClose() {
 }
 document.addEventListener("pointerdown", () => { if (camWall) camWallKick(); }, true);
 
+const AUTO_CAM_MAX = 2;   // hareketle ayni anda en fazla kac kamera canli acik olsun
 function renderCams() {
   const list = camList();
   const box = $("cams");
@@ -751,10 +752,11 @@ function renderCams() {
     if (!d.motion_now || !d.online || !ayar("kamera_oto_canli")) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
     else if (!playing && !st.busy) playCam(d.id);   // 3 dk sinirina takildiysa ve hareket suruyorsa yeniden ac
   }
-  // Mert 2026-12-14: hareket goren kameralarin HEPSI acilsin (tek kamera siniri ve "Surekli acik" engeli kalkti)
+  // Mert 2026-12-14: hepsi acilinca tablet dondu -> hareketle ayni anda en fazla 2 kamera canli (acik olanlar dahil)
   if (!camWall && ayar("kamera_oto_canli")) {
+    let acik = list.filter(d => { const c = camState[d.id]; return c.busy || c.el.classList.contains("playing"); }).length;
     list.filter(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); })
-      .forEach(m => { camState[m.id].auto = true; playCam(m.id); });
+      .forEach(m => { if (acik >= AUTO_CAM_MAX) return; acik++; camState[m.id].auto = true; playCam(m.id); });
   }
 }
 
