@@ -951,6 +951,9 @@ def get_devices(force=False):
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
         ev = d.pop("_events", {})
+        # kamera: ilk bakista bos da olsa baslangic kaydet; yoksa (ornegin guncellemeden sonra) ilk hareket kaciyordu
+        if not ev and d.get("category") == "sp" and d["id"] not in _last_events:
+            _last_events[d["id"]] = {}
         if ev:
             if d["id"] in _last_events and ev != _last_events[d["id"]]:
                 # Filtre (sadece adi CAM_FILTER_WORDS iceren kamera, Mert istegi: Security Camera surekli yanlis alarm):
