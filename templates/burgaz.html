@@ -300,6 +300,16 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .bzch button.snd{margin-left:auto;background:#2b4a63}.bzch button.snd.on{background:#1f7a4d}.bzch button.snd+button{margin-left:0}
 .bzch button{margin-left:auto;border:0;border-radius:12px;background:#3a4252;color:#fff;font-size:16px;padding:8px 16px;cursor:pointer;font-family:inherit}
 .bzcbox video{width:100%;height:470px;background:#000;border-radius:14px;display:block;object-fit:contain}
+.inf.trf{--a:255,140,140;flex:0 0 auto;cursor:pointer}
+.inf .ez b,.inf .ez .tel{flex:none}.inf .ez .ad{flex:1 1 0}
+#fuelW{display:none}
+.inf.trf .ib{white-space:nowrap;font-variant-numeric:tabular-nums}
+.trfl{display:flex;flex-direction:column;gap:10px}
+.trfc{--a:120,230,150;display:flex;align-items:center;gap:16px;border:1px solid rgba(var(--a),.5);border-radius:16px;padding:14px 18px;background:linear-gradient(145deg,rgba(var(--a),.14),rgba(20,24,34,.5) 70%)}
+.trfc.orta{--a:255,190,90}.trfc.yogun{--a:255,100,100}.trfc.yok{--a:150,160,180}
+.trfc .tn{flex:1;min-width:0}.trfc .tn b{display:block;font-size:19px;color:#fff}.trfc .tn span{font-size:14px;color:#b9c4d4}
+.trfc .tt{text-align:right}.trfc .tt b{display:block;font-size:28px;color:rgb(var(--a));font-variant-numeric:tabular-nums}.trfc .tt span{font-size:13px;color:#c9d2de}
+.trfn{margin-top:10px;font-size:13px;color:#9fb0c4}.trfn a{color:#9cf}
 .lcbtn{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:40;border:0;border-radius:14px 0 0 14px;background:rgba(40,46,58,.85);color:#e8ecf3;padding:14px 10px 14px 12px;cursor:pointer;box-shadow:-2px 0 10px rgba(0,0,0,.3);display:none}
 .lcbtn svg{display:block}
 .lcbox{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;background:rgba(8,10,14,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
@@ -483,6 +493,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   </div>
   <div class="infrow" id="infRow">
     <div class="inf ecz" id="infEcz" style="display:none"><div class="ih"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nöbetçi eczane · Lüleburgaz<span class="iw" id="eczW"></span></div><div class="ib" id="eczBody"></div></div>
+    <div class="inf trf" id="infTrf" onclick="trfOpen()"><div class="ih"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l1.5-6h9L18 17"/><circle cx="8" cy="18.5" r="1.5"/><circle cx="16" cy="18.5" r="1.5"/><path d="M9 11l1-3h4l1 3"/></svg>Trafik</div><div class="ib" id="trfMini">…</div></div>
     <div class="inf fuel" id="infFuel" style="display:none"><div class="ih"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M6 8h7"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>Akaryakıt<span class="iw" id="fuelW"></span></div><div class="ib fuelrow" id="fuelBody"></div></div>
   </div>
 
@@ -491,6 +502,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="ovlh"><span id="ovlT"></span><button onclick="toggleSec(section)" aria-label="Kapat">✕</button></div>
   <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<div class="bzcam" id="trfBox"><div class="bzcbox trfbox"><div class="bzch"><span>Trafik · Lüleburgaz'dan</span><span class="bzlive" id="trfSt"></span><button onclick="trfLoad(true)" class="snd">Yenile</button><button onclick="trfClose()">✕ Kapat</button></div><div class="trfl" id="trfList"></div><div class="trfn" id="trfNote"></div></div></div>
 <div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
@@ -1046,6 +1058,32 @@ function bzCamClose() { $("bzCam").classList.remove("show"); bzCamStop(); lastTo
 // kamera acikken ekran koruyucu gelmesin
 setInterval(() => { if ($("bzCam").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 setInterval(bzCamBtn, 5000); setTimeout(bzCamBtn, 1500);
+
+/* ---- Trafik (Mert 2026-12-14, sadece Burgaz): en altta kucuk kutu, dokununca pencere ---- */
+let trfData = null, trfT = null;
+const trfDk = m => m == null ? "–" : (m < 60 ? m + " dk" : Math.floor(m / 60) + " sa" + (m % 60 ? " " + m % 60 + " dk" : ""));
+const trfSinif = x => x.sure == null ? "yok" : !x.canli ? "" : x.sure / Math.max(1, x.normal) >= 1.3 ? "yogun" : x.sure / Math.max(1, x.normal) >= 1.1 ? "orta" : "";
+async function trfLoad(force) {
+  try { trfData = await (await fetch("/api/trafik" + (force ? "?yenile=1" : ""))).json(); } catch (e) { trfData = null; }
+  const h = (trfData && trfData.hedefler) || [], ist = h.find(x => x.id === "ist");
+  $("infTrf").style.display = h.some(x => x.sure != null) ? "" : "none";
+  $("trfMini").textContent = ist && ist.sure != null ? "İST " + trfDk(ist.sure) : "";
+  if ($("trfBox").classList.contains("show")) trfRender();
+}
+function trfRender() {
+  const d = trfData || {}, h = d.hedefler || [];
+  $("trfSt").textContent = d.zaman ? new Date(d.zaman * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " itibarıyla" : "";
+  $("trfList").innerHTML = h.map(x => {
+    const c = trfSinif(x);
+    const alt = x.sure == null ? "Alınamadı" : x.canli ? (x.gecikme > 0 ? `normalde ${trfDk(x.normal)} · +${trfDk(x.gecikme)} trafik` : "trafik akıcı") : "normal süre (canlı trafik yok)";
+    return `<div class="trfc ${c}"><div class="tn"><b>${esc(x.ad)}</b><span>${x.km != null ? x.km + " km" : ""}</span></div><div class="tt"><b>${trfDk(x.sure)}</b><span>${alt}</span></div></div>`;
+  }).join("");
+  $("trfNote").innerHTML = d.anahtar ? "Canlı trafik: TomTom · 10 dakikada bir yenilenir." :
+    `Şu an sadece km ve normal süre var. Canlı trafik için ücretsiz TomTom anahtarı gir: <a href="/trafik-anahtar">trafik anahtarı</a>`;
+}
+function trfOpen() { $("trfBox").classList.add("show"); trfRender(); trfLoad(); clearInterval(trfT); trfT = setInterval(() => { trfLoad(); lastTouch = Date.now(); }, 5 * 60000); }
+function trfClose() { $("trfBox").classList.remove("show"); clearInterval(trfT); }
+trfLoad(); setInterval(trfLoad, 10 * 60000);
 
 /* ---- Laptop kamerasi: sag kenardaki dugme ---- */
 let lcT = null;

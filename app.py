@@ -5024,6 +5024,122 @@ def api_youtube_search():
     return jsonify(ok=True, sonuc=res)
 
 
+# --- Trafik (Mert 2026-12-14, sadece Burgaz ekrani): Luleburgaz -> IST, SAW, Merter; km + trafikli sure ----------
+# Canli trafik: TomTom Routing API (ucretsiz anahtar, kart istemez, gunde 2500 istek). Anahtar yoksa OSRM (km + normal sure).
+TRAFIK_BASLANGIC = (41.4033, 27.3566)   # Luleburgaz merkez
+TRAFIK_HEDEFLER = [("ist", "İstanbul Havalimanı", (41.2620, 28.7420)),
+                   ("saw", "Sabiha Gökçen Havalimanı", (40.9046, 29.3091)),
+                   ("merter", "Merter", (41.0076, 28.8920))]
+_trafik = {"time": 0, "data": None}
+
+
+def _tt_path():
+    return os.path.join(DATA_DIR, "tomtom.json")
+
+
+def _tt_key():
+    return (_load_json(_tt_path()) or {}).get("key") or ""
+
+
+def _route_tomtom(key, a, b):
+    import requests
+    r = requests.get(f"https://api.tomtom.com/routing/1/calculateRoute/{a[0]},{a[1]}:{b[0]},{b[1]}/json",
+                     params={"key": key, "traffic": "true", "travelMode": "car", "computeTravelTimeFor": "all",
+                             "routeType": "fastest"}, timeout=15)
+    if r.status_code in (401, 403):
+        raise RuntimeError("TomTom anahtarı geçersiz (/trafik-anahtar)")
+    j = r.json()
+    sm = j["routes"][0]["summary"]
+    t = sm["travelTimeInSeconds"]
+    normal = sm.get("noTrafficTravelTimeInSeconds") or sm.get("historicTrafficTravelTimeInSeconds") or t - sm.get("trafficDelayInSeconds", 0)
+    return {"km": round(sm["lengthInMeters"] / 1000), "sure": round(t / 60), "normal": round(normal / 60),
+            "gecikme": round(sm.get("trafficDelayInSeconds", 0) / 60), "canli": True}
+
+
+def _route_osrm(a, b):
+    import requests
+    j = requests.get(f"https://router.project-osrm.org/route/v1/driving/{a[1]},{a[0]};{b[1]},{b[0]}",
+                     params={"overview": "false"}, headers=_UA, timeout=15).json()
+    rt = j["routes"][0]
+    return {"km": round(rt["distance"] / 1000), "sure": round(rt["duration"] / 60), "normal": round(rt["duration"] / 60),
+            "gecikme": 0, "canli": False}
+
+
+def trafik_data(force=False):
+    if not force and _trafik["data"] and time.time() - _trafik["time"] < 600:
+        return _trafik["data"]
+    key, out = _tt_key(), []
+    for kid, ad, yer in TRAFIK_HEDEFLER:
+        x = {"id": kid, "ad": ad}
+        try:
+            x.update(_route_tomtom(key, TRAFIK_BASLANGIC, yer) if key else _route_osrm(TRAFIK_BASLANGIC, yer))
+        except Exception as e:  # noqa: BLE001
+            try:
+                x.update(_route_osrm(TRAFIK_BASLANGIC, yer), hata=str(e)[:120])
+            except Exception as e2:  # noqa: BLE001
+                x["hata"] = str(e2)[:120]
+        out.append(x)
+    data = {"hedefler": out, "anahtar": bool(key), "zaman": int(time.time())}
+    if any("sure" in x for x in out):
+        _trafik.update(data=data, time=time.time())
+    else:
+        _trafik["time"] = time.time() - 480   # 2 dk sonra tekrar dene
+    return data
+
+
+@app.route("/api/trafik")
+@login_required
+def api_trafik():
+    return jsonify(trafik_data(force=bool(request.args.get("yenile"))))
+
+
+@app.route("/trafik-anahtar", methods=["GET", "POST"])
+@login_required
+def page_tomtom_key():
+    """TomTom anahtari: sadece burada, yerel olarak girilir (sohbete yazilmaz)."""
+    import html
+    e = html.escape
+    msg = ""
+    if request.method == "POST":
+        if request.form.get("sil"):
+            try:
+                os.remove(_tt_path())
+            except OSError:
+                pass
+            msg = "Anahtar silindi."
+        else:
+            key = re.sub(r"\s+", "", request.form.get("key", ""))
+            if not key:
+                msg = "Kutu boş. Anahtarı yapıştır."
+            else:
+                try:
+                    t = _route_tomtom(key, TRAFIK_BASLANGIC, TRAFIK_HEDEFLER[0][2])
+                    os.makedirs(DATA_DIR, exist_ok=True)
+                    _save_json(_tt_path(), {"key": key, "kaydedildi": time.strftime("%Y-%m-%d %H:%M")})
+                    _trafik["data"] = None
+                    msg = f"Kaydedildi ✓ Deneme: İstanbul Havalimanı {t['km']} km, şu an {t['sure']} dk."
+                except Exception as ex:  # noqa: BLE001
+                    msg = "Kaydedilmedi: " + e(str(ex))
+    have = _tt_key()
+    shown = (have[:4] + "…" + have[-4:]) if have else ""
+    st = "font-size:17px;padding:10px 14px;border-radius:10px;border:0"
+    return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#1c2129;color:#eee;padding:16px;max-width:760px'>"
+            "<h2>Trafik anahtarı (TomTom)</h2>"
+            + (f"<p style='background:#2a3340;padding:12px;border-radius:10px'>{msg}</p>" if msg else "")
+            + (f"<p>Şu an kayıtlı anahtar: <b>{e(shown)}</b></p>" if have else "<p>Henüz anahtar yok. Anahtar olmadan sadece km ve normal süre görünür, canlı trafik görünmez.</p>")
+            + "<form method=post><input name=key autocomplete=off placeholder='TomTom API anahtarını buraya yapıştır' "
+              f"style='width:100%;font-size:17px;padding:10px;border-radius:10px;border:0;margin-bottom:10px'><button style='{st};background:#ffb648'>Dene ve kaydet</button>"
+            + (f" <button name=sil value=1 style='{st};background:#555;color:#fff'>Anahtarı sil</button>" if have else "")
+            + "</form><h3>Anahtar nasıl alınır? (ücretsiz, 3 dakika, kart istemez)</h3><ol style='line-height:1.7'>"
+              "<li>Telefon ya da bilgisayarda <b>developer.tomtom.com</b> adresine gir, sağ üstten <b>Register</b> ile e-postanla üye ol.</li>"
+              "<li>E-postana gelen onay bağlantısına tıkla, giriş yap.</li>"
+              "<li><b>Dashboard</b> → <b>Keys</b> bölümünde hazır gelen anahtarı (My first API key) kopyala.</li>"
+              "<li>Bu sayfadaki kutuya yapıştır, <b>Dene ve kaydet</b>.</li></ol>"
+              "<p style='color:#aaa'>Günde 2.500 istek ücretsiz. Evim trafiği 10 dakikada bir, 3 rota için soruyor (günde en fazla ~430). "
+              "Anahtarı kimseye (sohbete de) yazma; sadece bu sayfaya yapıştır.</p>"
+              "<p><a href='/burgaz' style='color:#9cf'>← Burgaz ekranına dön</a></p></body>")
+
+
 @app.route("/youtube-anahtar", methods=["GET", "POST"])
 @login_required
 def page_youtube_key():
