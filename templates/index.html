@@ -324,6 +324,9 @@
   .puan .pl { color:var(--muted); margin-right:10px; } .puan .lv { color:#f87171; font-weight:700; margin-right:10px; }
   @-webkit-keyframes pkay { from { -webkit-transform:translateX(0); } to { -webkit-transform:translateX(-100%); } }
   @keyframes pkay { from { transform:translateX(0); } to { transform:translateX(-100%); } }
+  .kuralkay { display:none; overflow:hidden; white-space:nowrap; font-size:17px; font-weight:600; color:#fdba74; background:rgba(249,115,22,.12); border:1px solid rgba(249,115,22,.45); border-radius:12px; padding:6px 0; margin:6px 0; cursor:pointer; }
+  .kuralkay.show { display:block; }
+  .kuralkay .pi { display:inline-block; padding-left:100%; -webkit-animation:pkay 28s linear infinite; animation:pkay 28s linear infinite; }
   /* kanarya uyarisi */
   .birds { display:none; align-items:center; gap:12px; background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.6); color:#fef3c7;
            border-radius:16px; padding:12px 16px; margin-bottom:16px; font-size:16px; }
@@ -484,7 +487,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="frost" id="frost"><span class="fico">❄️</span><div id="frostText"></div>
   <span class="fbtns"><button class="btn fyes" onclick="frostOff()">Kapat</button><button class="btn" onclick="frostLater()">Açık kalsın</button></span></div>
 <div class="birds" id="birds"><span class="bico">🐦</span><div id="birdsText"></div></div>
-<div class="kural" id="kural"></div>
+<div class="kuralkay" id="kuralKay"></div><div class="kural" id="kural"></div>
 <div class="alert" id="alert"><span class="pulse"></span><div id="alertText"></div></div>
 <div class="well" id="well" onclick="showWell()"><span class="pulse"></span><div id="wellText"></div><span class="more">Geçmiş ›</span></div>
 <div class="bar">
@@ -1249,7 +1252,15 @@ async function loadAyar(after) {
 /* ---- Kurallar (Mert'in yazdirdigi, sunucuda hesaplanir): or. koyde 2 saat hareket yok + 10 A ustu ---- */
 let kurallar = [];
 function renderKural() {
-  const el = $("kural"), list = kurallar.filter(k => ayar(k.key) && (!k.ekran || k.ekran === "koy"));
+  const el = $("kural");
+  let list = kurallar.filter(k => ayar(k.key) && (!k.ekran || k.ekran === "koy"));
+  // kayan yazi olarak gosterilenler (Mert 2026-12-14: hava uyarisi); dokununca Tamam gibi susar
+  const kay = list.filter(k => k.kay), kt = $("kuralKay");
+  kt.classList.toggle("show", kay.length > 0);
+  const kayTxt = kay.map(k => k.text + (k.sub ? " · " + k.sub : "")).join("   •   ");
+  if (kt.dataset.t !== kayTxt) { kt.dataset.t = kayTxt; kt.innerHTML = kay.length ? `<span class="pi">⚠ ${esc(kayTxt)}</span>` : ""; }
+  kt.onclick = () => kay.forEach(k => kuralTamam(k.key));
+  list = list.filter(k => !k.kay);
   el.classList.toggle("show", list.length > 0);
   el.innerHTML = list.map(k => `<div class="kr"><span class="ki"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="kt"><b>${esc(k.text)}</b><small>${esc(k.sub || "")}</small></div>
     <button onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");

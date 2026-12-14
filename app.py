@@ -3309,7 +3309,7 @@ def kural_info(devs):
         else:
             _kural_sig["hava_uyari"] = h["sig"]
             if _kural_ack.get("hava_uyari") != h["sig"]:
-                out.append({"key": "hava_uyari", "text": h["text"], "sub": h["sub"]})
+                out.append({"key": "hava_uyari", "kay": True, "text": h["text"], "sub": h["sub"]})   # Mert: kayan yazi
     for ekran in ("koy", "burgaz"):
         key = "planli_kesinti_" + ekran
         if not ayar(key):
