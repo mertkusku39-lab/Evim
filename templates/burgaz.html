@@ -1101,7 +1101,7 @@ function bzChime() {
   try {
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === "suspended") actx.resume();
-    [[880, 0], [659.25, .38]].forEach(([f, o]) => {
+    [[880, 0], [659.25, .38], [880, 1.0], [659.25, 1.38]].forEach(([f, o]) => {
       const os = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + o;
       os.type = "sine"; os.frequency.value = f;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
