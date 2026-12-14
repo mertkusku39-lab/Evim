@@ -539,6 +539,8 @@ AYARLAR = [
      "TREDAŞ'ın planlı kesinti listesinde evin mahallesi geçiyorsa önümüzdeki 7 gün için uyarı."),
     ("salon_kamera_ses", "Burgaz ekranı", "Salon kamerası hareket sesi",
      "Salon kamerası penceresi açıkken kamera hareket görürse kısık, kısa bir \"ding-dong\" çalar (en fazla 30 sn'de bir)."),
+    ("hava_uyari", "İki ekran", "Hava uyarısı (don, fırtına, yoğun yağış, kar)",
+     "Yarın Lüleburgaz'da don (0° ve altı), fırtına (60 km/sa üstü), yoğun yağış (15 mm üstü) ya da kar bekleniyorsa akşam 16:00'dan sonra uyarı; sabah 12:00'ye kadar o günün uyarısı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -2458,27 +2460,45 @@ _weather = {"time": 0, "data": None}
 @app.route("/api/hava")
 @login_required
 def api_weather():
-    if _weather["data"] is None or time.time() - _weather["time"] > 600:
+    hata = hava_guncelle()
+    if _weather["data"] is None:
+        return jsonify(error=f"Hava durumu alınamadı: {hata}"), 502
+    return jsonify(_weather["data"])
+
+
+def hava_guncelle():
+    """10 dk'dan eskiyse Open-Meteo'dan yenile (hata olursa dakikada bir dener). Hata metnini dondurur."""
+    if _weather["data"] is not None and time.time() - _weather["time"] <= 600:
+        return None
+    if time.time() - _weather.get("denedi", 0) < 60:
+        return _weather.get("hata")
+    _weather["denedi"] = time.time()
+    if True:
         name, lat, lon = WEATHER_PLACE
         try:
             import requests
             r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
                 "latitude": lat, "longitude": lon, "timezone": "Europe/Istanbul",
                 "current": "temperature_2m,relative_humidity_2m,weather_code,is_day",
-                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,"
+                         "precipitation_sum,snowfall_sum,wind_gusts_10m_max",
                 "forecast_days": 7}).json()
             dl = r.get("daily") or {}
-            days = [{"date": dt, "code": c, "max": mx, "min": mn, "rain": pr, "wind": w} for dt, c, mx, mn, pr, w in zip(
+            n = len(dl.get("time", []))
+            ek = lambda k: (dl.get(k) or [None] * n) + [None] * n   # noqa: E731  (eski cevapta olmayabilir)
+            days = [{"date": dt, "code": c, "max": mx, "min": mn, "rain": pr, "wind": w, "mm": mm, "snow": sn, "gust": g}
+                    for dt, c, mx, mn, pr, w, mm, sn, g in zip(
                 dl.get("time", []), dl.get("weather_code", []), dl.get("temperature_2m_max", []), dl.get("temperature_2m_min", []),
-                dl.get("precipitation_probability_max", []), dl.get("wind_speed_10m_max", []))]
+                dl.get("precipitation_probability_max", []), dl.get("wind_speed_10m_max", []),
+                ek("precipitation_sum"), ek("snowfall_sum"), ek("wind_gusts_10m_max"))]
             r = r["current"]
             _weather["data"] = {"place": name, "temp": r["temperature_2m"], "hum": r.get("relative_humidity_2m"),
                                 "code": r.get("weather_code"), "day": r.get("is_day", 1), "days": days}
             _weather["time"] = time.time()
+            _weather["hata"] = None
         except Exception as e:  # noqa: BLE001
-            if _weather["data"] is None:
-                return jsonify(error=f"Hava durumu alınamadı: {e}"), 502
-    return jsonify(_weather["data"])
+            _weather["hata"] = str(e)
+        return _weather.get("hata")
 
 
 # --- hareket sensorleri: en son ne zaman hareket gordu (Tuya gecmisinden) ----
@@ -3199,6 +3219,65 @@ def _koy_analizor(devs):
     return None
 
 
+# --- Hava uyarisi (Mert 2026-12-14): yarin don / firtina / yogun yagis / kar varsa aksamdan uyar ---
+HAVA_AKSAM = 16          # bu saatten sonra yarini uyar
+HAVA_SABAH = 12          # bu saate kadar bugunu uyar
+HAVA_DON_C = 0           # en dusuk <= 0 C
+HAVA_FIRTINA_KMH = 60    # ruzgar hamlesi >= 60 km/sa (ya da ortalama >= 45)
+HAVA_YAGIS_MM = 15       # gunluk yagis >= 15 mm
+SNOW_CODES = (71, 73, 75, 77, 85, 86)
+
+
+def _hava_bul(d):
+    """Bir gun icin uyari listesi: [(tur, metin)]."""
+    out = []
+    num = lambda v: v if isinstance(v, (int, float)) else None   # noqa: E731
+    mn, g, w, mm, sn = num(d.get("min")), num(d.get("gust")), num(d.get("wind")), num(d.get("mm")), num(d.get("snow"))
+    if (sn is not None and sn >= 1) or d.get("code") in SNOW_CODES:
+        out.append(("kar", "kar yağışı" + (f" (~{sn:.0f} cm)" if sn and sn >= 1 else "")))
+    if mn is not None and mn <= HAVA_DON_C:
+        out.append(("don", f"don ({mn:.0f}°)"))
+    if (g is not None and g >= HAVA_FIRTINA_KMH) or (w is not None and w >= 45):
+        out.append(("firtina", f"fırtına (rüzgâr {max(g or 0, w or 0):.0f} km/sa)"))
+    if mm is not None and mm >= HAVA_YAGIS_MM and not any(t == "kar" for t, _ in out):
+        out.append(("yagis", f"yoğun yağış (~{mm:.0f} mm)"))
+    return out
+
+
+def hava_uyari():
+    import datetime
+    data = _weather.get("data")
+    if not data or time.time() - _weather.get("time", 0) > 3 * 3600:
+        if not _weather.get("busy"):   # ekran istegini bekletme: arka planda yenile
+            def _bg():
+                _weather["busy"] = True
+                try:
+                    hava_guncelle()
+                finally:
+                    _weather["busy"] = False
+            threading.Thread(target=_bg, daemon=True).start()
+    days = (data or {}).get("days") or []
+    now = datetime.datetime.now()
+    bugun, yarin = now.strftime("%Y-%m-%d"), (now + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    hedef = None
+    if now.hour >= HAVA_AKSAM:
+        hedef = ("Yarın", yarin)
+    elif now.hour < HAVA_SABAH:
+        hedef = ("Bugün", bugun)
+    if not hedef:
+        return None
+    d = next((x for x in days if x.get("date") == hedef[1]), None)
+    if not d:
+        return None
+    u = _hava_bul(d)
+    if not u:
+        return None
+    metin = ", ".join(m for _, m in u)
+    return {"sig": hedef[1] + ":" + ",".join(t for t, _ in u),
+            "text": f"{hedef[0]} Lüleburgaz'da {metin} bekleniyor",
+            "sub": f"En düşük {d.get('min')}°, en yüksek {d.get('max')}° · yağış olasılığı %{d.get('rain')}".replace(".", ",")}
+
+
 def kural_info(devs):
     out = []
     if ayar("koy_bos_akim"):
@@ -3223,6 +3302,14 @@ def kural_info(devs):
             _kural_ack.pop("sulama_hidrofor", None)
         elif not _kural_ack.get("sulama_hidrofor"):
             out.append({"key": "sulama_hidrofor", **info})
+    if ayar("hava_uyari"):
+        h = hava_uyari()
+        if not h:
+            _kural_ack.pop("hava_uyari", None)
+        else:
+            _kural_sig["hava_uyari"] = h["sig"]
+            if _kural_ack.get("hava_uyari") != h["sig"]:
+                out.append({"key": "hava_uyari", "text": h["text"], "sub": h["sub"]})
     for ekran in ("koy", "burgaz"):
         key = "planli_kesinti_" + ekran
         if not ayar(key):
