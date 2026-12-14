@@ -203,6 +203,23 @@ def _fetch_scales(dev_id):
     _cache["time"] = 0   # sonraki istekte dogru olcekle yeniden hesaplansin
 
 
+def _initiative_motion(v):
+    """initiative_message = base64 JSON {"cmd": "ipc_motion", "files": [[dosya, anahtar]], ...}.
+    Sadece hareket/insan komutuysa dosya adini dondur (her yeni olayda farkli), degilse None."""
+    if not v or not isinstance(v, str):
+        return None
+    try:
+        j = json.loads(base64.b64decode(v + "=" * (-len(v) % 4)).decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001
+        return None
+    cmd = str(j.get("cmd") or "").lower()
+    if not any(w in cmd for w in ("motion", "human", "move", "body", "person", "pir")):
+        return None
+    f = j.get("files") or []
+    key = f[0][0] if f and isinstance(f[0], list) and f[0] else (j.get("t") or v[-60:])
+    return f"{cmd}:{key}"
+
+
 def simplify(dev):
     """Tuya'nin ham cihaz verisini panelin anlayacagi hale getir."""
     st = {s["code"]: s["value"] for s in dev.get("status", [])}
@@ -319,8 +336,11 @@ def simplify(dev):
         out["motion"] = motion
         out["info"].append("Hareket var" if motion else "Hareket yok")
     # Kamera hareket olaylari: bu degerler her yeni harekette degisir
-    out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic", "initiative_message")
-                      if st.get(c) not in (None, "")}
+    out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic")
+                      if st.get(c) not in (None, "", "$")}
+    im = _initiative_motion(st.get("initiative_message"))
+    if im:
+        out["_events"]["initiative_message"] = im
     out.update(parse_power(st))
     # Su deposu samandirasi: adinda samandira/depo/float gecen ya da sivi seviye sensoru (ywcgq)
     if dev.get("category") == "ywcgq" or any(w in lower_tr(out["name"]) for w in TANK_WORDS):
@@ -426,6 +446,7 @@ _cache = {"time": 0, "devs": None}
 _history = collections.defaultdict(lambda: collections.deque(maxlen=HISTORY_POINTS))
 _last_motion = {}          # cihaz id -> son hareket zamani
 _last_events = {}          # kamera id -> son olay degerleri
+_seen_events = collections.defaultdict(lambda: collections.defaultdict(list))   # kamera id -> kod -> gorulmus degerler
 CAMERA_MOTION_SECONDS = 90 # kamera hareketi bu kadar sure "hareket var" sayilir
 CAM_BURST_WINDOW = 300     # bu sure icinde
 CAM_BURST_COUNT = 3        # filtreli kamerada en az bu kadar alarm gelirse hareket say
@@ -955,7 +976,13 @@ def get_devices(force=False):
         if not ev and d.get("category") == "sp" and d["id"] not in _last_events:
             _last_events[d["id"]] = {}
         if ev:
-            if d["id"] in _last_events and ev != _last_events[d["id"]]:
+            seen = _seen_events[d["id"]]
+            yeni = [c for c, v in ev.items() if v not in seen[c]]
+            for c, v in ev.items():   # Mert 2026-12-14: eski bir deger geri gelince (bulut gecikmesi) yeniden hareket sayma
+                if v not in seen[c]:
+                    seen[c].append(v)
+                    del seen[c][:-30]
+            if d["id"] in _last_events and yeni:
                 # Filtre (sadece adi CAM_FILTER_WORDS iceren kamera, Mert istegi: Security Camera surekli yanlis alarm):
                 # tek tuk alarmlari sayma; 5 dk icinde en az 3 alarm gelirse hareket say. Diger kameralar eskisi gibi.
                 hist = [t for t in _cam_alarms[d["id"]] if now - t < CAM_BURST_WINDOW] + [now]
