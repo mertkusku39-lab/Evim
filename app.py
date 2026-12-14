@@ -319,7 +319,7 @@ def simplify(dev):
         out["motion"] = motion
         out["info"].append("Hareket var" if motion else "Hareket yok")
     # Kamera hareket olaylari: bu degerler her yeni harekette degisir
-    out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic")
+    out["_events"] = {c: st[c] for c in ("movement_detect_pic", "alarm_message", "doorbell_pic", "human_detect_pic", "initiative_message")
                       if st.get(c) not in (None, "")}
     out.update(parse_power(st))
     # Su deposu samandirasi: adinda samandira/depo/float gecen ya da sivi seviye sensoru (ywcgq)
@@ -2458,7 +2458,7 @@ def api_weather():
 _lastseen = {"time": 0, "data": None}
 LASTSEEN_HIDE = ("wc", "tuvalet", "balkon")
 BIRD_WORDS = ("kanarya",)   # Mert istegi: kanarya kamerasinda 4 gun hareket yoksa uyar
-CAM_MOTION_CODES = "movement_detect_pic,human_detect_pic,alarm_message"   # Mert istegi: WC sensoru listede olmasin
+CAM_MOTION_CODES = "movement_detect_pic,human_detect_pic,alarm_message,initiative_message"   # Mert istegi: WC sensoru listede olmasin
 
 
 def _motion_code(dev_status):
