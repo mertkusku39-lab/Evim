@@ -297,6 +297,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .bzcbox{width:860px;max-width:92%;background:rgba(22,26,36,.96);border:1px solid rgba(110,200,255,.45);border-radius:20px;padding:12px;box-shadow:0 0 30px rgba(110,200,255,.2)}
 .bzch{display:flex;align-items:center;gap:12px;color:#e8f2ff;font-size:17px;font-weight:600;margin-bottom:10px;padding:0 4px}
 .bzch .bzlive{font-size:13px;font-weight:400;color:#9fb0c4}.bzch .bzlive.on{color:#7ee2a8}
+.bzch button.snd{margin-left:auto;background:#2b4a63}.bzch button.snd.on{background:#1f7a4d}.bzch button.snd+button{margin-left:0}
 .bzch button{margin-left:auto;border:0;border-radius:12px;background:#3a4252;color:#fff;font-size:16px;padding:8px 16px;cursor:pointer;font-family:inherit}
 .bzcbox video{width:100%;height:470px;background:#000;border-radius:14px;display:block;object-fit:contain}
 .lcbtn{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:40;border:0;border-radius:14px 0 0 14px;background:rgba(40,46,58,.85);color:#e8ecf3;padding:14px 10px 14px 12px;cursor:pointer;box-shadow:-2px 0 10px rgba(0,0,0,.3);display:none}
@@ -490,7 +491,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="ovlh"><span id="ovlT"></span><button onclick="toggleSec(section)" aria-label="Kapat">✕</button></div>
   <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
-<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
+<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
 <audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
@@ -1014,7 +1015,8 @@ async function bzCamOpen() {
     if (Hls && Hls.isSupported()) { bzCamHls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); bzCamHls.loadSource(r.url); bzCamHls.attachMedia(v);
       bzCamHls.on(Hls.Events.ERROR, (_, x) => { if (x.fatal) bzCamRetry("Yayın koptu, tekrar bağlanıyor…"); }); }
     else v.src = r.url;
-    v.play().catch(() => {});
+    bzCamSoundSet();
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); bzCamSoundSet.blocked = true; $("bzCamSnd").textContent = "Sesi aç"; $("bzCamSnd").classList.remove("on"); });
     clearTimeout(bzCamW);
     bzCamW = setTimeout(() => { if (v.currentTime > 0) { st.textContent = "Canlı"; st.className = "bzlive on"; } else bzCamRetry("Görüntü gelmedi, tekrar deneniyor…"); }, 20000);
     v.onplaying = () => { st.textContent = "Canlı"; st.className = "bzlive on"; };
@@ -1025,6 +1027,15 @@ function bzCamRetry(msg) {
   if (!$("bzCam").classList.contains("show")) return;
   bzCamStop(); const st = $("bzCamSt"); st.className = "bzlive"; st.textContent = msg;
   bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) bzCamOpen(); }, 10000);
+}
+// Ses: tarayici sesi kendiliginden acmaya izin vermez, ilk acilis sessiz; "Sesi aç" secimi hatirlanir
+function bzCamSoundSet() {
+  const on = localStorage.getItem("bzCamSnd") === "1", v = $("bzCamV"), b = $("bzCamSnd");
+  v.muted = !on; b.textContent = on ? "Sesi kapat" : "Sesi aç"; b.classList.toggle("on", on);
+}
+function bzCamSound() {
+  localStorage.setItem("bzCamSnd", localStorage.getItem("bzCamSnd") === "1" ? "0" : "1");
+  bzCamSoundSet(); $("bzCamV").play().catch(() => {});
 }
 function bzCamStop() {
   clearTimeout(bzCamT); clearTimeout(bzCamW);
