@@ -490,7 +490,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="ovlh"><span id="ovlT"></span><button onclick="toggleSec(section)" aria-label="Kapat">✕</button></div>
   <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
-<div class="bzcam" id="bzCam" onclick="if (event.target === this) bzCamClose()"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
+<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
 <audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
@@ -990,7 +990,7 @@ async function loadSrv() {
 let srvTick = 0;
 loadSrv(); setInterval(() => { if (section === "srv" || ++srvTick % 3 === 0) loadSrv(); }, 10000);   // panel aciksa 10 sn, degilse 30 sn
 
-/* ---- Burgaz salon kamerasi (Mert 2026-12-14): dugmeye basinca buyuk pencere (tam ekran degil), 5 dk sonra kendisi kapanir ---- */
+/* ---- Burgaz salon kamerasi (Mert 2026-12-14): dugmeye basinca buyuk pencere (tam ekran degil), sadece Kapat ile kapanir ---- */
 let bzCamHls = null, bzCamT = null, bzCamW = null;
 function bzCamDev() {
   const cams = devices.filter(d => d.category === "sp" && !/k[oö]y/i.test(d.name));
@@ -1003,26 +1003,37 @@ async function bzCamOpen() {
   $("bzCam").classList.add("show"); $("bzCamName").textContent = d.name;
   const st = $("bzCamSt"); st.className = "bzlive"; st.textContent = d.online ? "Bağlanıyor…" : "Kamera çevrim dışı";
   if (!d.online) return;
-  clearTimeout(bzCamT); bzCamT = setTimeout(bzCamClose, 5 * 60000);
+  // Mert: sadece Kapat'a basinca kapansin. Tuya yayin adresi ~10 dk gecerli: 9 dk'da bir yenile
+  clearTimeout(bzCamT); bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) { bzCamStop(); bzCamOpen(); } }, 9 * 60000);
   try {
     const r = await (await fetch(`/api/kamera/${d.id}`)).json();
     if (r.error) throw new Error(r.error);
     if (!$("bzCam").classList.contains("show")) return;
     const v = $("bzCamV");
     const Hls = await tvLoadHls().catch(() => null);
-    if (Hls && Hls.isSupported()) { bzCamHls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); bzCamHls.loadSource(r.url); bzCamHls.attachMedia(v); }
+    if (Hls && Hls.isSupported()) { bzCamHls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); bzCamHls.loadSource(r.url); bzCamHls.attachMedia(v);
+      bzCamHls.on(Hls.Events.ERROR, (_, x) => { if (x.fatal) bzCamRetry("Yayın koptu, tekrar bağlanıyor…"); }); }
     else v.src = r.url;
     v.play().catch(() => {});
     clearTimeout(bzCamW);
-    bzCamW = setTimeout(() => { if (v.currentTime > 0) { st.textContent = "Canlı"; st.className = "bzlive on"; } else st.textContent = "Görüntü gelmedi, Smart Life'ta açılıyor mu?"; }, 15000);
+    bzCamW = setTimeout(() => { if (v.currentTime > 0) { st.textContent = "Canlı"; st.className = "bzlive on"; } else bzCamRetry("Görüntü gelmedi, tekrar deneniyor…"); }, 20000);
     v.onplaying = () => { st.textContent = "Canlı"; st.className = "bzlive on"; };
-  } catch (e) { st.textContent = "Açılamadı: " + e.message; }
+  } catch (e) { bzCamRetry("Açılamadı (" + e.message + "), tekrar deneniyor…"); }
 }
-function bzCamClose() {
-  $("bzCam").classList.remove("show"); clearTimeout(bzCamT); clearTimeout(bzCamW);
+// Mert: canli goruntu hep acik kalsin; koparsa ya da gelmezse 10 sn sonra yeniden baglan (Kapat'a basilana kadar)
+function bzCamRetry(msg) {
+  if (!$("bzCam").classList.contains("show")) return;
+  bzCamStop(); const st = $("bzCamSt"); st.className = "bzlive"; st.textContent = msg;
+  bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) bzCamOpen(); }, 10000);
+}
+function bzCamStop() {
+  clearTimeout(bzCamT); clearTimeout(bzCamW);
   if (bzCamHls) { bzCamHls.destroy(); bzCamHls = null; }
   const v = $("bzCamV"); v.onplaying = null; v.removeAttribute("src"); v.load();
 }
+function bzCamClose() { $("bzCam").classList.remove("show"); bzCamStop(); lastTouch = Date.now(); }
+// kamera acikken ekran koruyucu gelmesin
+setInterval(() => { if ($("bzCam").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 setInterval(bzCamBtn, 5000); setTimeout(bzCamBtn, 1500);
 
 /* ---- Laptop kamerasi: sag kenardaki dugme ---- */
