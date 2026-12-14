@@ -505,7 +505,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <div class="bzcam" id="trfBox"><div class="bzcbox trfbox"><div class="bzch"><span>Trafik · Lüleburgaz'dan</span><span class="bzlive" id="trfSt"></span><button onclick="trfLoad(true)" class="snd">Yenile</button><button onclick="trfClose()">✕ Kapat</button></div><div class="trfl" id="trfList"></div><div class="trfn" id="trfNote"></div></div></div>
-<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzmot" id="bzCamMot">● Hareket</span><span class="bzbt"><button class="snd" id="bzCamMod" onclick="bzCamMode()">Hafif</button><button class="snd" id="bzCamMs" onclick="bzCamMotSnd()">Hareket sesi</button><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></span></div><video id="bzCamV" muted playsinline autoplay></video><img id="bzCamI" alt="" style="display:none"></div></div>
+<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzmot" id="bzCamMot">● Hareket</span><span class="bzbt"><button class="snd" id="bzCamMod" onclick="bzCamMode()" style="display:none">Hafif</button><button class="snd" id="bzCamMs" onclick="bzCamMotSnd()">Hareket sesi</button><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></span></div><video id="bzCamV" muted playsinline autoplay></video><img id="bzCamI" alt="" style="display:none"></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
 <audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
@@ -1054,7 +1054,7 @@ function bzCamSound() {
   bzCamSoundSet(); $("bzCamV").play().catch(() => {});
 }
 /* Hafif goruntu (Mert 2026-12-14 "cok kasiyor"): 1080p video yerine Evim kucultur, tablet sadece JPEG gosterir. HD dugmesiyle eskisi */
-const bzCamHD = () => localStorage.getItem("bzCamHD") === "1";
+const bzCamHD = () => true;   // Mert: sadece HD kalsin, ses lazim (hafif mod kapali)
 function bzCamModeSet() {
   const hd = bzCamHD(), b = $("bzCamMod");
   b.textContent = hd ? "HD" : "Hafif"; b.classList.toggle("on", hd);
