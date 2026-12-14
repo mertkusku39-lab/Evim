@@ -446,6 +446,7 @@ _cache = {"time": 0, "devs": None}
 _history = collections.defaultdict(lambda: collections.deque(maxlen=HISTORY_POINTS))
 _last_motion = {}          # cihaz id -> son hareket zamani
 _last_events = {}          # kamera id -> son olay degerleri
+_cam_log = collections.deque(maxlen=60)   # (zaman, kamera, {kod: deger}) son kamera olaylari
 _seen_events = collections.defaultdict(lambda: collections.defaultdict(list))   # kamera id -> kod -> gorulmus degerler
 CAMERA_MOTION_SECONDS = 90 # kamera hareketi bu kadar sure "hareket var" sayilir
 CAM_BURST_WINDOW = 300     # bu sure icinde
@@ -985,6 +986,7 @@ def get_devices(force=False):
                     seen[c].append(v)
                     del seen[c][:-30]
             if d["id"] in _last_events and yeni:
+                _cam_log.appendleft((now, d["name"], {c: str(ev[c])[:80] for c in yeni}))   # teshis: /kamera-olaylar
                 # Filtre (sadece adi CAM_FILTER_WORDS iceren kamera, Mert istegi: Security Camera surekli yanlis alarm):
                 # tek tuk alarmlari sayma; 5 dk icinde en az 3 alarm gelirse hareket say. Diger kameralar eskisi gibi.
                 hist = [t for t in _cam_alarms[d["id"]] if now - t < CAM_BURST_WINDOW] + [now]
@@ -3937,6 +3939,22 @@ def page_energy_test():
             "color:#eee;padding:16px;word-break:break-all'><h2>Enerji geçmişi testi</h2>"
             + ("".join(out) or "<p>Enerji analizörü bulunamadı.</p>")
             + "<a href='/' style='color:#ffb648'>Evim'e dön</a></body>")
+
+
+@app.route("/kamera-olaylar")
+@login_required
+def page_cam_events():
+    """Teshis (Mert 2026-12-14): Evim hangi kameradan hangi kodla 'hareket' aldi; Tuya uygulamasindaki listeyle karsilastirmak icin."""
+    import html as _h
+    rows = "".join(
+        f"<tr><td>{time.strftime('%d.%m %H:%M:%S', time.localtime(t))}</td><td>{_h.escape(n)}</td>"
+        f"<td>{'<br>'.join(_h.escape(c + ' = ' + v) for c, v in ev.items())}</td></tr>" for t, n, ev in _cam_log)
+    return ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<title>Kamera olayları</title><body style='background:#111;color:#eee;font-family:sans-serif;padding:12px'>"
+            "<h3>Son kamera hareket olayları (Evim yeniden başlayınca silinir)</h3>"
+            "<table border=1 cellpadding=6 style='border-collapse:collapse;font-size:14px'>"
+            "<tr><th>Saat</th><th>Kamera</th><th>Gelen kod</th></tr>" + (rows or "<tr><td colspan=3>Henüz olay yok</td></tr>") +
+            "</table></body>")
 
 
 @app.route("/cihaz-test")
