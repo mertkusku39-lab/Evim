@@ -298,9 +298,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .bzch{display:flex;align-items:center;gap:12px;color:#e8f2ff;font-size:17px;font-weight:600;margin-bottom:10px;padding:0 4px}
 .bzch .bzlive{font-size:13px;font-weight:400;color:#9fb0c4}.bzch .bzlive.on{color:#7ee2a8}
 .bzch .bzmot{font-size:13px;font-weight:600;color:#ffb07a;opacity:0;transition:opacity .6s}.bzch .bzmot.on{opacity:1}
-.bzch button.snd{margin-left:auto;background:#2b4a63}.bzch button.snd.on{background:#1f7a4d}.bzch button.snd+button{margin-left:0}
-.bzch button{margin-left:auto;border:0;border-radius:12px;background:#3a4252;color:#fff;font-size:16px;padding:8px 16px;cursor:pointer;font-family:inherit}
-.bzcbox video{width:100%;height:470px;background:#000;border-radius:14px;display:block;object-fit:contain}
+.bzch .bzbt{margin-left:auto;display:flex;gap:8px}
+.bzch button.snd{background:#2b4a63}.bzch button.snd.on{background:#1f7a4d}
+.bzch button{border:0;border-radius:12px;background:#3a4252;color:#fff;font-size:16px;padding:8px 16px;cursor:pointer;font-family:inherit}
+.bzcbox video,.bzcbox img{width:100%;height:470px;background:#000;border-radius:14px;display:block;object-fit:contain}
 .inf.trf{--a:255,140,140;flex:0 0 auto;cursor:pointer}
 .inf .ez b,.inf .ez .tel{flex:none}.inf .ez .ad{flex:1 1 0}
 #fuelW{display:none}
@@ -504,7 +505,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="panel" id="panel" style="display:none"></div></div></div>
 <button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <div class="bzcam" id="trfBox"><div class="bzcbox trfbox"><div class="bzch"><span>Trafik · Lüleburgaz'dan</span><span class="bzlive" id="trfSt"></span><button onclick="trfLoad(true)" class="snd">Yenile</button><button onclick="trfClose()">✕ Kapat</button></div><div class="trfl" id="trfList"></div><div class="trfn" id="trfNote"></div></div></div>
-<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzmot" id="bzCamMot">● Hareket</span><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></div><video id="bzCamV" muted playsinline autoplay></video></div></div>
+<div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzmot" id="bzCamMot">● Hareket</span><span class="bzbt"><button class="snd" id="bzCamMod" onclick="bzCamMode()">Hafif</button><button class="snd" id="bzCamMs" onclick="bzCamMotSnd()">Hareket sesi</button><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></span></div><video id="bzCamV" muted playsinline autoplay></video><img id="bzCamI" alt="" style="display:none"></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
 <audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
@@ -1019,6 +1020,8 @@ async function bzCamOpen() {
   if (!d.online) return;
   // Mert: sadece Kapat'a basinca kapansin. Tuya yayin adresi ~10 dk gecerli: 9 dk'da bir yenile
   clearTimeout(bzCamT); bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) { bzCamStop(); bzCamOpen(); } }, 9 * 60000);
+  bzCamModeSet();
+  if (!bzCamHD()) return bzCamOpenHafif(d);
   try {
     const r = await (await fetch(`/api/kamera/${d.id}`)).json();
     if (r.error) throw new Error(r.error);
@@ -1050,8 +1053,41 @@ function bzCamSound() {
   localStorage.setItem("bzCamSnd", localStorage.getItem("bzCamSnd") === "1" ? "0" : "1");
   bzCamSoundSet(); $("bzCamV").play().catch(() => {});
 }
+/* Hafif goruntu (Mert 2026-12-14 "cok kasiyor"): 1080p video yerine Evim kucultur, tablet sadece JPEG gosterir. HD dugmesiyle eskisi */
+const bzCamHD = () => localStorage.getItem("bzCamHD") === "1";
+function bzCamModeSet() {
+  const hd = bzCamHD(), b = $("bzCamMod");
+  b.textContent = hd ? "HD" : "Hafif"; b.classList.toggle("on", hd);
+  $("bzCamSnd").style.display = hd ? "" : "none";       // hafif goruntude ses yok
+  $("bzCamV").style.display = hd ? "" : "none"; $("bzCamI").style.display = hd ? "none" : "";
+  const ms = ayar("salon_kamera_ses"), m = $("bzCamMs");
+  m.textContent = ms ? "Hareket sesi açık" : "Hareket sesi kapalı"; m.classList.toggle("on", ms);
+}
+function bzCamMode() {
+  localStorage.setItem("bzCamHD", bzCamHD() ? "0" : "1");
+  bzCamStop(); bzCamOpen();
+}
+async function bzCamMotSnd() {
+  const on = !ayar("salon_kamera_ses"); AYAR = Object.assign({}, AYAR, { salon_kamera_ses: on }); bzCamModeSet();
+  if (on) bzChime();   // ornek ses
+  try { await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "salon_kamera_ses", on }) }); } catch (e) { /* */ }
+}
+function bzCamOpenHafif(d) {
+  const st = $("bzCamSt"), img = $("bzCamI");
+  img.onload = () => { st.textContent = "Canlı"; st.className = "bzlive on"; };
+  img.onerror = () => bzCamRetry("Görüntü koptu, tekrar bağlanıyor…");
+  img.src = `/kamera-hafif/${d.id}.mjpg?t=${Date.now()}`;
+  clearTimeout(bzCamW);
+  bzCamW = setTimeout(async function chk() {    // 25 sn'de goruntu yoksa nedenini yaz, tekrar dene
+    if (!$("bzCam").classList.contains("show") || bzCamHD()) return;
+    if (st.className.includes("on")) return;
+    let h = ""; try { const r = await (await fetch(`/api/kamera-hafif/${d.id}`)).json(); if (r.acik) { st.textContent = "Canlı"; st.className = "bzlive on"; return; } h = r.hata || (r.ffmpeg ? "" : "sunucuda ffmpeg yok"); } catch (e) { /* */ }
+    bzCamRetry(h ? "Açılamadı (" + h + "), tekrar deneniyor…" : "Görüntü gelmedi, tekrar deneniyor…");
+  }, 25000);
+}
 function bzCamStop() {
   clearTimeout(bzCamT); clearTimeout(bzCamW);
+  const im = $("bzCamI"); im.onload = im.onerror = null; im.src = "data:,";
   if (bzCamHls) { bzCamHls.destroy(); bzCamHls = null; }
   const v = $("bzCamV"); v.onplaying = null; v.removeAttribute("src"); v.load();
 }

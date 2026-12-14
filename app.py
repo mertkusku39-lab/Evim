@@ -25,7 +25,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
 from kayit import Kayitci
-from laptopcam import LaptopKamera
+from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -4161,6 +4161,62 @@ def kayit_dosya(kid, dosya):
         return "Kayıt yok.", 404
     KAYIT.hvc1_duzelt(yol)   # eski H.265 kayitlar tarayicida acilsin diye etiketi bir kez duzelt
     return send_file(yol, mimetype="video/mp4", conditional=True, max_age=0)
+
+
+_hafif_kam = {}
+_hafif_kilit = threading.Lock()
+
+
+def _kamera_adresi(device_id):
+    if SL is not None and SL.active and SL.has(device_id):
+        try:
+            url = SL.stream_url(device_id)
+            if url:
+                return url
+        except Exception:  # noqa: BLE001
+            pass
+    dev = next((d for d in get_devices() if d["id"] == device_id), None)
+    return cloud.stream_url(device_id, dev.get("uid") if dev else None)
+
+
+def _hafif(device_id):
+    with _hafif_kilit:
+        k = _hafif_kam.get(device_id)
+        if k is None:
+            k = _hafif_kam[device_id] = HafifKamera(lambda: _kamera_adresi(device_id))
+        return k
+
+
+@app.route("/api/kamera-hafif/<device_id>")
+@login_required
+def api_kamera_hafif(device_id):
+    k = _hafif(device_id)
+    return jsonify(acik=k.kare is not None, hata=k.hata, ffmpeg=shutil.which("ffmpeg") is not None)
+
+
+@app.route("/kamera-hafif/<device_id>.mjpg")
+@login_required
+def kamera_hafif_mjpg(device_id):
+    """Eski tablet icin hafif canli goruntu: Evim kucultur, tablet sadece JPEG gosterir."""
+    if DEMO or not shutil.which("ffmpeg"):
+        return "ffmpeg yok", 404
+    k = _hafif(device_id)
+    k.hata = None
+    k.iste()
+
+    def akis():
+        no, bas = -1, time.time()
+        while time.time() - bas < 600:
+            k.iste()
+            no, kare = k.bekle(no)
+            if kare is None:
+                if k.hata:
+                    break
+                continue
+            yield b"--kare\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(kare)).encode() + b"\r\n\r\n" + kare + b"\r\n"
+
+    return app.response_class(akis(), mimetype="multipart/x-mixed-replace; boundary=kare",
+                              headers={"Cache-Control": "no-store"})
 
 
 @app.route("/api/kamera/<device_id>")

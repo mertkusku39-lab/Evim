@@ -111,3 +111,23 @@ class LaptopKamera:
         with self.yeni:
             self.yeni.wait_for(lambda: self.kare_no != son_no and self.kare is not None, timeout=sure)
             return self.kare_no, self.kare
+
+
+class HafifKamera(LaptopKamera):
+    """Tuya kamerasinin 1080p yayini eski tabletleri kasiyor (Mert 2026-12-14): Evim ffmpeg ile kucultup
+    640 px, 6 kare/sn MJPEG olarak verir. Tablet sadece JPEG gosterir, video cozmek zorunda kalmaz."""
+
+    def __init__(self, adres_al):
+        super().__init__("tuya")
+        self.adres_al = adres_al         # her baslangicta taze yayin adresi (Tuya adresi ~10 dk gecerli)
+
+    def var(self):
+        return True
+
+    def _komut(self):
+        url = self.adres_al()
+        if not url:
+            raise RuntimeError("kamera yayın adresi alınamadı")
+        return ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2",
+                "-rw_timeout", "15000000", "-i", url,
+                "-an", "-vf", "scale=640:-2", "-r", "6", "-f", "mjpeg", "-q:v", "7", "pipe:1"]
