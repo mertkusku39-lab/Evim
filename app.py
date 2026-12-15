@@ -5022,6 +5022,18 @@ def _modem_kesinti():
     TRAFIK.kesinti(tur)
 
 
+@app.route("/api/wifi-sinyal")
+@login_required
+def api_wifi_sinyal():
+    """Ekrani acan cihazin (tabletin) WiFi cekisi: modemin cihaz listesinden, istegin geldigi IP ile (Mert 2026-12-15)."""
+    ip = request.remote_addr
+    d = next((x for x in _lan_db().values() if x.get("ip") == ip), None)
+    if not d:
+        return jsonify(ok=False, ip=ip)
+    return jsonify(ok=d.get("sinyal") is not None or d.get("cubuk") is not None, ip=ip, sinyal=d.get("sinyal"),
+                   cubuk=d.get("cubuk"), bant=d.get("bant", ""), ad=d.get("name") or d.get("mhost") or "")
+
+
 def _modem_cihazlar():
     """Modemin bagli cihaz listesini 'Agdaki cihazlar'a isle: ad, WiFi/kablo, bant, sinyal; uyuyan telefonlar da gorunur."""
     if not TRAFIK.cihazlar:
