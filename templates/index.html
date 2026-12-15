@@ -807,6 +807,7 @@ function renderLastSeen() {
 // Mert 2026-12-12: Burgaz mutfak hareket sensoru de koy ekraninda gorunmesin
 const BZ_INSAN = n => { const t = lowTr(n || ""); return (t.includes("insan") || t.includes("mutfak")) && !t.includes("koy"); };
 const ALERT_HIDE = d => /(^|[^a-z])wc([^a-z]|$)|tuvalet/.test(lowTr(d.name)) || BZ_INSAN(d.name)
+  || (isCam(d) && (camHidden(d) || /salon/.test(lowTr(d.name))))   // Mert 2026-12-15: salon (Burgaz) kamerasi koy ekraninda hareket uyarisi vermesin
   || !ayar(isCam(d) ? "hareket_kamera" : "hareket_sensor");   // Ayarlar: kamera / sensor uyarisi kapatilabilir
 function renderAlert() {
   const now = devices.filter(d => d.motion_now && !ALERT_HIDE(d));
