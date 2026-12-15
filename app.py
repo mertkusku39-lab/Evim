@@ -5027,7 +5027,11 @@ def _modem_kesinti():
 def api_wifi_sinyal():
     """Ekrani acan cihazin (tabletin) WiFi cekisi: modemin cihaz listesinden, istegin geldigi IP ile (Mert 2026-12-15)."""
     ip = request.remote_addr
-    d = next((x for x in _lan_db().values() if x.get("ip") == ip), None)
+    mac = (request.args.get("mac") or "").lower()
+    db = _lan_db()
+    d = db.get(mac) if mac else None   # ekranda "bu tablet" diye secilen cihaz (Tailscale ile gelince IP eslesmez)
+    if d is None:
+        d = next((x for x in db.values() if x.get("ip") == ip), None)
     if not d:
         return jsonify(ok=False, ip=ip)
     return jsonify(ok=d.get("sinyal") is not None or d.get("cubuk") is not None, ip=ip, sinyal=d.get("sinyal"),
