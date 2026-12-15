@@ -192,6 +192,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tc{background:rgba(255,255,255,.16);border-radius:16px;padding:6px 14px;text-align:left;line-height:1.15}
 .tc .tl{font-size:12px;color:#ece6ea}.tc .tv{font-size:22px;font-weight:400}.tc .tv small{font-size:13px;color:#ece6ea;margin-left:4px}
 .tc.off{opacity:.55}
+.tc.tc2{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 7px;border-radius:14px}
+.tc2 .tico{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:rgba(var(--a),.22);color:rgb(var(--a))}
+.tc2 .tl{font-size:11px;letter-spacing:.3px}.tc2 .tv{font-size:21px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}
+.tc2 .th{font-size:11px;color:#c9d3e0;display:flex;align-items:center;gap:3px}.tc2 .th svg{color:#7cc4ff}
 .upd{font:inherit;font-size:14px;font-weight:600;color:#5e5470;background:#efe6f3;border:0;border-radius:12px;padding:8px 14px;cursor:pointer}
 .upd:disabled{opacity:.7}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(40,36,52,.92);color:#fff;border-radius:14px;padding:10px 18px;font-size:15px;display:none;z-index:75}
@@ -381,6 +385,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .kchip.door.sent{--a:120,230,150}
 .kchip.door:not(.sent){background:linear-gradient(145deg,rgba(var(--a),.18),rgba(20,24,34,.55) 75%);color:#eef3fa}.kchip.door:not(.sent) .tl{color:rgba(var(--a),1)}
 .tc{--a:110,200,255}.tc .tv{color:#fff}
+.tc.tc2.ok{--a:120,225,160}.tc.tc2.hot{--a:255,165,90}.tc.tc2.cold{--a:110,180,255}
 .upd{--a:200,150,255;color:#fff}.back{--a:150,170,210;color:#dfe6f0}
 .pres{--a:150,170,210}.pres.now{--a:120,230,150;color:#fff;background:linear-gradient(145deg,rgba(var(--a),.45),rgba(20,24,34,.5) 85%)}.pres.now .tl{color:#c8f5d4}
 .top h1{background:linear-gradient(90deg,#9fd8ff,#e2b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
@@ -823,8 +828,13 @@ function renderTemp() {
     const c = temps.filter(d => lowTr(d.name).includes(r.word));
     const d = c.find(x => x.site === "Lüleburgaz ev") || c[0];
     if (!d) return "";
-    return `<div class="tc ${d.online ? "" : "off"}"><div class="tl">${r.label}</div>
-      <div class="tv">${num(d.temp, 1)}°${d.humidity != null ? `<small>%${d.humidity}</small>` : ""}</div></div>`;
+    // Mert 2026-12-15: yeni gorunum: oda simgesi, rengi sicakliga gore (soguk mavi, rahat yesil, sicak turuncu), nem damla ile alt satirda; biraz daha dar
+    const t = d.temp, k = t < 19 ? "cold" : t > 24.5 ? "hot" : "ok";
+    const ic = r.word === "salon"
+      ? `<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 2 2v3H3v-3a2 2 0 0 1 0-4z"/><path d="M6 18v2M18 18v2"/>`
+      : `<path d="M3 18V7"/><path d="M3 14h18v4"/><path d="M21 18V12a2 2 0 0 0-2-2h-8v4"/><circle cx="7" cy="11" r="2"/>`;
+    return `<div class="tc tc2 ${k} ${d.online ? "" : "off"}"><span class="tico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span>
+      <div><div class="tl">${r.label}</div><div class="tv">${num(t, 1)}°</div>${d.humidity != null ? `<div class="th"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/></svg>%${d.humidity}</div>` : ""}</div></div>`;
   }).join("");
 }
 
