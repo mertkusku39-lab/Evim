@@ -119,6 +119,30 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .rob{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.rob+.rob{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
 .rinfo small{font-size:13px;color:#ece6ea;text-transform:uppercase;letter-spacing:.5px}
 .rinfo{display:flex;flex-direction:column;gap:4px;font-size:20px;color:#fff}.rinfo span{font-size:15px;color:#ece6ea}
+/* Robot gorseli (Mert 2026-12-15): ust gorunus robot, calisirken odada dolasir + firca doner; sarjda istasyonda simsek; pil halkasi */
+.rvis{display:flex;align-items:center;gap:16px}
+.rv{position:relative;width:150px;height:118px;border-radius:16px;background:#18202c;border:1px solid rgba(var(--a,120,235,200),.35);overflow:hidden}
+.rv .fl{position:absolute;left:10px;right:10px;top:10px;bottom:10px;border-radius:10px;background-image:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1px);background-size:12px 12px}
+.rv .dk{position:absolute;left:50%;bottom:4px;width:44px;height:12px;margin-left:-22px;border-radius:6px 6px 3px 3px;background:#3b4454;border:1px solid rgba(255,255,255,.25)}
+.rv .dk i{position:absolute;left:50%;top:-14px;width:12px;height:12px;margin-left:-6px;opacity:0}
+.rv .bot{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffff,#d9dee7 60%,#aab3c2);box-shadow:0 4px 10px rgba(0,0,0,.45)}
+.rv .bot:before{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#2b3240;border:2px solid #9aa6b8}
+.rv .bot:after{content:"";position:absolute;left:50%;top:4px;width:18px;height:4px;margin-left:-9px;border-radius:3px;background:rgb(var(--a,120,235,200));opacity:.4}
+.rv .br{position:absolute;top:30px;width:16px;height:16px;border-radius:50%;border:2px dashed #6b778a;opacity:.0}
+.rv .br.l{left:-4px}.rv .br.r{right:-4px}
+.rv.busy .bot{-webkit-animation:rmove 9s ease-in-out infinite;animation:rmove 9s ease-in-out infinite}
+.rv.busy .bot:after{opacity:1;-webkit-animation:mblink 1s infinite;animation:mblink 1s infinite}
+.rv.busy .br{opacity:1;-webkit-animation:rspin .5s linear infinite;animation:rspin .5s linear infinite}
+.rv.home .bot{top:auto;bottom:14px;margin-top:0}
+.rv.chg .dk i{opacity:1;-webkit-animation:mblink 1.4s infinite;animation:mblink 1.4s infinite}
+@-webkit-keyframes rspin{to{-webkit-transform:rotate(360deg)}}@keyframes rspin{to{transform:rotate(360deg)}}
+@-webkit-keyframes rmove{0%{-webkit-transform:translate(-40px,-18px)}25%{-webkit-transform:translate(40px,-18px)}50%{-webkit-transform:translate(40px,18px)}75%{-webkit-transform:translate(-40px,18px)}100%{-webkit-transform:translate(-40px,-18px)}}
+@keyframes rmove{0%{transform:translate(-40px,-18px)}25%{transform:translate(40px,-18px)}50%{transform:translate(40px,18px)}75%{transform:translate(-40px,18px)}100%{transform:translate(-40px,-18px)}}
+.rbat{position:relative;width:74px;height:74px;flex:0 0 auto}.rbat svg{display:block}
+.rbat b{position:absolute;left:0;right:0;top:50%;margin-top:-11px;text-align:center;font-size:18px;color:#fff}
+.rbat small{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:10px;color:#cfd6e2}
+.rstat{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:10px;font-size:14px;font-weight:600;background:rgba(255,255,255,.12);color:#e6edf6}
+.rstat.busy{background:rgba(120,235,200,.3);color:#d8fff0}.rstat.chg{background:rgba(255,200,90,.28);color:#ffe9b8}.rstat.err{background:rgba(255,110,110,.3);color:#ffd6d6}
 .rbtns{display:flex;gap:10px;flex-wrap:wrap}
 .rsuc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}.rsuc span{font-size:14px;color:#ece6ea;margin-right:4px}
 .rchip{border:0;border-radius:12px;padding:8px 14px;font-size:15px;font-weight:600;background:rgba(255,255,255,.3);color:#fff;cursor:pointer}.rchip.on{background:rgba(255,255,255,.9);color:#4a4258}.rchip:disabled{opacity:.5}
@@ -888,9 +912,27 @@ function robotHTML() {
     const rooms = r.rooms && r.rooms.length ? `<div class="rsuc"><span>Oda</span>${r.rooms.map(([id, n]) =>
       `<button class="rchip ${sel.includes(id) ? "on" : ""}" ${robotBusy ? "disabled" : ""} onclick="robotRoom('${r.did}',${id})">${esc(n)}</button>`).join("")}${sel.length ?
       `<button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="roomGo('${r.did}',0)">▶ Süpür (${sel.length})</button><button class="rbtn" ${robotBusy ? "disabled" : ""} onclick="roomGo('${r.did}',1)">▶ Süpür + sil</button>` : ""}</div>` : "";
-    return `<div class="rob"><div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? r.status || "?" : r.error || "Okunamadı")}</b>${r.battery != null ? `<span>Pil %${r.battery}</span>` : ""}</div>
+    return `<div class="rob">${robotVis(r)}
     <div class="rbtns">${cmds.map(c => b(r.did, c, LBL[c] || c)).join("")}</div>${rooms}${suc}</div>`;
   }).join("");
+}
+// Robot gorseli: calisiyor / sarjda / istasyonda / hata
+function robotVis(r) {
+  const st = String(r.status || ""), lo = st.toLowerCase();
+  const err = !r.ok || /hata|sıkış|takıl|error/.test(lo);
+  const chg = !r.busy && /şarj/.test(lo) && !/dolu/.test(lo);
+  const home = !r.busy && (chg || /şarj|istasyon|dock|bekl|dolu/.test(lo));
+  const cls = r.busy ? "busy" : chg ? "chg home" : home ? "home" : "";
+  const bat = r.battery, pc = bat == null ? 0 : Math.max(0, Math.min(100, bat));
+  const col = bat == null ? "#8a94a6" : pc < 20 ? "#ff6b6b" : pc < 50 ? "#ffc65a" : "#6ee7a8";
+  const C = 2 * Math.PI * 30;
+  const ring = `<div class="rbat"><svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="7"/>
+    <circle cx="37" cy="37" r="30" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C * pc / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 37 37)"/></svg>
+    <b>${bat == null ? "–" : "%" + bat}</b><small>pil</small></div>`;
+  const bolt = `<i><svg width="12" height="12" viewBox="0 0 24 24" fill="#ffd36a"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></i>`;
+  return `<div class="rvis"><div class="rv ${cls}"><div class="fl"></div><div class="dk">${bolt}</div><div class="bot"><span class="br l"></span><span class="br r"></span></div></div>${ring}
+    <div class="rinfo"><small>${esc(r.name)}</small><b>${esc(r.ok ? st || "?" : r.error || "Okunamadı")}</b>
+    <span class="rstat ${err ? "err" : r.busy ? "busy" : chg ? "chg" : ""}">${err ? "Dikkat" : r.busy ? "Temizlikte" : chg ? "Şarj oluyor" : home ? "İstasyonda" : "Beklemede"}</span></div></div>`;
 }
 // Odalar: dokun-sec (birden fazla), sonra Supur / Supur + sil (Mert 2026-12-08)
 const roomSel = {};
