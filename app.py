@@ -5133,14 +5133,111 @@ TV_KANALLAR = [
 
 def _tv_list():
     p = os.path.join(DATA_DIR, "tv_kanallar.json")
+    liste = TV_KANALLAR
     try:
         with open(p, encoding="utf-8") as f:
             own = json.load(f)
         if isinstance(own, list) and own:
-            return own
+            liste = own
     except Exception:  # noqa: BLE001
         pass
-    return TV_KANALLAR
+    yeni = _load_json(_tv_adres_path()) or {}   # her sabah kanal sitelerinden bulunan guncel adresler
+    return [dict(c, url=yeni[c["id"]]["url"]) if isinstance(yeni.get(c.get("id")), dict) and yeni[c["id"]].get("url") else c
+            for c in liste]
+
+
+# --- TV adreslerini tazele (Mert 2026-12-15: kanallar acilmiyor; ozel kanallarin adresleri degisiyor) ---
+# Her sabah 06:00'da (ve Evim acilinca, ayrica bir kanal acilmazsa ekrandan) calisan adres denenir; calismiyorsa
+# kanalin kendi canli yayin sayfasindaki .m3u8 adresleri bulunup calisan ilki kaydedilir (veri/tv_adres.json).
+TV_TAZELE_SAAT = 6
+_tv_taz = {"son": 0, "sonuc": {}, "busy": False}
+
+
+def _tv_adres_path():
+    return os.path.join(DATA_DIR, "tv_adres.json")
+
+
+def _m3u8_calisiyor(u, site):
+    try:
+        r = requests.get(u, headers=_tv_headers(site), timeout=10)
+        return r.status_code == 200 and "#EXTM3U" in r.text[:2000]
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _m3u8_bul(html_txt):
+    t = html_txt.replace("\\/", "/").replace("\\u002F", "/").replace("\\u0026", "&").replace("&amp;", "&")
+    bulunan = []
+    for m in re.finditer(r"https?://[^\s\"'<>()\\]+?\.m3u8[^\s\"'<>()\\]*", t):
+        u = m.group(0).rstrip(",;")
+        if u not in bulunan:
+            bulunan.append(u)
+    return bulunan
+
+
+def tv_tazele(sadece=None, zorla=False):
+    """Calismayan kanallarin adresini kanal sitesinden bul. {id: durum metni} dondurur."""
+    kayit = _load_json(_tv_adres_path()) or {}
+    sonuc = {}
+    for c in _tv_list():
+        cid = c.get("id")
+        if sadece and cid != sadece:
+            continue
+        site = c.get("site")
+        if not zorla and _m3u8_calisiyor(c["url"], site):
+            sonuc[cid] = "çalışıyor"
+            continue
+        if not site:
+            sonuc[cid] = "açılmıyor (site yok)"
+            continue
+        try:
+            r = requests.get(site, headers={"User-Agent": _TV_UA, "Accept-Language": "tr-TR,tr"}, timeout=15)
+            adaylar = _m3u8_bul(r.text)
+        except Exception as e:  # noqa: BLE001
+            sonuc[cid] = f"site açılmadı: {str(e)[:60]}"
+            continue
+        bulundu = next((u for u in adaylar[:8] if _m3u8_calisiyor(u, site)), None)
+        if bulundu:
+            kayit[cid] = {"url": bulundu, "t": int(time.time())}
+            sonuc[cid] = "yeni adres bulundu"
+        else:
+            sonuc[cid] = f"açılmıyor, sitede {len(adaylar)} adres denendi"
+    try:
+        with open(_tv_adres_path(), "w", encoding="utf-8") as f:
+            json.dump(kayit, f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    _tv_hosts.clear()   # yeni adreslerin sunucusu Evim uzerinden gecebilsin
+    _tv_taz["sonuc"].update(sonuc)
+    _tv_taz["son"] = time.time()
+    return sonuc
+
+
+def _tv_tazele_loop():
+    import datetime
+    time.sleep(90)
+    son_gun = None
+    ilk = True
+    while True:
+        try:
+            now = datetime.datetime.now()
+            if ilk or (now.hour == TV_TAZELE_SAAT and son_gun != now.date()):
+                son_gun = now.date() if not ilk else son_gun
+                ilk = False
+                tv_tazele()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(300)
+
+
+@app.route("/api/tv/tazele", methods=["POST"])
+@login_required
+def api_tv_tazele():
+    cid = (request.get_json(silent=True) or {}).get("id")
+    eski = next((c["url"] for c in _tv_list() if c.get("id") == cid), None)
+    sonuc = tv_tazele(sadece=cid, zorla=False) if cid else tv_tazele()
+    yeni = next((c["url"] for c in _tv_list() if c.get("id") == cid), None)
+    return jsonify(sonuc=sonuc, degisti=bool(cid and yeni and yeni != eski))
 
 
 @app.route("/api/tv/kanallar")
@@ -5479,6 +5576,9 @@ def page_tv_test():
         rows.append(f"<tr><td style='padding:6px 10px'><b>{e(c['ad'])}</b></td><td>{'<br>'.join(res)}</td></tr>")
     return ("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#1c2129;color:#eee;padding:14px'>"
             "<h2>TV kanal testi</h2><p style='color:#aaa'>Evim sunucusunun kanallara ulaşıp ulaşamadığı. Yeşil = cevap veriyor.</p>"
+            + (f"<p style='color:#aaa'>Son adres tazeleme: {time.strftime('%d.%m %H:%M', time.localtime(_tv_taz['son']))} · "
+               + e(", ".join(f"{k}: {v}" for k, v in _tv_taz['sonuc'].items())) + "</p>" if _tv_taz["son"] else "") +
+            "<p><button onclick=\"this.disabled=true;this.textContent='Tazeleniyor… (1-2 dk)';fetch('/api/tv/tazele',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(()=>location.reload())\">Adresleri şimdi tazele</button></p>"
             f"<table style='border-collapse:collapse;font-size:14px'>{''.join(rows)}</table>"
             "<p><a href='/burgaz' style='color:#9cf'>← Burgaz ekranına dön</a></p></body>")
 
@@ -5498,6 +5598,7 @@ if __name__ == "__main__":
     threading.Thread(target=_lan_loop, daemon=True).start()
     threading.Thread(target=_modem_loop, daemon=True).start()
     threading.Thread(target=_sunucu_loop, daemon=True).start()
+    threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):

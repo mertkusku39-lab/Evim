@@ -2060,7 +2060,25 @@ async function tvPlayCh(i, step, tried) {
   const good = tvStore.get("tvMode", {});
   const order = good[c.id] ? [good[c.id], ...TV_MODES.filter(m => m !== good[c.id])] : TV_MODES;
   step = step || 0; tried = tried || [];
-  if (step >= order.length) { tvFail(c, "Denenen yollar: " + tried.join(" · ")); return; }
+  if (step >= order.length) {
+    // Mert 2026-12-15: adres degismis olabilir; Evim kanal sitesinden yenisini arasin, bulursa bir kez daha dene
+    if (!tried.tazele) {
+      $("tvMsg").textContent = "Açılmadı, kanalın yeni adresi aranıyor…";
+      const tok0 = tvCur && tvCur.tok;
+      try {
+        const r = await (await fetch("/api/tv/tazele", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id }) })).json();
+        if (tvCur && tvCur.tok !== tok0) return;
+        if (r.degisti) {
+          const k = (await (await fetch("/api/tv/kanallar")).json()).kanallar || [];
+          if (k.length) tvChans = k;
+          const gm = tvStore.get("tvMode", {}); delete gm[c.id]; tvStore.set("tvMode", gm);
+          const t2 = []; t2.tazele = true; tvPlayCh(i, 0, t2); return;
+        }
+        tried.push("yeni adres: " + ((r.sonuc || {})[c.id] || "bulunamadı"));
+      } catch (e) { tried.push("yeni adres aranamadı"); }
+    }
+    tvFail(c, "Denenen yollar: " + tried.join(" · ")); return;
+  }
   const mode = order[step];
   const next = why => { if (tvCur && tvCur.i === i && tvCur.tok === tok) { tried.push(mode + ": " + why); tvPlayCh(i, step + 1, tried); } };
   tvTeardown();
