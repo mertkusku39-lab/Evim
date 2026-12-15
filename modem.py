@@ -319,6 +319,14 @@ class Trafik:
                 g[1] += dtx
                 down, up = drx * 8 / dt / 1e6, dtx * 8 / dt / 1e6
                 self.hiz = (t, round(down, 2), round(up, 2))
+                # gunun en yuksek hizi (Mert 2026-12-15: modemden gorulen en yuksek hiz, sadece Internet penceresinde)
+                z = self.veri.setdefault("zirve", {}).setdefault(gun, [0, 0, 0, 0])
+                if down > z[0]:
+                    z[0], z[2] = round(down, 1), int(t)
+                if up > z[1]:
+                    z[1], z[3] = round(up, 1), int(t)
+                for k in sorted(self.veri["zirve"])[:-60]:
+                    del self.veri["zirve"][k]
                 self.hizlar.append([int(t), round(down, 2), round(up, 2)])
                 self.hizlar = [x for x in self.hizlar if x[0] > t - 3600]
                 for k in sorted(self.veri["gunler"])[:-400]:
@@ -379,6 +387,7 @@ class Trafik:
                 "kullanici": a.get("kullanici") or "admin", "hata": self.hata,
                 "bugun": gunler.get(bugun, [0, 0]), "ay": ay_top, "gunler": son30,
                 "hiz": self.hiz, "hizlar": self.hizlar[-60:],
+                "zirve": [[k] + v for k, v in sorted(self.veri.get("zirve", {}).items())[-7:]],
                 "sayac": a.get("sayac") or "", "erisim": self.erisim, "hat": self.hat,
                 "kesintiler": [{"bas": x["bas"], "bit": x.get("bit"), "tur": x["tur"]}
                                for x in self.veri.get("kesintiler", [])[-40:]],
