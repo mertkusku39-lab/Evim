@@ -5025,17 +5025,35 @@ def _modem_kesinti():
 @app.route("/api/wifi-sinyal")
 @login_required
 def api_wifi_sinyal():
-    """Ekrani acan cihazin (tabletin) WiFi cekisi: modemin cihaz listesinden, istegin geldigi IP ile (Mert 2026-12-15)."""
-    ip = request.remote_addr
-    mac = (request.args.get("mac") or "").lower()
-    db = _lan_db()
-    d = db.get(mac) if mac else None   # ekranda "bu tablet" diye secilen cihaz (Tailscale ile gelince IP eslesmez)
-    if d is None:
-        d = next((x for x in db.values() if x.get("ip") == ip), None)
-    if not d:
-        return jsonify(ok=False, ip=ip)
-    return jsonify(ok=d.get("sinyal") is not None or d.get("cubuk") is not None, ip=ip, sinyal=d.get("sinyal"),
-                   cubuk=d.get("cubuk"), bant=d.get("bant", ""), ad=d.get("name") or d.get("mhost") or "")
+    """Sunucu laptopun WiFi cekisi (Mert 2026-12-15): /proc/net/wireless (dBm, kalite) + `iw dev X link` (baglanti hizi)."""
+    out = {"ok": False}
+    try:
+        with open("/proc/net/wireless") as f:
+            for line in f.readlines()[2:]:
+                ad, rest = line.split(":", 1)
+                p = rest.split()
+                kalite, seviye = float(p[1].rstrip(".")), float(p[2].rstrip("."))
+                if seviye > 0:   # bazi suruculer 0-255 verir
+                    seviye -= 256
+                out = {"ok": True, "arayuz": ad.strip(), "kalite": round(kalite / 70 * 100), "sinyal": int(seviye)}
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    if out.get("ok") and shutil.which("iw"):
+        try:
+            t = subprocess.run(["iw", "dev", out["arayuz"], "link"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r"tx bitrate:\s*([\d.]+)\s*MBit/s", t)
+            if m:
+                out["hiz"] = float(m.group(1))
+            m = re.search(r"SSID:\s*(.+)", t)
+            if m:
+                out["ssid"] = m.group(1).strip()
+            m = re.search(r"freq:\s*(\d+)", t)
+            if m:
+                out["bant"] = "5 GHz" if int(m.group(1)) > 4000 else "2.4 GHz"
+        except Exception:  # noqa: BLE001
+            pass
+    return jsonify(out)
 
 
 def _modem_cihazlar():

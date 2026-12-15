@@ -14,7 +14,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tcol{display:flex;flex-direction:column;align-items:center;gap:6px}
 .trow{display:flex;align-items:center;gap:12px}
 .wsig{display:none;flex-direction:column;align-items:center;line-height:1;font-size:11px;color:#c9d3e0;gap:2px}.wsig svg{display:block}
-.wsig b{font-size:12px;font-weight:700}.wsig.g b{color:#7ee2a8}.wsig.y b{color:#ffd27a}.wsig.r b{color:#ff8a8a}.trow .title{white-space:nowrap}.tpills{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.tpills .tnet{padding:2px 10px;font-size:14px}.tnet{display:none;align-items:center;gap:5px;border-radius:14px;padding:4px 11px;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
+.wsig b{font-size:12px;font-weight:700}.wsig small{font-size:10px;opacity:.8}.wsig.g b{color:#7ee2a8}.wsig.y b{color:#ffd27a}.wsig.r b{color:#ff8a8a}.trow .title{white-space:nowrap}.tpills{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.tpills .tnet{padding:2px 10px;font-size:14px}.tnet{display:none;align-items:center;gap:5px;border-radius:14px;padding:4px 11px;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
 .tnet.show{display:inline-flex}.tnet.data{background:rgba(127,170,255,.18);color:#bcd2ff;border:1px solid rgba(140,180,255,.45)}.tnet small{font-size:11px;font-weight:500;opacity:.85}
 .tnet.bad{background:rgba(255,90,80,.25);color:#ff9a8a;border:1px solid rgba(255,120,110,.5)}.tnet.mid{background:rgba(255,200,90,.2);color:#ffd27a;border:1px solid rgba(255,200,90,.45)}
 .tnet.good{background:rgba(91,214,138,.2);color:#7fe3a5;border:1px solid rgba(91,214,138,.5)}.tnet.rocket{background:linear-gradient(90deg,rgba(91,214,138,.3),rgba(127,211,255,.35));color:#c8f7ff;border:1px solid rgba(127,211,255,.6);box-shadow:0 0 14px rgba(127,211,255,.35)}
@@ -1215,55 +1215,20 @@ function trfOpen() { $("trfBox").classList.add("show"); trfRender(); trfLoad(); 
 function trfClose() { $("trfBox").classList.remove("show"); clearInterval(trfT); }
 trfLoad(); setInterval(trfLoad, 10 * 60000);
 
-/* ---- Tabletin WiFi cekisi (Mert 2026-12-15): "Burgaz ev" yazisinin yaninda 4 cubuk ----
-   Once Fully Kiosk'un kendi bilgisi (varsa), yoksa modemin cihaz listesinden bu tabletin sinyali (dBm / cubuk) */
+/* ---- Sunucu laptopun WiFi cekisi (Mert 2026-12-15): "Burgaz ev" yazisinin yaninda 4 cubuk + dBm ---- */
 async function loadWsig() {
-  let bars = null, txt = "";
-  try {
-    if (window.fully && fully.getWifiSignalLevel) {
-      const v = +fully.getWifiSignalLevel();
-      if (!isNaN(v)) { if (v < 0) { bars = v >= -55 ? 4 : v >= -65 ? 3 : v >= -75 ? 2 : 1; txt = v + " dBm"; }
-        else if (v <= 5) { bars = Math.max(0, Math.min(4, Math.round(v * 4 / (v > 4 ? 5 : 4)))); txt = "WiFi"; }
-        else { bars = v >= 75 ? 4 : v >= 50 ? 3 : v >= 25 ? 2 : 1; txt = "%" + Math.round(v); } }
-    }
-  } catch (e) { /* */ }
-  if (bars === null) {
-    try {
-      let mac = ""; try { mac = localStorage.getItem("wsigMac") || ""; } catch (e) { /* */ }
-      const r = await (await fetch("/api/wifi-sinyal" + (mac ? "?mac=" + encodeURIComponent(mac) : ""))).json();
-      if (r.ok && r.sinyal != null) { const v = r.sinyal; bars = v >= -55 ? 4 : v >= -65 ? 3 : v >= -75 ? 2 : 1; txt = v + " dBm"; }
-      else if (r.ok && r.cubuk != null) { bars = Math.max(0, Math.min(4, Math.round(r.cubuk * 4 / 5))); txt = "WiFi"; }
-    } catch (e) { /* */ }
-  }
+  let r = null;
+  try { r = await (await fetch("/api/wifi-sinyal")).json(); } catch (e) { /* */ }
   const el = $("wsig");
-  el.onclick = wsigPick;
-  if (bars === null) {   // bulunamadi: dokununca listeden "bu tablet" secilsin
-    el.className = "wsig"; el.style.display = "flex";
-    el.innerHTML = `<b><svg width="26" height="20" viewBox="0 0 26 20">${[0, 1, 2, 3].map(i => `<rect x="${i * 7}" y="${15 - i * 5}" width="5" height="${5 + i * 5}" rx="1.5" fill="rgba(255,255,255,.18)"/>`).join("")}</svg></b><span>WiFi ?</span>`;
-    return;
-  }
+  if (!r || !r.ok) { el.style.display = "none"; return; }
+  const v = r.sinyal, bars = v >= -55 ? 4 : v >= -65 ? 3 : v >= -75 ? 2 : 1;
   const on = i => i < bars ? "currentColor" : "rgba(255,255,255,.18)";
   el.className = "wsig " + (bars >= 3 ? "g" : bars === 2 ? "y" : "r");
   el.style.display = "flex";
-  el.innerHTML = `<b><svg width="26" height="20" viewBox="0 0 26 20">${[0, 1, 2, 3].map(i => `<rect x="${i * 7}" y="${15 - i * 5}" width="5" height="${5 + i * 5}" rx="1.5" fill="${on(i)}"/>`).join("")}</svg></b><span>${esc(txt)}</span>`;
+  el.title = "Sunucu WiFi" + (r.ssid ? " · " + r.ssid : "") + (r.bant ? " · " + r.bant : "") + (r.hiz ? " · bağlantı " + r.hiz + " Mbit/s" : "");
+  el.innerHTML = `<small>Sunucu</small><b><svg width="26" height="20" viewBox="0 0 26 20">${[0, 1, 2, 3].map(i => `<rect x="${i * 7}" y="${15 - i * 5}" width="5" height="${5 + i * 5}" rx="1.5" fill="${on(i)}"/>`).join("")}</svg></b><span>${v} dBm${r.hiz ? " · " + Math.round(r.hiz) + " Mb" : ""}</span>`;
 }
 loadWsig(); setInterval(loadWsig, 60000);
-// Tablet Evim'e Tailscale ile baglaninca modem listesinde kendini bulamaz: listeden bu tableti sec (tablette hatirlanir)
-async function wsigPick() {
-  let ds = [];
-  try { ds = ((await (await fetch("/api/ag")).json()).devices || []).filter(d => d.online && (d.sinyal != null || d.cubuk != null)); } catch (e) { /* */ }
-  let m = $("wsigBox");
-  if (!m) { m = document.createElement("div"); m.id = "wsigBox"; m.className = "ovl show"; document.body.appendChild(m); }
-  m.className = "ovl show";
-  m.onclick = e => { if (e.target === m) m.remove(); };
-  const nm = d => d.name || d.host || d.vendor || d.ip || d.mac;
-  m.innerHTML = `<div class="ovlbox" style="max-width:560px;width:100%"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:20px">Bu tablet hangisi?</b><button class="upd" onclick="$('wsigBox').remove()">✕</button></div>
-    <div style="font-size:14px;color:#c9d3e0;margin-bottom:10px">WiFi çekişini göstermek için listeden bu tableti seç. Emin değilsen tabletin Ayarlar → Telefon/Tablet hakkında → Durum kısmındaki WiFi MAC adresine bak.</div>
-    ${ds.length ? ds.map(d => `<div class="wsrow" onclick="wsigSet('${esc(d.mac)}')" style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;margin:6px 0;border-radius:12px;background:rgba(255,255,255,.07);cursor:pointer">
-      <span><b>${esc(nm(d))}</b><br><small style="color:#aab6c6">${esc(d.ip || "")} · ${esc(d.mac)}${d.bant ? " · " + esc(d.bant) : ""}</small></span><span>${d.sinyal != null ? d.sinyal + " dBm" : d.cubuk + "/5"}</span></div>`).join("")
-      : `<div class="empty">Modem listesinde sinyal bilgisi olan cihaz yok.</div>`}</div>`;
-}
-function wsigSet(mac) { try { localStorage.setItem("wsigMac", mac); } catch (e) { /* */ } const m = $("wsigBox"); if (m) m.remove(); loadWsig(); }
 
 /* ---- Laptop kamerasi: sag kenardaki dugme ---- */
 let lcT = null;
