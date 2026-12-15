@@ -1233,12 +1233,11 @@ function renderEnergy() {
     const hv = h.map(x => x[3]).filter(v => v !== null && v !== undefined && v > 50);
     const peak = ha.length ? "en yüksek " + fmtA(Math.max(...ha)) + " A" : "";
     const vr = hv.length ? Math.round(Math.min(...hv)) + "–" + Math.round(Math.max(...hv)) + " V" : "";
-    const bz = energyLabel(d.name) === "Lüleburgaz ev analizörü";   // Mert 2026-12-15: koy ekraninda Luleburgaz icin kWh/TL hesabi yok, sadece canli
     return `<div class="ecard ${d.online ? "" : "offline"}">
-      <div class="ehead"><span class="ename">⚡ ${esc(energyLabel(d.name))}</span>${d.energy !== undefined && !bz ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
+      <div class="ehead"><span class="ename">⚡ ${esc(energyLabel(d.name))}</span>${d.energy !== undefined ? `<span class="ekwh">Toplam ${d.energy.toFixed(1).replace(".", ",")} kWh</span>` : ""}</div>
       <div class="watt ${lvl}">${a !== undefined ? fmtA(a) : "–"}<small>A</small></div>
       <div class="emeta">${d.online ? meta : "Çevrim dışı"}</div>
-      ${bz ? "" : useHTML(d)}
+      ${useHTML(d)}
       ${spark(h)}
       <div class="span"><span><i style="color:#ffb648">— Akım</i> &nbsp;<i style="color:#5ab4ff">— Voltaj</i> · son 1 saat</span><span>${[peak, vr].filter(Boolean).join(" · ")}</span></div>
     </div>`;
