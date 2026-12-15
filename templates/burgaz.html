@@ -531,7 +531,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ovl" id="ovl" onclick="if (event.target === this) toggleSec(section)"><div class="ovlbox">
   <div class="ovlh"><span id="ovlT"></span><button onclick="toggleSec(section)" aria-label="Kapat">✕</button></div>
   <div class="panel" id="panel" style="display:none"></div></div></div>
-<button class="lcbtn" id="lcBtn" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button class="lcbtn" id="lcBtn" style="display:none" onclick="lcOpen()" title="Laptop kamerası"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <div class="bzcam" id="trfBox"><div class="bzcbox trfbox"><div class="bzch"><span>Trafik · Lüleburgaz'dan</span><span class="bzlive" id="trfSt"></span><button onclick="trfLoad(true)" class="snd">Yenile</button><button onclick="trfClose()">✕ Kapat</button></div><div class="trfl" id="trfList"></div><div class="trfn" id="trfNote"></div></div></div>
 <div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzlive" id="bzCamSon"></span><span class="bzmot" id="bzCamMot">● Hareket</span><span class="bzbt"><button class="snd" id="bzCamMod" onclick="bzCamMode()" style="display:none">Hafif</button><button class="snd" id="bzCamMs" onclick="bzCamMotSnd()">Hareket sesi</button><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></span></div><video id="bzCamV" muted playsinline autoplay></video><img id="bzCamI" alt="" style="display:none"></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
@@ -1206,7 +1206,8 @@ trfLoad(); setInterval(trfLoad, 10 * 60000);
 /* ---- Laptop kamerasi: sag kenardaki dugme ---- */
 let lcT = null;
 async function lcCheck() {
-  try { const d = await (await fetch("/api/laptop-kamera")).json(); $("lcBtn").style.display = d.var ? "block" : "none"; return d; }
+  // Mert 2026-12-15: yandaki laptop kamerasi dugmesi kaldirildi (hep gizli)
+  try { const d = await (await fetch("/api/laptop-kamera")).json(); $("lcBtn").style.display = "none"; return d; }
   catch (e) { return null; }
 }
 function lcOpen() {
