@@ -4743,8 +4743,27 @@ def _sicaklik():
     return round(max(vals)) if vals else None
 
 
+def _sunucu_path():
+    return os.path.join(DATA_DIR, "sunucu_gecmis.json")
+
+
 def _sunucu_loop():
+    # Mert 2026-12-15: son 1 saatlik CPU/sicaklik Evim yeniden baslayinca kayboluyordu -> dakikada bir diske yaz, acilista oku
+    try:
+        eski = _load_json(_sunucu_path()) or []
+        sinir = time.time() - 3600
+        _sunucu["gecmis"].extend(x for x in eski if isinstance(x, list) and len(x) >= 2 and x[0] > sinir)
+    except Exception:  # noqa: BLE001
+        pass
+    son_kayit = 0
     while True:
+        if time.time() - son_kayit > 60 and _sunucu["gecmis"]:
+            son_kayit = time.time()
+            try:
+                with open(_sunucu_path(), "w") as f:
+                    json.dump(list(_sunucu["gecmis"]), f)
+            except OSError:
+                pass
         try:
             top, bos = _cpu_oku()
             o = _sunucu["_onceki"]
