@@ -103,19 +103,26 @@ class Zyxel:
         for deneme in range(2):
             if not self.anahtar:
                 self.giris()
-            kod = "?"
+            kod, ne = "?", ""
             try:
                 r = self.s.get(f"{self.url}/cgi-bin/DAL?oid={oid}", timeout=10,
                                headers={"CSRFToken": str(self.anahtar)})
                 kod = r.status_code
+                ne = r.text[:120].replace("\n", " ")
                 veri = self._coz(r.json()) if r.status_code == 200 else None
-            except (requests.RequestException, ValueError):
+            except (requests.RequestException, ValueError, KeyError, TypeError) as e:
                 veri = None
+                ne = ne or e.__class__.__name__
             if isinstance(veri, dict) and veri.get("result", "ZCFG_SUCCESS") == "ZCFG_SUCCESS" and "Object" in veri:
                 return veri["Object"]
-            self.anahtar = None
+            if isinstance(veri, dict):
+                ne = str(veri.get("result") or veri.get("ReplyMsg") or ne)[:120]
+            # Mert 2026-12-15: oturum dusunce eskisi kapatilmadan yenisi aciliyordu; modemin oturum sinirini doldurmasin
+            self.cikis()
+            self.s = None
             if deneme:
-                raise ModemHata(f"Modem '{oid}' bilgisini vermedi (HTTP {kod})")
+                raise ModemHata(f"Modem '{oid}' bilgisini vermedi (HTTP {kod}{', ' + ne if ne else ''}). "
+                                "Modemin ayar sayfasına başka yerden giriş yapıldıysa çıkış yapın.")
         return None
 
 
