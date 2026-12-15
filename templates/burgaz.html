@@ -308,6 +308,10 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 @keyframes dpulse{50%{background:#a32635}}
 .kesl{margin-top:6px}.kes{display:flex;gap:12px;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}.kes span:first-child{width:120px;color:#8fa3b3}.kes span:nth-child(2){flex:1}.kes.on{color:#ffb3a8;font-weight:600;border:0}.lm .sg.ok{color:#7fe3a5}.lm .sg.mid{color:#ffd27a}.lm .sg.bad{color:#ff9a8a}
 .mdm{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15)}.mdm .nv small{display:block;font-size:12px;opacity:.8}.mdm a{color:#bcd8ff}
+.tbat{display:none;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#e6edf6;white-space:nowrap}.tbat.show{display:flex}
+.tbat .bb{position:relative;width:30px;height:15px;border:2px solid currentColor;border-radius:4px;box-sizing:border-box}.tbat .bb:after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;border-radius:0 2px 2px 0;background:currentColor}
+.tbat .bf{position:absolute;left:1px;top:1px;bottom:1px;border-radius:2px;background:currentColor}
+.tbat.ok{color:#7ee2a8}.tbat.mid{color:#ffd27a}.tbat.low{color:#ff8a8a}
 .saver{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
 .sv{position:absolute;text-align:center;transition:left 2s ease,top 2s ease}
@@ -502,10 +506,10 @@ document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 </head>
 <body>
-<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="Televizyon aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span class="tvt"><span>Televizyon</span><b>Aç / kapat</b></span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div><div class="puan" id="puan"></div></div><div class="tcol"><div class="trow"><span class="wsig" id="wsig"></span><h1 class="title">Burgaz ev</h1><span class="tpills"><span class="tnet" id="tnet" onclick="section = 'net'; renderSections()"></span><span class="tnet data" id="tdata" onclick="section = 'net'; renderSections()"></span></span></div><div class="bwx" id="bwx" onclick="showWeekBz()"></div><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
+<div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="Televizyon aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span class="tvt"><span>Televizyon</span><b>Aç / kapat</b></span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div><div class="puan" id="puan"></div></div><div class="tcol"><div class="trow"><span class="wsig" id="wsig"></span><h1 class="title">Burgaz ev</h1><span class="tpills"><span class="tnet" id="tnet" onclick="section = 'net'; renderSections()"></span><span class="tnet data" id="tdata" onclick="section = 'net'; renderSections()"></span></span></div><div class="bwx" id="bwx" onclick="showWeekBz()"></div><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="tbat" id="tbat"></div><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
 <div class="toast" id="toast"></div>
 <div class="saver" id="saver"><div class="sv" id="svBox"><div class="svc" id="svClock">--:--</div><div class="svd" id="svDate"></div>
-  <div class="svr"><div><span class="svl">Dışarı</span><b id="svOut">–</b></div><div><span class="svl">Anlık akım</span><b id="svAmp">–</b></div></div>
+  <div class="svr"><div><span class="svl">Dışarı</span><b id="svOut">–</b></div><div><span class="svl">Anlık akım</span><b id="svAmp">–</b></div><div id="svBatW" style="display:none"><span class="svl">Tablet şarjı</span><b id="svBat">–</b></div></div>
   <div class="svdots" id="svDots"></div>
   <div class="svw" id="svWarn"></div></div></div>
 
@@ -1641,6 +1645,8 @@ function renderSaver() {
   $("svOut").textContent = outTemp == null ? "–" : num(outTemp, 1) + "°";
   const e = bzAnalyzer();
   $("svAmp").textContent = e && e.online && typeof e.current === "number" ? num(e.current, 2) + " A" : "–";
+  $("svBatW").style.display = tbat ? "" : "none";
+  if (tbat) $("svBat").textContent = (tbat.charging ? "⚡" : "") + "%" + tbat.level;
   const warn = [];
   if (ayar("voltaj") && e && typeof e.voltage === "number" && (e.voltage < 210 || e.voltage > 230)) warn.push(`Voltaj ${num(e.voltage, 0)} V`);
   if (leave.end) warn.push("Evden ayrılma geri sayımı sürüyor");
@@ -1655,6 +1661,22 @@ function renderSaver() {
   $("svDots").innerHTML = nok("Köy sulama", koySulamaAcik()) + nok("Köy ışıklar", koyIsikAcik()) + nok("Burgaz ışıklar", bzIsikAcik())
     + nok("Kuyu" + dkYaz(kuyuSince()), kuyuAcik()) + nok("Hidrofor" + dkYaz(hidroforSince()), hidroforCalisiyor());
 }
+// Tabletin sarji (Mert 2026-12-15): ana ekranda Guncelle'nin yaninda + ekran koruyucuda. Fully Kiosk ya da tarayicidan okunur
+var tbat = null;
+async function loadBattery() {
+  let b = null;
+  if (window.fully && fully.getBatteryLevel) { try { b = { level: Math.round(fully.getBatteryLevel()), charging: !!fully.isPlugged() }; } catch (e) { b = null; } }
+  if ((!b || isNaN(b.level)) && navigator.getBattery) { try { const x = await navigator.getBattery(); b = { level: Math.round(x.level * 100), charging: x.charging }; } catch (e) { b = null; } }
+  tbat = b && !isNaN(b.level) ? b : null;
+  const el = $("tbat");
+  if (!tbat) { el.className = "tbat"; return; }
+  const l = Math.max(0, Math.min(100, tbat.level));
+  el.className = "tbat show " + (l <= 20 ? "low" : l <= 50 ? "mid" : "ok");
+  el.title = "Tabletin şarjı";
+  el.innerHTML = `<span class="bb"><span class="bf" style="width:${Math.max(4, l - 8)}%"></span></span>${tbat.charging ? "⚡" : ""}%${l}`;
+  renderSaver();
+}
+loadBattery(); setInterval(loadBattery, 60000);
 // Ekran koruyucu noktalari (Mert 2026-12-11): biri aciksa yesil
 // Koy ekranindaki Isiklar listesiyle ayni adlar (templates/index.html FAVORITES)
 const KOY_ISIKLAR = ["bahçe ışık aç", "bahce yol aydınlatması", "spot ışıklar", "kümes tarafı lambalar", "müşteminat",
