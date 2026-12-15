@@ -50,13 +50,16 @@ class Zyxel:
                 "iv": base64.b64encode(self.iv).decode()}
 
     def _coz(self, veri):
-        if not (isinstance(veri, dict) and "content" in veri and "iv" in veri):
+        if not (isinstance(veri, dict) and "content" in veri):
             return veri
-        iv = base64.b64decode(veri["iv"])[:16]
+        iv = base64.b64decode(veri["iv"])[:16] if veri.get("iv") else self.iv[:16]   # iv gelmezse bizimki
         dec = Cipher(algorithms.AES(self.aes), modes.CBC(iv)).decryptor()
         ham = dec.update(base64.b64decode(veri["content"])) + dec.finalize()
-        unpad = padding.PKCS7(128).unpadder()
-        return json.loads(unpad.update(ham) + unpad.finalize())
+        try:
+            unpad = padding.PKCS7(128).unpadder()
+            return json.loads(unpad.update(ham) + unpad.finalize())
+        except ValueError as e:
+            raise ValueError("şifre çözülemedi (modem başka bir anahtar kullanıyor)") from e
 
     # --- oturum ----------------------------------------------------------------------------------
     def giris(self):
@@ -65,12 +68,21 @@ class Zyxel:
         self.s.verify = False
         self.anahtar = None
         self.rsa = None
-        try:
-            r = self.s.get(self.url + "/getRSAPublickKey", timeout=8)
-            if r.ok:
-                self.rsa = (r.json() or {}).get("RSAPublicKey")
-        except (requests.RequestException, ValueError):
-            self.rsa = None
+        self.aes, self.iv = os.urandom(32), os.urandom(32)   # her giriste taze anahtar
+        # Mert 2026-12-15: RSA anahtari gelmeyince sifresiz giris yapiliyor, modem ise cevaplari bizim bilmedigimiz
+        # anahtarla sifreliyordu ("bilgisini vermedi"). Anahtar gelene kadar 3 kez dene, gelmezse giris yapma.
+        for _ in range(3):
+            try:
+                r = self.s.get(self.url + "/getRSAPublickKey", timeout=15)
+                if r.ok:
+                    self.rsa = (r.json() or {}).get("RSAPublicKey")
+            except (requests.RequestException, ValueError):
+                self.rsa = None
+            if self.rsa:
+                break
+            time.sleep(2)
+        if not self.rsa:
+            raise ModemHata("Modemin şifreleme anahtarı alınamadı (getRSAPublickKey)")
         if not self.sifre:
             raise ModemHata("Modem şifresi girilmemiş")
         veri = {"Input_Account": self.kullanici, "Input_Passwd": base64.b64encode(self.sifre.encode()).decode(),
@@ -112,7 +124,7 @@ class Zyxel:
                 veri = self._coz(r.json()) if r.status_code == 200 else None
             except (requests.RequestException, ValueError, KeyError, TypeError) as e:
                 veri = None
-                ne = ne or e.__class__.__name__
+                ne = str(e)[:80] if "şifre" in str(e) else (ne or e.__class__.__name__)
             if isinstance(veri, dict) and veri.get("result", "ZCFG_SUCCESS") == "ZCFG_SUCCESS" and "Object" in veri:
                 return veri["Object"]
             if isinstance(veri, dict):
