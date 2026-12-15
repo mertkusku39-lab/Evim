@@ -961,6 +961,8 @@ async function showYear() {
     // Mert: bahce sigortasi tabloda olmasin; sadece kosede kucuk "bu ay X TL" (her ay sifirlanir)
     const bahce = r.devices.filter(d => /bah[cç]e/i.test(d.name));
     r.devices = r.devices.filter(d => !/bah[cç]e/i.test(d.name));
+    // Mert 2026-12-15: koy ekraninin ay ay tuketim tablosunda Luleburgaz ev analizoru olmasin (o Burgaz ekraninda)
+    r.devices = r.devices.filter(d => energyLabel(d.name) !== "Lüleburgaz ev analizörü");
     const nowM = new Date().getMonth() + 1;
     const bahceHTML = bahce.map(d => { const x = d.months.find(y => y.month === nowM) || {};
       return `<div style="float:right;font-size:13px;background:rgba(255,255,255,.07);border-radius:10px;padding:4px 10px;margin-left:8px">🌿 ${esc(d.name)} · bu ay <b>${fmtTL(x.tl || 0)}</b></div>`; }).join("");
