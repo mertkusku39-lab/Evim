@@ -1890,7 +1890,7 @@ function modemHTML() {
       <div class="nv">Bu ay<b>${gb(a[0] + a[1])}</b><small>↓ ${gb(a[0])} · ↑ ${gb(a[1])}</small></div>
       <div class="nv">Şu an evde<b>${h ? mbps(h[1]) : "–"}<small>Mbps ↓</small></b><small>↑ ${h ? mbps(h[2]) : "–"} Mbps</small></div></div>
     ${g.length > 1 ? `<div class="nch">${g.map(x => `<i style="height:${Math.max(3, (x[1] + x[2]) / mx * 100)}%" title="${x[0]} ${gb(x[1] + x[2])}"></i>`).join("")}</div>
-      <div class="nsub"><span>${g[0][0].slice(5).split("-").reverse().join(".")}</span><span>günlük kullanım · son ${g.length} gün</span><span>bugün</span></div>` : `<div class="nsub">Günlük grafik yarından itibaren dolacak.</div>`}${zirveHTML()}</div>` + kesHTML();
+      <div class="nsub"><span>${g[0][0].slice(5).split("-").reverse().join(".")}</span><span>günlük kullanım · son ${g.length} gün</span><span>bugün</span></div>` : `<div class="nsub">Günlük grafik yarından itibaren dolacak.</div>`}</div>` + kesHTML();   // Mert: en yuksek hiz kutusu istemedi (zirveHTML kullanilmiyor)
 }
 // Modemin gordugu en yuksek hiz (Mert 2026-12-15): laptop WiFi'si yavas oldugu icin hiz testi hattin tamamini gostermiyor
 function zirveHTML() {
