@@ -545,7 +545,7 @@ AYARLAR = [
     ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
-     "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 10 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 10 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+     "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -3332,7 +3332,7 @@ def kural_info(devs):
             gun = time.strftime("%d.%m", time.localtime(ku["t"]))
             out.append({"key": "kettle_gece", "ekran": "burgaz", "blink": True,
                         "text": "Gece kettle açık unutulmuş, otomatik kapatıldı",
-                        "sub": f"{gun} {ku.get('saat', '')}'de kapatıldı · 10 dakikadır {ku.get('w', '')} W çekiyordu"})
+                        "sub": f"{gun} {ku.get('saat', '')}'de kapatıldı · 15 dakikadır {ku.get('w', '')} W çekiyordu"})
     for ekran in ("koy", "burgaz"):
         key = "planli_kesinti_" + ekran
         if not ayar(key):
@@ -5343,7 +5343,7 @@ def _banyo_loop():
 
 # --- Kettle gece korumasi (Mert 2026-12-16): 01:00-07:00 arasi 10 dk boyunca >100 W -> prizi kapat ---
 KETTLE_KELIME = ("ketil", "kettle", "su ısıtıcı", "su isitici")
-KETTLE_W, KETTLE_SURE = 100, 600
+KETTLE_W, KETTLE_SURE = 100, 900   # Mert: 15 dk
 KETTLE_UYARI_PATH = os.path.join(HERE, "veri", "kettle_uyari.json")
 _kettle = {"since": None, "son": "", "mutfak": ""}
 
@@ -5379,7 +5379,7 @@ def _kettle_kontrol(now):
                 return
         _kettle["mutfak"] = ""
         send_command(d["id"], d["switch_code"], False)
-        _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 10 dk)")
+        _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 15 dk)")
         # Burgaz ekraninda Tamam'a basilana kadar yanip sonen uyari (Mert); yeniden baslamada kaybolmasin
         _save_json(KETTLE_UYARI_PATH, {"t": int(time.time()), "saat": f"{now:%H:%M}", "w": int(w), "ack": False})
 
