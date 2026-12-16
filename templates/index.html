@@ -1688,6 +1688,41 @@ function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
        + `<path d="M${bx - 8} ${t - 8} H${bx + 8} M${bx} ${t - 11.4} V${t - 4.6}" stroke="#8e1f1f" stroke-width="1.2"/>`
        + `<circle cx="${bx}" cy="${t - 8}" r="1.8" fill="#f2f2f2"/></g>`;
 }
+// Koy garaj = bahcedeki surgulu kapi (Mert 2026-12-16): basinca acilir, bir sure acik kalir, kendi kapanir
+const GATE_OPEN = 8000, GATE_HOLD = 14000, GATE_CLOSE = 8000;   // Mert: 30 sn sonra kapali gorunsun
+let gateT0 = 0, gateTimer = null;
+function gateSlide() {
+  const t = Date.now() - gateT0;
+  if (!gateT0 || t > GATE_OPEN + GATE_HOLD + GATE_CLOSE) return 0;
+  if (t < GATE_OPEN) return t / GATE_OPEN;
+  if (t < GATE_OPEN + GATE_HOLD) return 1;
+  return 1 - (t - GATE_OPEN - GATE_HOLD) / GATE_CLOSE;
+}
+function gatePhase() {
+  const t = Date.now() - gateT0;
+  if (!gateT0 || t > GATE_OPEN + GATE_HOLD + GATE_CLOSE) return "";
+  return t < GATE_OPEN ? "Açılıyor…" : t < GATE_OPEN + GATE_HOLD ? "Açık" : "Kapanıyor…";
+}
+function koyGarage() { return [...devices.filter(isGarage), ...rfGarages].find(d => d.id !== "tekli" && !d.noAsk); }
+async function gateTap() {
+  const g = koyGarage();
+  if (!g) { toast("Köy garaj tuşu bulunamadı"); return; }
+  if (!g.online) { toast(g.name + " çevrim dışı"); return; }
+  if (!(await askConfirm(`${g.name} açılsın mı?`))) return;
+  try {
+    const r = await (await fetch(g.url || (g.rf ? `/api/garaj-rf/${g.id}` : `/api/garaj/${g.id}`), { method: "POST" })).json();
+    if (r.error) throw new Error(r.error);
+  } catch (err) { toast(err.message); return; }
+  toast("Sinyal gönderildi ✓", true);
+  gateT0 = Date.now(); clearInterval(gateTimer);
+  gateTimer = setInterval(() => {   // sadece kapi grubunu kaydir (tum cizimi yeniden cizmeden)
+    const k = gateSlide() * (11.4 - 4.6 + .3);
+    document.querySelectorAll("#esvg .gate, #ssvg .gate").forEach(el => el.setAttribute("transform", `translate(${(k * ISO_A).toFixed(1)} ${(k * ISO_B).toFixed(1)})`));
+    const b = document.querySelector('#ebar [data-gate]'); if (b) b.textContent = "Köy garaj kapısı · " + (gatePhase() || "Kapalı");
+    if (!gatePhase()) { clearInterval(gateTimer); gateTimer = null; }
+  }, 120);
+  renderEv3d();
+}
 function fence() {   // Mert 2026-12-16: on kenarda surgulu kapi (sol), yaninda ve sag kenarda cit
   const Y = 50, X1 = 32.4, G0 = 4.6, G1 = 11.4, post = "#6d5440", rail = "#8b6a4c";
   const ln = (a, b, c, w) => { const [x1, y1] = P(...a), [x2, y2] = P(...b); return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
@@ -1698,11 +1733,14 @@ function fence() {   // Mert 2026-12-16: on kenarda surgulu kapi (sol), yaninda 
   // on kenar cit
   for (let x = G1 + 1.4; x <= X1; x += 1.7) s += ln([x, Y, 0], [x, Y, 1.1], post, 2.2);
   for (const z of [.4, .95]) s += ln([G1 + 1.4, Y, z], [X1, Y, z], rail, 1.6);
-  // surgulu kapi: ray + metal panel + dikey cubuklar, iki yanda kalin direk
+  // surgulu kapi: ray + metal panel + dikey cubuklar, iki yanda kalin direk. Panel garaj tusuna basinca saga kayar (gateSlide)
   s += ln([G0 - .4, Y, .05], [G1 + 1.6, Y, .05], "#3b4048", 2.5);
+  const k = gateSlide() * (G1 - G0 + .3);
+  s += `<g class="gate" transform="translate(${(k * ISO_A).toFixed(1)} ${(k * ISO_B).toFixed(1)})">`;
   s += poly([[G0, Y, .15], [G1, Y, .15], [G1, Y, 1.5], [G0, Y, 1.5]], "rgba(60,68,78,.35)", 'stroke="#4a525c" stroke-width="2"');
   for (let x = G0 + .45; x < G1; x += .45) s += ln([x, Y, .15], [x, Y, 1.5], "#4a525c", 1.3);
   s += ln([G0, Y, .82], [G1, Y, .82], "#4a525c", 1.6);
+  s += "</g>";
   s += ln([G0 - .3, Y, 0], [G0 - .3, Y, 1.7], "#2e333a", 3.5) + ln([G1 + 1.4, Y, 0], [G1 + 1.4, Y, 1.7], "#2e333a", 3.5);
   return s;
 }
@@ -1888,8 +1926,15 @@ function renderEv3d() {
     for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="20" fill="transparent"/>`; }
     bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
   });
+  const kg = koyGarage();
+  if (kg) {   // surgulu kapiya dokunma alani + alttaki dugme
+    const [gx, gy] = P(8, 50, .8);
+    hits += `<rect class="lhit" data-gate="1" x="${gx - 45}" y="${gy - 30}" width="90" height="55" fill="transparent"/>`;
+    bar += `<button class="${gatePhase() ? "on" : ""}" data-gate="1">Köy garaj kapısı · ${gatePhase() || (kg.online ? "Kapalı" : "çevrim dışı")}</button>`;
+  }
   svg.innerHTML = s + hits;
   $("ebar").innerHTML = bar;
+  document.querySelectorAll("#esvg [data-gate], #ebar [data-gate]").forEach(el => el.onclick = e => { e.stopPropagation(); gateTap(); });
   document.querySelectorAll("#esvg [data-g], #ebar [data-g]").forEach(el => el.onclick = e => { e.stopPropagation(); ev3dTap(EV3D[+el.dataset.g]); });
   const t = sunTimes(new Date());
   $("ehint").textContent = `Bir ışığa dokun: açar ya da kapatır. ${night ? "Gece" : "Gündüz"} · gün doğumu ${evHm(t.rise)}, gün batımı ${evHm(t.set)}`;
