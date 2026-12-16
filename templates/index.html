@@ -1794,7 +1794,7 @@ function isNight() {
   return m < t.rise || m > t.set;
 }
 function ev3dLamp(g, p, st, night) {
-  const on = st === true, off = st === null, glow = night ? .6 : .3;   // Mert: cok parlakti, sade kalsin
+  const on = st === true, off = st === null, glow = night ? .75 : .3;   // Mert: cok parlakti, sade kalsin
   const head = on ? "#fff3b0" : off ? "#7a3434" : "#4b5560";
   let s = "";
   if (g.type === "post") {
@@ -1851,13 +1851,13 @@ function renderEv3d() {
     <linearGradient id="evBeam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".6"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
   </defs><g style="pointer-events:none">${gardenScene()}</g>`;
   if (night) {
-    s += `<rect x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="#04102a" opacity=".62" style="pointer-events:none"/>`;
+    s += `<rect x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="#0a1a3f" opacity=".38" style="pointer-events:none"/>`;
     for (let i = 0; i < 26; i++) {   // gokyuzu yildizlari (sol ust ve sag ust bos alan)
       const x = V[0] + ((i * 97) % 100) / 100 * V[2], y = V[1] + ((i * 53) % 37) / 100 * V[3];
       s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i % 4 ? .9 : 1.5}" fill="#fff" opacity="${i % 3 ? .5 : .9}"/>`;
     }
     const [mx, my] = [V[0] + V[2] * .08, V[1] + V[3] * .1];
-    s += `<circle cx="${mx}" cy="${my}" r="14" fill="#f4f1dc"/><circle cx="${mx + 6}" cy="${my - 4}" r="12" fill="#0b1630"/>`;
+    s += `<circle cx="${mx}" cy="${my}" r="14" fill="#f4f1dc"/><circle cx="${mx + 6}" cy="${my - 4}" r="12" fill="#14213d"/>`;
     // evin pencereleri sicak sari (icerisi yasaniyor hissi)
     const hx = 10, hy = 7, hw = 10, hd = 9;
     for (const [wx, wz] of [[1.5, 1], [4.2, 1], [1.5, 4], [4.2, 4], [6.8, 4]])
