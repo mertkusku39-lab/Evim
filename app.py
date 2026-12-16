@@ -544,6 +544,8 @@ AYARLAR = [
      "Yarın Lüleburgaz'da don (0° ve altı), fırtına (60 km/sa üstü), yoğun yağış (15 mm üstü) ya da kar bekleniyorsa akşam 16:00'dan sonra uyarı; sabah 12:00'ye kadar o günün uyarısı."),
     ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
+     "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 10 dakika boyunca 100 W üstü çekerse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -554,7 +556,7 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
-AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
 
 
 def ayarlar():
@@ -5319,7 +5321,51 @@ def _banyo_loop():
                     _banyo.update(kapandi=True, son=f"{now:%d.%m %H:%M} {ad} kapatıldı")
         except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
             _banyo["son"] = f"Hata: {e}"
+        try:
+            _kettle_kontrol(datetime.datetime.now())
+        except Exception as e:  # noqa: BLE001
+            _kettle["son"] = f"Hata: {e}"
         time.sleep(20)
+
+
+# --- Kettle gece korumasi (Mert 2026-12-16): 01:00-07:00 arasi 10 dk boyunca >100 W -> prizi kapat ---
+KETTLE_KELIME = ("ketil", "kettle", "su ısıtıcı", "su isitici")
+KETTLE_W, KETTLE_SURE = 100, 600
+_kettle = {"since": None, "son": ""}
+
+
+def kettle_priz():
+    return next((d for d in get_devices() if d.get("switch_code") and any(w in lower_tr(d["name"]) for w in KETTLE_KELIME)
+                 and not is_koy(d["name"])), None)
+
+
+def _kettle_kontrol(now):
+    if not (ayar("kettle_gece") and 1 <= now.hour < 7):
+        _kettle["since"] = None
+        return
+    d = kettle_priz()
+    w = d.get("power") if d else None
+    if not d or not d.get("online") or not d.get("on") or not isinstance(w, (int, float)) or w <= KETTLE_W:
+        _kettle["since"] = None
+        return
+    if _kettle["since"] is None:
+        _kettle["since"] = time.time()
+    elif time.time() - _kettle["since"] >= KETTLE_SURE:
+        send_command(d["id"], d["switch_code"], False)
+        _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 10 dk)")
+
+
+@app.route("/api/kettle-gece")
+@login_required
+def api_kettle_gece():
+    d = None
+    try:
+        d = kettle_priz()
+    except Exception:  # noqa: BLE001
+        pass
+    dk = int((time.time() - _kettle["since"]) // 60) if _kettle["since"] else None
+    return jsonify(on=ayar("kettle_gece"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
+                   online=(d or {}).get("online"), guc=(d or {}).get("power"), sayac_dk=dk, son=_kettle["son"])
 
 
 @app.route("/api/banyo")
