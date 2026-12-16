@@ -545,7 +545,7 @@ AYARLAR = [
     ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
-     "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 10 dakika boyunca 100 W üstü çekerse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+     "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 10 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 10 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -5345,7 +5345,12 @@ def _banyo_loop():
 KETTLE_KELIME = ("ketil", "kettle", "su ısıtıcı", "su isitici")
 KETTLE_W, KETTLE_SURE = 100, 600
 KETTLE_UYARI_PATH = os.path.join(HERE, "veri", "kettle_uyari.json")
-_kettle = {"since": None, "son": ""}
+_kettle = {"since": None, "son": "", "mutfak": ""}
+
+
+def mutfak_sensor():
+    return next((d for d in get_devices() if "mutfak" in lower_tr(d["name"]) and not is_koy(d["name"])
+                 and ("motion" in d or d.get("category") in ("pir", "hps"))), None)
 
 
 def kettle_priz():
@@ -5365,6 +5370,14 @@ def _kettle_kontrol(now):
     if _kettle["since"] is None:
         _kettle["since"] = time.time()
     elif time.time() - _kettle["since"] >= KETTLE_SURE:
+        # Mert 2026-12-16: mutfak hareket sensoru son 10 dk'da kimseyi gorduyse kapatma (biri basinda demek)
+        m = mutfak_sensor()
+        if m is not None:
+            son = _last_motion.get(m["id"], 0)
+            if m.get("motion_now") or time.time() - son < KETTLE_SURE:
+                _kettle["mutfak"] = "mutfakta hareket var, kapatılmadı"
+                return
+        _kettle["mutfak"] = ""
         send_command(d["id"], d["switch_code"], False)
         _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 10 dk)")
         # Burgaz ekraninda Tamam'a basilana kadar yanip sonen uyari (Mert); yeniden baslamada kaybolmasin
@@ -5380,8 +5393,14 @@ def api_kettle_gece():
     except Exception:  # noqa: BLE001
         pass
     dk = int((time.time() - _kettle["since"]) // 60) if _kettle["since"] else None
+    m = None
+    try:
+        m = mutfak_sensor()
+    except Exception:  # noqa: BLE001
+        pass
     return jsonify(on=ayar("kettle_gece"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
-                   online=(d or {}).get("online"), guc=(d or {}).get("power"), sayac_dk=dk, son=_kettle["son"])
+                   online=(d or {}).get("online"), guc=(d or {}).get("power"), sayac_dk=dk, son=_kettle["son"],
+                   mutfak=(m or {}).get("name"), mutfak_not=_kettle["mutfak"])
 
 
 @app.route("/api/banyo")
