@@ -1688,6 +1688,24 @@ function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
        + `<path d="M${bx - 8} ${t - 8} H${bx + 8} M${bx} ${t - 11.4} V${t - 4.6}" stroke="#8e1f1f" stroke-width="1.2"/>`
        + `<circle cx="${bx}" cy="${t - 8}" r="1.8" fill="#f2f2f2"/></g>`;
 }
+function fence() {   // Mert 2026-12-16: on kenarda surgulu kapi (sol), yaninda ve sag kenarda cit
+  const Y = 50, X1 = 32.4, G0 = 4.6, G1 = 11.4, post = "#6d5440", rail = "#8b6a4c";
+  const ln = (a, b, c, w) => { const [x1, y1] = P(...a), [x2, y2] = P(...b); return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  let s = "";
+  // sag kenar (arkadan one): once cizilir, on kenar ustune gelsin
+  for (let y = 2; y <= Y; y += 2) s += ln([X1, y, 0], [X1, y, 1.1], post, 2.2);
+  for (const z of [.4, .95]) s += ln([X1, 2, z], [X1, Y, z], rail, 1.6);
+  // on kenar cit
+  for (let x = G1 + 1.4; x <= X1; x += 1.7) s += ln([x, Y, 0], [x, Y, 1.1], post, 2.2);
+  for (const z of [.4, .95]) s += ln([G1 + 1.4, Y, z], [X1, Y, z], rail, 1.6);
+  // surgulu kapi: ray + metal panel + dikey cubuklar, iki yanda kalin direk
+  s += ln([G0 - .4, Y, .05], [G1 + 1.6, Y, .05], "#3b4048", 2.5);
+  s += poly([[G0, Y, .15], [G1, Y, .15], [G1, Y, 1.5], [G0, Y, 1.5]], "rgba(60,68,78,.35)", 'stroke="#4a525c" stroke-width="2"');
+  for (let x = G0 + .45; x < G1; x += .45) s += ln([x, Y, .15], [x, Y, 1.5], "#4a525c", 1.3);
+  s += ln([G0, Y, .82], [G1, Y, .82], "#4a525c", 1.6);
+  s += ln([G0 - .3, Y, 0], [G0 - .3, Y, 1.7], "#2e333a", 3.5) + ln([G1 + 1.4, Y, 0], [G1 + 1.4, Y, 1.7], "#2e333a", 3.5);
+  return s;
+}
 function gardenScene() {
   let s = "";
   s += flat(-3, -4, 38, 57, "#3b4a37");                  // cevre arazi
@@ -1711,6 +1729,7 @@ function gardenScene() {
   s += car();
   s += pergola();
   s += cypress(23, 38.5);
+  s += fence();
   return s;
 }
 const ISO_VIEW = (() => { const c = [P(-3, -4), P(35, -4), P(-3, 53), P(35, 53), P(15, 2, 12)]; const xs = c.map(p => p[0]), ys = c.map(p => p[1]);
