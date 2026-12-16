@@ -3465,7 +3465,8 @@ def api_devices():
                        kurallar=kural_info(devs),
                        tuya_error=_cache.get("error"))
     except (TuyaError, Exception) as e:  # noqa: BLE001
-        return jsonify(error=f"Cihazlar alınamadı: {e}"), 502
+        sl = f" · Smart Life: {SL.error}" if SL is not None and SL.error else ""
+        return jsonify(error=f"Cihazlar alınamadı: {e}{sl}"), 502
 
 
 # --- RF kumanda uzerinden garaj ---------------------------------------------

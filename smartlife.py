@@ -136,7 +136,7 @@ class SmartLife:
                 # Hizli baslangic: ev basina tek sorgu, ekran hemen dolsun (tam bilgi arkadan gelir)
                 self.manager = m
                 self._light_refresh()
-                self.ready = bool(m.device_map) or bool(m.user_homes)
+                self.ready = bool(m.device_map)
                 self.last_light = time.time()
             full = {}
             for home in m.user_homes:
@@ -158,7 +158,7 @@ class SmartLife:
                     old.mq.stop()
                 except Exception:  # noqa: BLE001
                     pass
-            self.ready = bool(m.device_map) or bool(m.user_homes)
+            self.ready = bool(m.device_map)
             self.last_full = self.last_light = time.time()
             self.error = ""
             try:
@@ -216,7 +216,9 @@ class SmartLife:
                 self.last_full = now
                 threading.Thread(target=self.connect, daemon=True).start()
             return
-        if now - self.last_full > FULL_EVERY and not self._busy:
+        # Liste bos kaldiysa (ornegin elektrik gidip gelince internet gec geldi) 1 dk'da bir yeniden baglan
+        bos = not self.manager.device_map
+        if (now - self.last_full > FULL_EVERY or (bos and now - self.last_full > 60)) and not self._busy:
             self.last_full = now
             threading.Thread(target=self.connect, daemon=True).start()
         elif now - self.last_light > LIGHT_EVERY:
@@ -225,7 +227,7 @@ class SmartLife:
 
     @property
     def active(self):
-        return self.manager is not None and self.ready
+        return self.manager is not None and bool(self.manager.device_map)
 
     def has(self, device_id):
         m = self.manager
@@ -235,6 +237,8 @@ class SmartLife:
         """Gelistirici API'sindeki liste bicimiyle (status = [{code, value}])."""
         self.tick()
         m = self.manager
+        if m is None or not m.device_map:
+            raise RuntimeError("Smart Life cihaz listesi boş geldi" + (f" ({self.error})" if self.error else "") + ", tekrar deneniyor")
         out = []
         for dev in list(m.device_map.values()) if m else []:
             dct = {k: v for k, v in vars(dev).items()
