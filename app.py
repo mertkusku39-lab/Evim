@@ -542,6 +542,8 @@ AYARLAR = [
      "Salon kamerası penceresi açıkken kamera hareket görürse kısık, kısa bir \"ding-dong\" çalar (en fazla 30 sn'de bir)."),
     ("hava_uyari", "İki ekran", "Hava uyarısı (don, fırtına, yoğun yağış, kar)",
      "Yarın Lüleburgaz'da don (0° ve altı), fırtına (60 km/sa üstü), yoğun yağış (15 mm üstü) ya da kar bekleniyorsa akşam 16:00'dan sonra uyarı; sabah 12:00'ye kadar o günün uyarısı."),
+    ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
+     "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -552,13 +554,16 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+
+
 def ayarlar():
     kayit = _load_json(_ayar_path()) or {}
-    return {k: kayit.get(k, True) is not False for k in AYAR_KEYS}
+    return {k: (kayit.get(k) is True if k in AYAR_VARSAYILAN_KAPALI else kayit.get(k, True) is not False) for k in AYAR_KEYS}
 
 
 def ayar(key):
-    return ayarlar().get(key, True)
+    return ayarlar().get(key, key not in AYAR_VARSAYILAN_KAPALI)
 
 
 # 1 saatlik grafik verisi dakikada bir diske yazilir: guncelleme / yeniden baslama sonrasi grafik bosalmasin
@@ -5274,6 +5279,61 @@ def tv_tazele(sadece=None, zorla=False):
     return sonuc
 
 
+# --- Banyo isitici zamanlayici (Mert 2026-12-16): hafta ici 07:00 ac, 07:07 kapat; telefondaki tusla acilir ---
+BANYO_AC, BANYO_KAPAT = (7, 0), (7, 7)
+_banyo = {"gun": None, "acildi": False, "kapandi": False, "son": ""}
+
+
+def banyo_isitici():
+    """Adinda banyo gecen, acilip kapanabilen cihaz (sensor/kamera degil); isitici/heater adlisi once."""
+    adaylar = [d for d in get_devices() if "banyo" in lower_tr(d["name"]) and (d.get("switch_code") or d.get("gangs"))
+               and d.get("category") not in ("pir", "wsdcg", "sp", "mcs", "hps")]
+    adaylar.sort(key=lambda d: 0 if any(w in lower_tr(d["name"]) for w in ("isitici", "ısıtıcı", "heater", "isitic")) else 1)
+    return adaylar[0] if adaylar else None
+
+
+def _banyo_gonder(ac):
+    d = banyo_isitici()
+    if d is None:
+        raise RuntimeError("adında 'banyo' geçen ısıtıcı bulunamadı")
+    code = d.get("switch_code") or (d["gangs"][0]["code"] if d.get("gangs") else None)
+    send_command(d["id"], code, ac)
+    return d["name"]
+
+
+def _banyo_loop():
+    import datetime
+    time.sleep(30)
+    while True:
+        try:
+            now = datetime.datetime.now()
+            if _banyo["gun"] != now.date():
+                _banyo.update(gun=now.date(), acildi=False, kapandi=False)
+            hm = (now.hour, now.minute)
+            if ayar("banyo_isitici_zaman") and now.weekday() < 5:
+                if BANYO_AC <= hm < BANYO_KAPAT and not _banyo["acildi"]:
+                    ad = _banyo_gonder(True)
+                    _banyo.update(acildi=True, son=f"{now:%d.%m %H:%M} {ad} açıldı")
+                elif BANYO_KAPAT <= hm < (7, 40) and _banyo["acildi"] and not _banyo["kapandi"]:
+                    ad = _banyo_gonder(False)
+                    _banyo.update(kapandi=True, son=f"{now:%d.%m %H:%M} {ad} kapatıldı")
+        except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
+            _banyo["son"] = f"Hata: {e}"
+        time.sleep(20)
+
+
+@app.route("/api/banyo")
+@login_required
+def api_banyo():
+    d = None
+    try:
+        d = banyo_isitici()
+    except Exception:  # noqa: BLE001
+        pass
+    return jsonify(on=ayar("banyo_isitici_zaman"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
+                   online=(d or {}).get("online"), guc=(d or {}).get("power"), son=_banyo["son"])
+
+
 def _tv_tazele_loop():
     import datetime
     time.sleep(90)
@@ -5660,6 +5720,7 @@ if __name__ == "__main__":
     threading.Thread(target=_modem_loop, daemon=True).start()
     threading.Thread(target=_sunucu_loop, daemon=True).start()
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
+    threading.Thread(target=_banyo_loop, daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):

@@ -23,6 +23,17 @@
           backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
   .empty { text-align:center; color:#aab4c3; font-size:15px; line-height:1.5; padding:34px 18px; }
   .empty b { display:block; color:#e9eef5; font-size:17px; margin-bottom:6px; }
+  .row { display:flex; align-items:center; gap:14px; }
+  .ico { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex:0 0 48px;
+         background:rgba(255,150,70,.12); border:1px solid rgba(255,150,70,.35); color:#ffb070; }
+  .ico.hot { background:rgba(255,120,40,.25); box-shadow:0 0 16px rgba(255,120,40,.45); color:#ffd2a8; }
+  .nm { font-size:17px; font-weight:600; } .sub { font-size:13px; color:#9aa6b6; margin-top:3px; }
+  .tx { flex:1; min-width:0; }
+  .sw { position:relative; width:58px; height:32px; flex:0 0 58px; border-radius:16px; background:#3a4352; border:1px solid rgba(255,255,255,.12); transition:background .25s; cursor:pointer; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#dfe5ee; transition:left .25s; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  .sw.on { background:linear-gradient(90deg, #ff9a3e, #ff6a3d); } .sw.on::after { left:29px; background:#fff; }
+  .sw.busy { opacity:.5; }
+  .note { font-size:12px; color:#8e99a8; margin-top:10px; }
 </style>
 </head>
 <body>
@@ -32,7 +43,15 @@
     <div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
   </div>
   <div id="main">
-    <div class="card empty"><b>Telefon ekranı hazır</b>Buraya ne istersen onu koyacağız.</div>
+    <!-- Mert 2026-12-16: banyo isitici zamanlayicisi (hafta ici 07:00 ac, 07:07 kapat) -->
+    <div class="card" id="banyo">
+      <div class="row">
+        <span class="ico" id="bIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7v12M12 7v12M16 7v12"/><path d="M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2M16 3c0 1 1 1 1 2"/></svg></span>
+        <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub">Hafta içi 07:00 açılır, 07:07 kapanır</div></div>
+        <div class="sw" id="bSw" role="switch" onclick="banyoTap()"></div>
+      </div>
+      <div class="note" id="bNote">Yükleniyor…</div>
+    </div>
   </div>
 </div>
 <script>
@@ -49,6 +68,38 @@ async function ping() {
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
+let banyo = null;
+const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+function sonraki() {   // bir sonraki hafta ici 07:00
+  const d = new Date(); d.setSeconds(0, 0);
+  for (let i = 0; i < 8; i++) {
+    const x = new Date(d); x.setDate(d.getDate() + i); x.setHours(7, 0, 0, 0);
+    if (x > d && x.getDay() >= 1 && x.getDay() <= 5) return (i === 0 ? "Bugün" : i === 1 ? "Yarın" : GUNLER[x.getDay()]) + " 07:00";
+  }
+  return "";
+}
+function renderBanyo() {
+  const b = banyo; if (!b) return;
+  $("bSw").className = "sw" + (b.on ? " on" : "");
+  $("bIco").className = "ico" + (b.acik ? " hot" : "");
+  const durum = !b.cihaz ? "Adında \"banyo\" geçen ısıtıcı bulunamadı."
+    : (b.online === false ? b.cihaz + " çevrim dışı" : b.cihaz + (b.acik ? " şu an açık" + (b.guc ? " · " + Math.round(b.guc) + " W" : "") : " şu an kapalı"));
+  $("bNote").textContent = (b.on ? "Zamanlayıcı açık · sonraki: " + sonraki() : "Zamanlayıcı kapalı") + " · " + durum + (b.son ? " · Son: " + b.son : "");
+}
+async function loadBanyo() {
+  try { const r = await fetch("/api/banyo", { cache: "no-store" }); if (r.ok) { banyo = await r.json(); renderBanyo(); } } catch (e) { /* sonra */ }
+}
+async function banyoTap() {
+  if (!banyo) return;
+  const v = !banyo.on, sw = $("bSw"); banyo.on = v; renderBanyo(); sw.classList.add("busy");
+  try {
+    const r = await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "banyo_isitici_zaman", on: v }) });
+    if (!r.ok) throw new Error();
+  } catch (e) { banyo.on = !v; renderBanyo(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
+  sw.classList.remove("busy");
+}
+loadBanyo(); setInterval(loadBanyo, 30000);
+
 </script>
 </body>
 </html>
