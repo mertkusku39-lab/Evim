@@ -157,6 +157,13 @@
             border-radius:14px; padding:10px 18px; font-size:18px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.5); cursor:pointer; }
   .sview { position:relative; border-radius:20px; overflow:hidden; border:1px solid var(--line);
            background:radial-gradient(120% 90% at 50% 0%, #1d2a3a 0%, #0f1620 70%); }
+  #esvg { display:block; width:100%; height:auto; touch-action:manipulation; }
+  #esvg .lbl { display:none; }
+  #esvg .lhit { cursor:pointer; }
+  .ev3dbar { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .ev3dbar button { border:1px solid var(--line); background:rgba(255,255,255,.04); color:var(--muted); border-radius:12px; padding:8px 14px; font-size:15px; }
+  .ev3dbar button.on { color:#ffe08a; border-color:rgba(255,214,102,.6); background:rgba(255,200,60,.14); box-shadow:0 0 14px rgba(255,200,60,.25); }
+  .ev3dbar button.off { opacity:.5; }
   #ssvg { display:block; width:100%; height:auto; touch-action:manipulation; }
   #ssvg .zone { fill:rgba(255,255,255,.0); stroke:rgba(255,255,255,.55); stroke-width:1.5; stroke-dasharray:6 4; cursor:pointer; transition:fill .3s; }
   #ssvg .zone:hover { fill:rgba(255,255,255,.08); }
@@ -501,6 +508,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="sbar"><b>💧 Köy bahçesi</b><span><button class="btn" id="sEdit" onclick="toggleSEdit()">✎ Bölgeleri düzenle</button></span></div>
   <div class="sview"><button class="sclose" onclick="section=''; render(); window.scrollTo({top:0, behavior:'smooth'})">✕ Kapat</button><svg id="ssvg"></svg></div>
   <div class="shint" id="shint"></div>
+</div>
+<div class="smap" id="emap" style="display:none">
+  <div class="sview"><svg id="esvg"></svg></div>
+  <div class="ev3dbar" id="ebar"></div>
+  <div class="shint" id="ehint"></div>
 </div>
 <div class="klima" id="klima" style="display:none">
   <div class="krow2">
@@ -1004,7 +1016,7 @@ const f1 = v => v == null ? "–" : (+v).toFixed(1).replace(".", ",");
 function renderKlima() {
   const show = section === "klima";
   $("klima").style.display = show ? "" : "none";
-  $("grid").style.display = show || !section ? "none" : "";   // hicbir sekme acik degilse liste de gizli
+  $("grid").style.display = show || section === "ev3d" || !section ? "none" : "";   // hicbir sekme acik degilse liste de gizli
   if (show && !kShown) { loadKlima(); clearInterval(kTimer); kTimer = setInterval(loadKlima, 30000); }
   if (!show && kShown) clearInterval(kTimer);
   kShown = show;
@@ -1691,6 +1703,7 @@ function gardenScene() {
   s += house();
   s += hedge();
   for (const [tx, ty] of [[11.6, 19], [21.8, 20], [11.8, 27], [22, 27], [12, 35], [22.2, 34], [17, 40]]) s += tree(tx, ty, 1.15, "#86a865");
+  s += tree(EV3D_TREE[0], EV3D_TREE[1], 1.5, "#6f9a55", 2.2);   // yol kenarindaki agac (Mert: lambayla aydinlatiliyor)
   s += waterTank(23.2, 3.6);
   s += pumpLamp(21.3, 9.7);
   for (const [vx, vy] of [[18.3, 21.7], [19.6, 32.3]]) s += valve(vx, vy);   // cimdeki 2 vana
@@ -1750,6 +1763,117 @@ function renderSulama() {
     : "Bir bölgeye dokun: suyu açar ya da kapatır.";
   $("sEdit").textContent = sEdit ? (sDraft && sDraft.length >= 3 ? "✓ Bölgeyi bitir" : "✓ Bitti") : "✎ Bölgeleri düzenle";
 }
+/* ---- 3D ev gorunumu (Mert 2026-12-16): bahce cizimi uzerinde isiklar; yaninca parlar, dokununca ac/kapa; gece karanlik ---- */
+const EV3D_TREE = [3.6, 46];
+const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan koordinati (metre)
+  { name: "bahce yol aydınlatması", code: "switch_1", label: "Yol ışıkları", type: "post", pts: [[6.6, 30.8], [6.4, 25.5], [5.9, 20.1], [6.3, 15.7]] },
+  { name: "bahce yol aydınlatması", code: "switch_2", label: "Ağaç lambası", type: "tree", pts: [[EV3D_TREE[0] + .9, EV3D_TREE[1] - .6]] },
+  { name: "köy bahçe ışıkları", code: "switch_2", label: "Bahçe ışıkları", type: "post",
+    pts: [[10.7, 16.4], [11.2, 25.4], [21.1, 17.1], [10.8, 32.9], [21.2, 25.8], [11, 40.7], [21, 32.9], [20.2, 41.4]] },
+  { name: "köy bahçe ışıkları", code: "switch_3", label: "Projektör", type: "flood", pts: [[15.6, 16, 3.2]] },
+];
+function ev3dCtl(g) {
+  const d = matchNames([g.name], devices.filter(x => x.switch_code || x.gangs))[0]; if (!d) return null;
+  const gg = d.gangs ? d.gangs.find(x => x.code === g.code) : null;
+  if (d.gangs && !gg) return null;
+  return { d, code: gg ? gg.code : d.switch_code, on: gg ? gg.on : d.on };
+}
+function sunTimes(now) {   // Luleburgaz gun dogumu / batimi (dakika, yerel saat). Basit NOAA yaklasimi, +-5 dk
+  const lat = 41.4, lon = 27.36, rad = Math.PI / 180;
+  const day = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 0)) / 864e5);
+  const decl = 23.44 * rad * Math.sin(2 * Math.PI * (284 + day) / 365);
+  const ha = Math.acos((Math.sin(-.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl))) / rad;
+  const B = 2 * Math.PI * (day - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const noon = 720 - 4 * lon - eot - now.getTimezoneOffset();
+  return { rise: noon - 4 * ha, set: noon + 4 * ha };
+}
+const evHm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.round(m % 60)).padStart(2, "0");
+function isNight() {
+  const q = new URLSearchParams(location.search).get("gece"); if (q === "1") return true; if (q === "0") return false;
+  const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), t = sunTimes(n);
+  return m < t.rise || m > t.set;
+}
+function ev3dLamp(g, p, st, night) {
+  const on = st === true, off = st === null, glow = night ? 1 : .55;
+  const head = on ? "#fff3b0" : off ? "#7a3434" : "#4b5560";
+  let s = "";
+  if (g.type === "post") {
+    const [bx, by] = P(p[0], p[1]), [hx, hy] = P(p[0], p[1], 1.2);
+    if (on) s += `<ellipse cx="${bx}" cy="${by}" rx="${46 * glow + 14}" ry="${24 * glow + 7}" fill="url(#evGround)" opacity="${glow}"/>`;
+    s += `<line x1="${bx}" y1="${by}" x2="${hx}" y2="${hy}" stroke="#2b2f36" stroke-width="3"/>`;
+    if (on) s += `<circle cx="${hx}" cy="${hy}" r="${16 * glow + 6}" fill="url(#evHalo)"/>`;
+    s += `<rect x="${hx - 4}" y="${hy - 6}" width="8" height="7" rx="2" fill="${head}" stroke="#1d2127" stroke-width="1.2"/>`;
+    return { s, hit: [hx, hy - 6] };
+  }
+  if (g.type === "tree") {
+    const [bx, by] = P(p[0], p[1]), [tx, ty] = P(EV3D_TREE[0], EV3D_TREE[1], 2.2);
+    if (on) s += `<polygon points="${bx - 3},${by - 2} ${tx - 30},${ty - 26} ${tx + 22},${ty - 30} ${bx + 3},${by - 2}" fill="url(#evBeam)" opacity="${glow}"/>`
+              + `<ellipse cx="${tx}" cy="${ty - 12}" rx="34" ry="28" fill="url(#evHalo)" opacity="${.7 * glow + .2}"/>`
+              + `<ellipse cx="${bx}" cy="${by}" rx="30" ry="14" fill="url(#evGround)" opacity="${glow}"/>`;
+    s += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="6" rx="2" fill="${head}" stroke="#1d2127" stroke-width="1.2"/>`;
+    return { s, hit: [bx, by - 4] };
+  }
+  // projektor: ev on duvarinda, cime dogru isik konisi
+  const [fx, fy] = P(p[0], p[1], p[2]);
+  if (on) {
+    const a = P(p[0] - 3.5, p[1] + 7.5), b = P(p[0] + 3.5, p[1] + 7.5);
+    s += `<polygon points="${fx},${fy} ${a[0]},${a[1]} ${b[0]},${b[1]}" fill="url(#evFlood)" opacity="${glow}"/>`
+       + `<ellipse cx="${(a[0] + b[0]) / 2}" cy="${(a[1] + b[1]) / 2}" rx="62" ry="30" fill="url(#evGroundW)" opacity="${glow}"/>`
+       + `<circle cx="${fx}" cy="${fy}" r="${18 * glow + 6}" fill="url(#evHaloW)"/>`;
+  }
+  s += `<rect x="${fx - 7}" y="${fy - 5}" width="14" height="9" rx="2" fill="${on ? "#ffffff" : off ? "#7a3434" : "#596470"}" stroke="#1d2127" stroke-width="1.2"/>`;
+  return { s, hit: [fx, fy] };
+}
+function renderEv3d() {
+  const show = section === "ev3d";
+  $("emap").style.display = show ? "" : "none";
+  if (!show) return;
+  const night = isNight(), svg = $("esvg"), V = ISO_VIEW;
+  svg.setAttribute("viewBox", V.join(" "));
+  let s = `<defs>
+    <radialGradient id="evGround"><stop offset="0" stop-color="#ffd76a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="evGroundW"><stop offset="0" stop-color="#eef6ff" stop-opacity=".6"/><stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="evHalo"><stop offset="0" stop-color="#fff4c2" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd34d" stop-opacity=".45"/><stop offset="1" stop-color="#ffd34d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="evHaloW"><stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset=".35" stop-color="#dcecff" stop-opacity=".5"/><stop offset="1" stop-color="#dcecff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="evFlood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#e6f0ff" stop-opacity=".05"/></linearGradient>
+    <linearGradient id="evBeam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".6"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
+  </defs><g style="pointer-events:none">${gardenScene()}</g>`;
+  if (night) {
+    s += `<rect x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}" fill="#04102a" opacity=".62" style="pointer-events:none"/>`;
+    for (let i = 0; i < 26; i++) {   // gokyuzu yildizlari (sol ust ve sag ust bos alan)
+      const x = V[0] + ((i * 97) % 100) / 100 * V[2], y = V[1] + ((i * 53) % 37) / 100 * V[3];
+      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i % 4 ? .9 : 1.5}" fill="#fff" opacity="${i % 3 ? .5 : .9}"/>`;
+    }
+    const [mx, my] = [V[0] + V[2] * .08, V[1] + V[3] * .1];
+    s += `<circle cx="${mx}" cy="${my}" r="14" fill="#f4f1dc"/><circle cx="${mx + 6}" cy="${my - 4}" r="12" fill="#0b1630"/>`;
+    // evin pencereleri sicak sari (icerisi yasaniyor hissi)
+    const hx = 10, hy = 7, hw = 10, hd = 9;
+    for (const [wx, wz] of [[1.5, 1], [4.2, 1], [1.5, 4], [4.2, 4], [6.8, 4]])
+      s += poly([[hx + wx, hy + hd, wz], [hx + wx + 1.6, hy + hd, wz], [hx + wx + 1.6, hy + hd, wz + 1.6], [hx + wx, hy + hd, wz + 1.6]], "#ffcf6e", 'opacity=".55"');
+  }
+  let hits = "", bar = "";
+  EV3D.forEach((g, i) => {
+    const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
+    for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="20" fill="transparent"/>`; }
+    bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
+  });
+  svg.innerHTML = s + hits;
+  $("ebar").innerHTML = bar;
+  document.querySelectorAll("#esvg [data-g], #ebar [data-g]").forEach(el => el.onclick = e => { e.stopPropagation(); ev3dTap(EV3D[+el.dataset.g]); });
+  const t = sunTimes(new Date());
+  $("ehint").textContent = `Bir ışığa dokun: açar ya da kapatır. ${night ? "Gece" : "Gündüz"} · gün doğumu ${evHm(t.rise)}, gün batımı ${evHm(t.set)}`;
+}
+async function ev3dTap(g) {
+  const c = ev3dCtl(g);
+  if (!c) { toast(`"${g.name}" (${g.code}) bulunamadı`); return; }
+  if (!c.d.online) { toast(c.d.name + " çevrim dışı"); return; }
+  const v = !c.on;
+  const setOn = x => { const gg = c.d.gangs && c.d.gangs.find(y => y.code === c.code); if (gg) { gg.on = x; c.d.on = c.d.gangs.some(y => y.on); } else c.d.on = x; };
+  setOn(v); render();
+  if (await send(c.d, c.code, v)) toast(`${g.label}: ${v ? "açıldı" : "kapandı"}`, true);
+  else { setOn(!v); render(); }
+}
+setInterval(() => { if (section === "ev3d") renderEv3d(); }, 5 * 60000);   // gun batinca gece moduna gecsin
 async function zoneTap(z) {
   if (sEdit) { editZone(z); return; }
   const c = zoneCtl(z);
@@ -1886,16 +2010,19 @@ function render() {
   const favDevs = matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)));
   // sulama: vana atanmis her bolge icin nokta, sulaniyorsa yesil
   const zDots = sZones.map(zoneCtl).filter(Boolean).map(c => `<i class="${!c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
+  const eDots = EV3D.map(ev3dCtl).map(c => `<i class="${!c || !c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
   const dots = favDevs.map(d => `<i class="${!d.online ? "off" : d.on ? "on" : ""}"></i>`).join("");
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar${dots ? `<span class="ldots">${dots}</span>` : ""}</button>
     <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme${klima && ((klima.remotes && klima.remotes.length) || (klima.scenes && (klima.scenes.cool || klima.scenes.heat))) ? `<span class="ldots one"><i class="${klima.ac_on ? "on" : ""}"></i></span>` : ""}</button>
     <button class="tab ${section === "sulama" ? "active" : ""}" data-s="sulama">💧 Köy sulama${zDots ? `<span class="ldots">${zDots}</span>` : ""}</button>
+    <button class="tab ${section === "ev3d" ? "active" : ""}" data-s="ev3d">🏡 3D ev görünümü${eDots ? `<span class="ldots">${eDots}</span>` : ""}</button>
     <button class="tab ${section === "all" ? "active" : ""}" data-s="all">${unlockedUntil > Date.now() ? "🔓" : "🔒"} Tüm cihazlar</button>`;
   document.querySelectorAll(".tab").forEach(b => b.onclick = () => openSection(b.dataset.s));
   if (section === "all" && unlockedUntil <= Date.now()) section = "";
   $("kovl").classList.toggle("show", !!section);
-  $("kovlT").textContent = { fav: "Işıklar", klima: "İklimlendirme", sulama: "Köy sulama", all: "Tüm cihazlar" }[section] || "";
+  $("kovlT").textContent = { fav: "Işıklar", klima: "İklimlendirme", sulama: "Köy sulama", ev3d: "3D ev görünümü", all: "Tüm cihazlar" }[section] || "";
   renderSulama();
+  renderEv3d();
   renderKlima();
 
   const onCount = devices.filter(d => d.online && d.on && !isEnergy(d) && !isCam(d) && !isGarage(d)).length;
