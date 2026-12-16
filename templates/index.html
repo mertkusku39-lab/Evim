@@ -62,7 +62,7 @@
   .match .live { color:#f87171; font-weight:700; font-size:12px; display:flex; align-items:center; gap:4px; }
   .match .live::before { content:""; width:7px; height:7px; border-radius:50%; background:#ef4444; animation:pulse 1.2s infinite; }
   /* kapi sensorleri (ufak) */
-  .hrow1 > * { flex:0 0 auto; } .hrow1 > .outw { flex:0 1 auto; min-width:0; overflow:hidden; }
+  .hrow1 > * { flex:0 0 auto; } .hrow1 > .outw { flex:0 1 auto; min-width:0; } .hrow1 > .outw > div { min-width:0; }   /* dar kalirsa 3 gunluk hava 2 satira iner, kesilmez */
   .doors { display:none; flex-direction:column; gap:5px; padding:0 0 2px 12px; border-left:1px solid var(--line); }
   .doors.show { display:flex; }
   .doors .dhead { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:-1px; }
