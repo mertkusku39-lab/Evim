@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141a24">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/static/telefon.json">
+<link rel="icon" href="/static/icon-192.png">
+<title>Evim</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9eef5;
+         background:linear-gradient(160deg, #1b2433 0%, #232a3d 55%, #2d2638 100%); -webkit-tap-highlight-color:transparent; }
+  .wrap { max-width:520px; margin:0 auto; padding:18px 16px 40px; }
+  .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .ttl { font-size:26px; font-weight:700; background:linear-gradient(90deg, #9fd0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .clk { font-size:15px; color:#aab4c3; text-align:right; }
+  .net { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9aa6b6; margin-top:3px; }
+  .net i { width:8px; height:8px; border-radius:50%; background:#59626d; display:inline-block; }
+  .net.ok i { background:#3ee07a; box-shadow:0 0 8px #3ee07a; } .net.bad i { background:#ff5a5a; }
+  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:18px; margin-bottom:12px;
+          backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .empty { text-align:center; color:#aab4c3; font-size:15px; line-height:1.5; padding:34px 18px; }
+  .empty b { display:block; color:#e9eef5; font-size:17px; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="ttl">Evim</div>
+    <div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+  </div>
+  <div id="main">
+    <div class="card empty"><b>Telefon ekranı hazır</b>Buraya ne istersen onu koyacağız.</div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
+tick(); setInterval(tick, 15000);
+// Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
+async function ping() {
+  const n = $("net"), uzak = /^100\./.test(location.hostname);
+  try {
+    const r = await fetch("/api/surum", { cache: "no-store" });
+    if (r.status === 401) { location.href = "/giris?next=/telefon"; return; }
+    n.className = "net ok"; n.querySelector("span").textContent = uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+  } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
+}
+ping(); setInterval(ping, 30000);
+</script>
+</body>
+</html>

@@ -1910,6 +1910,13 @@ def secim():
     return render_template("secim.html")
 
 
+@app.route("/telefon")
+@login_required
+def telefon():
+    """Mert'in telefonu icin ayri arayuz (2026-12-16). Disaridan Tailscale adresiyle acilir; icerigi Mert soyleyecek."""
+    return render_template("telefon.html", demo=DEMO)
+
+
 @app.route("/ayarlar")
 @login_required
 def ayarlar_sayfa():
