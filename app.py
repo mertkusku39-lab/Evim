@@ -3326,6 +3326,13 @@ def kural_info(devs):
             _kural_sig["hava_uyari"] = h["sig"]
             if _kural_ack.get("hava_uyari") != h["sig"]:
                 out.append({"key": "hava_uyari", "kay": True, "text": h["text"], "sub": h["sub"]})   # Mert: kayan yazi
+    if ayar("kettle_gece"):   # Mert 2026-12-16: gece korumasi kettle'i kapattiysa Burgaz'da Tamam'a kadar yanip sonsun
+        ku = _load_json(KETTLE_UYARI_PATH) or {}
+        if ku.get("t") and not ku.get("ack"):
+            gun = time.strftime("%d.%m", time.localtime(ku["t"]))
+            out.append({"key": "kettle_gece", "ekran": "burgaz", "blink": True,
+                        "text": "Gece kettle açık unutulmuş, otomatik kapatıldı",
+                        "sub": f"{gun} {ku.get('saat', '')}'de kapatıldı · 10 dakikadır {ku.get('w', '')} W çekiyordu"})
     for ekran in ("koy", "burgaz"):
         key = "planli_kesinti_" + ekran
         if not ayar(key):
@@ -3465,6 +3472,12 @@ def _sulama_hidrofor(devs):
 @login_required
 def api_kural_tamam():
     key = (request.get_json(silent=True) or {}).get("key")
+    if key == "kettle_gece":
+        ku = _load_json(KETTLE_UYARI_PATH) or {}
+        if ku:
+            ku["ack"] = True
+            _save_json(KETTLE_UYARI_PATH, ku)
+        return jsonify(ok=True)
     if key in AYAR_KEYS:
         _kural_ack[key] = _kural_sig.get(key, True)
     return jsonify(ok=True)
@@ -5331,6 +5344,7 @@ def _banyo_loop():
 # --- Kettle gece korumasi (Mert 2026-12-16): 01:00-07:00 arasi 10 dk boyunca >100 W -> prizi kapat ---
 KETTLE_KELIME = ("ketil", "kettle", "su ısıtıcı", "su isitici")
 KETTLE_W, KETTLE_SURE = 100, 600
+KETTLE_UYARI_PATH = os.path.join(HERE, "veri", "kettle_uyari.json")
 _kettle = {"since": None, "son": ""}
 
 
@@ -5353,6 +5367,8 @@ def _kettle_kontrol(now):
     elif time.time() - _kettle["since"] >= KETTLE_SURE:
         send_command(d["id"], d["switch_code"], False)
         _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 10 dk)")
+        # Burgaz ekraninda Tamam'a basilana kadar yanip sonen uyari (Mert); yeniden baslamada kaybolmasin
+        _save_json(KETTLE_UYARI_PATH, {"t": int(time.time()), "saat": f"{now:%H:%M}", "w": int(w), "ack": False})
 
 
 @app.route("/api/kettle-gece")

@@ -165,7 +165,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .remdue .rd button,.rlist .rb button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.7);color:#3a2608}
 .remdue .rd button.ok{background:#3a2608;color:#fff}
 #wellDue .rd{background:rgba(255,120,110,.95);color:#3a0d0a}#wellDue .rd button.ok{background:#3a0d0a}
-#kural .rd{background:rgba(255,150,80,.95);color:#2a1405}#kural .rd button.ok{background:#2a1405}#kural .ri{display:flex}
+#kural .rd{background:rgba(255,150,80,.95);color:#2a1405}#kural .rd.blink{background:rgba(255,80,60,.97);color:#fff;animation:kblink 1s ease-in-out infinite}#kural .rd.blink button.ok{background:#fff;color:#b3261e}@keyframes kblink{0%,100%{opacity:1;box-shadow:0 0 24px rgba(255,80,60,.8)}50%{opacity:.35;box-shadow:none}}#kural .rd button.ok{background:#2a1405}#kural .ri{display:flex}
 #lanDue .rd{background:rgba(140,190,255,.92);color:#0d2236}#lanDue .rd button.ok{background:#0d2236}
 .rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
 .rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
@@ -595,7 +595,7 @@ function renderKural() {
   kt.onclick = () => kay.forEach(k => kuralTamam(k.key));
   list = list.filter(k => !k.kay);
   el.classList.toggle("show", list.length > 0);
-  el.innerHTML = list.map(k => `<div class="rd"><span class="ri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt">${esc(k.text)}<small>${esc(k.sub || "")}</small></div>
+  el.innerHTML = list.map(k => `<div class="rd${k.blink ? " blink" : ""}"><span class="ri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt">${esc(k.text)}<small>${esc(k.sub || "")}</small></div>
     <button class="ok" onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");
 }
 async function kuralTamam(key) {
