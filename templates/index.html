@@ -1766,7 +1766,7 @@ function renderSulama() {
 /* ---- 3D ev gorunumu (Mert 2026-12-16): bahce cizimi uzerinde isiklar; yaninca parlar, dokununca ac/kapa; gece karanlik ---- */
 const EV3D_TREE = [3.6, 46];
 const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan koordinati (metre)
-  { name: "bahce yol aydınlatması", code: "switch_1", label: "Yol ışıkları", type: "post", pts: [[6.6, 30.8], [6.4, 25.5], [5.9, 20.1], [6.3, 15.7]] },
+  { name: "bahce yol aydınlatması", code: "switch_1", label: "Yol ışıkları", type: "down", pts: [[6.6, 30.8], [6.4, 25.5], [5.9, 20.1], [6.3, 15.7]] },
   { name: "bahce yol aydınlatması", code: "switch_2", label: "Ağaç lambası", type: "tree", pts: [[EV3D_TREE[0] + .9, EV3D_TREE[1] - .6]] },
   { name: "köy bahçe ışıkları", code: "switch_2", label: "Bahçe ışıkları", type: "post",
     pts: [[10.7, 16.4], [11.2, 25.4], [21.1, 17.1], [10.8, 32.9], [21.2, 25.8], [11, 40.7], [21, 32.9], [20.2, 41.4]] },
@@ -1794,32 +1794,41 @@ function isNight() {
   return m < t.rise || m > t.set;
 }
 function ev3dLamp(g, p, st, night) {
-  const on = st === true, off = st === null, glow = night ? 1 : .55;
+  const on = st === true, off = st === null, glow = night ? .6 : .3;   // Mert: cok parlakti, sade kalsin
   const head = on ? "#fff3b0" : off ? "#7a3434" : "#4b5560";
   let s = "";
   if (g.type === "post") {
-    const [bx, by] = P(p[0], p[1]), [hx, hy] = P(p[0], p[1], 1.2);
-    if (on) s += `<ellipse cx="${bx}" cy="${by}" rx="${46 * glow + 14}" ry="${24 * glow + 7}" fill="url(#evGround)" opacity="${glow}"/>`;
-    s += `<line x1="${bx}" y1="${by}" x2="${hx}" y2="${hy}" stroke="#2b2f36" stroke-width="3"/>`;
-    if (on) s += `<circle cx="${hx}" cy="${hy}" r="${16 * glow + 6}" fill="url(#evHalo)"/>`;
-    s += `<rect x="${hx - 4}" y="${hy - 6}" width="8" height="7" rx="2" fill="${head}" stroke="#1d2127" stroke-width="1.2"/>`;
-    return { s, hit: [hx, hy - 6] };
+    const [bx, by] = P(p[0], p[1]), [hx, hy] = P(p[0], p[1], .55);   // alcak bahce lambasi (Mert: uzundu)
+    if (on) s += `<ellipse cx="${bx}" cy="${by}" rx="${22 * glow + 6}" ry="${11 * glow + 3}" fill="url(#evGround)" opacity="${glow}"/>`;
+    s += `<line x1="${bx}" y1="${by}" x2="${hx}" y2="${hy}" stroke="#2b2f36" stroke-width="2.5"/>`;
+    if (on) s += `<circle cx="${hx}" cy="${hy - 2}" r="${7 * glow + 3}" fill="url(#evHalo)"/>`;
+    s += `<rect x="${hx - 3}" y="${hy - 5}" width="6" height="5" rx="1.5" fill="${head}" stroke="#1d2127" stroke-width="1.2"/>`;
+    return { s, hit: [hx, hy - 4] };
+  }
+  if (g.type === "down") {   // Mert: araba yolundakiler yere dogru vuruyor (sapkali alcak lamba, asagi koni)
+    const [bx, by] = P(p[0], p[1]), [hx, hy] = P(p[0], p[1], .7);
+    if (on) s += `<polygon points="${hx - 3},${hy + 2} ${bx - 13},${by} ${bx + 13},${by} ${hx + 3},${hy + 2}" fill="url(#evDown)" opacity="${glow + .2}"/>`
+              + `<ellipse cx="${bx}" cy="${by}" rx="${16 * glow + 5}" ry="${8 * glow + 2.5}" fill="url(#evGround)" opacity="${glow + .2}"/>`;
+    s += `<line x1="${bx}" y1="${by}" x2="${hx}" y2="${hy}" stroke="#2b2f36" stroke-width="2.5"/>`
+       + `<path d="M${hx - 6} ${hy + 1} L${hx - 3} ${hy - 4} L${hx + 3} ${hy - 4} L${hx + 6} ${hy + 1} Z" fill="#2b2f36"/>`
+       + `<rect x="${hx - 4}" y="${hy}" width="8" height="2.5" rx="1" fill="${head}"/>`;
+    return { s, hit: [hx, hy - 2] };
   }
   if (g.type === "tree") {
     const [bx, by] = P(p[0], p[1]), [tx, ty] = P(EV3D_TREE[0], EV3D_TREE[1], 2.2);
-    if (on) s += `<polygon points="${bx - 3},${by - 2} ${tx - 30},${ty - 26} ${tx + 22},${ty - 30} ${bx + 3},${by - 2}" fill="url(#evBeam)" opacity="${glow}"/>`
-              + `<ellipse cx="${tx}" cy="${ty - 12}" rx="34" ry="28" fill="url(#evHalo)" opacity="${.7 * glow + .2}"/>`
-              + `<ellipse cx="${bx}" cy="${by}" rx="30" ry="14" fill="url(#evGround)" opacity="${glow}"/>`;
-    s += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="6" rx="2" fill="${head}" stroke="#1d2127" stroke-width="1.2"/>`;
+    if (on) s += `<polygon points="${bx - 3},${by - 2} ${tx - 30},${ty - 26} ${tx + 22},${ty - 30} ${bx + 3},${by - 2}" fill="url(#evBeamG)" opacity="${glow}"/>`
+              + `<ellipse cx="${tx}" cy="${ty - 12}" rx="24" ry="20" fill="url(#evHaloG)" opacity="${glow + .2}"/>`
+              + `<ellipse cx="${bx}" cy="${by}" rx="16" ry="7" fill="url(#evHaloG)" opacity="${glow}"/>`;
+    s += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="6" rx="2" fill="${on ? "#9dff8a" : head}" stroke="#1d2127" stroke-width="1.2"/>`;
     return { s, hit: [bx, by - 4] };
   }
   // projektor: ev on duvarinda, cime dogru isik konisi
   const [fx, fy] = P(p[0], p[1], p[2]);
   if (on) {
-    const a = P(p[0] - 3.5, p[1] + 7.5), b = P(p[0] + 3.5, p[1] + 7.5);
+    const a = P(p[0] - 2, p[1] + 4), b = P(p[0] + 2, p[1] + 4);   // kisa koni
     s += `<polygon points="${fx},${fy} ${a[0]},${a[1]} ${b[0]},${b[1]}" fill="url(#evFlood)" opacity="${glow}"/>`
-       + `<ellipse cx="${(a[0] + b[0]) / 2}" cy="${(a[1] + b[1]) / 2}" rx="62" ry="30" fill="url(#evGroundW)" opacity="${glow}"/>`
-       + `<circle cx="${fx}" cy="${fy}" r="${18 * glow + 6}" fill="url(#evHaloW)"/>`;
+       + `<ellipse cx="${(a[0] + b[0]) / 2}" cy="${(a[1] + b[1]) / 2}" rx="30" ry="14" fill="url(#evGroundW)" opacity="${glow}"/>`
+       + `<circle cx="${fx}" cy="${fy}" r="${8 * glow + 3}" fill="url(#evHaloW)"/>`;
   }
   s += `<rect x="${fx - 7}" y="${fy - 5}" width="14" height="9" rx="2" fill="${on ? "#ffffff" : off ? "#7a3434" : "#596470"}" stroke="#1d2127" stroke-width="1.2"/>`;
   return { s, hit: [fx, fy] };
@@ -1831,11 +1840,14 @@ function renderEv3d() {
   const night = isNight(), svg = $("esvg"), V = ISO_VIEW;
   svg.setAttribute("viewBox", V.join(" "));
   let s = `<defs>
-    <radialGradient id="evGround"><stop offset="0" stop-color="#ffd76a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="evGround"><stop offset="0" stop-color="#ffd76a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
     <radialGradient id="evGroundW"><stop offset="0" stop-color="#eef6ff" stop-opacity=".6"/><stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="evHalo"><stop offset="0" stop-color="#fff4c2" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd34d" stop-opacity=".45"/><stop offset="1" stop-color="#ffd34d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="evHalo"><stop offset="0" stop-color="#fff4c2" stop-opacity=".8"/><stop offset=".35" stop-color="#ffd34d" stop-opacity=".3"/><stop offset="1" stop-color="#ffd34d" stop-opacity="0"/></radialGradient>
     <radialGradient id="evHaloW"><stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset=".35" stop-color="#dcecff" stop-opacity=".5"/><stop offset="1" stop-color="#dcecff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="evFlood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#e6f0ff" stop-opacity=".05"/></linearGradient>
+    <linearGradient id="evFlood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#e6f0ff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="evHaloG"><stop offset="0" stop-color="#b6ff9c" stop-opacity=".8"/><stop offset=".4" stop-color="#4fe07a" stop-opacity=".35"/><stop offset="1" stop-color="#4fe07a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="evBeamG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7dff8f" stop-opacity=".45"/><stop offset="1" stop-color="#7dff8f" stop-opacity="0"/></linearGradient>
+    <linearGradient id="evDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a" stop-opacity=".55"/><stop offset="1" stop-color="#ffe08a" stop-opacity=".05"/></linearGradient>
     <linearGradient id="evBeam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".6"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
   </defs><g style="pointer-events:none">${gardenScene()}</g>`;
   if (night) {
