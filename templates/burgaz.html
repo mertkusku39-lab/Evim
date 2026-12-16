@@ -306,6 +306,13 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .dalarm.show{display:flex}.dalarm .big{font-size:54px;font-weight:700;margin:10px 0}.dalarm .sub{font-size:22px;opacity:.9}
 .dalarm button{margin-top:30px;font:inherit;font-size:22px;font-weight:700;border:0;border-radius:18px;padding:16px 34px;background:#fff;color:#7a1f2b;cursor:pointer}
 @keyframes dpulse{50%{background:#a32635}}
+.kalarm{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;background:rgba(5,8,14,.55);align-items:center;justify-content:center}
+.kalarm.show{display:flex}
+.kbox{width:520px;max-width:90%;text-align:center;padding:24px 26px 22px;border-radius:24px;color:#fff;background:rgba(40,22,18,.92);border:2px solid rgba(255,140,70,.9);animation:kpulse 1.1s ease-in-out infinite}
+.kbox .kico{display:inline-flex;width:62px;height:62px;border-radius:50%;align-items:center;justify-content:center;background:rgba(255,140,70,.18);border:1px solid rgba(255,140,70,.6);color:#ffb07a}
+.kbox .kt{font-size:23px;font-weight:700;margin-top:12px}.kbox .ks2{font-size:15px;opacity:.8;margin-top:6px}
+.kbox button{margin-top:18px;font:inherit;font-size:18px;font-weight:700;border:0;border-radius:14px;padding:11px 34px;background:#ff8c46;color:#2a1405;cursor:pointer}
+@keyframes kpulse{0%,100%{box-shadow:0 0 34px rgba(255,120,50,.75);border-color:rgba(255,140,70,1)}50%{box-shadow:0 0 4px rgba(255,120,50,.15);border-color:rgba(255,140,70,.25)}}
 .kesl{margin-top:6px}.kes{display:flex;gap:12px;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}.kes span:first-child{width:120px;color:#8fa3b3}.kes span:nth-child(2){flex:1}.kes.on{color:#ffb3a8;font-weight:600;border:0}.lm .sg.ok{color:#7fe3a5}.lm .sg.mid{color:#ffd27a}.lm .sg.bad{color:#ff9a8a}
 .mdm{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15)}.mdm .nv small{display:block;font-size:12px;opacity:.8}.mdm a{color:#bcd8ff}
 .tbat{display:none;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#e6edf6;white-space:nowrap}.tbat.show{display:flex}
@@ -546,6 +553,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="bzcam" id="trfBox"><div class="bzcbox trfbox"><div class="bzch"><span>Trafik · Lüleburgaz'dan</span><span class="bzlive" id="trfSt"></span><button onclick="trfLoad(true)" class="snd">Yenile</button><button onclick="trfClose()">✕ Kapat</button></div><div class="trfl" id="trfList"></div><div class="trfn" id="trfNote"></div></div></div>
 <div class="bzcam" id="bzCam"><div class="bzcbox"><div class="bzch"><span id="bzCamName">Salon kamerası</span><span class="bzlive" id="bzCamSt">Bağlanıyor…</span><span class="bzlive" id="bzCamSon"></span><span class="bzmot" id="bzCamMot">● Hareket</span><span class="bzbt"><button class="snd" id="bzCamMod" onclick="bzCamMode()" style="display:none">Hafif</button><button class="snd" id="bzCamMs" onclick="bzCamMotSnd()">Hareket sesi</button><button class="snd" id="bzCamSnd" onclick="bzCamSound()">Sesi aç</button><button onclick="bzCamClose()">✕ Kapat</button></span></div><video id="bzCamV" muted playsinline autoplay></video><img id="bzCamI" alt="" style="display:none"></div></div>
 <div class="lcbox" id="lcBox"><div class="lch"><span>Laptop kamerası · canlı</span><button onclick="lcClose()">✕ Kapat</button></div><img id="lcImg" alt=""><div class="lcm" id="lcMsg"></div></div>
+<div class="kalarm" id="kAlarm"><div class="kbox"><span class="kico"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div class="kt" id="kAlarmT"></div><div class="ks2" id="kAlarmS"></div><button id="kAlarmOk">Tamam</button></div></div>
 <div class="dalarm" id="dAlarm"><svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><div class="big" id="dAlarmT">Kapı açıldı!</div><div class="sub" id="dAlarmS"></div><button onclick="doorAlarmOff()">Tamam, gördüm</button></div>
 <audio id="dAudio" src="/static/alarm.wav" preload="auto"></audio>
 <div class="ask" id="ask"><div class="askbox"><div class="askq">Evden ayrılıyor musun?<br><small>Işıklar menüsündeki ışıklar 10 dakika sonra kapanacak.</small></div>
@@ -594,6 +602,11 @@ function renderKural() {
   if (kt.dataset.t !== kayTxt) { kt.dataset.t = kayTxt; kt.innerHTML = kay.length ? `<span class="pi">⚠ ${esc(kayTxt)}</span>` : ""; }
   kt.onclick = () => kay.forEach(k => kuralTamam(k.key));
   list = list.filter(k => !k.kay);
+  // yanip sonen tam ekran uyari (Mert 2026-12-16: kettle gece korumasi kapattiysa, ustte ayri ekran gibi)
+  const bl = list.find(k => k.blink), ka = $("kAlarm");
+  ka.classList.toggle("show", !!bl);
+  if (bl) { $("kAlarmT").textContent = bl.text; $("kAlarmS").textContent = bl.sub || ""; $("kAlarmOk").onclick = () => kuralTamam(bl.key); }
+  list = list.filter(k => !k.blink);
   el.classList.toggle("show", list.length > 0);
   el.innerHTML = list.map(k => `<div class="rd${k.blink ? " blink" : ""}"><span class="ri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span><div class="rt">${esc(k.text)}<small>${esc(k.sub || "")}</small></div>
     <button class="ok" onclick="kuralTamam('${k.key}')">Tamam</button></div>`).join("");
