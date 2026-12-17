@@ -51,6 +51,10 @@
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
   .fat { font-size:12.5px; font-weight:700; color:#f3d38b; margin-top:1px; white-space:nowrap; display:none; }
+  .kbtns { display:flex; gap:8px; margin-top:12px; }
+  .kb { flex:1; font:inherit; font-size:15px; font-weight:700; border:0; border-radius:12px; padding:11px 0; color:#fff; cursor:pointer; }
+  .kb.sicak { background:linear-gradient(90deg, #ff9a3e, #ff6a3d); } .kb.soguk { background:linear-gradient(90deg, #3ec3ff, #3d7bff); }
+  .kb.ac { background:linear-gradient(90deg, #5b8cff, #8a6dff); } .kb.kapat { background:#3a4352; color:#e9eef5; } .kb:disabled { opacity:.55; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2c3548; color:#fff; padding:11px 16px; border-radius:12px;
            font-size:14px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.4); } .toast.show { display:block; }
   .wrap { padding-bottom:96px; }
@@ -98,6 +102,17 @@
         <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
+    </div>
+    <!-- Mert 2026-12-17: koy klimasi + Burgaz ev klimasi (Tuya senaryolari) -->
+    <div class="card">
+      <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+        <div class="tx"><div class="nm">Köy kliması</div><div class="sub" id="kl-koy">Sıcak 29° · Soğuk 22°</div></div></div>
+      <div class="kbtns"><button class="kb sicak" onclick="klima('koy','heat',this)">Sıcak</button><button class="kb soguk" onclick="klima('koy','cool',this)">Soğuk</button><button class="kb kapat" onclick="klima('koy','off',this)">Kapat</button></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+        <div class="tx"><div class="nm">Ev kliması</div><div class="sub" id="kl-ev">Burgaz ev</div></div></div>
+      <div class="kbtns"><button class="kb ac" onclick="klima('ev','on',this)">Aç</button><button class="kb kapat" onclick="klima('ev','off',this)">Kapat</button></div>
     </div>
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
@@ -325,6 +340,17 @@ async function loadFatura() {
   } catch (e) { /* */ }
 }
 loadFatura(); setInterval(loadFatura, 300000);
+async function klima(ev, ne, b) {   // Mert 2026-12-17: koy / ev klimasi
+  const ad = { heat: "sıcak açıldı", cool: "soğuk açıldı", on: "açıldı", off: "kapatıldı" }[ne];
+  const n = $("kl-" + ev), t0 = Date.now(); b.disabled = true;
+  try {
+    const j = await (await fetch(`/api/telefon/klima/${ev}/${ne}`, { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    n.textContent = "Son: " + ad + " · " + new Date().toTimeString().slice(0, 5);
+    toast((ev === "koy" ? "Köy kliması " : "Ev kliması ") + ad + sureYaz(t0));
+  } catch (e) { toast("Olmadı: " + e.message); }
+  b.disabled = false;
+}
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
