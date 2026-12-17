@@ -104,16 +104,17 @@ def _isci(model):
                 cevap = {"ok": [], "kutu": k, "alan": True, "kisa": fark(kareler[0], kareler[1], k),
                          "uzun": fark(kareler[2], kareler[1], k) if len(kareler) > 2 else None}
             elif ist.get("mod") == "bebek":   # alan yok: tum goruntu, gorulen insanlar (buyukler) cikarilir
-                img = coz(kareler[1])
+                img = coz(kareler[1], ist.get("maske") is None)
                 H, W = img.shape[:2]
-                bulunan = tani(img)
-                maske = []
-                for x in bulunan:
-                    if x["s"] == "person" and x["p"] >= 0.4:
-                        mx, my, mw, mh = x["k"]
-                        maske.append([int(mx - mw * .15), int(my - mh * .15), int(mw * 1.3), int(mh * 1.3)])
+                bulunan, maske = [], ist.get("maske")
+                if maske is None:   # insan tanima her turda degil (islemci yorulmasin), maske tekrar kullanilir
+                    bulunan, maske = tani(img), []
+                    for x in bulunan:
+                        if x["s"] == "person" and x["p"] >= 0.4:
+                            mx, my, mw, mh = x["k"]
+                            maske.append([int(mx - mw * .15), int(my - mh * .15), int(mw * 1.3), int(mh * 1.3)])
                 tam = [0, 0, W, H]
-                cevap = {"ok": bulunan, "kutu": tam, "kisi": len(maske), "kisa": fark(kareler[0], kareler[1], tam, maske),
+                cevap = {"ok": bulunan, "kutu": tam, "kisi": len(maske), "maske": maske, "kisa": fark(kareler[0], kareler[1], tam, maske),
                          "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
@@ -218,10 +219,92 @@ def kare_al(url, adet=3, sure=30):
     return kareler
 
 
+class SurekliKare:
+    """Bebek izleme icin salon kamerasi surekli acik (Mert 2026-12-17: 5 sn'de bir bak): ffmpeg saniyede 1 kare verir,
+    son 15 kare bellekte durur (diske yazilmaz). Tuya adresi ~10 dk gecerli: 9 dk'da bir yeniden baglanir."""
+
+    def __init__(self, adres_al):
+        self.adres_al = adres_al
+        self.kareler = []         # [(zaman, jpeg)]
+        self.kilit = threading.Lock()
+        self.p = None
+        self.calis = False
+        self.hata = ""
+
+    def baslat(self):
+        if self.calis:
+            return
+        self.calis = True
+        threading.Thread(target=self._dongu, daemon=True).start()
+
+    def durdur(self):
+        self.calis = False
+        try:
+            if self.p:
+                self.p.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        with self.kilit:
+            self.kareler = []
+
+    def _dongu(self):
+        while self.calis:
+            t0 = time.time()
+            try:
+                url = self.adres_al()
+                self.p = subprocess.Popen(
+                    ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1", "-rw_timeout", "15000000",
+                     "-i", url, "-an", "-vf", "fps=1,scale=960:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg",
+                     "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                try:
+                    os.setpriority(os.PRIO_PROCESS, self.p.pid, 5)
+                except Exception:  # noqa: BLE001
+                    pass
+                tampon = b""
+                while self.calis and time.time() - t0 < 540:
+                    parca = self.p.stdout.read1(65536) if hasattr(self.p.stdout, "read1") else self.p.stdout.read(4096)
+                    if not parca:
+                        break
+                    tampon += parca
+                    while True:
+                        a = tampon.find(b"\xff\xd8")
+                        b = tampon.find(b"\xff\xd9", a + 2) if a >= 0 else -1
+                        if a < 0 or b < 0:
+                            break
+                        with self.kilit:
+                            self.kareler = (self.kareler + [(time.time(), tampon[a:b + 2])])[-15:]
+                        self.hata = ""
+                        tampon = tampon[b + 2:]
+                    if len(tampon) > 4_000_000:
+                        tampon = b""
+            except Exception as e:  # noqa: BLE001
+                self.hata = str(e)[:150]
+            try:
+                if self.p:
+                    self.p.kill()
+                    self.p.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                pass
+            if self.calis and time.time() - t0 < 30:
+                if not self.hata:
+                    self.hata = "kamera yayını kesildi, yeniden bağlanıyor"
+                time.sleep(10)
+
+    def al(self, once=0):
+        """Su anki kare ve ~once sn onceki kare."""
+        with self.kilit:
+            k = list(self.kareler)
+        if not k or time.time() - k[-1][0] > 20:
+            return None, None
+        son = k[-1]
+        eski = next((x for x in reversed(k) if son[0] - x[0] >= once), k[0])
+        return son[1], eski[1]
+
+
 class KameraIzci:
     """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
-    BEBEK_ARALIK = 30
+    BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
     HAREKET_ORAN_TAM = 0.012   # tum goruntude (alan cizilmediyse) %1,2 (Mert 2026-12-17: uyurken %0,4 olculdu)
@@ -238,9 +321,22 @@ class KameraIzci:
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
         self.son_bebek = 0
+        self.akis = None
+        self.maske = None
+        self.maske_t = 0
 
     def baslat(self):
         threading.Thread(target=self._dongu, daemon=True).start()
+        threading.Thread(target=self._bebek_dongu, daemon=True).start()
+
+    def _bebek_dongu(self):
+        time.sleep(20)
+        while True:
+            try:
+                self._bebek_kontrol()
+            except Exception as e:  # noqa: BLE001
+                self.bebek["not"] = str(e)[:160]
+            time.sleep(1)
 
     def _dongu(self):
         time.sleep(20)
@@ -270,24 +366,35 @@ class KameraIzci:
                     self._hareket_analiz(cid, ad)
                 except Exception as e:  # noqa: BLE001
                     self.t.hata = f"{ad}: {e}"
-        salon = next(((c, a) for c, a, s in kams if s), None)
+
+    def _bebek_kontrol(self):
+        now = time.time()
         b = self.bebek
         if not self.acik("bebek_izleme"):
-            b.update(durum="kapalı", sakin_bas=None, son_kare=None, son_kutu=None, kayip=0, hareket=0)
+            if self.akis:
+                self.akis.durdur()
+                self.akis = None
+            b.update(durum="kapalı", sakin_bas=None, son_kare=None, son_kutu=None, kayip=0, hareket=0, olcum=None)
             return
+        salon = next(((c, a) for c, a, s in self.kameralar() if s), None)
         if not salon:
             b.update(durum="kamera yok", kamera=None)
             return
         b["kamera"] = salon[1]
         if b["durum"] in ("kapalı", "kamera yok"):
             b["durum"] = "bakılıyor"
+        if self.akis is None:
+            cid = salon[0]
+            self.akis = SurekliKare(lambda: self.adres(cid))
+            self.akis.baslat()
         if now - self.son_bebek >= self.BEBEK_ARALIK:
+            son, eski = self.akis.al(1)
+            if son is None:
+                b["not"] = self.akis.hata or "görüntü bekleniyor"
+                return
             self.son_bebek = now
-            try:
-                self._bebek_tur(salon[0], now)
-                b["not"] = ""
-            except Exception as e:  # noqa: BLE001
-                b["not"] = str(e)[:160]
+            self._bebek_tur(son, eski, now)
+            b["not"] = ""
 
     def _hareket_analiz(self, cid, ad):
         url = self.adres(cid)
@@ -304,17 +411,19 @@ class KameraIzci:
             self.bildir(f"{ad}: {ADLAR[s]} görüldü", f"{self.saat()} · %{int(p * 100)} emin",
                         f"tanima-{cid}-{s}")
 
-    def _bebek_tur(self, cid, now):
+    def _bebek_tur(self, son, eski, now):
         b = self.bebek
-        kareler = kare_al(self.adres(cid), 3)
-        gonder = [kareler[0], kareler[-1]] + ([b["son_kare"]] if b["son_kare"] else [])
+        gonder = [eski, son] + ([b["son_kare"]] if b["son_kare"] else [])
         alan = self.alan()
-        j = self.t.istek({"mod": "bebek", "alan": alan}, gonder)
+        maske = self.maske if now - self.maske_t < 15 else None   # insan tanima 15 sn'de bir
+        j = self.t.istek({"mod": "bebek", "alan": alan, "maske": maske}, gonder)
+        if maske is None and j.get("maske") is not None:
+            self.maske, self.maske_t = j["maske"], now
         if not j.get("kutu"):
             b["olcum"] = None
             return
         kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
-        b["son_kare"], b["son_kutu"] = kareler[-1], kutu
+        b["son_kare"], b["son_kutu"] = son, kutu
         b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi"), "alan": bool(alan)}
         esik = self.HAREKET_ORAN if alan else self.HAREKET_ORAN_TAM
         hareket = (kisa is not None and kisa > esik) or (uzun is not None and uzun > esik * 2)
