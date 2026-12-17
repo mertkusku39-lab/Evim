@@ -357,8 +357,10 @@ function alanAc() {
   $("alanResim").removeAttribute("src"); alanCiz(null);
   const im = $("alanResim");
   im.onload = () => { $("alanYaz").style.display = "none"; alanCiz(alanYeni); };
-  im.onerror = () => { $("alanYaz").textContent = "Görüntü alınamadı, tekrar dene."; };
-  im.src = "/api/bebek/kare?t=" + Date.now();
+  fetch("/api/bebek/kare?t=" + Date.now(), { cache: "no-store" }).then(async r => {
+    if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error || m; } catch (e) { /* json degil */ } throw new Error(m); }
+    im.src = URL.createObjectURL(await r.blob());
+  }).catch(e => { $("alanYaz").textContent = "Görüntü alınamadı: " + e.message; });
 }
 function alanKapat() { $("alanOv").classList.remove("show"); $("alanResim").removeAttribute("src"); }
 (function () {

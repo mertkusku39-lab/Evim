@@ -5806,8 +5806,10 @@ def api_bebek_kare():
     if not kam:
         return jsonify(error="Salon kamerası bulunamadı"), 404
     try:
-        from tanima import kare_al
-        kare = kare_al(SL.stream_url(kam[0]), 1)[-1]
+        kare = IZCI.akis.al(0)[0] if IZCI.akis else None   # bebek izleme aciksa zaten acik yayindan hemen
+        if kare is None:
+            from tanima import kare_al
+            kare = kare_al(SL.stream_url(kam[0]), 1)[-1]
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"Görüntü alınamadı: {e}"), 502
     return app.response_class(kare, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
