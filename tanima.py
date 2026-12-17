@@ -230,6 +230,15 @@ class SurekliKare:
         self.p = None
         self.calis = False
         self.hata = ""
+        self.ffmpeg_son = ""
+        self.bayt = 0
+        self.baglanti = time.time()
+
+    def teshis(self):
+        if self.hata:
+            return self.hata
+        return (f"yayın bekleniyor ({int(time.time() - self.baglanti)} sn, {self.bayt // 1024} KB geldi"
+                + (f", ffmpeg: {self.ffmpeg_son}" if self.ffmpeg_son else "") + ")")
 
     def baslat(self):
         if self.calis:
@@ -255,7 +264,14 @@ class SurekliKare:
                 self.p = subprocess.Popen(
                     ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1", "-rw_timeout", "15000000",
                      "-i", url, "-an", "-vf", "fps=1,scale=960:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg",
-                     "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                     "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                self.bayt, self.baglanti = 0, time.time()
+                p_err = self.p.stderr
+
+                def err_oku():
+                    for satir in p_err:
+                        self.ffmpeg_son = satir.decode(errors="replace").strip()[-200:]
+                threading.Thread(target=err_oku, daemon=True).start()
                 try:
                     os.setpriority(os.PRIO_PROCESS, self.p.pid, 5)
                 except Exception:  # noqa: BLE001
@@ -265,6 +281,7 @@ class SurekliKare:
                     parca = self.p.stdout.read1(65536) if hasattr(self.p.stdout, "read1") else self.p.stdout.read(4096)
                     if not parca:
                         break
+                    self.bayt += len(parca)
                     tampon += parca
                     while True:
                         a = tampon.find(b"\xff\xd8")
@@ -287,7 +304,7 @@ class SurekliKare:
                 pass
             if self.calis and time.time() - t0 < 30:
                 if not self.hata:
-                    self.hata = "kamera yayını kesildi, yeniden bağlanıyor"
+                    self.hata = "kamera yayını kesildi" + (f" ({self.ffmpeg_son})" if self.ffmpeg_son else "")
                 time.sleep(10)
 
     def al(self, once=0):
@@ -386,12 +403,25 @@ class KameraIzci:
         if self.akis is None:
             cid = salon[0]
             self.akis = SurekliKare(lambda: self.adres(cid))
+            self.akis.baslama = time.time()
             self.akis.baslat()
         if now - self.son_bebek >= self.BEBEK_ARALIK:
             son, eski = self.akis.al(1)
-            if son is None:
-                b["not"] = self.akis.hata or "görüntü bekleniyor"
+            if son is None and time.time() - self.akis.baslama > 40:
+                # surekli yayin kare vermiyorsa eski yol: her turda kisa bir baglanti (yavas ama calisiyordu)
+                try:
+                    k = kare_al(self.adres(salon[0]), 2)
+                    son, eski = k[-1], k[0]
+                    b["yol"] = "tek tek (sürekli yayın: " + self.akis.teshis() + ")"
+                except Exception as e:  # noqa: BLE001
+                    b["not"] = f"görüntü alınamadı: {e}; sürekli yayın: {self.akis.teshis()}"[:300]
+                    self.son_bebek = now
+                    return
+            elif son is None:
+                b["not"] = self.akis.teshis()
                 return
+            else:
+                b["yol"] = "sürekli"
             self.son_bebek = now
             self._bebek_tur(son, eski, now)
             b["not"] = ""

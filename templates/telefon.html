@@ -327,7 +327,7 @@ function renderTanima() {
   const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Sakin (2 dk böyle kalırsa uyudu sayılır)", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
   const ol = b.olcum, kip = ol && ol.kisa != null ? " · kıpırtı %" + (Math.max(ol.kisa, ol.uzun || 0) * 100).toFixed(1) : "";
-  $("bbNote").textContent = (!t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + kip + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : ""))
+  $("bbNote").textContent = (!t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + kip + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : "") + (b.yol && b.yol !== "sürekli" ? " · " + b.yol : ""))
     + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
 async function loadTanima() {
