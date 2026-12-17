@@ -453,7 +453,7 @@ class KameraIzci:
         b = self.bebek
         gonder = [eski, son] + ([b["son_kare"]] if b["son_kare"] else [])
         alan = self.alan()
-        maske = self.maske if now - self.maske_t < 15 else None   # insan tanima 15 sn'de bir
+        maske = []   # Mert 2026-12-17: "sadece harekete bak, insan ayirt etme" -> insan tanima yok, tum goruntu
         j = self.t.istek({"mod": "bebek", "alan": alan, "maske": maske}, gonder)
         if maske is None and j.get("maske") is not None:
             self.maske, self.maske_t = j["maske"], now
