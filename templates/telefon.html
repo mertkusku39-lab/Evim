@@ -69,11 +69,11 @@ function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateStr
 tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
 async function ping() {
-  const n = $("net"), uzak = /^100\./.test(location.hostname);
+  const n = $("net"), uzak = /^100\./.test(location.hostname), web = /\.ts\.net$/.test(location.hostname);
   try {
     const r = await fetch("/api/surum", { cache: "no-store" });
     if (r.status === 401) { location.href = "/giris?next=/telefon"; return; }
-    n.className = "net ok"; n.querySelector("span").textContent = uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+    n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
@@ -102,7 +102,7 @@ async function banyoTap() {
   if (!banyo) return;
   const v = !banyo.on, sw = $("bSw"); banyo.on = v; renderBanyo(); sw.classList.add("busy");
   try {
-    const r = await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "banyo_isitici_zaman", on: v }) });
+    const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "banyo_isitici_zaman", on: v }) });
     if (!r.ok) throw new Error();
   } catch (e) { banyo.on = !v; renderBanyo(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
   sw.classList.remove("busy");
@@ -126,7 +126,7 @@ async function kettleTap() {
   if (!ket) return;
   const v = !ket.on, sw = $("kSw"); ket.on = v; renderKettle(); sw.classList.add("busy");
   try {
-    const r = await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "kettle_gece", on: v }) });
+    const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "kettle_gece", on: v }) });
     if (!r.ok) throw new Error();
   } catch (e) { ket.on = !v; renderKettle(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
   sw.classList.remove("busy");

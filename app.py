@@ -5384,6 +5384,24 @@ def _kettle_kontrol(now):
         _save_json(KETTLE_UYARI_PATH, {"t": int(time.time()), "saat": f"{now:%H:%M}", "w": int(w), "ack": False})
 
 
+TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece")
+
+
+@app.route("/api/telefon/ayar", methods=["POST"])
+@login_required
+def api_telefon_ayar():
+    """Telefon sayfasindaki kaydirmali tuslar: sadece bu iki ayar degisebilir (internete acik adres de bunu kullanir)."""
+    body = request.get_json(silent=True) or {}
+    key = body.get("key")
+    if key not in TELEFON_AYARLAR:
+        return jsonify(error="izin yok"), 403
+    kayit = _load_json(_ayar_path()) or {}
+    kayit[key] = bool(body.get("on"))
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _save_json(_ayar_path(), kayit)
+    return jsonify(ok=True, on=ayar(key))
+
+
 @app.route("/api/kettle-gece")
 @login_required
 def api_kettle_gece():
@@ -5786,6 +5804,39 @@ def page_tv_test():
 
 
 
+# --- Internete acik telefon adresi (Mert 2026-12-17, Tailscale Funnel) ------------------------------
+# Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
+# iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
+DISARI_PORT = int(CONFIG.get("disari_port", 5001))
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar",
+                 "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+
+
+def _disari_app(environ, start_response):
+    path = environ.get("PATH_INFO", "") or "/"
+    if path == "/":
+        start_response("302 Found", [("Location", "/telefon"), ("Content-Length", "0")])
+        return [b""]
+    if path not in DISARI_IZINLI:
+        body = "Bulunamadı".encode()
+        start_response("404 Not Found", [("Content-Type", "text/plain; charset=utf-8"), ("Content-Length", str(len(body)))])
+        return [body]
+    environ["HTTP_TAILSCALE_FUNNEL_REQUEST"] = environ.get("HTTP_TAILSCALE_FUNNEL_REQUEST") or "?1"   # yerel sayilmasin
+    return app.wsgi_app(environ, start_response)
+
+
+def _disari_baslat():
+    if DEMO and not os.environ.get("EVIM_DISARI_TEST"):
+        return
+    from werkzeug.serving import make_server
+    for _ in range(30):
+        try:
+            make_server("127.0.0.1", DISARI_PORT, _disari_app, threaded=True).serve_forever()
+            return
+        except OSError:
+            time.sleep(2)
+
+
 if __name__ == "__main__":
     port = int(CONFIG.get("port", 5000))
     if os.environ.get("EVIM_RESTART"):
@@ -5802,6 +5853,7 @@ if __name__ == "__main__":
     threading.Thread(target=_sunucu_loop, daemon=True).start()
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     threading.Thread(target=_banyo_loop, daemon=True).start()
+    threading.Thread(target=_disari_baslat, daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):
