@@ -73,14 +73,14 @@ class WebPush:
         with open(self.sub_path, "w", encoding="utf-8") as f:
             json.dump(subs, f, ensure_ascii=False, indent=1)
 
-    def ekle(self, sub, ad=""):
+    def ekle(self, sub, ad="", grup="mert"):
         ep = sub.get("endpoint", "")
         k = sub.get("keys") or {}
         if not ep.startswith("https://") or not k.get("p256dh") or not k.get("auth"):
             raise ValueError("geçersiz abonelik")
         with self.lock:
             subs = [s for s in self.subs() if s.get("endpoint") != ep]
-            subs.append({"endpoint": ep, "keys": {"p256dh": k["p256dh"], "auth": k["auth"]}, "ad": ad, "t": int(time.time())})
+            subs.append({"endpoint": ep, "keys": {"p256dh": k["p256dh"], "auth": k["auth"]}, "ad": ad, "grup": grup, "t": int(time.time())})
             self._save(subs)
 
     def sil(self, endpoint):
@@ -114,11 +114,12 @@ class WebPush:
         ct = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
         return salt + struct.pack(">I", 4096) + bytes([len(as_pub)]) + as_pub + ct
 
-    def gonder(self, baslik, metin="", url="/telefon", etiket=None):
-        """Tum abonelere bildirim; kac telefona gittigini dondurur. Suresi biten abonelikler silinir."""
+    def gonder(self, baslik, metin="", url="/telefon", etiket=None, grup="mert"):
+        """Gruptaki abonelere bildirim (mert = Mert'in telefon sayfasi, anne = annemlerin sayfasi);
+        kac telefona gittigini dondurur. Suresi biten abonelikler silinir."""
         data = json.dumps({"title": baslik, "body": metin, "url": url, "tag": etiket or ""}, ensure_ascii=False).encode()
         n, hatalar = 0, []
-        for s in self.subs():
+        for s in [x for x in self.subs() if x.get("grup", "mert") == grup]:
             try:
                 body = self._sifrele(data, s["keys"]["p256dh"], s["keys"]["auth"])
                 r = requests.post(s["endpoint"], data=body, timeout=15, headers={

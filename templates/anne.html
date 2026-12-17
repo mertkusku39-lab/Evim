@@ -61,6 +61,10 @@
   .tdot.show { display:block; }
 .hepsi { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:16px; font-weight:700; border:1px solid rgba(255,110,110,.4);
          border-radius:18px; padding:15px; background:rgba(255,90,90,.12); color:#ffb3b3; cursor:pointer; } .hepsi:disabled { opacity:.6; }
+.kbig { width:100%; display:block; font:inherit; border:0; border-radius:20px; padding:26px 18px; margin-bottom:12px; color:#fff; cursor:pointer; text-align:center; }
+.kbig span { display:block; font-size:22px; font-weight:800; } .kbig small { display:block; font-size:13px; opacity:.85; margin-top:4px; }
+.kbig.sicak { background:linear-gradient(135deg, #ff9a3e, #ff5a3d); } .kbig.soguk { background:linear-gradient(135deg, #3ec3ff, #3d6bff); }
+.kbig:disabled { opacity:.6; }
 .menu { cursor:pointer; } .menu:active { background:rgba(255,255,255,.1); }
 .ico.lmenu { background:rgba(255,210,90,.12); border-color:rgba(255,210,90,.35); color:#ffd75a; }
 .ico.lmenu.on { background:rgba(255,210,90,.25); box-shadow:0 0 16px rgba(255,210,90,.4); }
@@ -74,6 +78,9 @@
         background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#8e99a8; }
 .lico.on { background:rgba(255,210,90,.2); border-color:rgba(255,210,90,.55); color:#ffd75a; box-shadow:0 0 14px rgba(255,210,90,.35); }
 .lrow .nm { font-size:16px; } .lrow.off .nm { color:#7d8796; }
+  .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
+          background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
+  .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
 </style>
 </head>
 <body>
@@ -81,7 +88,8 @@
 <div class="wrap">
   <div class="hdr">
     <div class="ttl">Evim</div>
-    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div></div>
+    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+      <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button></div>
   </div>
   <div id="main">
     <!-- Mert 2026-12-17: annemler: Mert'in ev dis kapisi -->
@@ -99,6 +107,12 @@
     <div class="card"><div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
       <div class="tx"><div class="nm">Köy tekli kapı</div><div class="sub" id="note-tekli">Basınca açılır</div></div>
       <button class="btn" id="btn-tekli" onclick="koyKapi('tekli', 'Köy tekli kapı')">Aç</button></div></div>
+    <!-- Mert 2026-12-17: Koy klimasi menusu; icinde sicak / soguk ac -->
+    <div class="card menu" onclick="git('klima')">
+      <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+        <div class="tx"><div class="nm">Köy kliması</div><div class="sub" id="klSub">Sıcak ya da soğuk aç</div></div>
+        <span class="chev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
+    </div>
     <!-- Mert 2026-12-17: Koy isiklar menusu; dokununca isiklar acilir -->
     <div class="card menu" onclick="git('isik')">
       <div class="row">
@@ -110,7 +124,13 @@
     <!-- Mert 2026-12-17: koydeki tum isiklari kapat -->
     <button class="hepsi" id="hepsiBtn" onclick="hepsiKapat()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Köydeki tüm ışıkları kapat</button>
   </div>
-  <div id="pgIsik" style="display:none">
+  <div id="pgKlima" class="sayfa" style="display:none">
+    <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kliması</b></div>
+    <button class="kbig sicak" id="btn-heat" onclick="koyKlima('heat')"><span>Sıcak aç</span><small>Isıtma</small></button>
+    <button class="kbig soguk" id="btn-cool" onclick="koyKlima('cool')"><span>Soğuk aç</span><small>Soğutma</small></button>
+    <div class="note" id="note-klima" style="text-align:center"></div>
+  </div>
+  <div id="pgIsik" class="sayfa" style="display:none">
     <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıklar</b></div>
     <div class="card" id="kIs"><div class="note">Yükleniyor…</div></div>
   </div>
@@ -159,6 +179,21 @@ async function koyKapi(ne, ad) {
   } catch (e) { b.textContent = "Aç"; n.textContent = "Açılamadı: " + e.message; }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
+async function koyKlima(ne) {
+  const ad = ne === "heat" ? "sıcak" : "soğuk";
+  $("ask").querySelector("b").textContent = "Köy kliması " + ad + " açılsın mı?";
+  const ok = await sor();
+  $("ask").querySelector("b").textContent = "Mertin ev dış kapısı açılsın mı?";
+  if (!ok) return;
+  const b = $("btn-" + ne), n = $("note-klima"); b.disabled = true; n.textContent = "Gönderiliyor…";
+  try {
+    const j = await (await fetch("/api/anne/koy-klima/" + ne, { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    n.textContent = (ne === "heat" ? "Sıcak" : "Soğuk") + " açıldı · " + new Date().toTimeString().slice(0, 5);
+    $("klSub").textContent = "Son: " + n.textContent;
+  } catch (e) { n.textContent = "Olmadı: " + e.message; }
+  b.disabled = false;
+}
 async function hepsiKapat() {
   $("ask").querySelector("b").textContent = "Köydeki tüm ışıklar kapansın mı?";
   const ok = await sor();
@@ -202,17 +237,62 @@ async function isikTap(i, j) {
   } catch (e) { t.on = !v; isBusy = 0; renderIsik(); toast("Olmadı: " + e.message); }
   setTimeout(() => { isBusy = 0; loadIsik(); }, 3000);
 }
+// --- bildirimler (Web Push): ustteki kucuk zil tusu ac/kapa (Mert 2026-12-17). Sadece https (internet linki) ---
+const pushVar = "serviceWorker" in navigator && "PushManager" in window && window.isSecureContext;
+const BELL_ON = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const BELL_OFF = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 9.3-5"/><path d="M18 8c0 7 3 9 3 9H7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M3 3l18 18"/></svg>';
+let pushAbone = null;
+async function pushDurum() {
+  const b = $("bellBtn");
+  if (!pushVar) return;   // http (Tailscale 100.x / ev Wi-Fi) adresinde zil gorunmez
+  try {
+    const reg = await navigator.serviceWorker.register("/telefon-sw.js", { scope: "/" });
+    pushAbone = await reg.pushManager.getSubscription();
+  } catch (e) { return; }
+  b.style.display = "";
+  b.innerHTML = pushAbone ? BELL_ON : BELL_OFF;
+  b.className = "bell" + (pushAbone ? " on" : "");
+  b.title = pushAbone ? "Bildirimler açık" : "Bildirimler kapalı";
+}
+async function pushTus() {
+  const b = $("bellBtn"); b.disabled = true;
+  try {
+    if (pushAbone) {   // kapat: sadece bu telefon
+      const ep = pushAbone.endpoint;
+      await pushAbone.unsubscribe();
+      await fetch("/api/anne/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "sil", endpoint: ep }) });
+      toast("Bildirimler kapatıldı");
+    } else {
+      if (Notification.permission === "denied") throw new Error("izin kapalı, Chrome site ayarlarından Bildirimler'e izin ver");
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("izin verilmedi");
+      const k = (await (await fetch("/api/anne/push")).json()).anahtar;
+      const raw = atob(k.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.length + 3) % 4));
+      const key = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const j = await (await fetch("/api/anne/push", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ islem: "abone", abonelik: sub.toJSON(), ad: "annemler" }) })).json();
+      if (j.error) throw new Error(j.error);
+      toast("Bildirimler açıldı");
+    }
+  } catch (e) { toast("Olmadı: " + e.message); }
+  b.disabled = false; pushDurum();
+}
+pushDurum();
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 loadIsik(); setInterval(loadIsik, 10000);
 // menu: Koy isiklar ayri sayfa gibi acilir; telefonun geri tusu ana sayfaya doner
+const SAYFALAR = { isik: "pgIsik", klima: "pgKlima" };
 function goster() {
-  const p = location.hash === "#isik";
-  $("main").style.display = p ? "none" : ""; $("pgIsik").style.display = p ? "" : "none"; window.scrollTo(0, 0);
+  const p = SAYFALAR[location.hash.slice(1)];
+  $("main").style.display = p ? "none" : "";
+  Object.values(SAYFALAR).forEach(id => { $(id).style.display = id === p ? "" : "none"; });
+  window.scrollTo(0, 0);
 }
 function git(p) { location.hash = p; }
 window.addEventListener("hashchange", goster);
-if (location.hash === "#isik") history.replaceState(null, "", location.pathname);
+if (SAYFALAR[location.hash.slice(1)]) history.replaceState(null, "", location.pathname);
 goster();
 </script>
 </body>

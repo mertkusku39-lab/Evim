@@ -13,7 +13,7 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/telefon";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
-    for (const c of list) if (c.url.indexOf("/telefon") >= 0 && "focus" in c) return c.focus();
+    for (const c of list) if (c.url.indexOf(url) >= 0 && "focus" in c) return c.focus();
     return self.clients.openWindow(url);
   }));
 });

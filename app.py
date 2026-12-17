@@ -1997,6 +1997,25 @@ def api_anne_koy_hepsi_kapat():
     return jsonify(ok=not hata, kapatilan=n, hata=hata)
 
 
+@app.route("/api/anne/koy-klima/<ne>", methods=["POST"])
+@login_required
+def api_anne_koy_klima(ne):
+    """Annemlerin sayfasi (Mert 2026-12-17): koy klimasini sicak / soguk ac (koy ekranindaki 'Hemen calistir' ile ayni)."""
+    if ne not in ("cool", "heat"):
+        return jsonify(error="yok"), 404
+    with _ac_lock:
+        st = klima_settings()
+        st["mode"] = ne
+        try:
+            ac_send(st, True, "annemlerin sayfasından açıldı")
+            st.pop("error", None)
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=str(e)), 502
+        finally:
+            klima_save(st)
+    return jsonify(ok=True)
+
+
 @app.route("/api/anne/koy-kapi/<ne>", methods=["POST"])
 @login_required
 def api_anne_koy_kapi(ne):
@@ -2028,9 +2047,31 @@ def api_anne_koy_kapi(ne):
 PUSH = WebPush(os.path.join(HERE, "veri"))
 
 
-def bildirim(baslik, metin="", etiket=None):
-    """Arka planda tum abone telefonlara bildirim (hata olursa sessiz)."""
-    threading.Thread(target=lambda: PUSH.gonder(baslik, metin, etiket=etiket), daemon=True).start()
+def bildirim(baslik, metin="", etiket=None, grup="mert"):
+    """Arka planda gruptaki abone telefonlara bildirim (mert: telefon sayfasi, anne: annemlerin sayfasi)."""
+    url = "/anne" if grup == "anne" else "/telefon"
+    threading.Thread(target=lambda: PUSH.gonder(baslik, metin, url=url, etiket=etiket, grup=grup), daemon=True).start()
+
+
+@app.route("/api/anne/push", methods=["GET", "POST"])
+@login_required
+def api_anne_push():
+    """Annemlerin sayfasindaki zil (Mert 2026-12-17): ayri grup, Mert'in bildirimleri onlara gitmez."""
+    if request.method == "GET":
+        return jsonify(anahtar=PUSH.public_key())
+    b = request.get_json(silent=True) or {}
+    if b.get("islem") == "abone":
+        try:
+            PUSH.ekle(b.get("abonelik") or {}, "annemler", grup="anne")
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(ok=True)
+    if b.get("islem") == "sil":
+        ep = str(b.get("endpoint") or "")
+        if any(x.get("endpoint") == ep and x.get("grup") == "anne" for x in PUSH.subs()):
+            PUSH.sil(ep)
+        return jsonify(ok=True)
+    return jsonify(error="?"), 400
 
 
 @app.route("/telefon-sw.js")
@@ -6036,7 +6077,7 @@ DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
