@@ -5369,8 +5369,14 @@ def mutfak_sensor():
                  and ("motion" in d or d.get("category") in ("pir", "hps"))), None)
 
 
+def _tr_ascii(t):
+    """Burgaz ekranindaki lowTr gibi: 'Ketıl' -> 'ketil' (Mert'in priz adi Turkce harfli olabilir)."""
+    return lower_tr(t).translate(str.maketrans("ıöüşçğ", "iouscg"))
+
+
 def kettle_priz():
-    return next((d for d in get_devices() if d.get("switch_code") and any(w in lower_tr(d["name"]) for w in KETTLE_KELIME)
+    kel = [_tr_ascii(w) for w in KETTLE_KELIME]
+    return next((d for d in get_devices() if d.get("switch_code") and any(w in _tr_ascii(d["name"]) for w in kel)
                  and not is_koy(d["name"])), None)
 
 
