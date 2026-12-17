@@ -121,6 +121,7 @@
     <div class="card">
       <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
         <div class="tx"><div class="nm">Ev kliması</div><div class="sub" id="kl-ev">Burgaz ev</div></div></div>
+      <div class="kstat"><div class="akim sic" id="evDer" title="Salon sıcaklığı" style="display:none"><b>–</b><small>salon</small></div><div class="akim" id="evAkim" title="Ev analizörü anlık akım"><b>–</b><small>ev akım</small></div></div>
       <div class="kbtns"><button class="kb ac" onclick="klima('ev','on',this)">Aç</button><button class="kb kapat" onclick="klima('ev','off',this)">Kapat</button></div>
     </div>
     </div>
@@ -362,6 +363,23 @@ async function klima(ev, ne, b) {   // Mert 2026-12-17: koy / ev klimasi
   b.disabled = false;
 }
 // Mert 2026-12-17: koy klimasi acildi mi teyit icin koy analizorunun anlik akimi (Klima sekmesinde 5 sn'de bir)
+function statYaz(j, e, t, yer, tAd) {
+  if (typeof j.sicaklik === "number") {
+    t.style.display = ""; t.querySelector("b").textContent = j.sicaklik.toFixed(1).replace(".", ",") + "°";
+    t.querySelector("small").textContent = tAd + (typeof j.nem === "number" ? " · %" + Math.round(j.nem) : "");
+  }
+  if (typeof j.akim !== "number") { e.querySelector("b").textContent = j.online === false ? "çevrim dışı" : "–"; e.querySelector("small").textContent = j.error ? "analizör bulunamadı" : "akım okunamadı"; return; }
+  e.querySelector("b").textContent = j.akim.toFixed(1).replace(".", ",") + " A";
+  e.querySelector("small").textContent = typeof j.guc === "number" ? yer + " · " + Math.round(j.guc) + " W" : yer + " akım";
+  e.className = "akim" + (j.akim >= 5 ? " yuk" : "");
+}
+async function loadEv() {
+  if (!$("pg-klima").classList.contains("show")) return;
+  try { statYaz(await (await fetch("/api/telefon/ev-durum", { cache: "no-store" })).json(), $("evAkim"), $("evDer"), "ev", "salon"); } catch (x) { /* */ }
+}
+setInterval(loadEv, 5000);
+document.querySelectorAll('#tabbar button[data-p="klima"]').forEach(b => b.addEventListener("click", () => setTimeout(loadEv, 50)));
+setTimeout(loadEv, 600);
 async function loadAkim() {
   if (!$("pg-klima").classList.contains("show")) return;
   try {

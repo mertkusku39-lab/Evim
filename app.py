@@ -2159,24 +2159,41 @@ KLIMA_AD = {"heat": "sıcak açıldı", "cool": "soğuk açıldı", "on": "açı
 def klima_bildir(ev, ne, kaynak):
     """Mert 2026-12-17: klima acildi/kapandi bildirimi. Koyde 45 sn sonra analizor akimindaki degisimi de yazar."""
     ad = ("Köy kliması " if ev == "koy" else "Ev kliması ") + KLIMA_AD.get(ne, ne)
-    if ev != "koy":
-        bildirim(ad, f"{kaynak} · {simdi_tr():%H:%M}", "klima-" + ev)
-        return
+    analiz, yer = (koy_analizor, "köy") if ev == "koy" else (burgaz_analizor, "ev")
     def is_():
         try:
-            a = koy_analizor()
+            a = analiz()
             once = a.get("current") if a else None
             time.sleep(45)
             get_devices(force=True)
-            a = koy_analizor()
+            a = analiz()
             sonra = a.get("current") if a else None
             fark = ""
             if isinstance(once, (int, float)) and isinstance(sonra, (int, float)):
-                fark = f" · köy akım {once:.1f} → {sonra:.1f} A".replace(".", ",")
-            PUSH.gonder(ad, f"{kaynak} · {simdi_tr():%H:%M}{fark}", etiket="klima-koy")
+                fark = f" · {yer} akım {once:.1f} → {sonra:.1f} A".replace(".", ",")
+            PUSH.gonder(ad, f"{kaynak} · {simdi_tr():%H:%M}{fark}", etiket="klima-" + ev)
         except Exception:  # noqa: BLE001
             pass
     threading.Thread(target=is_, daemon=True).start()
+
+
+def salon_sensor():
+    """Burgaz salon sicaklik sensoru (burgaz.html ile ayni: adinda salon, koy degil, Luleburgaz ev once)."""
+    lst = [d for d in get_devices() if isinstance(d.get("temp"), (int, float)) and "salon" in _tr_ascii(d["name"]) and not is_koy(d["name"])]
+    return next((d for d in lst if d.get("site") == "Lüleburgaz ev"), None) or (lst[0] if lst else None)
+
+
+@app.route("/api/telefon/ev-durum")
+@login_required
+def api_telefon_ev_durum():
+    """Mert 2026-12-17: ev (Burgaz) klimasi karti: salon derecesi + Burgaz analizor akimi."""
+    a, t = burgaz_analizor(), salon_sensor()
+    out = {"akim": (a or {}).get("current"), "guc": (a or {}).get("power"), "online": (a or {}).get("online")}
+    if not a:
+        out["error"] = "Ev analizörü bulunamadı"
+    if t:
+        out.update(sicaklik=t.get("temp"), nem=t.get("humidity"), sensor=t["name"])
+    return jsonify(out)
 
 
 @app.route("/api/telefon/koy-akim")
@@ -6180,7 +6197,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
