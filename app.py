@@ -553,7 +553,7 @@ AYARLAR = [
     ("kamera_tanima", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
-     "Açıkken laptop salon kamerasını sürekli açık tutar ve 5 saniyede bir bakar (kayıt yok, kareler sadece bellekte). Bebek 5 dakika kıpırdamazsa \"Bebek uyudu\", uyurken hareket ederse \"Bebek uyandı\" bildirimi. Varsayılan kapalı."),
+     "Açıkken laptop salon kamerasını sürekli açık tutar ve 5 saniyede bir bakar (kayıt yok, kareler sadece bellekte). Bebek 2 dakika kıpırdamazsa \"Bebek uyudu\", uyurken hareket ederse \"Bebek uyandı\" bildirimi. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]

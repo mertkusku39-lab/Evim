@@ -305,7 +305,7 @@ class KameraIzci:
     """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
-    UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
+    UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
     HAREKET_ORAN_TAM = 0.012   # tum goruntude (alan cizilmediyse) %1,2 (Mert 2026-12-17: uyurken %0,4 olculdu)
 
@@ -443,7 +443,7 @@ class KameraIzci:
         if b["durum"] != "uyuyor" and now - b["sakin_bas"] >= self.UYKU_SN:
             b["durum"] = "uyuyor"
             b["son"] = f"{self.saat()} uyudu"
-            self.bildir("Bebek uyudu", f"{self.saat()} · 5 dakikadır kıpırdamıyor", "bebek")
+            self.bildir("Bebek uyudu", f"{self.saat()} · 2 dakikadır kıpırdamıyor", "bebek")
         elif b["durum"] != "uyuyor":
             b["durum"] = "sakin"
 
