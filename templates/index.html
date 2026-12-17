@@ -1828,8 +1828,9 @@ const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan 
   { name: "bahce yol aydınlatması", code: "switch_2", label: "Ağaç lambası", type: "tree", pts: [[EV3D_TREE[0] + .9, EV3D_TREE[1] - .6]] },
   { name: "köy bahçe ışıkları", code: "switch_2", label: "Bahçe ışıkları", type: "post",
     pts: [[10.7, 16.4], [11.2, 25.4], [21.1, 17.1], [10.8, 32.9], [21.2, 25.8], [11, 40.7], [21, 32.9], [20.2, 41.4]] },
-  // Mert 2026-12-17: evin on cephesindeki camlar spot isiklarla birlikte yanar (tum tuslari)
-  { name: "spot ışıklar", code: null, label: "Spot ışıklar", type: "win", pts: [[15, 16, 2.6]] },
+  // Mert 2026-12-17: on cephe camlari: alt kat = spot isiklar (tum tuslari), ust kat en soldaki = kanarya lambasi
+  { name: "spot ışıklar", code: null, label: "Spot ışıklar", type: "win", wins: [0, 1, 5], pts: [[15, 16, 1.6]] },   // alt kat camlari
+  { name: "kanaryalar ampulü", code: null, label: "Kanarya lambası", type: "win", wins: [2], pts: [[12.3, 16, 4.8]] },   // ust kat en soldaki cam
   { name: "köy bahçe ışıkları", code: "switch_3", label: "Projektör", type: "flood", pts: [[15.6, 16, 3.2]] },
 ];
 const EV3D_WINS = [[1.5, 1, 1.6, 1.6], [4.2, 1, 1.6, 1.6], [1.5, 4, 1.6, 1.6], [4.2, 4, 1.6, 1.6], [6.8, 4, 1.6, 1.6], [6.5, .8, 2.7, 2]];   // on cephe camlari: x, z, en, boy (ev x=10, y=16)
@@ -1886,7 +1887,7 @@ function ev3dLamp(g, p, st, night) {
   }
   if (g.type === "win") {   // on cephe camlari: yaninca icerden sicak sari isik, camin onunde yere hafif yansima
     let w = "";
-    for (const [wx, wz, ww, wh] of EV3D_WINS) {
+    for (const [wx, wz, ww, wh] of (g.wins || EV3D_WINS.map((_, k) => k)).map(k => EV3D_WINS[k])) {
       const X = 10 + wx, Y = 16, q = [[X, Y, wz], [X + ww, Y, wz], [X + ww, Y, wz + wh], [X, Y, wz + wh]];
       if (on) {
         const [cx, cy] = P(X + ww / 2, Y, wz + wh / 2);
@@ -1940,7 +1941,7 @@ function renderEv3d() {
   let hits = "", bar = "";
   EV3D.forEach((g, i) => {
     const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
-    for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="${g.type === "win" ? 70 : 20}" fill="transparent"/>`; }
+    for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="${g.type === "win" ? (g.wins && g.wins.length === 1 ? 26 : 55) : 20}" fill="transparent"/>`; }
     bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
   });
   const kg = koyGarage();
