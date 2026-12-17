@@ -224,7 +224,7 @@ class KameraIzci:
     BEBEK_ARALIK = 30
     UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
-    HAREKET_ORAN_TAM = 0.005   # tum goruntude (alan cizilmediyse) %0,5
+    HAREKET_ORAN_TAM = 0.012   # tum goruntude (alan cizilmediyse) %1,2 (Mert 2026-12-17: uyurken %0,4 olculdu)
 
     def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat, alan=lambda: None):
         self.alan = alan      # besik alani [x, y, w, h] (0-1) ya da None
