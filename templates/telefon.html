@@ -111,6 +111,25 @@
       </div>
       <div class="note" id="bNote">Yükleniyor…</div>
     </div>
+    <!-- Mert 2026-12-17: banyo isitici aksam 18:15 ac, 18:22 kapat -->
+    <div class="card">
+      <div class="row">
+        <span class="ico" id="baIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span>
+        <div class="tx"><div class="nm">Banyo ısıtıcı · akşam</div><div class="sub">Her gün 18:15 açılır, 18:22 kapanır</div></div>
+        <div class="sw" id="baSw" role="switch" onclick="aksamTap()"></div>
+      </div>
+      <div class="note" id="baNote">Yükleniyor…</div>
+    </div>
+    <!-- Mert 2026-12-16: kettle gece korumasi (01:00-07:00, 10 dk >100 W -> priz kapanir) -->
+    <div class="card" id="kettle">
+      <div class="row">
+        <span class="ico" id="kIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span>
+        <div class="tx"><div class="nm">Kettle gece koruması</div><div class="sub">01:00-07:00 arası 15 dk 100 W üstü çekerse ve mutfakta 15 dk kimse yoksa priz kapanır</div></div>
+        <div class="sw" id="kSw" role="switch" onclick="kettleTap()"></div>
+      </div>
+      <div class="note" id="kNote">Yükleniyor…</div>
+    </div>
+    </div>
   </div>
 </div>
 <nav class="tabbar" id="tabbar">
