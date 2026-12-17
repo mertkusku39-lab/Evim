@@ -59,6 +59,13 @@
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
   .tdot.show { display:block; }
+.menu { cursor:pointer; } .menu:active { background:rgba(255,255,255,.1); }
+.ico.lmenu { background:rgba(255,210,90,.12); border-color:rgba(255,210,90,.35); color:#ffd75a; }
+.ico.lmenu.on { background:rgba(255,210,90,.25); box-shadow:0 0 16px rgba(255,210,90,.4); }
+.chev { color:#7d8796; flex:0 0 auto; display:flex; }
+.sbar { display:flex; align-items:center; gap:12px; margin:0 2px 12px; } .sbar b { font-size:19px; }
+.geri { display:flex; align-items:center; gap:4px; font:inherit; font-size:15px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:12px;
+        padding:8px 12px 8px 8px; background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; }
 .lrow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.07); }
 .lrow:first-child { border-top:0; padding-top:0; } .lrow:last-child { padding-bottom:0; }
 .lico { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
@@ -83,8 +90,17 @@
         <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
       </div>
     </div>
-    <!-- Mert 2026-12-17: Koy isiklar -->
-    <div class="ptl">Köy ışıklar</div>
+    <!-- Mert 2026-12-17: Koy isiklar menusu; dokununca isiklar acilir -->
+    <div class="card menu" onclick="git('isik')">
+      <div class="row">
+        <span class="ico lmenu" id="kIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+        <div class="tx"><div class="nm">Köy ışıklar</div><div class="sub" id="kSay">Yükleniyor…</div></div>
+        <span class="chev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+      </div>
+    </div>
+  </div>
+  <div id="pgIsik" style="display:none">
+    <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıklar</b></div>
     <div class="card" id="kIs"><div class="note">Yükleniyor…</div></div>
   </div>
 </div>
@@ -131,6 +147,9 @@ function renderIsik() {
       <div class="tx"><div class="nm">${escH(ad)}</div><div class="sub">${off ? "Çevrim dışı" : t.on ? "Açık" : "Kapalı"}</div></div>
       <div class="sw${t.on ? " on" : ""}" role="switch" onclick="isikTap(${i},${j})"></div></div>`);
   }));
+  let acik = 0, top = 0; isik.forEach(d => d.tuslar.forEach(t => { top++; if (t.on && d.online !== false) acik++; }));
+  $("kSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı";
+  $("kIco").className = "ico lmenu" + (acik ? " on" : "");
   $("kIs").innerHTML = rows.length ? rows.join("") : '<div class="note">Işıklar bulunamadı.</div>';
 }
 async function loadIsik() {
@@ -149,6 +168,15 @@ async function isikTap(i, j) {
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 loadIsik(); setInterval(loadIsik, 10000);
+// menu: Koy isiklar ayri sayfa gibi acilir; telefonun geri tusu ana sayfaya doner
+function goster() {
+  const p = location.hash === "#isik";
+  $("main").style.display = p ? "none" : ""; $("pgIsik").style.display = p ? "" : "none"; window.scrollTo(0, 0);
+}
+function git(p) { location.hash = p; }
+window.addEventListener("hashchange", goster);
+if (location.hash === "#isik") history.replaceState(null, "", location.pathname);
+goster();
 </script>
 </body>
 </html>
