@@ -114,6 +114,9 @@
         <div class="tx"><div class="nm">Bildirimler</div><div class="sub" id="pSub">Bu telefona bildirim gelsin</div></div>
         <button class="btn" id="pBtn" onclick="pushAc()">Aç</button>
       </div>
+      <div class="row" id="pRow2" style="display:none;margin-top:10px;justify-content:flex-end">
+        <button class="upd" onclick="pushKapat()">Bildirimleri kapat</button>
+      </div>
       <div class="note" id="pNote"></div>
     </div>
     <!-- Mert 2026-12-17: banyo isitici aksam 18:15 ac, 18:22 kapat -->
@@ -291,6 +294,7 @@ async function pushDurum() {
   } catch (e) { n.textContent = "Hazırlanamadı: " + e.message; return; }
   if (Notification.permission === "denied") { b.style.display = "none"; n.textContent = "Bildirim izni kapalı: Chrome > site ayarları > Bildirimler'den izin ver."; return; }
   b.style.display = "";
+  $("pRow2").style.display = pushAbone ? "flex" : "none";
   if (pushAbone) { b.textContent = "Deneme gönder"; b.onclick = pushDeneme; $("pSub").textContent = "Bu telefona bildirim geliyor"; $("pIco").className = "ico door hot"; }
   else { b.textContent = "Aç"; b.onclick = pushAc; $("pSub").textContent = "Bu telefona bildirim gelsin"; $("pIco").className = "ico door"; }
 }
@@ -317,6 +321,18 @@ async function pushDeneme() {
     n.textContent = j.gonderilen ? j.gonderilen + " telefona gönderildi, birkaç saniyede gelir." : "Gitmedi: " + ((j.hata || []).join("; ") || j.error || "kayıtlı telefon yok, önce Aç'a bas");
   } catch (e) { n.textContent = "Gitmedi: " + e.message; }
   b.disabled = false;
+}
+async function pushKapat() {   // bu telefonu bildirimlerden cikar (Mert)
+  const n = $("pNote");
+  try {
+    if (pushAbone) {
+      const ep = pushAbone.endpoint;
+      await pushAbone.unsubscribe();
+      await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "sil", endpoint: ep }) });
+    }
+    n.textContent = "Bildirimler kapatıldı. İstersen yine Aç'a basabilirsin.";
+  } catch (e) { n.textContent = "Kapatılamadı: " + e.message; }
+  pushDurum();
 }
 pushDurum();
 let toastT = null;
