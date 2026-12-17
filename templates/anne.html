@@ -66,12 +66,14 @@
 <div class="wrap">
   <div class="hdr">
     <div class="ttl">Evim</div>
-    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div></div>
+    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+      <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
   </div>
   <div id="main">
     <div class="card empty"><b>Hoş geldiniz</b>Tuşlar yakında buraya eklenecek.</div>
   </div>
 </div>
+<div class="toast" id="toast"></div>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -86,6 +88,26 @@ async function ping() {
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
+let toastT = null;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
+async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
+  const b = $("updBtn"); b.disabled = true; b.textContent = "Bakılıyor…";
+  try {
+    const d = await (await fetch("/api/guncelle", { method: "POST" })).json();
+    if (d.error) toast(d.error);
+    else if (!d.updated) toast("Zaten en yeni sürüm.");
+    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…"); bekle(); return; }
+  } catch (e) { toast("Evim yeniden başlıyor…"); bekle(); return; }
+  b.disabled = false; b.textContent = "⟳ Güncelle";
+}
+function bekle() {
+  const b = $("updBtn"); b.textContent = "Başlıyor…"; let n = 0;
+  const t = setInterval(async () => {
+    n++;
+    try { const r = await fetch("/api/surum", { cache: "no-store" }); if (r.ok && n > 2) { clearInterval(t); location.reload(); } } catch (e) { /* */ }
+    if (n > 60) { clearInterval(t); b.disabled = false; b.textContent = "⟳ Güncelle"; toast("Evim geri gelmedi."); }
+  }, 2000);
+}
 </script>
 </body>
 </html>
