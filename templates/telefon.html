@@ -107,6 +107,15 @@
       </div>
       <div class="note" id="bNote">Yükleniyor…</div>
     </div>
+    <!-- Mert 2026-12-17: telefon bildirimleri (deneme) -->
+    <div class="card" id="bild">
+      <div class="row">
+        <span class="ico door" id="pIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+        <div class="tx"><div class="nm">Bildirimler</div><div class="sub" id="pSub">Bu telefona bildirim gelsin</div></div>
+        <button class="btn" id="pBtn" onclick="pushAc()">Aç</button>
+      </div>
+      <div class="note" id="pNote"></div>
+    </div>
     <!-- Mert 2026-12-17: banyo isitici aksam 18:15 ac, 18:22 kapat -->
     <div class="card">
       <div class="row">
@@ -270,6 +279,46 @@ function sureYaz(t0, ms) {
   const top = (Date.now() - t0) / 1000;
   return " · " + top.toFixed(1).replace(".", ",") + " sn" + (typeof ms === "number" ? " (Tuya " + (ms / 1000).toFixed(1).replace(".", ",") + " sn)" : "");
 }
+// --- bildirimler (Web Push): sadece https (internet linki) uzerinden calisir ---
+const pushVar = "serviceWorker" in navigator && "PushManager" in window && window.isSecureContext;
+let pushAbone = null;
+async function pushDurum() {
+  const b = $("pBtn"), n = $("pNote");
+  if (!pushVar) { b.style.display = "none"; n.textContent = "Bildirim için sayfayı internet linkinden (https://...ts.net) aç."; return; }
+  try {
+    const reg = await navigator.serviceWorker.register("/telefon-sw.js", { scope: "/" });
+    pushAbone = await reg.pushManager.getSubscription();
+  } catch (e) { n.textContent = "Hazırlanamadı: " + e.message; return; }
+  if (Notification.permission === "denied") { b.style.display = "none"; n.textContent = "Bildirim izni kapalı: Chrome > site ayarları > Bildirimler'den izin ver."; return; }
+  b.style.display = "";
+  if (pushAbone) { b.textContent = "Deneme gönder"; b.onclick = pushDeneme; $("pSub").textContent = "Bu telefona bildirim geliyor"; $("pIco").className = "ico door hot"; }
+  else { b.textContent = "Aç"; b.onclick = pushAc; $("pSub").textContent = "Bu telefona bildirim gelsin"; $("pIco").className = "ico door"; }
+}
+async function pushAc() {
+  const n = $("pNote");
+  try {
+    if ((await Notification.requestPermission()) !== "granted") { n.textContent = "İzin verilmedi."; return; }
+    const k = (await (await fetch("/api/push")).json()).anahtar;
+    const raw = atob(k.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.length + 3) % 4));
+    const key = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const j = await (await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ islem: "abone", abonelik: sub.toJSON(), ad: "telefon" }) })).json();
+    if (j.error) throw new Error(j.error);
+    n.textContent = "Bildirimler açıldı. Şimdi \"Deneme gönder\"e bas.";
+  } catch (e) { n.textContent = "Açılamadı: " + e.message; }
+  pushDurum();
+}
+async function pushDeneme() {
+  const b = $("pBtn"), n = $("pNote"); b.disabled = true; n.textContent = "Gönderiliyor…";
+  try {
+    const j = await (await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "deneme" }) })).json();
+    n.textContent = j.gonderilen ? j.gonderilen + " telefona gönderildi, birkaç saniyede gelir." : "Gitmedi: " + ((j.hata || []).join("; ") || j.error || "kayıtlı telefon yok, önce Aç'a bas");
+  } catch (e) { n.textContent = "Gitmedi: " + e.message; }
+  b.disabled = false;
+}
+pushDurum();
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
