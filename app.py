@@ -1966,6 +1966,63 @@ def api_anne_isiklar():
     return jsonify(ok=True)
 
 
+# Koy ekranindaki Isiklar listesi (index.html FAVORITES ile ayni; Mert 2026-12-17 "koydeki tum isiklari kapat")
+KOY_TUM_ISIKLAR = ("bahçe ışık aç", "bahce yol aydınlatması", "spot ışıklar", "kümes tarafı lambalar", "müşteminat",
+                   "müşteminat 2", "kamelya ışıkları", "kanaryalar ampulü", "köy bahçe ışıkları", "şömine önü ampulü")
+
+
+@app.route("/api/anne/koy-hepsi-kapat", methods=["POST"])
+@login_required
+def api_anne_koy_hepsi_kapat():
+    devs = [d for d in get_devices(force=True) if d.get("switch_code") or d.get("gangs")]
+    secili = {}
+    for ad in KOY_TUM_ISIKLAR:
+        a = _tr_ascii(ad).strip()
+        for d in [d for d in devs if _tr_ascii(d["name"]).strip() == a] or [d for d in devs if a in _tr_ascii(d["name"])]:
+            secili[d["id"]] = d
+    n, hata = 0, []
+    for d in secili.values():
+        if d.get("online") is False:
+            continue
+        try:
+            if d.get("gangs"):
+                for g in d["gangs"]:
+                    if g["on"]:
+                        send_command(d["id"], g["code"], False); n += 1
+            elif d.get("on"):
+                send_command(d["id"], d["switch_code"], False); n += 1
+        except Exception as e:  # noqa: BLE001
+            hata.append(f"{d['name']}: {e}")
+    return jsonify(ok=not hata, kapatilan=n, hata=hata)
+
+
+@app.route("/api/anne/koy-kapi/<ne>", methods=["POST"])
+@login_required
+def api_anne_koy_kapi(ne):
+    """Annemlerin sayfasi (Mert 2026-12-17): koy garaj kapisi ve koy tekli kapi. Once Tuya Smart senaryosu
+    ('Köy garaj aç' / 'Köy tekli kapı aç'), garajda senaryo yoksa koy ekranindaki garaj tusuyla ayni yol."""
+    if ne == "tekli":
+        sc = find_scene(("tekli",), ("kapı", "kapi"), koy=True)
+        if not sc:
+            return jsonify(error="'Köy tekli kapı' senaryosu bulunamadı."), 404
+    elif ne == "garaj":
+        sc = find_scene(("garaj", "garage"), koy=True)
+        if not sc:
+            dev = next((d for d in get_devices() if d.get("garage") and is_koy(d["name"]) and "tekli" not in lower_tr(d["name"])), None)
+            if not dev:
+                return jsonify(error="Köy garaj kapısı bulunamadı."), 404
+            return api_garage(dev["id"])
+    else:
+        return jsonify(error="yok"), 404
+    if DEMO:
+        return jsonify(ok=True)
+    try:
+        run_scene(sc)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Çalışmadı: {e}"), 502
+    return jsonify(ok=True)
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -5935,7 +5992,7 @@ DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):

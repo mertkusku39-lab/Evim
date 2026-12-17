@@ -59,6 +59,8 @@
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
   .tdot.show { display:block; }
+.hepsi { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:16px; font-weight:700; border:1px solid rgba(255,110,110,.4);
+         border-radius:18px; padding:15px; background:rgba(255,90,90,.12); color:#ffb3b3; cursor:pointer; } .hepsi:disabled { opacity:.6; }
 .menu { cursor:pointer; } .menu:active { background:rgba(255,255,255,.1); }
 .ico.lmenu { background:rgba(255,210,90,.12); border-color:rgba(255,210,90,.35); color:#ffd75a; }
 .ico.lmenu.on { background:rgba(255,210,90,.25); box-shadow:0 0 16px rgba(255,210,90,.4); }
@@ -90,6 +92,13 @@
         <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
       </div>
     </div>
+    <!-- Mert 2026-12-17: koy garaj + koy tekli kapi -->
+    <div class="card"><div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg></span>
+      <div class="tx"><div class="nm">Köy garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
+      <button class="btn" id="btn-garaj" onclick="koyKapi('garaj', 'Köy garaj kapısı')">Aç</button></div></div>
+    <div class="card"><div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+      <div class="tx"><div class="nm">Köy tekli kapı</div><div class="sub" id="note-tekli">Basınca açılır</div></div>
+      <button class="btn" id="btn-tekli" onclick="koyKapi('tekli', 'Köy tekli kapı')">Aç</button></div></div>
     <!-- Mert 2026-12-17: Koy isiklar menusu; dokununca isiklar acilir -->
     <div class="card menu" onclick="git('isik')">
       <div class="row">
@@ -98,6 +107,8 @@
         <span class="chev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
       </div>
     </div>
+    <!-- Mert 2026-12-17: koydeki tum isiklari kapat -->
+    <button class="hepsi" id="hepsiBtn" onclick="hepsiKapat()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Köydeki tüm ışıkları kapat</button>
   </div>
   <div id="pgIsik" style="display:none">
     <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıklar</b></div>
@@ -134,6 +145,32 @@ async function disKapi() {
     b.classList.add("sent"); b.textContent = "Açıldı ✓"; $("dNote").textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
   } catch (e) { b.textContent = "Aç"; $("dNote").textContent = "Açılamadı: " + e.message; }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+}
+async function koyKapi(ne, ad) {
+  $("ask").querySelector("b").textContent = ad + " açılsın mı?";
+  const ok = await sor();
+  $("ask").querySelector("b").textContent = "Mertin ev dış kapısı açılsın mı?";
+  if (!ok) return;
+  const b = $("btn-" + ne), n = $("note-" + ne); b.disabled = true; b.textContent = "Gönderiliyor…";
+  try {
+    const j = await (await fetch("/api/anne/koy-kapi/" + ne, { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
+  } catch (e) { b.textContent = "Aç"; n.textContent = "Açılamadı: " + e.message; }
+  setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+}
+async function hepsiKapat() {
+  $("ask").querySelector("b").textContent = "Köydeki tüm ışıklar kapansın mı?";
+  const ok = await sor();
+  $("ask").querySelector("b").textContent = "Mertin ev dış kapısı açılsın mı?";
+  if (!ok) return;
+  const b = $("hepsiBtn"); b.disabled = true;
+  try {
+    const j = await (await fetch("/api/anne/koy-hepsi-kapat", { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    toast(j.kapatilan ? j.kapatilan + " ışık kapatıldı" + (j.hata && j.hata.length ? " (bazıları olmadı)" : "") : "Açık ışık yoktu");
+  } catch (e) { toast("Olmadı: " + e.message); }
+  b.disabled = false; setTimeout(loadIsik, 2000);
 }
 let isik = [], isBusy = 0;
 const BULB = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>';
