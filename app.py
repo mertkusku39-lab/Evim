@@ -2146,10 +2146,12 @@ def burgaz_analizor():
 @login_required
 def api_telefon_koy_akim():
     """Mert 2026-12-17: koy klimasi acildi mi? Koy enerji analizorunun anlik akimi (A) ve gucu (W)."""
-    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and is_koy(d["name"]) and "bahce" not in _tr_ascii(d["name"])]
-    lst += [d for d in get_devices() if d.get("category") in ENERGY_CATS and d.get("site") == "Köy" and d not in lst
-            and "bahce" not in _tr_ascii(d["name"])]
-    d = lst[0] if lst else None
+    # index.html energyLabel ile ayni: adinda evim/burgaz/"ev" yoksa ve koy ya da "enerji analiz" geciyorsa koy analizoru
+    bz = burgaz_analizor()
+    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and d is not bz and (bz is None or d["id"] != bz["id"])
+           and "bahce" not in _tr_ascii(d["name"])]
+    d = next((x for x in lst if is_koy(x["name"]) or "enerji analiz" in _tr_ascii(x["name"])), None) \
+        or next((x for x in lst if x.get("site") == "Köy"), None)
     if not d:
         return jsonify(error="Köy analizörü bulunamadı")
     return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"])

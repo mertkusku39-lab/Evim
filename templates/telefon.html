@@ -364,7 +364,7 @@ async function loadAkim() {
   if (!$("pg-klima").classList.contains("show")) return;
   try {
     const j = await (await fetch("/api/telefon/koy-akim", { cache: "no-store" })).json(), e = $("koyAkim");
-    if (typeof j.akim !== "number") { e.querySelector("b").textContent = j.online === false ? "çevrim dışı" : "–"; return; }
+    if (typeof j.akim !== "number") { e.querySelector("b").textContent = j.online === false ? "çevrim dışı" : "–"; e.querySelector("small").textContent = j.error ? "analizör bulunamadı" : "akım okunamadı"; return; }
     e.querySelector("b").textContent = j.akim.toFixed(1).replace(".", ",") + " A";
     e.querySelector("small").textContent = typeof j.guc === "number" ? "köy · " + Math.round(j.guc) + " W" : "köy akım";
     e.className = "akim" + (j.akim >= 5 ? " yuk" : "");
