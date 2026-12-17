@@ -49,6 +49,16 @@
          background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; white-space:nowrap; } .upd:disabled { opacity:.6; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2c3548; color:#fff; padding:11px 16px; border-radius:12px;
            font-size:14px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.4); } .toast.show { display:block; }
+  .wrap { padding-bottom:96px; }
+  .pg { display:none; } .pg.show { display:block; }
+  .ptl { font-size:14px; font-weight:700; color:#9aa6b6; text-transform:uppercase; letter-spacing:.08em; margin:2px 4px 10px; }
+  .tabbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:6px; padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+            background:rgba(18,23,33,.92); border-top:1px solid rgba(255,255,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:8; }
+  .tabbar button { position:relative; flex:1; max-width:220px; display:flex; flex-direction:column; align-items:center; gap:3px; font:inherit; font-size:12px; font-weight:600;
+                   border:0; border-radius:14px; padding:7px 0; background:transparent; color:#8592a4; cursor:pointer; }
+  .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
+  .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
+  .tdot.show { display:block; }
 </style>
 </head>
 <body>
@@ -59,6 +69,7 @@
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
   </div>
   <div id="main">
+    <div class="pg" id="pg-ana">
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
     <div class="card">
       <div class="row">
@@ -67,6 +78,10 @@
         <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
       </div>
     </div>
+    </div>
+    <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
+    <div class="pg" id="pg-oto">
+      <div class="ptl">Otomasyon</div>
     <!-- Mert 2026-12-16: banyo isitici zamanlayicisi (hafta ici 07:00 ac, 07:07 kapat) -->
     <div class="card" id="banyo">
       <div class="row">
@@ -85,8 +100,13 @@
       </div>
       <div class="note" id="kNote">Yükleniyor…</div>
     </div>
+    </div>
   </div>
 </div>
+<nav class="tabbar" id="tabbar">
+  <button data-p="ana"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Ana sayfa</span></button>
+  <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
+</nav>
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
@@ -178,6 +198,18 @@ function bekle() {
     if (n > 60) { clearInterval(t); b.disabled = false; b.textContent = "⟳ Güncelle"; toast("Evim geri gelmedi."); }
   }, 2000);
 }
+function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
+  p = p === "oto" ? "oto" : "ana";
+  document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
+  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  try { localStorage.telSayfa = p; } catch (e) { /* */ }
+  if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
+sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
+function otoDot() { $("otoDot").classList.toggle("show", !!((banyo && banyo.on) || (ket && ket.on))); }
+setInterval(otoDot, 2000);
 function sor() {
   return new Promise(res => { const m = $("ask"); m.classList.add("show");
     const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
