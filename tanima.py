@@ -68,10 +68,17 @@ def _isci(model):
         return [{"s": COCO[sinif[int(i)]], "p": round(puan[int(i)], 2), "k": boxes[int(i)]}
                 for i in (cv2.dnn.NMSBoxes(boxes, puan, 0.3, 0.45) if boxes else [])]
 
-    def fark(j1, j2, kutu):
+    def fark(j1, j2, kutu, maske=()):
         a, b = coz(j1, False), coz(j2, False)
         if a is None or b is None or a.shape != b.shape:
             return None
+        if maske:   # gorulen buyuklerin kutulari hesaba katilmaz
+            m = np.ones(a.shape, bool)
+            for mx, my, mw, mh in maske:
+                m[max(0, my):max(0, my + mh), max(0, mx):max(0, mx + mw)] = False
+            a, b = cv2.GaussianBlur(a, (7, 7), 0), cv2.GaussianBlur(b, (7, 7), 0)
+            d = (cv2.absdiff(a, b) > 25)[m]
+            return round(float(d.mean()), 4) if d.size else None
         x, y, w, h = kutu
         x, y = max(0, x), max(0, y)
         a, b = a[y:y + h, x:x + w], b[y:y + h, x:x + w]
@@ -96,14 +103,18 @@ def _isci(model):
                 k = [int(ax * W), int(ay * H), max(4, int(aw * W)), max(4, int(ah * H))]
                 cevap = {"ok": [], "kutu": k, "alan": True, "kisa": fark(kareler[0], kareler[1], k),
                          "uzun": fark(kareler[2], kareler[1], k) if len(kareler) > 2 else None}
-            elif ist.get("mod") == "bebek":   # kareler: [ilk, son, (onceki tur)]
-                bulunan = tani(coz(kareler[1]))
-                insan = [x for x in bulunan if x["s"] == "person" and x["p"] >= 0.4]
-                cevap = {"ok": bulunan}
-                if insan:
-                    k = min(insan, key=lambda x: x["k"][2] * x["k"][3])["k"]
-                    cevap.update(kutu=k, kisi=len(insan), kisa=fark(kareler[0], kareler[1], k),
-                                 uzun=fark(kareler[2], kareler[1], k) if len(kareler) > 2 else None)
+            elif ist.get("mod") == "bebek":   # alan yok: tum goruntu, gorulen insanlar (buyukler) cikarilir
+                img = coz(kareler[1])
+                H, W = img.shape[:2]
+                bulunan = tani(img)
+                maske = []
+                for x in bulunan:
+                    if x["s"] == "person" and x["p"] >= 0.4:
+                        mx, my, mw, mh = x["k"]
+                        maske.append([int(mx - mw * .15), int(my - mh * .15), int(mw * 1.3), int(mh * 1.3)])
+                tam = [0, 0, W, H]
+                cevap = {"ok": bulunan, "kutu": tam, "kisi": len(maske), "kisa": fark(kareler[0], kareler[1], tam, maske),
+                         "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
         except Exception as e:  # noqa: BLE001
@@ -212,7 +223,8 @@ class KameraIzci:
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
     BEBEK_ARALIK = 30
     UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
-    HAREKET_ORAN = 0.02    # kutudaki piksellerin %2'si degisirse hareket
+    HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
+    HAREKET_ORAN_TAM = 0.005   # tum goruntude (alan cizilmediyse) %0,5
 
     def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat, alan=lambda: None):
         self.alan = alan      # besik alani [x, y, w, h] (0-1) ya da None
@@ -298,27 +310,14 @@ class KameraIzci:
         gonder = [kareler[0], kareler[-1]] + ([b["son_kare"]] if b["son_kare"] else [])
         alan = self.alan()
         j = self.t.istek({"mod": "bebek", "alan": alan}, gonder)
-        insanlar = j.get("kutu")
-        # Besik alani cizildiyse kameranin kendi hareket bildirimi sayilmaz (odadaki baska biri olabilir)
-        son_h = 0 if alan else (self.son_hareket(cid) or 0)
-        if not insanlar:
-            b["kayip"] += 1
+        if not j.get("kutu"):
             b["olcum"] = None
-            # Uyurken battaniyenin altinda gorunmeyebilir: kamera hareket gormediyse uyuyor sayilmaya devam eder
-            if b["durum"] == "uyuyor" and b["kayip"] >= 2 and now - son_h < 120:
-                b["durum"] = "görünmüyor"
-                b["sakin_bas"] = None
-                self.bildir("Bebek görünmüyor", f"{self.saat()} · salon kamerasında bebek artık görünmüyor", "bebek")
-            elif b["durum"] not in ("uyuyor",) and b["kayip"] >= 2:
-                b["durum"], b["sakin_bas"] = "görünmüyor", None
-            b["son_kare"], b["son_kutu"] = None, None
             return
-        b["kayip"] = 0
         kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
         b["son_kare"], b["son_kutu"] = kareler[-1], kutu
         b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi"), "alan": bool(alan)}
-        hareket = (kisa is not None and kisa > self.HAREKET_ORAN) or (uzun is not None and uzun > self.HAREKET_ORAN * 2) \
-            or now - son_h < self.BEBEK_ARALIK
+        esik = self.HAREKET_ORAN if alan else self.HAREKET_ORAN_TAM
+        hareket = (kisa is not None and kisa > esik) or (uzun is not None and uzun > esik * 2)
         if hareket:
             b["hareket"] += 1
             b["sakin_bas"] = None
