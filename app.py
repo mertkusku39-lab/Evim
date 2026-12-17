@@ -1926,6 +1926,46 @@ def anne():
     return render_template("anne.html", demo=DEMO)
 
 
+# Annemlerin sayfasi "Koy isiklar" (Mert 2026-12-17: 2, 7, 9, 6 numarali isiklar). Sadece bunlar acilip kapanabilir.
+ANNE_KOY_ISIKLAR = ("bahce yol aydınlatması", "kamelya ışıkları", "köy bahçe ışıkları", "müşteminat 2")
+# Cok tuslu olanlarda bildigimiz tuslarin adi (3D ev gorunumunden); digerleri "Tuş N"
+ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahce yol aydinlatmasi", "switch_2"): "Ağaç lambası",
+                ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör"}
+
+
+def _anne_isiklar():
+    devs = [d for d in get_devices() if d.get("switch_code") or d.get("gangs")]
+    out = []
+    for ad in ANNE_KOY_ISIKLAR:
+        a = _tr_ascii(ad).strip()
+        bul = [d for d in devs if _tr_ascii(d["name"]).strip() == a] or [d for d in devs if a in _tr_ascii(d["name"])]
+        for d in bul:
+            if any(x["id"] == d["id"] for x in out):
+                continue
+            n = _tr_ascii(d["name"]).strip()
+            if d.get("gangs"):
+                tus = [{"code": g["code"], "ad": ANNE_TUS_ADI.get((n, g["code"]), g.get("label") or g["code"]), "on": g["on"]} for g in d["gangs"]]
+            else:
+                tus = [{"code": d["switch_code"], "ad": "", "on": d.get("on")}]
+            out.append({"id": d["id"], "ad": d["name"], "online": d.get("online"), "tuslar": tus})
+    return out
+
+
+@app.route("/api/anne/isiklar", methods=["GET", "POST"])
+@login_required
+def api_anne_isiklar():
+    if request.method == "GET":
+        return jsonify(isiklar=_anne_isiklar())
+    b = request.get_json(silent=True) or {}
+    d = next((x for x in _anne_isiklar() if x["id"] == b.get("id")), None)
+    if not d or b.get("code") not in [t["code"] for t in d["tuslar"]]:
+        return jsonify(error="Bu ışık bu sayfada yok."), 403
+    if d.get("online") is False:
+        return jsonify(error=d["ad"] + " çevrim dışı"), 409
+    send_command(d["id"], b["code"], bool(b.get("on")))
+    return jsonify(ok=True)
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -5895,7 +5935,7 @@ DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):

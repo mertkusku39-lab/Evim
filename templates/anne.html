@@ -59,6 +59,12 @@
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
   .tdot.show { display:block; }
+.lrow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.07); }
+.lrow:first-child { border-top:0; padding-top:0; } .lrow:last-child { padding-bottom:0; }
+.lico { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+        background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#8e99a8; }
+.lico.on { background:rgba(255,210,90,.2); border-color:rgba(255,210,90,.55); color:#ffd75a; box-shadow:0 0 14px rgba(255,210,90,.35); }
+.lrow .nm { font-size:16px; } .lrow.off .nm { color:#7d8796; }
 </style>
 </head>
 <body>
@@ -77,9 +83,13 @@
         <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
       </div>
     </div>
+    <!-- Mert 2026-12-17: Koy isiklar -->
+    <div class="ptl">Köy ışıklar</div>
+    <div class="card" id="kIs"><div class="note">Yükleniyor…</div></div>
   </div>
 </div>
 <div class="ask" id="ask"><div class="askb"><b>Mertin ev dış kapısı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
+<div class="toast" id="toast"></div>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -109,6 +119,36 @@ async function disKapi() {
   } catch (e) { b.textContent = "Aç"; $("dNote").textContent = "Açılamadı: " + e.message; }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
+let isik = [], isBusy = 0;
+const BULB = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>';
+const escH = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function renderIsik() {
+  if (Date.now() < isBusy) return;
+  const rows = [];
+  isik.forEach((d, i) => d.tuslar.forEach((t, j) => {
+    const ad = d.tuslar.length > 1 ? d.ad + " · " + t.ad : d.ad, off = d.online === false;
+    rows.push(`<div class="lrow${off ? " off" : ""}"><span class="lico${t.on && !off ? " on" : ""}">${BULB}</span>
+      <div class="tx"><div class="nm">${escH(ad)}</div><div class="sub">${off ? "Çevrim dışı" : t.on ? "Açık" : "Kapalı"}</div></div>
+      <div class="sw${t.on ? " on" : ""}" role="switch" onclick="isikTap(${i},${j})"></div></div>`);
+  }));
+  $("kIs").innerHTML = rows.length ? rows.join("") : '<div class="note">Işıklar bulunamadı.</div>';
+}
+async function loadIsik() {
+  try { const r = await fetch("/api/anne/isiklar", { cache: "no-store" }); if (r.ok) { isik = (await r.json()).isiklar || []; renderIsik(); } } catch (e) { /* sonra */ }
+}
+async function isikTap(i, j) {
+  const d = isik[i], t = d && d.tuslar[j]; if (!t) return;
+  if (d.online === false) { toast(d.ad + " çevrim dışı"); return; }
+  const v = !t.on; t.on = v; isBusy = 0; renderIsik(); isBusy = Date.now() + 8000;
+  try {
+    const j2 = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: t.code, on: v }) })).json();
+    if (j2.error) throw new Error(j2.error);
+  } catch (e) { t.on = !v; isBusy = 0; renderIsik(); toast("Olmadı: " + e.message); }
+  setTimeout(() => { isBusy = 0; loadIsik(); }, 3000);
+}
+let toastT = null;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
+loadIsik(); setInterval(loadIsik, 10000);
 </script>
 </body>
 </html>
