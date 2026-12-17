@@ -5489,15 +5489,18 @@ def _banyo_loop():
             if _banyo["acilis"] and time.time() - _banyo["acilis"] >= BANYO_SURE:
                 ad = _banyo_gonder(False)
                 _banyo.update(kapandi=True, acilis=None, son=f"{now:%d.%m %H:%M} {ad} kapatıldı")
+                bildirim("Banyo ısıtıcı kapandı", f"{ad} otomatik kapatıldı · {now:%H:%M}", "banyo")   # Mert 2026-12-17
                 _save_json(BANYO_PATH, {"acilis": None, "kapandi": True})
             elif (ayar("banyo_isitici_zaman") and now.weekday() < 5 and not _banyo["acildi"]
                   and BANYO_AC <= hm < BANYO_SON_DENEME):
                 ad = _banyo_gonder(True)
                 _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı")
+                bildirim("Banyo ısıtıcı açıldı", f"{ad} otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak", "banyo")
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
             elif ayar("banyo_aksam") and not _banyo["aksam"] and BANYO_AKSAM <= hm < BANYO_AKSAM_SON:
                 ad = _banyo_gonder(True)
                 _banyo.update(aksam=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı (akşam)")
+                bildirim("Banyo ısıtıcı açıldı", f"{ad} akşam otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak", "banyo")
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
         except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
             _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} hata: {e}"
@@ -5553,6 +5556,7 @@ def _kettle_kontrol(now):
         _kettle["mutfak"] = ""
         send_command(d["id"], d["switch_code"], False)
         _kettle.update(since=None, son=f"{now:%d.%m %H:%M} {d['name']} kapatıldı ({int(w)} W, 15 dk)")
+        bildirim("Gece kettle açık unutulmuş", f"Kettle prizi otomatik kapatıldı · {now:%H:%M} · 15 dakikadır {int(w)} W çekiyordu", "kettle")
         # Burgaz ekraninda Tamam'a basilana kadar yanip sonen uyari (Mert); yeniden baslamada kaybolmasin
         _save_json(KETTLE_UYARI_PATH, {"t": int(time.time()), "saat": f"{now:%H:%M}", "w": int(w), "ack": False})
 
