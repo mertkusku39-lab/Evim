@@ -357,10 +357,12 @@ function alanAc() {
   $("alanResim").removeAttribute("src"); alanCiz(null);
   const im = $("alanResim");
   im.onload = () => { $("alanYaz").style.display = "none"; alanCiz(alanYeni); };
-  fetch("/api/bebek/kare?t=" + Date.now(), { cache: "no-store" }).then(async r => {
+  const ac = new AbortController(), zt = setTimeout(() => ac.abort(), 25000);
+  fetch("/api/bebek/kare?t=" + Date.now(), { cache: "no-store", signal: ac.signal }).then(async r => {
+    clearTimeout(zt);
     if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error || m; } catch (e) { /* json degil */ } throw new Error(m); }
     im.src = URL.createObjectURL(await r.blob());
-  }).catch(e => { $("alanYaz").textContent = "Görüntü alınamadı: " + e.message; });
+  }).catch(e => { $("alanYaz").style.display = ""; $("alanYaz").textContent = "Görüntü alınamadı: " + (e.name === "AbortError" ? "laptop 25 sn'de cevap vermedi" : e.message); });
 }
 function alanKapat() { $("alanOv").classList.remove("show"); $("alanResim").removeAttribute("src"); }
 (function () {
