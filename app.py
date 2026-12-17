@@ -544,6 +544,8 @@ AYARLAR = [
      "Yarın Lüleburgaz'da don (0° ve altı), fırtına (60 km/sa üstü), yoğun yağış (15 mm üstü) ya da kar bekleniyorsa akşam 16:00'dan sonra uyarı; sabah 12:00'ye kadar o günün uyarısı."),
     ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("banyo_aksam", "Arka plan", "Banyo ısıtıcı · her akşam 18:15 aç, 18:22 kapat",
+     "Her gün akşam 18:15'te adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
@@ -556,7 +558,7 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
-AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
 
 
 def ayarlar():
@@ -5299,8 +5301,9 @@ def tv_tazele(sadece=None, zorla=False):
 # acilamazsa 07:30'a kadar 20 sn'de bir yeniden dener; acildigi an diske yazilir, 7 dk sonra kapanir
 # (arada Evim yeniden baslasa da kapatmayi unutmaz).
 BANYO_AC, BANYO_SON_DENEME, BANYO_SURE = (7, 0), (7, 30), 7 * 60
+BANYO_AKSAM, BANYO_AKSAM_SON = (18, 15), (18, 45)   # Mert 2026-12-17: her aksam 18:15 ac, 7 dk sonra kapat
 BANYO_PATH = os.path.join(HERE, "veri", "banyo.json")
-_banyo = {"gun": None, "acildi": False, "kapandi": False, "son": "", "acilis": None}
+_banyo = {"gun": None, "acildi": False, "aksam": False, "kapandi": False, "son": "", "acilis": None}
 
 
 def simdi_tr():
@@ -5337,7 +5340,7 @@ def _banyo_loop():
         try:
             now = simdi_tr()
             if _banyo["gun"] != now.date():
-                _banyo.update(gun=now.date(), acildi=False, kapandi=False)
+                _banyo.update(gun=now.date(), acildi=False, aksam=False, kapandi=False)
             hm = (now.hour, now.minute)
             if _banyo["acilis"] and time.time() - _banyo["acilis"] >= BANYO_SURE:
                 ad = _banyo_gonder(False)
@@ -5347,6 +5350,10 @@ def _banyo_loop():
                   and BANYO_AC <= hm < BANYO_SON_DENEME):
                 ad = _banyo_gonder(True)
                 _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı")
+                _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
+            elif ayar("banyo_aksam") and not _banyo["aksam"] and BANYO_AKSAM <= hm < BANYO_AKSAM_SON:
+                ad = _banyo_gonder(True)
+                _banyo.update(aksam=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı (akşam)")
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
         except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
             _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} hata: {e}"
@@ -5448,7 +5455,7 @@ def api_telefon_banyo():
     return jsonify(ok=True, on=on, cihaz=ad)
 
 
-TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece")
+TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])
@@ -5493,7 +5500,7 @@ def api_banyo():
         d = banyo_isitici()
     except Exception:  # noqa: BLE001
         pass
-    return jsonify(on=ayar("banyo_isitici_zaman"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
+    return jsonify(on=ayar("banyo_isitici_zaman"), aksam=ayar("banyo_aksam"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
                    online=(d or {}).get("online"), guc=(d or {}).get("power"), son=_banyo["son"],
                    saat=f"{simdi_tr():%H:%M}", sunucu_saat=time.strftime("%H:%M"))
 

@@ -107,6 +107,15 @@
       </div>
       <div class="note" id="bNote">Yükleniyor…</div>
     </div>
+    <!-- Mert 2026-12-17: banyo isitici aksam 18:15 ac, 18:22 kapat -->
+    <div class="card">
+      <div class="row">
+        <span class="ico" id="baIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span>
+        <div class="tx"><div class="nm">Banyo ısıtıcı · akşam</div><div class="sub">Her gün 18:15 açılır, 18:22 kapanır</div></div>
+        <div class="sw" id="baSw" role="switch" onclick="aksamTap()"></div>
+      </div>
+      <div class="note" id="baNote">Yükleniyor…</div>
+    </div>
     <!-- Mert 2026-12-16: kettle gece korumasi (01:00-07:00, 10 dk >100 W -> priz kapanir) -->
     <div class="card" id="kettle">
       <div class="row">
@@ -155,7 +164,7 @@ function renderBanyo() {
   $("bIco").className = "ico" + (b.acik ? " hot" : "");
   const durum = !b.cihaz ? "Adında \"banyo\" geçen ısıtıcı bulunamadı."
     : (b.online === false ? b.cihaz + " çevrim dışı" : b.cihaz + (b.acik ? " şu an açık" + (b.guc ? " · " + Math.round(b.guc) + " W" : "") : " şu an kapalı"));
-  renderBanyoEl();
+  renderBanyoEl(); renderAksam();
   $("bNote").textContent = (b.on ? "Zamanlayıcı açık · sonraki: " + sonraki() : "Zamanlayıcı kapalı") + " · " + durum + (b.son ? " · Son: " + b.son : "");
 }
 async function loadBanyo() {
@@ -171,6 +180,24 @@ async function banyoTap() {
   sw.classList.remove("busy");
 }
 loadBanyo(); setInterval(loadBanyo, 10000);   // anlik durum (Mert)
+function sonrakiAksam() {
+  const d = new Date(), x = new Date(d); x.setHours(18, 15, 0, 0);
+  return (x > d ? "Bugün" : "Yarın") + " 18:15";
+}
+function renderAksam() {
+  const b = banyo; if (!b) return;
+  $("baSw").className = "sw" + (b.aksam ? " on" : "");
+  $("baNote").textContent = b.aksam ? "Açık · sonraki: " + sonrakiAksam() : "Kapalı";
+}
+async function aksamTap() {
+  if (!banyo) return;
+  const v = !banyo.aksam, sw = $("baSw"); banyo.aksam = v; renderAksam(); sw.classList.add("busy");
+  try {
+    const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "banyo_aksam", on: v }) });
+    if (!r.ok) throw new Error();
+  } catch (e) { banyo.aksam = !v; renderAksam(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
+  sw.classList.remove("busy");
+}
 let banBusy = 0;
 function renderBanyoEl() {   // Ana sayfa banyo isitici karti (elle ac/kapat)
   const b = banyo; if (!b || Date.now() < banBusy) return;
@@ -268,7 +295,7 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
-function otoDot() { $("otoDot").classList.toggle("show", !!((banyo && banyo.on) || (ket && ket.on))); }
+function otoDot() { $("otoDot").classList.toggle("show", !!((banyo && (banyo.on || banyo.aksam)) || (ket && ket.on))); }
 setInterval(otoDot, 2000);
 function sor() {
   return new Promise(res => { const m = $("ask"); m.classList.add("show");
