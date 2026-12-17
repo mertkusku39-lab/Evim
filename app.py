@@ -28,6 +28,7 @@ from kayit import Kayitci
 from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 from webpush import WebPush
+from tanima import KameraIzci, Tanima
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "config.json")
@@ -549,6 +550,10 @@ AYARLAR = [
      "Her gün akşam 18:15'te adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("kamera_tanima", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
+     "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
+    ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
+     "Açıkken laptop 30 saniyede bir salon kamerasına bakar (kayıt yok, kareler hemen silinir). Bebek 5 dakika kıpırdamazsa \"Bebek uyudu\", uyurken hareket ederse \"Bebek uyandı\" bildirimi. Varsayılan kapalı."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -559,7 +564,7 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
-AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "bebek_izleme"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
 
 
 def ayarlar():
@@ -5772,7 +5777,36 @@ def api_telefon_banyo():
     return jsonify(ok=True, on=on, cihaz=ad, ms=int((time.time() - t0) * 1000))
 
 
-TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam")
+# --- Kamera goruntu tanima (Mert 2026-12-17): diger kameralarda insan/kedi/kopek, salonda bebek uyudu/uyandi -----
+TANIMA = Tanima(DATA_DIR)
+
+
+def _tanima_kameralar():
+    if DEMO or SL is None or not SL.active:
+        return []
+    out = []
+    for d in _cache.get("devs") or []:
+        if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]):
+            ad = _tr_ascii(d["name"])
+            out.append((d["id"], d["name"], "salon" in ad and "koy" not in ad))
+    return out
+
+
+IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), lambda cid: SL.stream_url(cid),
+                  lambda baslik, metin, etiket: bildirim(baslik, metin, etiket), ayar,
+                  lambda: simdi_tr().strftime("%H:%M"))
+
+
+@app.route("/api/kamera-tanima")
+@login_required
+def api_kamera_tanima():
+    d = IZCI.durum()
+    d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"),
+             kameralar=[{"ad": a, "salon": s} for _, a, s in _tanima_kameralar()])
+    return jsonify(d)
+
+
+TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])
@@ -6197,7 +6231,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -6252,6 +6286,8 @@ if __name__ == "__main__":
     threading.Thread(target=_sunucu_loop, daemon=True).start()
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     threading.Thread(target=_banyo_loop, daemon=True).start()
+    if not DEMO:
+        IZCI.baslat()
     threading.Thread(target=_disari_baslat, daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()
     if KAYIT is not None:

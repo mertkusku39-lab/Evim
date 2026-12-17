@@ -1,0 +1,339 @@
+"""Kameralarda goruntu tanima (Mert 2026-12-17).
+
+- Diger kameralar: kamera hareket bildirince 3 kare alinir, YOLOv5n (COCO) ile bakilir; insan, kedi ya da kopek varsa
+  telefona bildirim gider (ayni kamera + ayni sey icin en fazla 10 dk'da bir).
+- Salon kamerasi (bebek izleme): acikken 30 sn'de bir 3 kare alinir; insan (en kucuk kutu = bebek sayilir) gorunuyor
+  ve 5 dk boyunca kipirdamiyorsa "Bebek uyudu", uyurken hareket ederse "Bebek uyandi" bildirimi.
+  KAYIT YOK: kareler sadece bellekte islenir, diske yazilmaz.
+- Model ayri bir is parcacigi degil ayri bir SURECTE calisir (opencv cokerse Evim ayakta kalir). Model ilk kullanimda
+  ultralytics/yolov5 v7.0 surumunden indirilir (veri/yolov5n.onnx, ~4 MB, sha256 kontrollu).
+"""
+import json
+import os
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+MODEL_URL = "https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n.onnx"
+MODEL_SHA = "04f0e55c26f58d17145b36045780fe1250d5bd2187543e11568e5141d05b3262"
+COCO = ("person bicycle car motorcycle airplane bus train truck boat traffic_light fire_hydrant stop_sign parking_meter "
+        "bench bird cat dog horse sheep cow elephant bear zebra giraffe backpack umbrella handbag tie suitcase frisbee skis "
+        "snowboard sports_ball kite baseball_bat baseball_glove skateboard surfboard tennis_racket bottle wine_glass cup "
+        "fork knife spoon bowl banana apple sandwich orange broccoli carrot hot_dog pizza donut cake chair couch "
+        "potted_plant bed dining_table toilet tv laptop mouse remote keyboard cell_phone microwave oven toaster sink "
+        "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
+ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek"}
+ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45}
+
+
+# ---------------------------------------------------------------- isci surec (opencv sadece burada) ---------------
+def _isci(model):
+    import cv2
+    import numpy as np
+    net = cv2.dnn.readNetFromONNX(model)
+    out, inp = sys.stdout.buffer, sys.stdin.buffer
+
+    def oku():
+        bas = inp.read(4)
+        if len(bas) < 4:
+            raise EOFError
+        n = struct.unpack(">I", bas)[0]
+        return inp.read(n)
+
+    def coz(veri, renk=True):
+        return cv2.imdecode(np.frombuffer(veri, np.uint8), cv2.IMREAD_COLOR if renk else cv2.IMREAD_GRAYSCALE)
+
+    def tani(img):
+        h, w = img.shape[:2]
+        r = 640 / max(h, w)
+        nw, nh = int(round(w * r)), int(round(h * r))
+        kutu = np.full((640, 640, 3), 114, np.uint8)
+        dx, dy = (640 - nw) // 2, (640 - nh) // 2
+        kutu[dy:dy + nh, dx:dx + nw] = cv2.resize(img, (nw, nh))
+        net.setInput(cv2.dnn.blobFromImage(kutu, 1 / 255.0, (640, 640), swapRB=True))
+        o = net.forward()[0]
+        o = o[o[:, 4] > 0.25]
+        boxes, puan, sinif = [], [], []
+        for row in o:
+            c = int(np.argmax(row[5:]))
+            p = float(row[4] * row[5 + c])
+            if p < 0.3:
+                continue
+            cx, cy, bw, bh = row[:4]
+            boxes.append([int((cx - bw / 2 - dx) / r), int((cy - bh / 2 - dy) / r), int(bw / r), int(bh / r)])
+            puan.append(p)
+            sinif.append(c)
+        return [{"s": COCO[sinif[int(i)]], "p": round(puan[int(i)], 2), "k": boxes[int(i)]}
+                for i in (cv2.dnn.NMSBoxes(boxes, puan, 0.3, 0.45) if boxes else [])]
+
+    def fark(j1, j2, kutu):
+        a, b = coz(j1, False), coz(j2, False)
+        if a is None or b is None or a.shape != b.shape:
+            return None
+        x, y, w, h = kutu
+        x, y = max(0, x), max(0, y)
+        a, b = a[y:y + h, x:x + w], b[y:y + h, x:x + w]
+        if a.size == 0:
+            return None
+        a, b = cv2.GaussianBlur(a, (7, 7), 0), cv2.GaussianBlur(b, (7, 7), 0)
+        return round(float((cv2.absdiff(a, b) > 25).mean()), 4)
+
+    out.write(b'{"hazir": true}\n')
+    out.flush()
+    while True:
+        try:
+            ist = json.loads(oku())
+            kareler = [oku() for _ in range(ist.get("n", 1))]
+        except EOFError:
+            return
+        try:
+            if ist.get("mod") == "bebek":   # kareler: [ilk, son, (onceki tur)]
+                bulunan = tani(coz(kareler[1]))
+                insan = [x for x in bulunan if x["s"] == "person" and x["p"] >= 0.4]
+                cevap = {"ok": bulunan}
+                if insan:
+                    k = min(insan, key=lambda x: x["k"][2] * x["k"][3])["k"]
+                    cevap.update(kutu=k, kisi=len(insan), kisa=fark(kareler[0], kareler[1], k),
+                                 uzun=fark(kareler[2], kareler[1], k) if len(kareler) > 2 else None)
+            else:
+                cevap = {"ok": tani(coz(kareler[0]))}
+        except Exception as e:  # noqa: BLE001
+            cevap = {"hata": str(e)}
+        out.write(json.dumps(cevap).encode() + b"\n")
+        out.flush()
+
+
+# ---------------------------------------------------------------- Evim tarafi ------------------------------------
+class Tanima:
+    def __init__(self, veri_dir):
+        self.veri_dir = veri_dir
+        self.model = os.path.join(veri_dir, "yolov5n.onnx")
+        self.p = None
+        self.kilit = threading.Lock()
+        self.hata = ""
+        self.son_sure = None
+
+    def _model_hazirla(self):
+        if os.path.exists(self.model):
+            return
+        import hashlib
+        import requests
+        r = requests.get(MODEL_URL, timeout=120)
+        r.raise_for_status()
+        if hashlib.sha256(r.content).hexdigest() != MODEL_SHA:
+            raise RuntimeError("model dosyası bozuk indi")
+        os.makedirs(self.veri_dir, exist_ok=True)
+        tmp = self.model + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(r.content)
+        os.replace(tmp, self.model)
+
+    def _baslat(self):
+        self._model_hazirla()
+        self.p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--isci", self.model],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            os.setpriority(os.PRIO_PROCESS, self.p.pid, 10)   # Evim'in kendisi yavaslamasin
+        except Exception:  # noqa: BLE001
+            pass
+        satir = self.p.stdout.readline()
+        if not satir.startswith(b'{"hazir"'):
+            err = (self.p.stderr.read() or b"").decode(errors="replace").strip().splitlines()
+            self.p = None
+            raise RuntimeError("tanıma başlatılamadı: " + (err[-1] if err else "bilinmiyor"))
+
+    def tani(self, jpeg):
+        """[{s: 'person', p: 0.8, k: [x, y, w, h]}, ...] ya da hata firlatir."""
+        return self.istek({"mod": "tani"}, [jpeg])["ok"]
+
+    def istek(self, ist, kareler):
+        with self.kilit:
+            for deneme in range(2):
+                try:
+                    if self.p is None or self.p.poll() is not None:
+                        self._baslat()
+                    t0 = time.time()
+                    ist = dict(ist, n=len(kareler))
+                    paket = json.dumps(ist).encode()
+                    self.p.stdin.write(struct.pack(">I", len(paket)) + paket +
+                                       b"".join(struct.pack(">I", len(k)) + k for k in kareler))
+                    self.p.stdin.flush()
+                    j = json.loads(self.p.stdout.readline() or b"{}")
+                    self.son_sure = round(time.time() - t0, 2)
+                    if "ok" in j:
+                        self.hata = ""
+                        return j
+                    raise RuntimeError(j.get("hata") or "tanıma cevap vermedi")
+                except Exception as e:  # noqa: BLE001
+                    self.hata = str(e)
+                    try:
+                        if self.p:
+                            self.p.kill()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self.p = None
+                    if deneme:
+                        raise
+
+
+def kare_al(url, adet=3, sure=30):
+    """Yayin adresinden 1 sn arayla `adet` JPEG kare (bellekte, diske yazilmaz)."""
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-rw_timeout", "15000000",
+           "-i", url, "-an", "-vf", "fps=1,scale=960:-2", "-frames:v", str(adet), "-q:v", "4",
+           "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]
+    r = subprocess.run(cmd, capture_output=True, timeout=sure)
+    veri, kareler = r.stdout, []
+    i = 0
+    while True:
+        a = veri.find(b"\xff\xd8", i)
+        if a < 0:
+            break
+        b = veri.find(b"\xff\xd9", a)
+        if b < 0:
+            break
+        kareler.append(veri[a:b + 2])
+        i = b + 2
+    if not kareler:
+        raise RuntimeError((r.stderr or b"").decode(errors="replace").strip()[-200:] or "kare alınamadı")
+    return kareler
+
+
+class KameraIzci:
+    """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
+    adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
+    BEBEK_ARALIK = 30
+    UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
+    HAREKET_ORAN = 0.02    # kutudaki piksellerin %2'si degisirse hareket
+
+    def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat):
+        self.t = tanima
+        self.kameralar, self.son_hareket, self.adres = kameralar, son_hareket, adres
+        self.bildir, self.acik, self.saat = bildir, acik, saat
+        self.gorulen = {}       # cam id -> son bakilan hareket zamani
+        self.son_analiz = {}    # cam id -> epoch
+        self.son_bildirim = {}  # (cam, sinif) -> epoch
+        self.olaylar = []       # son 20 tanima (durum sayfasi icin)
+        self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
+                      "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
+        self.son_bebek = 0
+
+    def baslat(self):
+        threading.Thread(target=self._dongu, daemon=True).start()
+
+    def _dongu(self):
+        time.sleep(60)
+        while True:
+            try:
+                self._tur()
+            except Exception as e:  # noqa: BLE001
+                self.t.hata = f"döngü: {e}"
+            time.sleep(3)
+
+    def _tur(self):
+        now = time.time()
+        kams = self.kameralar()
+        if self.acik("kamera_tanima"):
+            for cid, ad, salon in kams:
+                if salon:
+                    continue
+                h = self.son_hareket(cid) or 0
+                eski = self.gorulen.get(cid)
+                self.gorulen[cid] = h
+                if eski is None or h <= eski or now - h > 120:
+                    continue
+                if now - self.son_analiz.get(cid, 0) < 60:
+                    continue
+                self.son_analiz[cid] = now
+                try:
+                    self._hareket_analiz(cid, ad)
+                except Exception as e:  # noqa: BLE001
+                    self.t.hata = f"{ad}: {e}"
+        salon = next(((c, a) for c, a, s in kams if s), None)
+        b = self.bebek
+        if not self.acik("bebek_izleme"):
+            b.update(durum="kapalı", sakin_bas=None, son_kare=None, son_kutu=None, kayip=0, hareket=0)
+            return
+        if not salon:
+            b.update(durum="kamera yok", kamera=None)
+            return
+        b["kamera"] = salon[1]
+        if b["durum"] in ("kapalı", "kamera yok"):
+            b["durum"] = "bakılıyor"
+        if now - self.son_bebek >= self.BEBEK_ARALIK:
+            self.son_bebek = now
+            try:
+                self._bebek_tur(salon[0], now)
+                b["not"] = ""
+            except Exception as e:  # noqa: BLE001
+                b["not"] = str(e)[:160]
+
+    def _hareket_analiz(self, cid, ad):
+        url = self.adres(cid)
+        bulunan = {}
+        for k in kare_al(url, 3):
+            for x in self.t.tani(k):
+                if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
+                    bulunan[x["s"]] = max(bulunan.get(x["s"], 0), x["p"])
+        self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
+        for s, p in bulunan.items():
+            if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
+                continue
+            self.son_bildirim[(cid, s)] = time.time()
+            self.bildir(f"{ad}: {ADLAR[s]} görüldü", f"{self.saat()} · %{int(p * 100)} emin",
+                        f"tanima-{cid}-{s}")
+
+    def _bebek_tur(self, cid, now):
+        b = self.bebek
+        kareler = kare_al(self.adres(cid), 3)
+        gonder = [kareler[0], kareler[-1]] + ([b["son_kare"]] if b["son_kare"] else [])
+        j = self.t.istek({"mod": "bebek"}, gonder)
+        insanlar = j.get("kutu")
+        son_h = self.son_hareket(cid) or 0
+        if not insanlar:
+            b["kayip"] += 1
+            b["olcum"] = None
+            # Uyurken battaniyenin altinda gorunmeyebilir: kamera hareket gormediyse uyuyor sayilmaya devam eder
+            if b["durum"] == "uyuyor" and b["kayip"] >= 2 and now - son_h < 120:
+                b["durum"] = "görünmüyor"
+                b["sakin_bas"] = None
+                self.bildir("Bebek görünmüyor", f"{self.saat()} · salon kamerasında bebek artık görünmüyor", "bebek")
+            elif b["durum"] not in ("uyuyor",) and b["kayip"] >= 2:
+                b["durum"], b["sakin_bas"] = "görünmüyor", None
+            b["son_kare"], b["son_kutu"] = None, None
+            return
+        b["kayip"] = 0
+        kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
+        b["son_kare"], b["son_kutu"] = kareler[-1], kutu
+        b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi")}
+        hareket = (kisa is not None and kisa > self.HAREKET_ORAN) or (uzun is not None and uzun > self.HAREKET_ORAN * 2) \
+            or now - son_h < self.BEBEK_ARALIK
+        if hareket:
+            b["hareket"] += 1
+            b["sakin_bas"] = None
+            if b["durum"] == "uyuyor" and b["hareket"] >= 2:
+                b["durum"] = "uyanık"
+                b["son"] = f"{self.saat()} uyandı"
+                self.bildir("Bebek uyandı", f"{self.saat()} · salon kamerasında hareket ediyor", "bebek")
+            elif b["durum"] != "uyuyor":
+                b["durum"] = "uyanık"
+            return
+        b["hareket"] = 0
+        if b["sakin_bas"] is None:
+            b["sakin_bas"] = now
+        if b["durum"] != "uyuyor" and now - b["sakin_bas"] >= self.UYKU_SN:
+            b["durum"] = "uyuyor"
+            b["son"] = f"{self.saat()} uyudu"
+            self.bildir("Bebek uyudu", f"{self.saat()} · 5 dakikadır kıpırdamıyor", "bebek")
+        elif b["durum"] != "uyuyor":
+            b["durum"] = "sakin"
+
+    def durum(self):
+        b = {k: v for k, v in self.bebek.items() if k not in ("son_kare",)}
+        return {"bebek": b, "olaylar": self.olaylar, "hata": self.t.hata, "sure": self.t.son_sure,
+                "model": os.path.exists(self.t.model)}
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--isci":
+    _isci(sys.argv[2])
