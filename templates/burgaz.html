@@ -877,7 +877,10 @@ async function loadYear() {
 let running = null;
 async function checkVersion() {
   try { const v = await (await fetch("/api/surum")).json();
-    if (running && v.running && v.running !== running) location.reload();
+    if (running && v.running && v.running !== running) {   // guncelleme: ekran koruyucu aciksa yeniden yuklemeden sonra da acik kalsin (Mert)
+      try { if (saverOn) sessionStorage.bzSaver = "1"; } catch (e) { /* */ }
+      location.reload();
+    }
     running = v.running || running; } catch (e) { /* */ }
 }
 
@@ -1644,6 +1647,7 @@ setInterval(renderWellDue, 5000);
 /* ---- Ekran koruyucu: 10 dk dokunulmazsa koyu ekran (saat, dis hava, anlik akim) ---- */
 const SAVER_MIN = 10;
 let lastTouch = /[?&]saver=1/.test(location.search) ? 0 : Date.now(), saverOn = false, outTemp = null;
+try { if (sessionStorage.bzSaver) { lastTouch = 0; sessionStorage.removeItem("bzSaver"); } } catch (e) { /* */ }
 const DAYS_TR = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
 const MONTHS_TR = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 ["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => {
