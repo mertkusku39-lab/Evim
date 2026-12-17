@@ -2142,6 +2142,19 @@ def burgaz_analizor():
     return next((d for d in lst if uy(d)), None) or next((d for d in lst if not is_koy(d["name"]) and d.get("site") == "Lüleburgaz ev"), None)
 
 
+@app.route("/api/telefon/koy-akim")
+@login_required
+def api_telefon_koy_akim():
+    """Mert 2026-12-17: koy klimasi acildi mi? Koy enerji analizorunun anlik akimi (A) ve gucu (W)."""
+    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and is_koy(d["name"]) and "bahce" not in _tr_ascii(d["name"])]
+    lst += [d for d in get_devices() if d.get("category") in ENERGY_CATS and d.get("site") == "Köy" and d not in lst
+            and "bahce" not in _tr_ascii(d["name"])]
+    d = lst[0] if lst else None
+    if not d:
+        return jsonify(error="Köy analizörü bulunamadı")
+    return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"])
+
+
 @app.route("/api/telefon/fatura")
 @login_required
 def api_telefon_fatura():
@@ -6118,7 +6131,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
