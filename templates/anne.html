@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141a24">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/static/anne.json">
+<link rel="icon" href="/static/icon-192.png">
+<title>Evim</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9eef5;
+         background:linear-gradient(160deg, #1b2433 0%, #232a3d 55%, #2d2638 100%); -webkit-tap-highlight-color:transparent; }
+  .wrap { max-width:520px; margin:0 auto; padding:18px 16px 40px; }
+  .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .ttl { font-size:26px; font-weight:700; background:linear-gradient(90deg, #9fd0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .clk { font-size:15px; color:#aab4c3; text-align:right; }
+  .net { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9aa6b6; margin-top:3px; }
+  .net i { width:8px; height:8px; border-radius:50%; background:#59626d; display:inline-block; }
+  .net.ok i { background:#3ee07a; box-shadow:0 0 8px #3ee07a; } .net.bad i { background:#ff5a5a; }
+  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:18px; margin-bottom:12px;
+          backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .empty { text-align:center; color:#aab4c3; font-size:15px; line-height:1.5; padding:34px 18px; }
+  .empty b { display:block; color:#e9eef5; font-size:17px; margin-bottom:6px; }
+  .row { display:flex; align-items:center; gap:14px; }
+  .ico { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex:0 0 48px;
+         background:rgba(255,150,70,.12); border:1px solid rgba(255,150,70,.35); color:#ffb070; }
+  .ico.hot { background:rgba(255,120,40,.25); box-shadow:0 0 16px rgba(255,120,40,.45); color:#ffd2a8; }
+  .nm { font-size:17px; font-weight:600; } .sub { font-size:13px; color:#9aa6b6; margin-top:3px; }
+  .tx { flex:1; min-width:0; }
+  .sw { position:relative; width:58px; height:32px; flex:0 0 58px; border-radius:16px; background:#3a4352; border:1px solid rgba(255,255,255,.12); transition:background .25s; cursor:pointer; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#dfe5ee; transition:left .25s; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  .sw.on { background:linear-gradient(90deg, #ff9a3e, #ff6a3d); } .sw.on::after { left:29px; background:#fff; }
+  .sw.busy { opacity:.5; }
+  .note { font-size:12px; color:#8e99a8; margin-top:10px; }
+  .btn { flex:0 0 auto; font:inherit; font-size:16px; font-weight:700; border:0; border-radius:14px; padding:12px 18px; cursor:pointer;
+         background:linear-gradient(90deg, #5b8cff, #8a6dff); color:#fff; }
+  .btn.sent { background:linear-gradient(90deg, #2fbf71, #3ee07a); } .btn:disabled { opacity:.6; }
+  .ico.door { background:rgba(110,140,255,.14); border-color:rgba(110,140,255,.4); color:#a9bcff; }
+  .ask { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(5,8,14,.6); align-items:center; justify-content:center; z-index:9; }
+  .ask.show { display:flex; }
+  .askb { width:86%; max-width:360px; background:#1f2636; border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:22px; text-align:center; }
+  .askb b { display:block; font-size:18px; margin-bottom:16px; }
+  .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
+  .askb .y { background:#5b8cff; color:#fff; } .askb .n { background:#3a4352; color:#e9eef5; }
+  .hr { display:flex; align-items:center; gap:10px; }
+  .upd { font:inherit; font-size:13px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:8px 11px;
+         background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; white-space:nowrap; } .upd:disabled { opacity:.6; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2c3548; color:#fff; padding:11px 16px; border-radius:12px;
+           font-size:14px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.4); } .toast.show { display:block; }
+  .wrap { padding-bottom:96px; }
+  .pg { display:none; } .pg.show { display:block; }
+  .ptl { font-size:14px; font-weight:700; color:#9aa6b6; text-transform:uppercase; letter-spacing:.08em; margin:2px 4px 10px; }
+  .tabbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:6px; padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+            background:rgba(18,23,33,.92); border-top:1px solid rgba(255,255,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:8; }
+  .tabbar button { position:relative; flex:1; max-width:220px; display:flex; flex-direction:column; align-items:center; gap:3px; font:inherit; font-size:12px; font-weight:600;
+                   border:0; border-radius:14px; padding:7px 0; background:transparent; color:#8592a4; cursor:pointer; }
+  .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
+  .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
+  .tdot.show { display:block; }
+</style>
+</head>
+<body>
+<!-- Mert 2026-12-17: annemlerin telefonu icin ayri sayfa; icerigi Mert soyleyecek -->
+<div class="wrap">
+  <div class="hdr">
+    <div class="ttl">Evim</div>
+    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div></div>
+  </div>
+  <div id="main">
+    <div class="card empty"><b>Hoş geldiniz</b>Tuşlar yakında buraya eklenecek.</div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
+tick(); setInterval(tick, 15000);
+// Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
+async function ping() {
+  const n = $("net"), uzak = /^100\./.test(location.hostname), web = /\.ts\.net$/.test(location.hostname);
+  try {
+    const r = await fetch("/api/surum", { cache: "no-store" });
+    if (r.status === 401) { location.href = "/giris?next=/anne"; return; }
+    n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+  } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
+}
+ping(); setInterval(ping, 30000);
+</script>
+</body>
+</html>

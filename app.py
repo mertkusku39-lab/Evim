@@ -1919,6 +1919,13 @@ def secim():
     return render_template("secim.html")
 
 
+@app.route("/anne")
+@login_required
+def anne():
+    """Annemlerin telefonu icin ayri sayfa (Mert 2026-12-17); kendi internet linki (port 5002). Icerigi Mert soyleyecek."""
+    return render_template("anne.html", demo=DEMO)
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -5884,12 +5891,17 @@ DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
-def _disari_app(environ, start_response):
+# Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
+ANNE_PORT = int(CONFIG.get("anne_port", 5002))
+ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+
+
+def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
     path = environ.get("PATH_INFO", "") or "/"
     if path == "/":
-        start_response("302 Found", [("Location", "/telefon"), ("Content-Length", "0")])
+        start_response("302 Found", [("Location", ana), ("Content-Length", "0")])
         return [b""]
-    if path not in DISARI_IZINLI:
+    if path not in (izinli or DISARI_IZINLI):
         body = "Bulunamadı".encode()
         start_response("404 Not Found", [("Content-Type", "text/plain; charset=utf-8"), ("Content-Length", str(len(body)))])
         return [body]
@@ -5897,13 +5909,17 @@ def _disari_app(environ, start_response):
     return app.wsgi_app(environ, start_response)
 
 
-def _disari_baslat():
+def _anne_app(environ, start_response):
+    return _disari_app(environ, start_response, ANNE_IZINLI, "/anne")
+
+
+def _disari_baslat(port=None, wsgi=None):
     if DEMO and not os.environ.get("EVIM_DISARI_TEST"):
         return
     from werkzeug.serving import make_server
     for _ in range(30):
         try:
-            make_server("127.0.0.1", DISARI_PORT, _disari_app, threaded=True).serve_forever()
+            make_server("127.0.0.1", port or DISARI_PORT, wsgi or _disari_app, threaded=True).serve_forever()
             return
         except OSError:
             time.sleep(2)
@@ -5926,6 +5942,7 @@ if __name__ == "__main__":
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     threading.Thread(target=_banyo_loop, daemon=True).start()
     threading.Thread(target=_disari_baslat, daemon=True).start()
+    threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):
