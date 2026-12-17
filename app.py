@@ -5295,47 +5295,63 @@ def tv_tazele(sadece=None, zorla=False):
 
 
 # --- Banyo isitici zamanlayici (Mert 2026-12-16): hafta ici 07:00 ac, 07:07 kapat; telefondaki tusla acilir ---
-BANYO_AC, BANYO_KAPAT = (7, 0), (7, 7)
-_banyo = {"gun": None, "acildi": False, "kapandi": False, "son": ""}
+# 2026-12-17 (Mert: "acilmamis"): saat sunucunun saat diliminden bagimsiz Turkiye saatiyle (UTC+3) hesaplanir;
+# acilamazsa 07:30'a kadar 20 sn'de bir yeniden dener; acildigi an diske yazilir, 7 dk sonra kapanir
+# (arada Evim yeniden baslasa da kapatmayi unutmaz).
+BANYO_AC, BANYO_SON_DENEME, BANYO_SURE = (7, 0), (7, 30), 7 * 60
+BANYO_PATH = os.path.join(HERE, "veri", "banyo.json")
+_banyo = {"gun": None, "acildi": False, "kapandi": False, "son": "", "acilis": None}
+
+
+def simdi_tr():
+    """Turkiye saati (UTC+3, yaz saati yok); sunucunun saat dilimi UTC olsa da dogru."""
+    import datetime
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).replace(tzinfo=None)
 
 
 def banyo_isitici():
     """Adinda banyo gecen, acilip kapanabilen cihaz (sensor/kamera degil); isitici/heater adlisi once."""
     adaylar = [d for d in get_devices() if "banyo" in lower_tr(d["name"]) and (d.get("switch_code") or d.get("gangs"))
                and d.get("category") not in ("pir", "wsdcg", "sp", "mcs", "hps")]
-    adaylar.sort(key=lambda d: 0 if any(w in lower_tr(d["name"]) for w in ("isitici", "ısıtıcı", "heater", "isitic")) else 1)
+    adaylar.sort(key=lambda d: 0 if any(w in lower_tr(d["name"]) for w in ("isitici", "ısıtıcı", "heater", "isitic")) or d.get("category") == "qn" else 1)
     return adaylar[0] if adaylar else None
 
 
 def _banyo_gonder(ac):
     d = banyo_isitici()
     if d is None:
-        raise RuntimeError("adında 'banyo' geçen ısıtıcı bulunamadı")
+        raise RuntimeError("adında 'banyo' geçen ısıtıcı bulunamadı (cihaz listesi " + str(len(get_devices())) + " cihaz)")
+    if d.get("online") is False:
+        raise RuntimeError(d["name"] + " çevrim dışı")
     code = d.get("switch_code") or (d["gangs"][0]["code"] if d.get("gangs") else None)
     send_command(d["id"], code, ac)
     return d["name"]
 
 
 def _banyo_loop():
-    import datetime
     time.sleep(30)
+    kayit = _load_json(BANYO_PATH) or {}
+    if kayit.get("acilis") and not kayit.get("kapandi"):
+        _banyo["acilis"] = kayit["acilis"]          # yeniden basladik: acik birakilan isitici kapatilsin
     while True:
         try:
-            now = datetime.datetime.now()
+            now = simdi_tr()
             if _banyo["gun"] != now.date():
                 _banyo.update(gun=now.date(), acildi=False, kapandi=False)
             hm = (now.hour, now.minute)
-            if ayar("banyo_isitici_zaman") and now.weekday() < 5:
-                if BANYO_AC <= hm < BANYO_KAPAT and not _banyo["acildi"]:
-                    ad = _banyo_gonder(True)
-                    _banyo.update(acildi=True, son=f"{now:%d.%m %H:%M} {ad} açıldı")
-                elif BANYO_KAPAT <= hm < (7, 40) and _banyo["acildi"] and not _banyo["kapandi"]:
-                    ad = _banyo_gonder(False)
-                    _banyo.update(kapandi=True, son=f"{now:%d.%m %H:%M} {ad} kapatıldı")
+            if _banyo["acilis"] and time.time() - _banyo["acilis"] >= BANYO_SURE:
+                ad = _banyo_gonder(False)
+                _banyo.update(kapandi=True, acilis=None, son=f"{now:%d.%m %H:%M} {ad} kapatıldı")
+                _save_json(BANYO_PATH, {"acilis": None, "kapandi": True})
+            elif (ayar("banyo_isitici_zaman") and now.weekday() < 5 and not _banyo["acildi"]
+                  and BANYO_AC <= hm < BANYO_SON_DENEME):
+                ad = _banyo_gonder(True)
+                _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı")
+                _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
         except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
-            _banyo["son"] = f"Hata: {e}"
+            _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} hata: {e}"
         try:
-            _kettle_kontrol(datetime.datetime.now())
+            _kettle_kontrol(simdi_tr())
         except Exception as e:  # noqa: BLE001
             _kettle["son"] = f"Hata: {e}"
         time.sleep(20)
@@ -5412,7 +5428,8 @@ def api_banyo():
     except Exception:  # noqa: BLE001
         pass
     return jsonify(on=ayar("banyo_isitici_zaman"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
-                   online=(d or {}).get("online"), guc=(d or {}).get("power"), son=_banyo["son"])
+                   online=(d or {}).get("online"), guc=(d or {}).get("power"), son=_banyo["son"],
+                   saat=f"{simdi_tr():%H:%M}", sunucu_saat=time.strftime("%H:%M"))
 
 
 def _tv_tazele_loop():
