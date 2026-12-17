@@ -44,13 +44,19 @@
   .askb b { display:block; font-size:18px; margin-bottom:16px; }
   .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
   .askb .y { background:#5b8cff; color:#fff; } .askb .n { background:#3a4352; color:#e9eef5; }
+  .hr { display:flex; align-items:center; gap:10px; }
+  .upd { font:inherit; font-size:13px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:8px 11px;
+         background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; white-space:nowrap; } .upd:disabled { opacity:.6; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2c3548; color:#fff; padding:11px 16px; border-radius:12px;
+           font-size:14px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.4); } .toast.show { display:block; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hdr">
     <div class="ttl">Evim</div>
-    <div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+      <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
   </div>
   <div id="main">
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
@@ -81,6 +87,7 @@
     </div>
   </div>
 </div>
+<div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -151,6 +158,26 @@ async function kettleTap() {
   sw.classList.remove("busy");
 }
 loadKettle(); setInterval(loadKettle, 30000);
+let toastT = null;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
+async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
+  const b = $("updBtn"); b.disabled = true; b.textContent = "Bakılıyor…";
+  try {
+    const d = await (await fetch("/api/guncelle", { method: "POST" })).json();
+    if (d.error) toast(d.error);
+    else if (!d.updated) toast("Zaten en yeni sürüm.");
+    else { toast("Yeni sürüm yüklendi, yeniden başlıyor…"); bekle(); return; }
+  } catch (e) { toast("Evim yeniden başlıyor…"); bekle(); return; }
+  b.disabled = false; b.textContent = "⟳ Güncelle";
+}
+function bekle() {
+  const b = $("updBtn"); b.textContent = "Başlıyor…"; let n = 0;
+  const t = setInterval(async () => {
+    n++;
+    try { const r = await fetch("/api/surum", { cache: "no-store" }); if (r.ok && n > 2) { clearInterval(t); location.reload(); } } catch (e) { /* */ }
+    if (n > 60) { clearInterval(t); b.disabled = false; b.textContent = "⟳ Güncelle"; toast("Evim geri gelmedi."); }
+  }, 2000);
+}
 function sor() {
   return new Promise(res => { const m = $("ask"); m.classList.add("show");
     const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
