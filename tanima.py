@@ -110,8 +110,11 @@ def _isci(model):
                 if maske is None:   # insan tanima her turda degil (islemci yorulmasin), maske tekrar kullanilir
                     bulunan, maske = tani(img), []
                     for x in bulunan:
-                        if x["s"] == "person" and x["p"] >= 0.4:
-                            mx, my, mw, mh = x["k"]
+                        mx, my, mw, mh = x["k"]
+                        # Yakin cekimde bebegin kendisi "insan" diye bulunuyor ve kutusu goruntunun buyuk kismini
+                        # kapliyor: o kutu cikarilirsa bebegin kipirtisi hic olculmez (Mert 2026-12-17). Sadece kucuk
+                        # (uzaktaki) insanlar cikarilir.
+                        if x["s"] == "person" and x["p"] >= 0.4 and mw * mh < 0.25 * W * H:
                             maske.append([int(mx - mw * .15), int(my - mh * .15), int(mw * 1.3), int(mh * 1.3)])
                 tam = [0, 0, W, H]
                 cevap = {"ok": bulunan, "kutu": tam, "kisi": len(maske), "maske": maske, "kisa": fark(kareler[0], kareler[1], tam, maske),
