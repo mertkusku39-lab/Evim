@@ -1828,10 +1828,14 @@ const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan 
   { name: "bahce yol aydınlatması", code: "switch_2", label: "Ağaç lambası", type: "tree", pts: [[EV3D_TREE[0] + .9, EV3D_TREE[1] - .6]] },
   { name: "köy bahçe ışıkları", code: "switch_2", label: "Bahçe ışıkları", type: "post",
     pts: [[10.7, 16.4], [11.2, 25.4], [21.1, 17.1], [10.8, 32.9], [21.2, 25.8], [11, 40.7], [21, 32.9], [20.2, 41.4]] },
+  // Mert 2026-12-17: evin on cephesindeki camlar spot isiklarla birlikte yanar (tum tuslari)
+  { name: "spot ışıklar", code: null, label: "Spot ışıklar", type: "win", pts: [[15, 16, 2.6]] },
   { name: "köy bahçe ışıkları", code: "switch_3", label: "Projektör", type: "flood", pts: [[15.6, 16, 3.2]] },
 ];
+const EV3D_WINS = [[1.5, 1, 1.6, 1.6], [4.2, 1, 1.6, 1.6], [1.5, 4, 1.6, 1.6], [4.2, 4, 1.6, 1.6], [6.8, 4, 1.6, 1.6], [6.5, .8, 2.7, 2]];   // on cephe camlari: x, z, en, boy (ev x=10, y=16)
 function ev3dCtl(g) {
   const d = matchNames([g.name], devices.filter(x => x.switch_code || x.gangs))[0]; if (!d) return null;
+  if (!g.code && d.gangs) return { d, all: true, code: null, on: d.gangs.some(x => x.on) };   // tum tuslar birlikte
   const gg = d.gangs ? d.gangs.find(x => x.code === g.code) : null;
   if (d.gangs && !gg) return null;
   return { d, code: gg ? gg.code : d.switch_code, on: gg ? gg.on : d.on };
@@ -1880,6 +1884,20 @@ function ev3dLamp(g, p, st, night) {
     s += `<rect x="${bx - 5}" y="${by - 5}" width="10" height="6" rx="2" fill="${on ? "#9dff8a" : head}" stroke="#1d2127" stroke-width="1.2"/>`;
     return { s, hit: [bx, by - 4] };
   }
+  if (g.type === "win") {   // on cephe camlari: yaninca icerden sicak sari isik, camin onunde yere hafif yansima
+    let w = "";
+    for (const [wx, wz, ww, wh] of EV3D_WINS) {
+      const X = 10 + wx, Y = 16, q = [[X, Y, wz], [X + ww, Y, wz], [X + ww, Y, wz + wh], [X, Y, wz + wh]];
+      if (on) {
+        const [cx, cy] = P(X + ww / 2, Y, wz + wh / 2);
+        w += `<ellipse cx="${cx}" cy="${cy}" rx="${ww * 14 + 8}" ry="${wh * 12 + 6}" fill="url(#evHalo)" opacity="${night ? .9 : .55}"/>`;
+        w += poly(q, "url(#evWin)", 'stroke="#fff" stroke-width="1"');
+        if (wz < 1.5) { const [gx, gy] = P(X + ww / 2, Y + 1.6); w += `<ellipse cx="${gx}" cy="${gy}" rx="${ww * 12 + 6}" ry="${ww * 4 + 3}" fill="url(#evGround)" opacity="${night ? .8 : .4}"/>`; }
+      } else if (off) w += poly(q, "#3a2a2a", 'stroke="#7a3434" stroke-width="1"');
+    }
+    const [hx, hy] = P(p[0], p[1], p[2]);
+    return { s: w, hit: [hx, hy] };
+  }
   // projektor: ev on duvarinda, cime dogru isik konisi
   const [fx, fy] = P(p[0], p[1], p[2]);
   if (on) {
@@ -1906,6 +1924,7 @@ function renderEv3d() {
     <radialGradient id="evHaloG"><stop offset="0" stop-color="#b6ff9c" stop-opacity=".8"/><stop offset=".4" stop-color="#4fe07a" stop-opacity=".35"/><stop offset="1" stop-color="#4fe07a" stop-opacity="0"/></radialGradient>
     <linearGradient id="evBeamG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7dff8f" stop-opacity=".45"/><stop offset="1" stop-color="#7dff8f" stop-opacity="0"/></linearGradient>
     <linearGradient id="evDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a" stop-opacity=".55"/><stop offset="1" stop-color="#ffe08a" stop-opacity=".05"/></linearGradient>
+    <linearGradient id="evWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".6" stop-color="#ffd36b"/><stop offset="1" stop-color="#f4a93b"/></linearGradient>
     <linearGradient id="evBeam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".6"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
   </defs><g style="pointer-events:none">${gardenScene()}</g>`;
   if (night) {
@@ -1916,15 +1935,12 @@ function renderEv3d() {
     }
     const [mx, my] = [V[0] + V[2] * .08, V[1] + V[3] * .1];
     s += `<circle cx="${mx}" cy="${my}" r="14" fill="#f4f1dc"/><circle cx="${mx + 6}" cy="${my - 4}" r="12" fill="#14213d"/>`;
-    // evin pencereleri sicak sari (icerisi yasaniyor hissi)
-    const hx = 10, hy = 7, hw = 10, hd = 9;
-    for (const [wx, wz] of [[1.5, 1], [4.2, 1], [1.5, 4], [4.2, 4], [6.8, 4]])
-      s += poly([[hx + wx, hy + hd, wz], [hx + wx + 1.6, hy + hd, wz], [hx + wx + 1.6, hy + hd, wz + 1.6], [hx + wx, hy + hd, wz + 1.6]], "#ffcf6e", 'opacity=".55"');
+    // on cephe camlari artik spot isiklara bagli (Mert 2026-12-17), gece kendiliginden sarermiyor
   }
   let hits = "", bar = "";
   EV3D.forEach((g, i) => {
     const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
-    for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="20" fill="transparent"/>`; }
+    for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="${g.type === "win" ? 70 : 20}" fill="transparent"/>`; }
     bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
   });
   const kg = koyGarage();
@@ -1945,6 +1961,15 @@ async function ev3dTap(g) {
   if (!c) { toast(`"${g.name}" (${g.code}) bulunamadı`); return; }
   if (!c.d.online) { toast(c.d.name + " çevrim dışı"); return; }
   const v = !c.on;
+  if (c.all) {   // cok tuslu cihaz: hepsini birlikte ac / kapat
+    const eski = c.d.gangs.map(y => y.on);
+    c.d.gangs.forEach(y => { y.on = v; }); c.d.on = v; render();
+    let ok = true;
+    for (const y of c.d.gangs) ok = (await send(c.d, y.code, v)) && ok;
+    if (ok) toast(`${g.label}: ${v ? "açıldı" : "kapandı"}`, true);
+    else { c.d.gangs.forEach((y, k) => { y.on = eski[k]; }); c.d.on = eski.some(Boolean); render(); }
+    return;
+  }
   const setOn = x => { const gg = c.d.gangs && c.d.gangs.find(y => y.code === c.code); if (gg) { gg.on = x; c.d.on = c.d.gangs.some(y => y.on); } else c.d.on = x; };
   setOn(v); render();
   if (await send(c.d, c.code, v)) toast(`${g.label}: ${v ? "açıldı" : "kapandı"}`, true);
