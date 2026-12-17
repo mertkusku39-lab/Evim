@@ -2104,6 +2104,24 @@ def api_push():
     return jsonify(error="?"), 400
 
 
+def burgaz_analizor():
+    """Burgaz ev enerji analizoru (burgaz.html bzAnalyzer ile ayni secim)."""
+    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and "bahce" not in _tr_ascii(d["name"])]
+    def uy(d):
+        t = _tr_ascii(d["name"])
+        return not is_koy(d["name"]) and ("evim" in t or "burgaz" in t or "ev" in re.split(r"[^a-z0-9]+", t))
+    return next((d for d in lst if uy(d)), None) or next((d for d in lst if not is_koy(d["name"]) and d.get("site") == "Lüleburgaz ev"), None)
+
+
+@app.route("/api/telefon/fatura")
+@login_required
+def api_telefon_fatura():
+    """Mert 2026-12-17: telefonda kosede Burgaz evin bu donem faturasi (ayin 5'inden 5'ine), sadece TL."""
+    d = burgaz_analizor()
+    b = (d or {}).get("bill") or {}
+    return jsonify(tl=b.get("tl"), start=b.get("start"), end=b.get("end"), kwh=b.get("kwh"), est_tl=b.get("est_tl"))
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -6071,7 +6089,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/guncelle", "/api/push", "/telefon-sw.js",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 

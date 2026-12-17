@@ -15,7 +15,7 @@
   .wrap { max-width:520px; margin:0 auto; padding:18px 16px 40px; }
   .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
   .ttl { font-size:26px; font-weight:700; background:linear-gradient(90deg, #9fd0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .clk { font-size:15px; color:#aab4c3; text-align:right; }
+  .clk { font-size:15px; color:#aab4c3; text-align:right; white-space:nowrap; }
   .net { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9aa6b6; margin-top:3px; }
   .net i { width:8px; height:8px; border-radius:50%; background:#59626d; display:inline-block; }
   .net.ok i { background:#3ee07a; box-shadow:0 0 8px #3ee07a; } .net.bad i { background:#ff5a5a; }
@@ -50,6 +50,7 @@
   .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
+  .fat { font-size:12.5px; font-weight:700; color:#f3d38b; margin-top:1px; white-space:nowrap; display:none; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2c3548; color:#fff; padding:11px 16px; border-radius:12px;
            font-size:14px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.4); } .toast.show { display:block; }
   .wrap { padding-bottom:96px; }
@@ -67,7 +68,7 @@
 <body>
 <div class="wrap">
   <div class="hdr">
-    <div class="ttl">Evim</div>
+    <div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (5'inden 5'ine)"></div></div>
     <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
       <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
@@ -140,7 +141,7 @@
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
 const $ = id => document.getElementById(id);
-function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
+function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
 tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
 async function ping() {
@@ -316,6 +317,14 @@ async function pushTus() {
   b.disabled = false; pushDurum();
 }
 pushDurum();
+// Mert 2026-12-17: Burgaz evin bu donem faturasi (ayin 5'inden 5'ine), sadece TL, sol ust kosede
+async function loadFatura() {
+  try {
+    const j = await (await fetch("/api/telefon/fatura", { cache: "no-store" })).json();
+    if (typeof j.tl === "number") { const e = $("fat"); e.textContent = "Fatura " + Math.round(j.tl).toLocaleString("tr-TR") + " TL"; e.style.display = "block"; }
+  } catch (e) { /* */ }
+}
+loadFatura(); setInterval(loadFatura, 300000);
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
