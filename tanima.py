@@ -262,9 +262,11 @@ class SurekliKare:
             try:
                 url = self.adres_al()
                 self.p = subprocess.Popen(
-                    ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1", "-rw_timeout", "15000000",
-                     "-i", url, "-an", "-vf", "fps=1,scale=960:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg",
-                     "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    # Laptop 1080p yayini gercek zamanda cozemedi (82 sn'de 46 KB, Mert 2026-12-17): sadece anahtar kareler
+                    # cozulur (birkac saniyede bir tam kare), islemci cok az yorulur
+                    ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rw_timeout", "15000000",
+                     "-skip_frame", "nokey", "-i", url, "-an", "-vf", "scale=960:-2", "-fps_mode", "passthrough",
+                     "-q:v", "4", "-flush_packets", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 self.bayt, self.baglanti = 0, time.time()
                 p_err = self.p.stderr
 
