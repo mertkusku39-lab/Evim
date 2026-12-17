@@ -5446,8 +5446,9 @@ def api_telefon_kettle():
     if not d:
         return jsonify(error="Kettle prizi bulunamadı."), 404
     on = bool((request.get_json(silent=True) or {}).get("on"))
+    t0 = time.time()
     send_command(d["id"], d["switch_code"], on)
-    return jsonify(ok=True, on=on, cihaz=d["name"])
+    return jsonify(ok=True, on=on, cihaz=d["name"], ms=int((time.time() - t0) * 1000))
 
 
 @app.route("/api/telefon/banyo", methods=["POST"])
@@ -5455,11 +5456,12 @@ def api_telefon_kettle():
 def api_telefon_banyo():
     """Telefon Ana sayfa: banyo isiticiyi elle ac/kapat (Mert 2026-12-17)."""
     on = bool((request.get_json(silent=True) or {}).get("on"))
+    t0 = time.time()
     try:
         ad = _banyo_gonder(on)
     except Exception as e:  # noqa: BLE001
         return jsonify(error=str(e)), 404
-    return jsonify(ok=True, on=on, cihaz=ad)
+    return jsonify(ok=True, on=on, cihaz=ad, ms=int((time.time() - t0) * 1000))
 
 
 TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam")

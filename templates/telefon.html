@@ -210,14 +210,14 @@ function renderBanyoEl() {   // Ana sayfa banyo isitici karti (elle ac/kapat)
 async function banyoElTap() {
   if (!banyo || !banyo.cihaz) return;
   const v = !banyo.acik, sw = $("btSw");
-  banyo.acik = v; if (!v) banyo.guc = 0; renderBanyoEl(); sw.classList.add("busy"); banBusy = Date.now() + 8000;
+  banyo.acik = v; if (!v) banyo.guc = 0; renderBanyoEl(); banBusy = Date.now() + 8000;
+  const t0 = Date.now();
   try {
     const j = await (await fetch("/api/telefon/banyo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: v }) })).json();
     if (j.error) throw new Error(j.error);
-    toast(v ? "Banyo ısıtıcı açıldı" : "Banyo ısıtıcı kapatıldı");
+    toast((v ? "Banyo ısıtıcı açıldı" : "Banyo ısıtıcı kapatıldı") + sureYaz(t0, j.ms));
   } catch (e) { banyo.acik = !v; banBusy = 0; renderBanyoEl(); toast("Olmadı: " + e.message); }
-  sw.classList.remove("busy");
-  setTimeout(loadBanyo, 8500);
+  setTimeout(() => { banBusy = 0; loadBanyo(); }, 3000);
 }
 let ket = null;
 function renderKettle() {
@@ -256,14 +256,19 @@ function renderKetil() {   // Ana sayfa kettle karti (priz ac/kapat)
 async function ketilTap() {
   if (!ket || !ket.cihaz) return;
   const v = !ket.acik, sw = $("ktSw");
-  ket.acik = v; if (!v) ket.guc = 0; renderKetil(); sw.classList.add("busy"); ketBusy = Date.now() + 8000;
+  ket.acik = v; if (!v) ket.guc = 0; renderKetil(); ketBusy = Date.now() + 8000;
+  const t0 = Date.now();
   try {
     const j = await (await fetch("/api/telefon/kettle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: v }) })).json();
     if (j.error) throw new Error(j.error);
-    toast(v ? "Kettle açıldı" : "Kettle kapatıldı");
+    toast((v ? "Kettle açıldı" : "Kettle kapatıldı") + sureYaz(t0, j.ms));
   } catch (e) { ket.acik = !v; ketBusy = 0; renderKetil(); toast("Olmadı: " + e.message); }
-  sw.classList.remove("busy");
-  setTimeout(loadKettle, 8500);
+  setTimeout(() => { ketBusy = 0; loadKettle(); }, 3000);
+}
+// Mert 2026-12-17 "ac kapa gec geliyor": toplam sure ve Tuya'ya gonderme suresi ayri gosterilir (gecikme nerede?)
+function sureYaz(t0, ms) {
+  const top = (Date.now() - t0) / 1000;
+  return " · " + top.toFixed(1).replace(".", ",") + " sn" + (typeof ms === "number" ? " (Tuya " + (ms / 1000).toFixed(1).replace(".", ",") + " sn)" : "");
 }
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
