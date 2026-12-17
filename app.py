@@ -1997,7 +1997,7 @@ def api_anne_koy_hepsi_kapat():
     return jsonify(ok=not hata, kapatilan=n, hata=hata)
 
 
-def _koy_klima_calistir(ne, kimden):
+def _koy_klima_calistir(ne, kimden, kaynak=""):
     with _ac_lock:
         st = klima_settings()
         if ne != "off":
@@ -2009,6 +2009,7 @@ def _koy_klima_calistir(ne, kimden):
             return jsonify(error=str(e)), 502
         finally:
             klima_save(st)
+    klima_bildir("koy", ne, kaynak)
     return jsonify(ok=True)
 
 
@@ -2018,7 +2019,7 @@ def api_anne_koy_klima(ne):
     """Annemlerin sayfasi (Mert 2026-12-17): koy klimasini sicak / soguk ac (koy ekranindaki 'Hemen calistir' ile ayni)."""
     if ne not in ("cool", "heat"):
         return jsonify(error="yok"), 404
-    return _koy_klima_calistir(ne, "annemlerin sayfasından açıldı")
+    return _koy_klima_calistir(ne, "annemlerin sayfasından açıldı", "Annemlerin sayfasından")
 
 
 @app.route("/api/telefon/klima/<ev>/<ne>", methods=["POST"])
@@ -2026,7 +2027,7 @@ def api_anne_koy_klima(ne):
 def api_telefon_klima(ev, ne):
     """Mert'in telefonu (2026-12-17): koy klimasi sicak/soguk/kapat, Burgaz ev klimasi ac/kapat (Tuya senaryolari)."""
     if ev == "koy" and ne in ("cool", "heat", "off"):
-        return _koy_klima_calistir(ne, "telefondan " + ("kapatıldı" if ne == "off" else "açıldı"))
+        return _koy_klima_calistir(ne, "telefondan " + ("kapatıldı" if ne == "off" else "açıldı"), "Telefondan")
     if ev == "ev" and ne in ("on", "off"):
         sc = find_scene(("klima",), ("on", "aç", "ac")) if ne == "on" else find_scene(("klima",), ("off", "kapat", "kapa"))
         if not sc:
@@ -2041,6 +2042,7 @@ def api_telefon_klima(ev, ne):
         st["on"] = ne == "on"
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_bz_klima_path(), st)
+        klima_bildir("ev", ne, "Telefondan")
         return jsonify(ok=True)
     return jsonify(error="yok"), 404
 
@@ -2142,16 +2144,47 @@ def burgaz_analizor():
     return next((d for d in lst if uy(d)), None) or next((d for d in lst if not is_koy(d["name"]) and d.get("site") == "Lüleburgaz ev"), None)
 
 
+def koy_analizor():
+    """Koy enerji analizoru (index.html energyLabel ile ayni secim)."""
+    bz = burgaz_analizor()
+    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and (bz is None or d["id"] != bz["id"])
+           and "bahce" not in _tr_ascii(d["name"])]
+    return next((x for x in lst if is_koy(x["name"]) or "enerji analiz" in _tr_ascii(x["name"])), None) \
+        or next((x for x in lst if x.get("site") == "Köy"), None)
+
+
+KLIMA_AD = {"heat": "sıcak açıldı", "cool": "soğuk açıldı", "on": "açıldı", "off": "kapatıldı"}
+
+
+def klima_bildir(ev, ne, kaynak):
+    """Mert 2026-12-17: klima acildi/kapandi bildirimi. Koyde 45 sn sonra analizor akimindaki degisimi de yazar."""
+    ad = ("Köy kliması " if ev == "koy" else "Ev kliması ") + KLIMA_AD.get(ne, ne)
+    if ev != "koy":
+        bildirim(ad, f"{kaynak} · {simdi_tr():%H:%M}", "klima-" + ev)
+        return
+    def is_():
+        try:
+            a = koy_analizor()
+            once = a.get("current") if a else None
+            time.sleep(45)
+            get_devices(force=True)
+            a = koy_analizor()
+            sonra = a.get("current") if a else None
+            fark = ""
+            if isinstance(once, (int, float)) and isinstance(sonra, (int, float)):
+                fark = f" · köy akım {once:.1f} → {sonra:.1f} A".replace(".", ",")
+            PUSH.gonder(ad, f"{kaynak} · {simdi_tr():%H:%M}{fark}", etiket="klima-koy")
+        except Exception:  # noqa: BLE001
+            pass
+    threading.Thread(target=is_, daemon=True).start()
+
+
 @app.route("/api/telefon/koy-akim")
 @login_required
 def api_telefon_koy_akim():
     """Mert 2026-12-17: koy klimasi acildi mi? Koy enerji analizorunun anlik akimi (A) ve gucu (W)."""
     # index.html energyLabel ile ayni: adinda evim/burgaz/"ev" yoksa ve koy ya da "enerji analiz" geciyorsa koy analizoru
-    bz = burgaz_analizor()
-    lst = [d for d in get_devices() if d.get("category") in ENERGY_CATS and d is not bz and (bz is None or d["id"] != bz["id"])
-           and "bahce" not in _tr_ascii(d["name"])]
-    d = next((x for x in lst if is_koy(x["name"]) or "enerji analiz" in _tr_ascii(x["name"])), None) \
-        or next((x for x in lst if x.get("site") == "Köy"), None)
+    d = koy_analizor()
     # Mert 2026-12-17: koy ev sicakligi de (Iklimlendirme'de secilen sensor; yoksa adinda koy + ev/salon gecen, kanarya haric)
     t = None
     try:
@@ -2560,6 +2593,7 @@ def api_klima():
                     if data["run"] != "off":
                         st["mode"] = data["run"]
                     ac_send(st, data["run"] != "off", "elle başlatıldı" if data["run"] != "off" else "elle kapatıldı")
+                    klima_bildir("koy", data["run"], "Köy ekranından")
                 elif was_enabled and not st["enabled"]:
                     ac_send(st, False, "elle kapatıldı")      # Mert kapattiysa klimayi da kapat
                 elif st["enabled"] and not was_enabled:
@@ -2687,6 +2721,7 @@ def api_burgaz_klima():
                 except Exception as e:  # noqa: BLE001
                     return jsonify(error=f"Senaryo çalışmadı: {e}", **st), 502
                 st["on"] = bool(data["on"])
+                klima_bildir("ev", "on" if data["on"] else "off", "Burgaz ekranından")
             os.makedirs(DATA_DIR, exist_ok=True)
             _save_json(_bz_klima_path(), st)
         return jsonify(name="Burgaz klima", hub=f"Senaryo: {sc_on['name']} / {sc_off['name']}", kind="senaryo", scene=True,
