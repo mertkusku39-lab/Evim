@@ -3356,7 +3356,7 @@ def kural_info(devs):
 # --- Planli elektrik kesintisi (Mert 2026-12-13): TREDAS listesi kesinti.com.tr Luleburgaz sayfasindan ---
 KESINTI_URL = "https://www.kesinti.com.tr/kirklareli-luleburgaz-elektrik-kesintisi-468.html"
 KESINTI_KOY = ("turgutbey",)
-KESINTI_BURGAZ = ()   # Lüleburgaz evin mahallesi (Mert soyleyince); config.json "burgaz_mahalle" de olur
+KESINTI_BURGAZ = ("İnönü",)   # Lüleburgaz ev: İnönü mahallesi (Mert 2026-12-17); config.json "burgaz_mahalle" de olur
 _planli = {"time": 0, "items": [], "error": None, "busy": False}
 _kural_sig = {}
 
