@@ -344,6 +344,7 @@ class KameraIzci:
         self.akis = None
         self.maske = None
         self.maske_t = 0
+        self.son_goruntu = (0, None)   # besik alani cizimi icin son bakilan kare (sadece bellekte)
         self.sakin_olc = []   # bebek sakinken olculen kipirtilar (esik buna gore)
 
     def baslat(self):
@@ -458,6 +459,7 @@ class KameraIzci:
             return
         kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
         b["son_kare"], b["son_kutu"] = son, kutu
+        self.son_goruntu = (time.time(), son)
         b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi"), "alan": bool(alan)}
         # Mert 2026-12-17: "en ufak bir kipirtida bildir". Esik sabit degil: bebek sakinken olculen degerlerin ortancasi
         # (nefes, kamera karincalanmasi) + biraz pay. Uyurken %0,4-0,5 olculdu -> esik ~%0,8-0,9.
