@@ -78,6 +78,14 @@
         <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
       </div>
     </div>
+    <!-- Mert 2026-12-17: Burgaz kettle ac/kapat -->
+    <div class="card">
+      <div class="row">
+        <span class="ico" id="ktIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span>
+        <div class="tx"><div class="nm">Kettle</div><div class="sub" id="ktNote">Yükleniyor…</div></div>
+        <div class="sw" id="ktSw" role="switch" onclick="ketilTap()"></div>
+      </div>
+    </div>
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
     <div class="pg" id="pg-oto">
@@ -161,6 +169,7 @@ function renderKettle() {
   $("kIco").className = "ico" + (k.acik && k.guc > 100 ? " hot" : "");
   const durum = !k.cihaz ? "Kettle prizi bulunamadı."
     : (k.online === false ? k.cihaz + " çevrim dışı" : k.cihaz + (k.acik ? " açık" + (typeof k.guc === "number" ? " · " + Math.round(k.guc) + " W" : "") : " kapalı"));
+  renderKetil();
   $("kNote").textContent = (k.on ? "Koruma açık" : "Koruma kapalı") + " · " + durum
     + (k.sayac_dk != null ? " · " + k.sayac_dk + " dk'dır çekiyor" : "") + (k.mutfak_not ? " · " + k.mutfak_not : "")
     + (k.mutfak ? "" : " · Mutfak hareket sensörü bulunamadı (sadece süreye bakılır)") + (k.son ? " · Son: " + k.son : "");
@@ -177,7 +186,28 @@ async function kettleTap() {
   } catch (e) { ket.on = !v; renderKettle(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
   sw.classList.remove("busy");
 }
-loadKettle(); setInterval(loadKettle, 30000);
+loadKettle(); setInterval(loadKettle, 10000);   // kettle anlik durumu (Mert)
+let ketBusy = 0;
+function renderKetil() {   // Ana sayfa kettle karti (priz ac/kapat)
+  const k = ket; if (!k || Date.now() < ketBusy) return;
+  $("ktSw").className = "sw" + (k.acik ? " on" : "");
+  $("ktIco").className = "ico" + (k.acik && k.guc > 100 ? " hot" : "");
+  $("ktNote").textContent = !k.cihaz ? "Kettle prizi bulunamadı."
+    : k.online === false ? "Çevrim dışı"
+    : k.acik ? (k.guc > 100 ? "Kaynatıyor · " + Math.round(k.guc) + " W" : "Açık") : "Kapalı";
+}
+async function ketilTap() {
+  if (!ket || !ket.cihaz) return;
+  const v = !ket.acik, sw = $("ktSw");
+  ket.acik = v; if (!v) ket.guc = 0; renderKetil(); sw.classList.add("busy"); ketBusy = Date.now() + 8000;
+  try {
+    const j = await (await fetch("/api/telefon/kettle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: v }) })).json();
+    if (j.error) throw new Error(j.error);
+    toast(v ? "Kettle açıldı" : "Kettle kapatıldı");
+  } catch (e) { ket.acik = !v; ketBusy = 0; renderKetil(); toast("Olmadı: " + e.message); }
+  sw.classList.remove("busy");
+  setTimeout(loadKettle, 8500);
+}
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
