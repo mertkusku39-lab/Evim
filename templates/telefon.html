@@ -328,7 +328,7 @@ function renderTanima() {
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
   const ol = b.olcum, kip = ol && ol.kisa != null ? " · kıpırtı %" + (Math.max(ol.kisa, ol.uzun || 0) * 100).toFixed(1) : "";
   $("bbNote").textContent = (!t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + kip + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : ""))
-    + (t.alan ? " · Beşik alanına bakılıyor" : " · Beşik alanı seçilmedi");
+    + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
 async function loadTanima() {
   try { const r = await fetch("/api/kamera-tanima", { cache: "no-store" }); if (r.ok) { tn = await r.json(); renderTanima(); } } catch (e) { /* sonra */ }
