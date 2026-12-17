@@ -304,7 +304,7 @@ function renderTanima() {
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
   $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
   const b = t.bebek || {};
-  const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Görünüyor, sakin", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı" };
+  const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Görünüyor, sakin", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
   $("bbNote").textContent = !t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : "");
 }

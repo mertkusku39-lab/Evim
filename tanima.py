@@ -223,7 +223,7 @@ class KameraIzci:
         threading.Thread(target=self._dongu, daemon=True).start()
 
     def _dongu(self):
-        time.sleep(60)
+        time.sleep(20)
         while True:
             try:
                 self._tur()
