@@ -495,6 +495,8 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tvplay video{object-fit:contain}
 .tvbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff;transition:opacity .3s;z-index:2}
 .tvbar.hide{opacity:0;pointer-events:none}
+.tvyol{display:none;position:absolute;right:12px;bottom:12px;z-index:3;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;background:rgba(0,0,0,.55);pointer-events:none}
+.tvyol.show{display:block}.tvyol.dg{color:#7be3a0}.tvyol.lp{color:#ffb466}
 .tvbar.yt{background:rgba(0,0,0,.6);padding:4px 10px}
 .tvbar b{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
 .tvbar button{border:0;border-radius:12px;padding:8px 14px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;cursor:pointer}
@@ -2077,7 +2079,7 @@ checkVersion(); setInterval(checkVersion, 60000);
 </script>
 <div class="tvbox" id="tvBox"><div class="tvh"><b>TV</b><button class="tab" id="tvTabCh" onclick="tvTab('ch')">Kanallar</button><button class="tab" id="tvTabYt" onclick="tvTab('yt')">YouTube</button><button class="x" onclick="tvClose()">✕ Kapat</button></div>
   <div class="tvbody" id="tvBody"></div></div>
-<div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button id="tvYtSite" style="display:none" onclick="event.stopPropagation(); if (tvCur && tvCur.type === 'yt') ytOpenSite(tvCur.id)">YouTube'da aç</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
+<div class="tvplay" id="tvPlay" onclick="tvBarShow()"><div class="tvyol" id="tvYol"></div><div class="tvbar" id="tvBar"><button id="tvPrev" onclick="event.stopPropagation(); tvStep(-1)">◀</button><b id="tvName"></b><button id="tvNext" onclick="event.stopPropagation(); tvStep(1)">▶</button><button id="tvYtSite" style="display:none" onclick="event.stopPropagation(); if (tvCur && tvCur.type === 'yt') ytOpenSite(tvCur.id)">YouTube'da aç</button><button class="x" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
   <div class="tvmsg" id="tvMsg"></div><div id="tvScreen"></div><button class="tvx" onclick="event.stopPropagation(); tvStop()">✕ Kapat</button></div>
 <script>
 /* ---- TV: resmi ucretsiz canli yayinlar + YouTube arama (Mert 2026-12-12). Sadece tablette izlenir. ---- */
@@ -2154,7 +2156,7 @@ function tvBarShow() {
   if (tvCur && tvCur.type === "ch") tvBarT = setTimeout(() => bar.classList.add("hide"), 4000);
 }
 function tvTeardown() {
-  clearTimeout(tvWatch);
+  clearTimeout(tvWatch); $("tvYol").className = "tvyol";
   if (tvHls) { try { tvHls.destroy(); } catch (e) {} tvHls = null; }
   const v = $("tvScreen").querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); try { v.load(); } catch (e) {} }
   $("tvScreen").innerHTML = ""; $("tvMsg").innerHTML = "";
@@ -2216,6 +2218,8 @@ async function tvPlayCh(i, step, tried) {
     if (!v.muted) $("tvMsg").innerHTML = "";
     const bad = tvStore.get("tvBad", {}); if (bad[c.id]) { delete bad[c.id]; tvStore.set("tvBad", bad); }
     const gm = tvStore.get("tvMode", {}); gm[c.id] = mode; tvStore.set("tvMode", gm);
+    // Mert 2026-12-17: yayin laptoptan mi geciyor? (laptop internetine yuk biner)
+    const y = $("tvYol"); y.textContent = mode === "direct" ? "Doğrudan" : "Laptop üzerinden"; y.className = "tvyol show " + (mode === "direct" ? "dg" : "lp");
   });
   v.addEventListener("error", () => { if (mode === "native" && !started) next("oynatıcı hatası " + (v.error ? v.error.code : "")); });
   if (mode === "native") {
