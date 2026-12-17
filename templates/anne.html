@@ -69,9 +69,17 @@
     <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div></div>
   </div>
   <div id="main">
-    <div class="card empty"><b>Hoş geldiniz</b>Tuşlar yakında buraya eklenecek.</div>
+    <!-- Mert 2026-12-17: annemler: Mert'in ev dis kapisi -->
+    <div class="card">
+      <div class="row">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+        <div class="tx"><div class="nm">Mertin ev dış kapı</div><div class="sub" id="dNote">Basınca açılır</div></div>
+        <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
+      </div>
+    </div>
   </div>
 </div>
+<div class="ask" id="ask"><div class="askb"><b>Mertin ev dış kapısı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -86,6 +94,21 @@ async function ping() {
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
+function sor() {
+  return new Promise(res => { const m = $("ask"); m.classList.add("show");
+    const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
+    $("askY").onclick = () => done(true); $("askN").onclick = () => done(false); });
+}
+async function disKapi() {
+  if (!(await sor())) return;
+  const b = $("dBtn"); b.disabled = true; b.textContent = "Gönderiliyor…";
+  try {
+    const j = await (await fetch("/api/telefon/dis-kapi", { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    b.classList.add("sent"); b.textContent = "Açıldı ✓"; $("dNote").textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
+  } catch (e) { b.textContent = "Aç"; $("dNote").textContent = "Açılamadı: " + e.message; }
+  setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+}
 </script>
 </body>
 </html>

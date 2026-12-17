@@ -5893,7 +5893,7 @@ DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
