@@ -86,6 +86,14 @@
         <div class="sw" id="ktSw" role="switch" onclick="ketilTap()"></div>
       </div>
     </div>
+    <!-- Mert 2026-12-17: banyo isitici elle ac/kapat -->
+    <div class="card">
+      <div class="row">
+        <span class="ico" id="btIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7v12M12 7v12M16 7v12"/><path d="M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2M16 3c0 1 1 1 1 2"/></svg></span>
+        <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
+        <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
+      </div>
+    </div>
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
     <div class="pg" id="pg-oto">
@@ -147,6 +155,7 @@ function renderBanyo() {
   $("bIco").className = "ico" + (b.acik ? " hot" : "");
   const durum = !b.cihaz ? "Adında \"banyo\" geçen ısıtıcı bulunamadı."
     : (b.online === false ? b.cihaz + " çevrim dışı" : b.cihaz + (b.acik ? " şu an açık" + (b.guc ? " · " + Math.round(b.guc) + " W" : "") : " şu an kapalı"));
+  renderBanyoEl();
   $("bNote").textContent = (b.on ? "Zamanlayıcı açık · sonraki: " + sonraki() : "Zamanlayıcı kapalı") + " · " + durum + (b.son ? " · Son: " + b.son : "");
 }
 async function loadBanyo() {
@@ -161,7 +170,28 @@ async function banyoTap() {
   } catch (e) { banyo.on = !v; renderBanyo(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
   sw.classList.remove("busy");
 }
-loadBanyo(); setInterval(loadBanyo, 30000);
+loadBanyo(); setInterval(loadBanyo, 10000);   // anlik durum (Mert)
+let banBusy = 0;
+function renderBanyoEl() {   // Ana sayfa banyo isitici karti (elle ac/kapat)
+  const b = banyo; if (!b || Date.now() < banBusy) return;
+  $("btSw").className = "sw" + (b.acik ? " on" : "");
+  $("btIco").className = "ico" + (b.acik ? " hot" : "");
+  $("btNote").textContent = !b.cihaz ? "Isıtıcı bulunamadı."
+    : b.online === false ? "Çevrim dışı"
+    : b.acik ? "Açık" + (typeof b.guc === "number" && b.guc > 0 ? " · " + Math.round(b.guc) + " W" : "") : "Kapalı";
+}
+async function banyoElTap() {
+  if (!banyo || !banyo.cihaz) return;
+  const v = !banyo.acik, sw = $("btSw");
+  banyo.acik = v; if (!v) banyo.guc = 0; renderBanyoEl(); sw.classList.add("busy"); banBusy = Date.now() + 8000;
+  try {
+    const j = await (await fetch("/api/telefon/banyo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: v }) })).json();
+    if (j.error) throw new Error(j.error);
+    toast(v ? "Banyo ısıtıcı açıldı" : "Banyo ısıtıcı kapatıldı");
+  } catch (e) { banyo.acik = !v; banBusy = 0; renderBanyoEl(); toast("Olmadı: " + e.message); }
+  sw.classList.remove("busy");
+  setTimeout(loadBanyo, 8500);
+}
 let ket = null;
 function renderKettle() {
   const k = ket; if (!k) return;

@@ -5436,6 +5436,18 @@ def api_telefon_kettle():
     return jsonify(ok=True, on=on, cihaz=d["name"])
 
 
+@app.route("/api/telefon/banyo", methods=["POST"])
+@login_required
+def api_telefon_banyo():
+    """Telefon Ana sayfa: banyo isiticiyi elle ac/kapat (Mert 2026-12-17)."""
+    on = bool((request.get_json(silent=True) or {}).get("on"))
+    try:
+        ad = _banyo_gonder(on)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=str(e)), 404
+    return jsonify(ok=True, on=on, cihaz=ad)
+
+
 TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece")
 
 
@@ -5861,7 +5873,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/guncelle",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/guncelle",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
