@@ -34,6 +34,16 @@
   .sw.on { background:linear-gradient(90deg, #ff9a3e, #ff6a3d); } .sw.on::after { left:29px; background:#fff; }
   .sw.busy { opacity:.5; }
   .note { font-size:12px; color:#8e99a8; margin-top:10px; }
+  .btn { flex:0 0 auto; font:inherit; font-size:16px; font-weight:700; border:0; border-radius:14px; padding:12px 18px; cursor:pointer;
+         background:linear-gradient(90deg, #5b8cff, #8a6dff); color:#fff; }
+  .btn.sent { background:linear-gradient(90deg, #2fbf71, #3ee07a); } .btn:disabled { opacity:.6; }
+  .ico.door { background:rgba(110,140,255,.14); border-color:rgba(110,140,255,.4); color:#a9bcff; }
+  .ask { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(5,8,14,.6); align-items:center; justify-content:center; z-index:9; }
+  .ask.show { display:flex; }
+  .askb { width:86%; max-width:360px; background:#1f2636; border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:22px; text-align:center; }
+  .askb b { display:block; font-size:18px; margin-bottom:16px; }
+  .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
+  .askb .y { background:#5b8cff; color:#fff; } .askb .n { background:#3a4352; color:#e9eef5; }
 </style>
 </head>
 <body>
@@ -43,6 +53,14 @@
     <div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
   </div>
   <div id="main">
+    <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
+    <div class="card">
+      <div class="row">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+        <div class="tx"><div class="nm">Dış kapı</div><div class="sub" id="dNote">Burgaz ev · basınca açılır</div></div>
+        <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
+      </div>
+    </div>
     <!-- Mert 2026-12-16: banyo isitici zamanlayicisi (hafta ici 07:00 ac, 07:07 kapat) -->
     <div class="card" id="banyo">
       <div class="row">
@@ -63,6 +81,7 @@
     </div>
   </div>
 </div>
+<div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -132,6 +151,21 @@ async function kettleTap() {
   sw.classList.remove("busy");
 }
 loadKettle(); setInterval(loadKettle, 30000);
+function sor() {
+  return new Promise(res => { const m = $("ask"); m.classList.add("show");
+    const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
+    $("askY").onclick = () => done(true); $("askN").onclick = () => done(false); });
+}
+async function disKapi() {
+  if (!(await sor())) return;
+  const b = $("dBtn"); b.disabled = true; b.textContent = "Gönderiliyor…";
+  try {
+    const j = await (await fetch("/api/telefon/dis-kapi", { method: "POST" })).json();
+    if (j.error) throw new Error(j.error);
+    b.classList.add("sent"); b.textContent = "Açıldı ✓"; $("dNote").textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
+  } catch (e) { b.textContent = "Aç"; $("dNote").textContent = "Açılamadı: " + e.message; }
+  setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+}
 
 </script>
 </body>

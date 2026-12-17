@@ -5400,6 +5400,24 @@ def _kettle_kontrol(now):
         _save_json(KETTLE_UYARI_PATH, {"t": int(time.time()), "saat": f"{now:%H:%M}", "w": int(w), "ack": False})
 
 
+@app.route("/api/telefon/dis-kapi", methods=["POST"])
+@login_required
+def api_telefon_dis_kapi():
+    """Telefon (internete acik adres de): Burgaz 'Ev dis kapi' RF alt cihazina bas (Mert 2026-12-17)."""
+    devs = get_devices()
+    dev = next((d for d in devs if not is_koy(d["name"]) and d["category"] in BZ_DOOR_CATS and d["category"] != "rf_garage_door"
+                and "garaj" not in lower_tr(d["name"])), None)
+    if not dev:
+        dev = next((d for d in devs if not is_koy(d["name"]) and ("dış" in lower_tr(d["name"]) or "dis " in lower_tr(d["name"]))
+                    and any(w in lower_tr(d["name"]) for w in ("kapı", "kapi"))), None)
+    if not dev:
+        return jsonify(error="Dış kapı cihazı bulunamadı."), 404
+    if DEMO:
+        return jsonify(ok=True)
+    sc = find_scene(("kapı", "kapi"), ("dış", "dis"), ("aç", "ac"))
+    return _rf_door_press(dev, devs, sc)
+
+
 TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece")
 
 
@@ -5825,7 +5843,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
