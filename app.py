@@ -2152,9 +2152,21 @@ def api_telefon_koy_akim():
            and "bahce" not in _tr_ascii(d["name"])]
     d = next((x for x in lst if is_koy(x["name"]) or "enerji analiz" in _tr_ascii(x["name"])), None) \
         or next((x for x in lst if x.get("site") == "Köy"), None)
+    # Mert 2026-12-17: koy ev sicakligi de (Iklimlendirme'de secilen sensor; yoksa adinda koy + ev/salon gecen, kanarya haric)
+    t = None
+    try:
+        devs = get_devices()
+        st = klima_settings()
+        temps = [x for x in devs if isinstance(x.get("temp"), (int, float)) and "kanarya" not in _tr_ascii(x["name"])]
+        t = next((x for x in temps if x["id"] == st.get("sensor")), None) \
+            or next((x for x in temps if is_koy(x["name"]) and any(w in re.split(r"[^a-z0-9]+", _tr_ascii(x["name"])) for w in ("ev", "salon", "ic"))), None) \
+            or klima_sensor_temp(st, temps)
+    except Exception:  # noqa: BLE001
+        pass
+    sic = {"sicaklik": t.get("temp"), "nem": t.get("humidity"), "sensor": t["name"]} if t else {}
     if not d:
-        return jsonify(error="Köy analizörü bulunamadı")
-    return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"])
+        return jsonify(error="Köy analizörü bulunamadı", **sic)
+    return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"], **sic)
 
 
 @app.route("/api/telefon/fatura")
