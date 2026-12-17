@@ -89,7 +89,14 @@ def _isci(model):
         except EOFError:
             return
         try:
-            if ist.get("mod") == "bebek":   # kareler: [ilk, son, (onceki tur)]
+            if ist.get("mod") == "bebek" and ist.get("alan"):   # Mert'in cizdigi besik alani: sadece kipirti olcumu
+                img = coz(kareler[1], False)
+                H, W = img.shape[:2]
+                ax, ay, aw, ah = ist["alan"]
+                k = [int(ax * W), int(ay * H), max(4, int(aw * W)), max(4, int(ah * H))]
+                cevap = {"ok": [], "kutu": k, "alan": True, "kisa": fark(kareler[0], kareler[1], k),
+                         "uzun": fark(kareler[2], kareler[1], k) if len(kareler) > 2 else None}
+            elif ist.get("mod") == "bebek":   # kareler: [ilk, son, (onceki tur)]
                 bulunan = tani(coz(kareler[1]))
                 insan = [x for x in bulunan if x["s"] == "person" and x["p"] >= 0.4]
                 cevap = {"ok": bulunan}
@@ -207,7 +214,8 @@ class KameraIzci:
     UYKU_SN = 300          # 5 dk kipirdamazsa uyudu
     HAREKET_ORAN = 0.02    # kutudaki piksellerin %2'si degisirse hareket
 
-    def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat):
+    def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat, alan=lambda: None):
+        self.alan = alan      # besik alani [x, y, w, h] (0-1) ya da None
         self.t = tanima
         self.kameralar, self.son_hareket, self.adres = kameralar, son_hareket, adres
         self.bildir, self.acik, self.saat = bildir, acik, saat
@@ -288,9 +296,11 @@ class KameraIzci:
         b = self.bebek
         kareler = kare_al(self.adres(cid), 3)
         gonder = [kareler[0], kareler[-1]] + ([b["son_kare"]] if b["son_kare"] else [])
-        j = self.t.istek({"mod": "bebek"}, gonder)
+        alan = self.alan()
+        j = self.t.istek({"mod": "bebek", "alan": alan}, gonder)
         insanlar = j.get("kutu")
-        son_h = self.son_hareket(cid) or 0
+        # Besik alani cizildiyse kameranin kendi hareket bildirimi sayilmaz (odadaki baska biri olabilir)
+        son_h = 0 if alan else (self.son_hareket(cid) or 0)
         if not insanlar:
             b["kayip"] += 1
             b["olcum"] = None
@@ -306,7 +316,7 @@ class KameraIzci:
         b["kayip"] = 0
         kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
         b["son_kare"], b["son_kutu"] = kareler[-1], kutu
-        b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi")}
+        b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi"), "alan": bool(alan)}
         hareket = (kisa is not None and kisa > self.HAREKET_ORAN) or (uzun is not None and uzun > self.HAREKET_ORAN * 2) \
             or now - son_h < self.BEBEK_ARALIK
         if hareket:

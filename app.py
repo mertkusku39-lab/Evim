@@ -5794,7 +5794,40 @@ def _tanima_kameralar():
 
 IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), lambda cid: SL.stream_url(cid),
                   lambda baslik, metin, etiket: bildirim(baslik, metin, etiket), ayar,
-                  lambda: simdi_tr().strftime("%H:%M"))
+                  lambda: simdi_tr().strftime("%H:%M"),
+                  lambda: (_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"))
+
+
+@app.route("/api/bebek/kare")
+@login_required
+def api_bebek_kare():
+    """Besik alanini cizmek icin salon kamerasindan o anki tek kare (Mert: kayit yok, diske yazilmaz)."""
+    kam = next(((c, a) for c, a, s in _tanima_kameralar() if s), None)
+    if not kam:
+        return jsonify(error="Salon kamerası bulunamadı"), 404
+    try:
+        from tanima import kare_al
+        kare = kare_al(SL.stream_url(kam[0]), 1)[-1]
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Görüntü alınamadı: {e}"), 502
+    return app.response_class(kare, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/bebek/alan", methods=["POST"])
+@login_required
+def api_bebek_alan():
+    b = request.get_json(silent=True) or {}
+    alan = b.get("alan")
+    if alan is not None:
+        try:
+            alan = [min(1.0, max(0.0, float(v))) for v in alan][:4]
+            assert len(alan) == 4 and alan[2] > 0.02 and alan[3] > 0.02
+        except Exception:  # noqa: BLE001
+            return jsonify(error="alan geçersiz"), 400
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _save_json(os.path.join(DATA_DIR, "bebek_alan.json"), {"alan": alan})
+    IZCI.bebek.update(son_kare=None, sakin_bas=None, hareket=0)
+    return jsonify(ok=True, alan=alan)
 
 
 @app.route("/api/kamera-tanima")
@@ -5802,6 +5835,7 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
 def api_kamera_tanima():
     d = IZCI.durum()
     d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"),
+             alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
              kameralar=[{"ad": a, "salon": s} for _, a, s in _tanima_kameralar()])
     return jsonify(d)
 
@@ -6231,7 +6265,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
