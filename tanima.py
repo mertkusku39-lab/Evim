@@ -326,6 +326,7 @@ class KameraIzci:
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
+    ESIK_ALT = 0.004       # kipirti esigi en az %0,4 (asagida tabana gore uyarlanir)
     HAREKET_ORAN_TAM = 0.012   # tum goruntude (alan cizilmediyse) %1,2 (Mert 2026-12-17: uyurken %0,4 olculdu)
 
     def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat, alan=lambda: None):
@@ -343,6 +344,7 @@ class KameraIzci:
         self.akis = None
         self.maske = None
         self.maske_t = 0
+        self.sakin_olc = []   # bebek sakinken olculen kipirtilar (esik buna gore)
 
     def baslat(self):
         threading.Thread(target=self._dongu, daemon=True).start()
@@ -457,19 +459,28 @@ class KameraIzci:
         kutu, kisa, uzun = j["kutu"], j.get("kisa"), j.get("uzun")
         b["son_kare"], b["son_kutu"] = son, kutu
         b["olcum"] = {"kisa": kisa, "uzun": uzun, "kisi": j.get("kisi"), "alan": bool(alan)}
-        esik = self.HAREKET_ORAN if alan else self.HAREKET_ORAN_TAM
-        hareket = (kisa is not None and kisa > esik) or (uzun is not None and uzun > esik * 2)
+        # Mert 2026-12-17: "en ufak bir kipirtida bildir". Esik sabit degil: bebek sakinken olculen degerlerin ortancasi
+        # (nefes, kamera karincalanmasi) + biraz pay. Uyurken %0,4-0,5 olculdu -> esik ~%0,8-0,9.
+        olc = max(x for x in (kisa, uzun, 0) if x is not None)
+        taban = sorted(self.sakin_olc)[len(self.sakin_olc) // 2] if len(self.sakin_olc) >= 5 else 0.005
+        esik = max(self.ESIK_ALT, taban * 1.6, taban + 0.003)
+        if alan:
+            esik = max(esik, 0.01)
+        b["olcum"]["esik"] = round(esik, 4)
+        hareket = olc > esik
         if hareket:
             b["hareket"] += 1
+            sakindi = b["durum"] in ("sakin", "uyuyor") and b["sakin_bas"] is not None and now - b["sakin_bas"] >= 15
+            uyuyordu = b["durum"] == "uyuyor"
             b["sakin_bas"] = None
-            if b["durum"] == "uyuyor" and b["hareket"] >= 2:
-                b["durum"] = "uyanık"
-                b["son"] = f"{self.saat()} uyandı"
-                self.bildir("Bebek uyandı", f"{self.saat()} · salon kamerasında hareket ediyor", "bebek")
-            elif b["durum"] != "uyuyor":
-                b["durum"] = "uyanık"
+            b["durum"] = "uyanık"
+            if sakindi:   # sakinken ilk kipirti: hemen bildir (surekli hareket ederken tekrar tekrar degil)
+                b["son"] = f"{self.saat()} kıpırdadı"
+                self.bildir("Bebek uyandı" if uyuyordu else "Bebek kıpırdadı",
+                            f"{self.saat()} · salon kamerasında kıpırtı (%{olc * 100:.1f})", "bebek")
             return
         b["hareket"] = 0
+        self.sakin_olc = (self.sakin_olc + [olc])[-40:]
         if b["sakin_bas"] is None:
             b["sakin_bas"] = now
         if b["durum"] != "uyuyor" and now - b["sakin_bas"] >= self.UYKU_SN:

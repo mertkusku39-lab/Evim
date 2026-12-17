@@ -179,7 +179,7 @@
     <div class="card">
       <div class="row">
         <span class="ico" id="bbIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M3 18h18"/><path d="M8 14h3"/><circle cx="16" cy="13" r="2"/></svg></span>
-        <div class="tx"><div class="nm">Bebek izleme · salon kamerası</div><div class="sub">2 dk kıpırtı yoksa "Bebek uyudu", uyurken kıpırdarsa "Bebek uyandı". Tüm görüntüye bakar, odada görülen büyükler hesaba katılmaz. Kayıt yok.</div></div>
+        <div class="tx"><div class="nm">Bebek izleme · salon kamerası</div><div class="sub">2 dk kıpırtı yoksa "Bebek uyudu", sakinken en ufak kıpırtıda "Bebek kıpırdadı / uyandı". Tüm görüntüye bakar, odada görülen büyükler hesaba katılmaz. Kayıt yok.</div></div>
         <div class="sw" id="bbSw" role="switch" onclick="tanimaTap('bebek_izleme')"></div>
       </div>
       <div class="note" id="bbNote">Yükleniyor…</div>
@@ -326,7 +326,7 @@ function renderTanima() {
   const b = t.bebek || {};
   const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Sakin (2 dk böyle kalırsa uyudu sayılır)", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
-  const ol = b.olcum, kip = ol && ol.kisa != null ? " · kıpırtı %" + (Math.max(ol.kisa, ol.uzun || 0) * 100).toFixed(1) : "";
+  const ol = b.olcum, kip = ol && ol.kisa != null ? " · kıpırtı %" + (Math.max(ol.kisa, ol.uzun || 0) * 100).toFixed(1) + (ol.esik ? " (sınır %" + (ol.esik * 100).toFixed(1) + ")" : "") : "";
   $("bbNote").textContent = (!t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + kip + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : "") + (b.yol && b.yol !== "sürekli" ? " · " + b.yol : ""))
     + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
