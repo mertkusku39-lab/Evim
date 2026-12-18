@@ -4243,6 +4243,91 @@ def api_burgaz_tv():
         return jsonify(error=f"TV'ye sinyal gönderilemedi (Tuya Smart'ta adında 'TV' geçen senaryo da yok): {e}"), 502
 
 
+# --- Telefon TV kumandasi (Mert 2026-12-18): Burgaz Samsung TV, IR kumanda merkezinden ---------------------------
+TV_TUSLAR = {   # mantiksal tus -> Tuya standart / ogrenilmis tus adlarinda aranacak kaliplar (harf+rakam, kucuk)
+    "ses_art": ("volumeup", "vol+", "volume+", "volup", "sesart", "ses+", "volplus"),
+    "ses_azal": ("volumedown", "vol-", "volume-", "voldown", "sesazal", "ses-", "volminus"),
+    "sessiz": ("mute", "sessiz", "sesikapat"),
+    "kanal_art": ("channelup", "ch+", "channel+", "chup", "kanal+", "kanalart", "chplus"),
+    "kanal_azal": ("channeldown", "ch-", "channel-", "chdown", "kanal-", "kanalazal", "chminus"),
+    "yukari": ("up", "yukari", "navup"), "asagi": ("down", "asagi", "navdown"),
+    "sol": ("left", "sol", "navleft"), "sag": ("right", "sag", "navright"),
+    "ok": ("ok", "enter", "select", "tamam", "confirm"),
+    "geri": ("back", "return", "geri", "exit"), "ana": ("home", "smarthub", "menu", "anasayfa"),
+    "kaynak": ("source", "input", "kaynak", "tvav", "av"),
+}
+_tv_tus_cache = {"t": 0, "tuslar": None, "hata": ""}
+
+
+def _tv_norm(s):
+    return re.sub(r"[^a-z0-9+\-]", "", _tr_ascii(s or ""))
+
+
+def tv_tuslar(force=False):
+    """{mantiksal: (tur, veri)}; tur 'std' -> (category_id, key_id, key), 'learned' -> code."""
+    if not force and _tv_tus_cache["tuslar"] is not None and time.time() - _tv_tus_cache["t"] < 600:
+        return _tv_tus_cache["tuslar"]
+    tv = find_tv()
+    out = {}
+    adaylar = []
+    try:
+        for c in cloud.request("GET", f"/v1.0/infrareds/{tv['hub']}/remotes/{tv['remote_id']}/learning-codes") or []:
+            adaylar.append((_tv_norm(c.get("name") or c.get("key_name")), ("learned", c.get("code"))))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        info = cloud.remote_keys(tv["hub"], tv["remote_id"])
+        cat = info.get("category_id") or tv.get("category_id") or 2
+        for k in info.get("key_list") or []:
+            for ad in (k.get("key"), k.get("key_name")):
+                if ad:
+                    adaylar.append((_tv_norm(ad), ("std", (cat, k.get("key_id"), k.get("key")))))
+    except Exception as e:  # noqa: BLE001
+        _tv_tus_cache["hata"] = str(e)[:200]
+    for mant, kaliplar in TV_TUSLAR.items():
+        for ad, veri in adaylar:   # once tam eslesme, sonra icinde gecen
+            if ad in kaliplar:
+                out[mant] = veri
+                break
+        else:
+            for ad, veri in adaylar:
+                if len(ad) > 2 and any(len(k) > 2 and k in ad for k in kaliplar):
+                    out[mant] = veri
+                    break
+    _tv_tus_cache.update(t=time.time(), tuslar=out)
+    return out
+
+
+@app.route("/api/telefon/tv", methods=["GET", "POST"])
+@login_required
+def api_telefon_tv():
+    """GET: hangi tuslar var. POST {tus}: 'guc' -> Burgaz ekranindaki TV ac/kapa (senaryo ya da guc tusu), digerleri IR tus."""
+    if request.method == "GET":
+        try:
+            t = tv_tuslar(force=request.args.get("yenile") == "1")
+            return jsonify(tuslar=sorted(t), hata=_tv_tus_cache.get("hata") or "")
+        except Exception as e:  # noqa: BLE001
+            return jsonify(tuslar=[], hata=str(e)[:200])
+    tus = (request.get_json(silent=True) or {}).get("tus")
+    if tus == "guc":
+        return api_burgaz_tv()
+    if tus not in TV_TUSLAR:
+        return jsonify(error="Bilinmeyen tuş"), 400
+    try:
+        t = tv_tuslar().get(tus)
+        if not t:
+            return jsonify(error="Bu tuş TV kumandasında bulunamadı"), 404
+        tv = find_tv()
+        if not DEMO:
+            if t[0] == "learned":
+                cloud.hub_send_learned(tv["hub"], tv["remote_id"], t[1])
+            else:
+                cloud.remote_press(tv["hub"], tv["remote_id"], *t[1])
+        return jsonify(ok=True)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"TV'ye gönderilemedi: {e}"[:250]), 502
+
+
 @app.route("/kumanda-tuslari")
 @login_required
 def page_rf_keys():
@@ -6361,7 +6446,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

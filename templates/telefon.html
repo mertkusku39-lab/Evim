@@ -159,6 +159,22 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .tabbar button { border-radius:18px; padding:8px 0 7px; transition:color .2s, background .2s; }
   .tabbar button.on { color:#fff; background:linear-gradient(140deg, rgba(110,140,255,.38), rgba(180,110,255,.26)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
   .tabbar button.on svg { filter:drop-shadow(0 0 6px rgba(160,170,255,.7)); }
+  .ico.tvi { color:#d8f3ff; background:linear-gradient(140deg, rgba(60,190,255,.5), rgba(60,110,255,.16)); box-shadow:0 6px 16px rgba(60,170,255,.2), inset 0 1px 0 rgba(255,255,255,.15); }
+  .rk { font:inherit; font-weight:800; color:#e9eef5; border:1px solid rgba(255,255,255,.1); background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+        border-radius:14px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.25); transition:transform .08s, background .15s; -webkit-user-select:none; user-select:none; }
+  .rk:active, .rk.bas { transform:scale(.92); background:linear-gradient(160deg, rgba(120,150,255,.45), rgba(170,110,255,.3)); }
+  .rk.yok { opacity:.3; }
+  .rk.guc { width:50px; height:50px; flex:0 0 50px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff;
+            background:linear-gradient(140deg, #ff5f6d, #d63850); border:0; box-shadow:0 6px 18px rgba(230,60,80,.45); }
+  .remote { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:16px; }
+  .rcol { display:flex; flex-direction:column; align-items:center; gap:6px; background:rgba(0,0,0,.18); border-radius:22px; padding:6px; }
+  .rcol .rk { width:52px; height:48px; font-size:22px; } .rcol span { font-size:10px; font-weight:800; letter-spacing:.1em; color:#8f9bb3; }
+  .dpad { position:relative; width:160px; height:160px; border-radius:50%; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.06); flex:none; }
+  .dpad .d { position:absolute; width:44px; height:44px; font-size:15px; padding:0; }
+  .dpad .u { top:4px; left:58px; } .dpad .dn { bottom:4px; left:58px; } .dpad .l { left:4px; top:58px; } .dpad .r { right:4px; top:58px; }
+  .dpad .ok { top:54px; left:54px; width:52px; height:52px; border-radius:50%; font-size:15px; background:linear-gradient(140deg, rgba(110,140,255,.5), rgba(170,110,255,.3)); }
+  .rrow { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:14px; }
+  .rrow .rk { font-size:13px; font-weight:700; padding:10px 0; }
   .toast { bottom:96px; border-radius:14px; background:#2a3247; border:1px solid rgba(255,255,255,.1); }
 </style>
 </head>
@@ -195,6 +211,23 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
+    </div>
+    <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
+    <div class="card">
+      <div class="row">
+        <span class="ico tvi"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
+        <div class="tx"><div class="nm">TV kumandası</div><div class="sub" id="tvNote">Burgaz ev · Samsung</div></div>
+        <button class="rk guc" data-t="guc" title="Aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>
+      </div>
+      <div class="remote">
+        <div class="rcol"><button class="rk" data-t="ses_art">+</button><span>SES</span><button class="rk" data-t="ses_azal">−</button></div>
+        <div class="dpad">
+          <button class="rk d u" data-t="yukari">▲</button><button class="rk d l" data-t="sol">◀</button>
+          <button class="rk d ok" data-t="ok">OK</button><button class="rk d r" data-t="sag">▶</button><button class="rk d dn" data-t="asagi">▼</button>
+        </div>
+        <div class="rcol"><button class="rk" data-t="kanal_art">+</button><span>KANAL</span><button class="rk" data-t="kanal_azal">−</button></div>
+      </div>
+      <div class="rrow"><button class="rk w" data-t="geri">Geri</button><button class="rk w" data-t="ana">Ana menü</button><button class="rk w" data-t="kaynak">Kaynak</button><button class="rk w" data-t="sessiz">Sessiz</button></div>
     </div>
     </div>
     <!-- Mert 2026-12-17: Klima sekmesi -->
@@ -544,6 +577,25 @@ async function loadSul() {
   } catch (e) { /* sonra tekrar */ }
 }
 setInterval(loadSul, 20000); setTimeout(loadSul, 1500);
+// ---- TV kumandasi (Mert 2026-12-18) ----
+async function tvYukle() {
+  try {
+    const j = await (await fetch("/api/telefon/tv", { cache: "no-store" })).json(), var_ = new Set(j.tuslar || []);
+    document.querySelectorAll(".rk[data-t]").forEach(b => { if (b.dataset.t !== "guc") b.classList.toggle("yok", !var_.has(b.dataset.t)); });
+    if (!var_.size && j.hata) $("tvNote").textContent = "Burgaz ev · sadece aç/kapa (" + j.hata.slice(0, 60) + ")";
+  } catch (e) { /* sonra */ }
+}
+document.querySelectorAll(".rk[data-t]").forEach(b => b.addEventListener("click", async () => {
+  const t = b.dataset.t; if (b.classList.contains("yok")) { toast("Bu tuş TV kumandasında bulunamadı"); return; }
+  try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* */ }
+  b.classList.add("bas"); setTimeout(() => b.classList.remove("bas"), 180);
+  try {
+    const r = await fetch("/api/telefon/tv", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tus: t }) });
+    const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
+    if (t === "guc") toast("TV aç/kapa gönderildi");
+  } catch (e) { toast(e.message); }
+}));
+setTimeout(tvYukle, 1200);
 function deneAc() {
   const ks = (tn && tn.kameralar) || [];
   $("deneKam").innerHTML = ""; $("deneSonuc").textContent = ks.length ? "Bir kameraya dokun." : "Açık kamera bulunamadı.";
