@@ -2201,6 +2201,33 @@ def api_telefon_ev_durum():
     return jsonify(out)
 
 
+@app.route("/api/telefon/sulama")
+@login_required
+def api_telefon_sulama():
+    """Mert 2026-12-18: telefon Sulama sekmesi, sadece durum (mudahale yok): kuyu, hidrofor, sulama bolgeleri."""
+    devs = get_devices()
+    by_id = {d["id"]: d for d in devs}
+    out = []
+    for d in devs:
+        if "well" in d:
+            out.append({"tur": "kuyu", "ad": d["name"], "online": d.get("online", True),
+                        "acik": bool(d.get("on")), "calisiyor": bool(d["well"].get("running")), "guc": d.get("power")})
+    for d in devs:
+        if d.get("pump"):
+            out.append({"tur": "hidrofor", "ad": d["name"], "online": d.get("online", True),
+                        "acik": bool(d["pump"].get("on")), "calisiyor": d["pump"].get("running"), "guc": d.get("power")})
+    for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
+        d = by_id.get(z.get("device_id"))
+        if not d:
+            continue
+        on = d.get("on")
+        if z.get("code") and d.get("gangs"):
+            g = next((x for x in d["gangs"] if x.get("code") == z["code"]), None)
+            on = g.get("on") if g else on
+        out.append({"tur": "sulama", "ad": z.get("name") or d["name"], "online": d.get("online", True), "acik": bool(on)})
+    return jsonify(liste=out)
+
+
 @app.route("/api/telefon/koy-akim")
 @login_required
 def api_telefon_koy_akim():
@@ -6334,7 +6361,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

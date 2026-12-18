@@ -69,6 +69,13 @@
   .kcam .kp.gizli { display:none; }
   .kcam .kd { position:absolute; right:8px; top:8px; font:inherit; font-size:13px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border:0; border-radius:10px; padding:6px 10px; cursor:pointer; display:none; }
   .kcam .kd.on { display:block; }
+  .srow { display:flex; align-items:center; gap:12px; background:#1f2636; border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:14px 16px; margin-bottom:10px; }
+  .srow .sl { width:14px; height:14px; border-radius:50%; background:#4b5566; flex:none; }
+  .srow.on .sl { background:#3ddc84; box-shadow:0 0 10px rgba(61,220,132,.7); }
+  .srow.off .sl { background:#7a2b2b; }
+  .srow .st { flex:1; } .srow .st b { display:block; font-size:16px; } .srow .st small { font-size:13px; color:#9aa6b8; }
+  .srow .sv { font-weight:700; font-size:15px; color:#9aa6b8; } .srow.on .sv { color:#3ddc84; }
+  .sgrp { font-size:12px; font-weight:700; letter-spacing:.08em; color:#8f9bb0; margin:16px 4px 8px; text-transform:uppercase; }
   .askb { width:86%; max-width:360px; background:#1f2636; border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:22px; text-align:center; }
   .askb b { display:block; font-size:18px; margin-bottom:16px; }
   .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
@@ -192,6 +199,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="note" id="kNote">Yükleniyor…</div>
     </div>
     </div>
+    <!-- Mert 2026-12-18: Sulama sekmesi, sadece acik/kapali gosterir (mudahale yok) -->
+    <div class="pg" id="pg-sul">
+      <div class="ptl">Sulama</div>
+      <div id="sulList"><div class="note">Yükleniyor…</div></div>
+    </div>
     <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
     <div class="pg" id="pg-kam">
       <div class="ptl">Kameralar</div>
@@ -222,6 +234,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="ana"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Ana sayfa</span></button>
   <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
+  <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
   <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kameralar</span></button>
 </nav>
 <div class="alanOv" id="deneOv">
@@ -456,6 +469,34 @@ function kamDur(id, c) {
 }
 function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) kamHepsiDur(); });
+// ---- Sulama sekmesi (Mert 2026-12-18): kuyu, hidrofor, sulama bolgeleri sadece acik/kapali, dokunulmaz ----
+async function loadSul() {
+  try {
+    const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json();
+    const l = j.liste || [], el = $("sulList");
+    $("sulDot").classList.toggle("show", l.some(x => x.online && (x.tur === "hidrofor" ? x.calisiyor : x.tur === "kuyu" ? x.calisiyor : x.acik)));
+    if (!$("pg-sul").classList.contains("show")) return;
+    if (!l.length) { el.innerHTML = '<div class="note">Kuyu, hidrofor ya da sulama bulunamadı.</div>'; return; }
+    el.innerHTML = "";
+    const GRUP = { kuyu: "Kuyu", hidrofor: "Hidrofor", sulama: "Sulama bölgeleri" };
+    ["kuyu", "hidrofor", "sulama"].forEach(tur => {
+      const xs = l.filter(x => x.tur === tur); if (!xs.length) return;
+      const h = document.createElement("div"); h.className = "sgrp"; h.textContent = GRUP[tur]; el.appendChild(h);
+      xs.forEach(x => {
+        let yan = x.acik, ust = x.acik ? "Açık" : "Kapalı", alt = "";
+        if (tur === "hidrofor") { yan = !!x.calisiyor; ust = !x.acik ? "Kapalı" : x.calisiyor ? "Çalışıyor" : x.calisiyor === false ? "Devrede, beklemede" : "Açık"; }
+        if (tur === "kuyu") { yan = !!x.calisiyor; ust = x.calisiyor ? "Çalışıyor" : "Kapalı"; }
+        if (typeof x.guc === "number" && tur !== "sulama") alt = Math.round(x.guc) + " W";
+        if (!x.online) { yan = null; ust = "Çevrim dışı"; }
+        const r = document.createElement("div"); r.className = "srow" + (yan ? " on" : yan === null ? " off" : "");
+        r.innerHTML = '<i class="sl"></i><div class="st"><b></b><small></small></div><span class="sv"></span>';
+        r.querySelector("b").textContent = x.ad; r.querySelector("small").textContent = alt; r.querySelector(".sv").textContent = ust;
+        el.appendChild(r);
+      });
+    });
+  } catch (e) { /* sonra tekrar */ }
+}
+setInterval(loadSul, 20000); setTimeout(loadSul, 1500);
 function deneAc() {
   const ks = (tn && tn.kameralar) || [];
   $("deneKam").innerHTML = ""; $("deneSonuc").textContent = ks.length ? "Bir kameraya dokun." : "Açık kamera bulunamadı.";
@@ -662,7 +703,8 @@ function bekle() {
   }, 2000);
 }
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam", "sul"].includes(p) ? p : "ana";
+  if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
