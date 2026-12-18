@@ -5619,7 +5619,7 @@ def tv_tazele(sadece=None, zorla=False):
 BANYO_AC, BANYO_SON_DENEME, BANYO_SURE = (7, 0), (7, 30), 7 * 60
 BANYO_AKSAM, BANYO_AKSAM_SON = (18, 15), (18, 45)   # Mert 2026-12-17: her aksam 18:15 ac, 7 dk sonra kapat
 BANYO_PATH = os.path.join(HERE, "veri", "banyo.json")
-_banyo = {"gun": None, "acildi": False, "aksam": False, "kapandi": False, "son": "", "acilis": None}
+_banyo = {"gun": None, "acildi": False, "aksam": False, "kapandi": False, "son": "", "acilis": None, "dogrula": None}
 
 
 def simdi_tr():
@@ -5647,6 +5647,28 @@ def _banyo_gonder(ac):
     return d["name"]
 
 
+def _banyo_dogrula():
+    """Mert 2026-12-18: "açıldı" bildirimi geldi ama ısıtıcı açılmamıştı. Komuttan 20+ sn sonra cihazın gerçekten açık
+    olduğuna bakılır; değilse 3 kez yeniden gönderilir. Bildirim ancak açık görülünce (ya da hiç açılamazsa) gider."""
+    dg = _banyo.get("dogrula")
+    if not dg or time.time() - dg["t"] < 25 or not _banyo.get("acilis"):
+        return
+    d = banyo_isitici()
+    if d is not None and d.get("on") is True:
+        _banyo["dogrula"] = None
+        _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} {d['name']} açıldı (doğrulandı)"
+        bildirim("Banyo ısıtıcı açıldı", dg["metin"], "banyo")
+        return
+    if dg["deneme"] >= 4:
+        _banyo["dogrula"] = None
+        _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} açılamadı: 4 kez denendi, cihaz kapalı görünüyor"
+        bildirim("Banyo ısıtıcı AÇILAMADI", "4 kez denendi ama cihaz kapalı görünüyor, elle açman gerekebilir", "banyo")
+        return
+    _banyo_gonder(True)
+    dg.update(t=time.time(), deneme=dg["deneme"] + 1)
+    _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} açık görünmedi, tekrar gönderildi ({dg['deneme']}. deneme)"
+
+
 def _banyo_loop():
     time.sleep(30)
     kayit = _load_json(BANYO_PATH) or {}
@@ -5666,16 +5688,20 @@ def _banyo_loop():
             elif (ayar("banyo_isitici_zaman") and now.weekday() < 5 and not _banyo["acildi"]
                   and BANYO_AC <= hm < BANYO_SON_DENEME):
                 ad = _banyo_gonder(True)
-                _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı")
-                bildirim("Banyo ısıtıcı açıldı", f"{ad} otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak", "banyo")
+                _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açma komutu gitti",
+                              dogrula={"t": time.time(), "deneme": 1, "metin": f"{ad} otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak"})
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
             elif ayar("banyo_aksam") and not _banyo["aksam"] and BANYO_AKSAM <= hm < BANYO_AKSAM_SON:
                 ad = _banyo_gonder(True)
-                _banyo.update(aksam=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açıldı (akşam)")
-                bildirim("Banyo ısıtıcı açıldı", f"{ad} akşam otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak", "banyo")
+                _banyo.update(aksam=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açma komutu gitti (akşam)",
+                              dogrula={"t": time.time(), "deneme": 1, "metin": f"{ad} akşam otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak"})
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
         except Exception as e:  # noqa: BLE001  basarisizsa 20 sn sonra yine dener
             _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} hata: {e}"
+        try:
+            _banyo_dogrula()
+        except Exception as e:  # noqa: BLE001
+            _banyo["son"] = f"{simdi_tr():%d.%m %H:%M} doğrulama hatası: {e}"
         try:
             _kettle_kontrol(simdi_tr())
         except Exception as e:  # noqa: BLE001
