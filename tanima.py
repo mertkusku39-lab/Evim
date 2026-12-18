@@ -463,6 +463,8 @@ def _ozellik(satir, taban):
 class KameraIzci:
     """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
+    SUREKLI = ("bahce",)   # Mert 2026-12-18: simdilik sadece bahce kamerasi surekli izlenir
+    SUREKLI_ARALIK = 5
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
@@ -477,6 +479,9 @@ class KameraIzci:
         self.gorulen = {}       # cam id -> son bakilan hareket zamani
         self.son_analiz = {}    # cam id -> epoch
         self.son_bildirim = {}  # (cam, sinif) -> epoch
+        self.surekli = {}        # cam id -> SurekliKare (hareket beklemeden izlenen kameralar)
+        self.son_sk = {}         # cam id -> (son bakis, son kare, son 3 tanima)
+        self.surekli_durum = {}  # kamera adi -> {t, not, gordu}
         self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
@@ -491,6 +496,7 @@ class KameraIzci:
     def baslat(self):
         threading.Thread(target=self._dongu, daemon=True).start()
         threading.Thread(target=self._bebek_dongu, daemon=True).start()
+        threading.Thread(target=self._surekli_dongu, daemon=True).start()
 
     def _bebek_dongu(self):
         time.sleep(20)
@@ -515,7 +521,7 @@ class KameraIzci:
         kams = self.kameralar()
         if self.acik("kamera_tanima"):
             for cid, ad, salon in kams:
-                if salon:
+                if salon or cid in self.surekli:
                     continue
                 h = self.son_hareket(cid) or 0
                 eski = self.gorulen.get(cid)
@@ -577,10 +583,13 @@ class KameraIzci:
             b["not"] = ""
 
     def _hareket_analiz(self, cid, ad):
-        url = self.adres(cid)
+        self._degerlendir(cid, ad, [self.t.tani(k) for k in kare_al(self.adres(cid), 3, sure=40)])
+
+    def _degerlendir(self, cid, ad, listeler, kaydet=True):
+        """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
         bulunan, araclar = {}, []
-        for k in kare_al(url, 3, sure=40):
-            for x in self.t.tani(k):
+        for liste in listeler:
+            for x in liste:
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
                     if x["s"] == "bird" and any(w in _ascii(ad) for w in ("kumes", "kanarya")):
                         continue   # kumeste/kanarya kafesinde kus hep var: oralarda kus bildirilmez (Mert 2026-12-18)
@@ -598,13 +607,60 @@ class KameraIzci:
         for x in araclar:
             eski = [e for e in eski if _ortusme(x["k"], e[0]) <= 0.5] + [(x["k"], now)]
         self.park[cid] = eski[-20:]
-        self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
+        if kaydet or bulunan:
+            self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
         for s, p in bulunan.items():
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
                 continue
             self.son_bildirim[(cid, s)] = time.time()
             self.bildir(f"{ad}: {ADLAR[s]} görüldü", f"{self.saat()} · %{int(p * 100)} emin",
                         f"tanima-{cid}-{s}")
+        return bulunan
+
+    def _surekli_dongu(self):
+        time.sleep(30)
+        while True:
+            try:
+                self._surekli_tur()
+            except Exception as e:  # noqa: BLE001
+                self.t.hata = f"sürekli izleme: {e}"[:160]
+            time.sleep(1)
+
+    def _surekli_tur(self):
+        """Mert 2026-12-18: bahce kamerasi hareket bildirimi beklenmeden surekli izlenir (5 sn'de bir kare).
+        Tek karede yanlis tanima olmasin diye: ayni sey son 3 bakista 2 kez ya da tek seferde cok emin (+%20) gorulmeli."""
+        kams = [(c, a) for c, a, salon in self.kameralar()
+                if not salon and any(w in _ascii(a) for w in self.SUREKLI)] if self.acik("kamera_tanima") else []
+        for cid in list(self.surekli):
+            if cid not in [c for c, _ in kams]:
+                self.surekli.pop(cid).durdur()
+        now = time.time()
+        for cid, ad in kams:
+            if cid not in self.surekli:
+                sk = SurekliKare(lambda c=cid: self.adres(c))
+                sk.baslat()
+                self.surekli[cid] = sk
+                self.son_sk[cid] = (0, None, [])
+            sk = self.surekli[cid]
+            t_son, k_son, gecmis = self.son_sk[cid]
+            if now - t_son < self.SUREKLI_ARALIK:
+                continue
+            kare, _ = sk.al(0)
+            if kare is None or kare is k_son:
+                self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
+                continue
+            liste = [x for x in self.t.tani(kare) if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]]
+            gecmis = (gecmis + [liste])[-3:]
+            self.son_sk[cid] = (now, kare, gecmis)
+            onayli = []
+            for x in liste:
+                kac = sum(1 for g in gecmis if any(y["s"] == x["s"] for y in g))
+                if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2 or x["s"] in ARAC:
+                    onayli.append(x)
+            self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste})}
+            self.son_analiz[cid] = now
+            if onayli:
+                self._degerlendir(cid, ad, [onayli], kaydet=False)
 
     def _bebek_tur(self, son, eski, now):
         b = self.bebek
@@ -655,7 +711,7 @@ class KameraIzci:
 
     def durum(self):
         b = {k: v for k, v in self.bebek.items() if k not in ("son_kare",)}
-        return {"bebek": b, "olaylar": self.olaylar, "hata": self.t.hata, "sure": self.t.son_sure,
+        return {"bebek": b, "olaylar": self.olaylar, "surekli": self.surekli_durum, "hata": self.t.hata, "sure": self.t.son_sure,
                 "model": os.path.exists(self.t.model)}
 
 

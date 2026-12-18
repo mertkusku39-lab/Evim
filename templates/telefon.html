@@ -340,7 +340,9 @@ function renderTanima() {
   const ADI = { person: "insan", cat: "kedi", dog: "köpek", car: "araba", truck: "kamyon", motorcycle: "motosiklet", bird: "kuş/tavuk" };
   const sonOlay = o ? " · Son bakış: " + o.kamera + " " + new Date(o.t * 1000).toTimeString().slice(0, 5) + " → "
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
-  $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
+  const sur = Object.entries(t.surekli || {}).map(([ad, d]) => " · " + ad + " sürekli izleniyor (son bakış " + new Date(d.t * 1000).toTimeString().slice(0, 8)
+    + ((d.gordu || []).length ? ", görülen: " + d.gordu.map(k => ADI[k] || k).join(", ") : "") + (d.not ? ", " + d.not : "") + ")").join("");
+  $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + (t.tanima ? sur : "") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
   const b = t.bebek || {};
   const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Sakin (2 dk böyle kalırsa uyudu sayılır)", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
