@@ -24,9 +24,13 @@ COCO = ("person bicycle car motorcycle airplane bus train truck boat traffic_lig
         "fork knife spoon bowl banana apple sandwich orange broccoli carrot hot_dog pizza donut cake chair couch "
         "potted_plant bed dining_table toilet tv laptop mouse remote keyboard cell_phone microwave oven toaster sink "
         "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
-ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek", "car": "araba", "truck": "kamyon", "motorcycle": "motosiklet"}
-ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45}   # arac: Mert 2026-12-18
+ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek", "car": "araba", "truck": "kamyon", "motorcycle": "motosiklet", "bird": "kuş/tavuk"}
+ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45, "bird": 0.4}   # arac: Mert 2026-12-18
 ARAC = {"car", "truck", "motorcycle"}
+
+
+def _ascii(s):
+    return (s or "").lower().translate(str.maketrans("çğıöşüâî", "cgiosuai"))
 
 
 def _ortusme(a, b):
@@ -578,6 +582,8 @@ class KameraIzci:
         for k in kare_al(url, 3, sure=40):
             for x in self.t.tani(k):
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
+                    if x["s"] == "bird" and any(w in _ascii(ad) for w in ("kumes", "kanarya")):
+                        continue   # kumeste/kanarya kafesinde kus hep var: oralarda kus bildirilmez (Mert 2026-12-18)
                     if x["s"] in ARAC:
                         araclar.append(x)
                         continue

@@ -179,7 +179,7 @@
     <div class="card">
       <div class="row">
         <span class="ico" id="tnIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-        <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub">Kamera hareket görünce insan, kedi, köpek ya da araç (yeni gelen) varsa bildirim (salon hariç)</div></div>
+        <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç)</div></div>
         <div class="sw" id="tnSw" role="switch" onclick="tanimaTap('kamera_tanima')"></div>
       </div>
       <div class="note" id="tnNote">Yükleniyor…</div>
@@ -337,7 +337,7 @@ function renderTanima() {
   $("bbSw").className = "sw" + (t.bebek_on ? " on" : "");
   const sayi = (t.kameralar || []).filter(k => !k.salon).length;
   const o = (t.olaylar || [])[0];
-  const ADI = { person: "insan", cat: "kedi", dog: "köpek", car: "araba", truck: "kamyon", motorcycle: "motosiklet" };
+  const ADI = { person: "insan", cat: "kedi", dog: "köpek", car: "araba", truck: "kamyon", motorcycle: "motosiklet", bird: "kuş/tavuk" };
   const sonOlay = o ? " · Son bakış: " + o.kamera + " " + new Date(o.t * 1000).toTimeString().slice(0, 5) + " → "
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
   $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
