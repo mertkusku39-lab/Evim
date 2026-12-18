@@ -10,12 +10,13 @@
 <title>Evim</title>
 <style>
   * { box-sizing:border-box; }
+  html, body { overflow-x:hidden; }   /* Mert 2026-12-18: ekran tam sigsin, yana kaymasin */
   body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9eef5;
          background:linear-gradient(160deg, #1b2433 0%, #232a3d 55%, #2d2638 100%); -webkit-tap-highlight-color:transparent; }
   .wrap { max-width:520px; margin:0 auto; padding:18px 16px 40px; }
   .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
   .ttl { font-size:26px; font-weight:700; background:linear-gradient(90deg, #9fd0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .clk { font-size:15px; color:#aab4c3; text-align:right; white-space:nowrap; }
+  .clk { font-size:14px; color:#aab4c3; text-align:right; white-space:nowrap; }
   .net { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#9aa6b6; margin-top:3px; }
   .net i { width:8px; height:8px; border-radius:50%; background:#59626d; display:inline-block; }
   .net.ok i { background:#3ee07a; box-shadow:0 0 8px #3ee07a; } .net.bad i { background:#ff5a5a; }
@@ -80,10 +81,10 @@
   .askb b { display:block; font-size:18px; margin-bottom:16px; }
   .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
   .askb .y { background:#5b8cff; color:#fff; } .askb .n { background:#3a4352; color:#e9eef5; }
-  .hr { display:flex; align-items:center; gap:10px; }
-  .upd { font:inherit; font-size:13px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:8px 11px;
+  .hr { display:flex; align-items:center; gap:7px; }
+  .upd { font:inherit; font-size:12px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:11px; padding:6px 8px;
          background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; white-space:nowrap; } .upd:disabled { opacity:.6; }
-  .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
+  .bell { width:34px; height:32px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
   .fat { font-size:12.5px; font-weight:700; color:#f3d38b; margin-top:1px; white-space:nowrap; display:none; }
@@ -100,9 +101,9 @@
   .wrap { padding-bottom:96px; }
   .pg { display:none; } .pg.show { display:block; }
   .ptl { font-size:14px; font-weight:700; color:#9aa6b6; text-transform:uppercase; letter-spacing:.08em; margin:2px 4px 10px; }
-  .tabbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:6px; padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+  .tabbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:2px; padding:8px 6px calc(10px + env(safe-area-inset-bottom));
             background:rgba(18,23,33,.92); border-top:1px solid rgba(255,255,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:8; }
-  .tabbar button { position:relative; flex:1; max-width:220px; display:flex; flex-direction:column; align-items:center; gap:3px; font:inherit; font-size:12px; font-weight:600;
+  .tabbar button { position:relative; flex:1; max-width:220px; display:flex; flex-direction:column; align-items:center; gap:3px; font:inherit; font-size:11px; font-weight:600; min-width:0; white-space:nowrap;
                    border:0; border-radius:14px; padding:7px 0; background:transparent; color:#8592a4; cursor:pointer; }
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
