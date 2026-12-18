@@ -419,7 +419,7 @@ async function deneYap(k, btn) {
     im.src = "data:image/jpeg;base64," + j.kare;
     const bil = j.bulunan.filter(x => x.bildirim), diger = j.bulunan.filter(x => !x.bildirim);
     $("deneSonuc").textContent = (bil.length ? "Bildirim giderdi: " + bil.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "İnsan, kedi, köpek ya da araç görmedi, bildirim gitmezdi.")
-      + (diger.length ? " · Diğer gördükleri (gri): " + diger.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "");
+      + (diger.length ? " · Diğer gördükleri (gri): " + diger.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "") + " · (" + j.kb + " KB)";
   } catch (e) {
     if (no !== deneSira) return;
     $("deneYaz").textContent = "Olmadı: " + (e.name === "AbortError" ? "laptop 60 sn'de cevap vermedi" : e.message);

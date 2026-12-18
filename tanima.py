@@ -211,6 +211,34 @@ class Tanima:
 
 
 def kare_al(url, adet=3, sure=30, atla=4):
+    """Once Python ile parca parca (SurekliKare yolu); olmazsa eski ffmpeg yolu.
+    2026-12-18: ffmpeg Tuya HLS'de ilk parcadan sonrasini acamiyor ("Unable to open resource") ve ilk parca kameranin
+    siyah 'yukleniyor' goruntusu -> hep siyah kare geliyordu."""
+    s = SurekliKare(lambda: url, tek_adres=True)
+    s.baslat()
+    bitis = time.time() + max(10, sure - 8)
+    try:
+        while time.time() < bitis:
+            with s.kilit:
+                k = [x[1] for x in s.kareler]
+            if len(k) >= adet:
+                return k[-adet:]
+            if s.bitti:
+                break
+            time.sleep(0.5)
+    finally:
+        s.durdur()
+    with s.kilit:
+        k = [x[1] for x in s.kareler]
+    if k:
+        return k
+    try:
+        return _kare_al_ffmpeg(url, adet, 10, atla)
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"parça yolu: {s.teshis()} · ffmpeg yolu: {e}"[:300])
+
+
+def _kare_al_ffmpeg(url, adet=3, sure=30, atla=4):
     """Yayin adresinden 1 sn arayla `adet` JPEG kare (bellekte, diske yazilmaz).
     2026-12-18 (Mert'in denemesi): Tuya kamera yayin yeni acilinca ilk saniyelerde siyah "yukleniyor" karesi gonderiyor;
     ilk `atla` saniye atilir, yine de neredeyse bos (cok kucuk) kareler sayilmaz."""
@@ -246,8 +274,10 @@ class SurekliKare:
     ffmpeg'e sadece o parcanin ilk anahtar karesini cozdurur. Boylece her parcada (birkac saniyede bir) taze bir kare
     gelir, islemci az yorulur. Tuya adresi ~10 dk gecerli: 9 dk'da bir ya da hata gelince yeni adres alinir."""
 
-    def __init__(self, adres_al):
+    def __init__(self, adres_al, tek_adres=False):
         self.adres_al = adres_al
+        self.tek_adres = tek_adres   # kare_al icin: adres bir kez denenir, bitince durur
+        self.bitti = False
         self.kareler = []         # [(zaman, jpeg)]
         self.kilit = threading.Lock()
         self.calis = False
@@ -358,7 +388,7 @@ class SurekliKare:
                             raise RuntimeError("listede parça yok")
                         yeni = [p for p in parcalar if son_sira is None or p[0] > son_sira]
                         if son_sira is None or (yeni and yeni[0][0] > son_sira + 3):
-                            yeni = yeni[-1:]   # ilk acilista ya da cok geride kaldiysak: sadece en son parca
+                            yeni = yeni[-3:] if self.tek_adres else yeni[-1:]   # ilk acilista ya da cok geride kaldiysak: sadece en son parca
                         for sira, purl, anahtar, harita in yeni:
                             veri = self._indir(oturum, purl)
                             if anahtar and anahtar.get("METHOD", "NONE") != "NONE":
@@ -384,6 +414,9 @@ class SurekliKare:
                         time.sleep(2)
             except Exception as e:  # noqa: BLE001
                 self.hata = str(e)[:150]
+            if self.tek_adres:
+                self.bitti = True
+                return
             if self.calis and time.time() - t0 < 30:
                 time.sleep(10)
 

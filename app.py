@@ -5893,7 +5893,7 @@ def api_kamera_tanima_dene():
     for x in bulunan:
         x["ad"] = ADLAR.get(x["s"], x["s"].replace("_", " "))
         x["bildirim"] = x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
-    return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan)
+    return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
 TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
