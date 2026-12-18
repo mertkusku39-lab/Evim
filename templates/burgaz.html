@@ -880,6 +880,9 @@ let running = null;
 async function checkVersion() {
   try { const v = await (await fetch("/api/surum")).json();
     if (running && v.running && v.running !== running) {   // guncelleme: ekran koruyucu aciksa yeniden yuklemeden sonra da acik kalsin (Mert)
+      // Mert 2026-12-18: dizi izlerken birkac dk'da bir ana ekrana atiyordu = guncelleme yenilemesi. TV ya da salon
+      // kamerasi aciksa yenileme bekler, kapatilinca (bir sonraki kontrolde) yapilir.
+      if ((typeof tvOpen === "function" && tvOpen()) || $("bzCam").classList.contains("show")) return;
       try { if (saverOn) sessionStorage.bzSaver = "1"; } catch (e) { /* */ }
       location.reload();
     }
