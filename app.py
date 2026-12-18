@@ -5870,6 +5870,19 @@ def api_kamera_tanima():
     return jsonify(d)
 
 
+@app.route("/api/telefon/kamera")
+@login_required
+def api_telefon_kamera():
+    """Telefon Kameralar sekmesi canli izleme (Mert 2026-12-18): Tuya HLS adresi (~10 dk gecerli)."""
+    cid = request.args.get("id")
+    if not any(c == cid for c, _, _ in _tanima_kameralar()):
+        return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
+    try:
+        return jsonify(url=SL.stream_url(cid))
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"{e}"[:200]), 502
+
+
 @app.route("/api/kamera-tanima/dene", methods=["POST"])
 @login_required
 def api_kamera_tanima_dene():
@@ -6321,7 +6334,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

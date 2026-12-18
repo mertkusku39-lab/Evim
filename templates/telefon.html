@@ -60,6 +60,15 @@
   .deneImg em b { position:absolute; left:-2px; top:-20px; font-size:12px; margin:0; background:#4ade80; color:#0b1220; padding:1px 5px; border-radius:4px; white-space:nowrap; }
   .deneImg em.z b { background:#94a3b8; }
   .deneSonuc { margin-top:10px; font-size:14px; color:#cfd6e2; line-height:1.5; }
+  .kcam { background:#1f2636; border:1px solid rgba(255,255,255,.1); border-radius:18px; padding:10px; margin-bottom:12px; }
+  .kcam .kh { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 8px; }
+  .kcam .kh b { font-size:16px; } .kcam .kh span { font-size:13px; color:#9aa6b8; }
+  .kcam .kv { position:relative; aspect-ratio:16/9; background:#000; border-radius:12px; overflow:hidden; }
+  .kcam video { width:100%; height:100%; object-fit:contain; display:block; }
+  .kcam .kp { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:inherit; font-size:16px; font-weight:700; color:#fff; background:rgba(0,0,0,.35); border:0; cursor:pointer; }
+  .kcam .kp.gizli { display:none; }
+  .kcam .kd { position:absolute; right:8px; top:8px; font:inherit; font-size:13px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border:0; border-radius:10px; padding:6px 10px; cursor:pointer; display:none; }
+  .kcam .kd.on { display:block; }
   .askb { width:86%; max-width:360px; background:#1f2636; border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:22px; text-align:center; }
   .askb b { display:block; font-size:18px; margin-bottom:16px; }
   .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
@@ -175,6 +184,11 @@
       </div>
       <div class="note" id="kNote">Yükleniyor…</div>
     </div>
+    </div>
+    <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
+    <div class="pg" id="pg-kam">
+      <div class="ptl">Kameralar</div>
+      <div id="kamList"></div>
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
     <div class="card">
       <div class="row">
@@ -201,6 +215,7 @@
   <button data-p="ana"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Ana sayfa</span></button>
   <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
+  <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kameralar</span></button>
 </nav>
 <div class="alanOv" id="deneOv">
   <div class="alanBox">
@@ -351,7 +366,7 @@ function renderTanima() {
     + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
 async function loadTanima() {
-  try { const r = await fetch("/api/kamera-tanima", { cache: "no-store" }); if (r.ok) { tn = await r.json(); renderTanima(); } } catch (e) { /* sonra */ }
+  try { const r = await fetch("/api/kamera-tanima", { cache: "no-store" }); if (r.ok) { tn = await r.json(); renderTanima(); if ($("pg-kam").classList.contains("show")) kamCiz(); } } catch (e) { /* sonra */ }
 }
 async function tanimaTap(key) {
   if (!tn) return;
@@ -384,6 +399,56 @@ function alanAc() {
     im.src = URL.createObjectURL(await r.blob());
   }).catch(e => { $("alanYaz").style.display = ""; $("alanYaz").textContent = "Görüntü alınamadı: " + (e.name === "AbortError" ? "laptop 25 sn'de cevap vermedi" : e.message); });
 }
+// ---- Kameralar sekmesi: canli goruntu (Mert 2026-12-18). Dokununca acilir, sekmeden cikinca kapanir. ----
+const kamAcik = {};   // id -> {hls, t}
+let kamHlsLib = null;
+function kamHls() {
+  if (kamHlsLib) return kamHlsLib;
+  kamHlsLib = new Promise((res, rej) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"; sc.onload = () => res(window.Hls); sc.onerror = () => { kamHlsLib = null; rej(); };
+    document.head.appendChild(sc); });
+  return kamHlsLib;
+}
+function kamCiz() {
+  if (!tn) return;
+  const ks = tn.kameralar || [], el = $("kamList"); if (!el) return;
+  const anahtar = ks.map(k => k.id).join(",");
+  if (el.dataset.k === anahtar) return;
+  el.dataset.k = anahtar; el.innerHTML = "";
+  if (!ks.length) { el.innerHTML = '<div class="note">Açık kamera bulunamadı.</div>'; return; }
+  ks.forEach(k => {
+    const c = document.createElement("div"); c.className = "kcam";
+    c.innerHTML = '<div class="kh"><b></b><span>Dokun, canlı aç</span></div><div class="kv"><video muted playsinline></video><button class="kp">▶ Canlı izle</button><button class="kd">✕ Kapat</button></div>';
+    c.querySelector("b").textContent = k.ad;
+    c.querySelector(".kp").onclick = () => kamAc(k, c);
+    c.querySelector(".kd").onclick = () => kamDur(k.id, c);
+    c.id = "kc-" + k.id; el.appendChild(c);
+  });
+}
+async function kamAc(k, c) {
+  const st = c.querySelector(".kh span"), v = c.querySelector("video"), p = c.querySelector(".kp");
+  kamDur(k.id, c); p.classList.add("gizli"); c.querySelector(".kd").classList.add("on"); st.textContent = "Bağlanıyor…";
+  try {
+    const r = await fetch("/api/telefon/kamera?id=" + encodeURIComponent(k.id), { cache: "no-store" });
+    const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
+    const o = { t: setTimeout(() => kamAc(k, c), 9 * 60000) }; kamAcik[k.id] = o;   // Tuya adresi ~10 dk gecerli
+    const Hls = await kamHls().catch(() => null);
+    if (Hls && Hls.isSupported()) { o.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); o.hls.loadSource(j.url); o.hls.attachMedia(v);
+      o.hls.on(Hls.Events.ERROR, (_, x) => { if (x.fatal && kamAcik[k.id] === o) { st.textContent = "Koptu, tekrar bağlanıyor…"; clearTimeout(o.t); o.t = setTimeout(() => kamAc(k, c), 5000); } }); }
+    else v.src = j.url;
+    v.onplaying = () => { st.textContent = "Canlı"; };
+    v.play().catch(() => {});
+  } catch (e) { st.textContent = "Açılamadı: " + e.message; p.classList.remove("gizli"); c.querySelector(".kd").classList.remove("on"); }
+}
+function kamDur(id, c) {
+  const o = kamAcik[id]; delete kamAcik[id];
+  if (o) { clearTimeout(o.t); try { o.hls && o.hls.destroy(); } catch (e) { /* */ } }
+  c = c || $("kc-" + id); if (!c) return;
+  const v = c.querySelector("video"); v.pause(); v.removeAttribute("src"); v.load();
+  c.querySelector(".kp").classList.remove("gizli"); c.querySelector(".kd").classList.remove("on"); c.querySelector(".kh span").textContent = "Dokun, canlı aç";
+}
+function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) kamHepsiDur(); });
 function deneAc() {
   const ks = (tn && tn.kameralar) || [];
   $("deneKam").innerHTML = ""; $("deneSonuc").textContent = ks.length ? "Bir kameraya dokun." : "Açık kamera bulunamadı.";
@@ -590,7 +655,8 @@ function bekle() {
   }, 2000);
 }
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam"].includes(p) ? p : "ana";
+  if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
   try { localStorage.telSayfa = p; } catch (e) { /* */ }
