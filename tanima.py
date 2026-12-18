@@ -223,25 +223,29 @@ def kare_al(url, adet=3, sure=30):
 
 
 class SurekliKare:
-    """Bebek izleme icin salon kamerasi surekli acik (Mert 2026-12-17: 5 sn'de bir bak): ffmpeg saniyede 1 kare verir,
-    son 15 kare bellekte durur (diske yazilmaz). Tuya adresi ~10 dk gecerli: 9 dk'da bir yeniden baglanir."""
+    """Bebek izleme icin salon kamerasi surekli acik (Mert 2026-12-17: 5 sn'de bir bak). Son 15 kare bellekte durur
+    (diske yazilmaz).
+
+    2026-12-18: ffmpeg'e HLS adresini dogrudan vermek Tuya'da calismadi (ilk kareden sonra "Unable to open resource",
+    205 sn'de 36 KB). Artik oynatma listesini (m3u8) Python kendisi okur, her YENI parcayi (.ts) kendisi indirir ve
+    ffmpeg'e sadece o parcanin ilk anahtar karesini cozdurur. Boylece her parcada (birkac saniyede bir) taze bir kare
+    gelir, islemci az yorulur. Tuya adresi ~10 dk gecerli: 9 dk'da bir ya da hata gelince yeni adres alinir."""
 
     def __init__(self, adres_al):
         self.adres_al = adres_al
         self.kareler = []         # [(zaman, jpeg)]
         self.kilit = threading.Lock()
-        self.p = None
         self.calis = False
         self.hata = ""
-        self.ffmpeg_son = ""
         self.bayt = 0
+        self.parca = 0
+        self.kare_say = 0
         self.baglanti = time.time()
+        self.p = None
 
     def teshis(self):
-        if self.hata:
-            return self.hata
-        return (f"yayın bekleniyor ({int(time.time() - self.baglanti)} sn, {self.bayt // 1024} KB geldi"
-                + (f", ffmpeg: {self.ffmpeg_son}" if self.ffmpeg_son else "") + ")")
+        s = f"{int(time.time() - self.baglanti)} sn, {self.parca} parça, {self.kare_say} kare, {self.bayt // 1024} KB"
+        return (self.hata + f" ({s})") if self.hata else (f"çalışıyor ({s})" if self.kare_say else f"yayın bekleniyor ({s})")
 
     def baslat(self):
         if self.calis:
@@ -251,66 +255,133 @@ class SurekliKare:
 
     def durdur(self):
         self.calis = False
-        try:
-            if self.p:
-                self.p.kill()
-        except Exception:  # noqa: BLE001
-            pass
         with self.kilit:
             self.kareler = []
 
-    def _dongu(self):
-        while self.calis:
-            t0 = time.time()
-            try:
-                url = self.adres_al()
-                self.p = subprocess.Popen(
-                    # Laptop 1080p yayini gercek zamanda cozemedi (82 sn'de 46 KB, Mert 2026-12-17): sadece anahtar kareler
-                    # cozulur (birkac saniyede bir tam kare), islemci cok az yorulur
-                    ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rw_timeout", "15000000",
-                     "-skip_frame", "nokey", "-i", url, "-an", "-vf", "scale=960:-2", "-fps_mode", "passthrough",
-                     "-q:v", "4", "-flush_packets", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                self.bayt, self.baglanti = 0, time.time()
-                p_err = self.p.stderr
+    @staticmethod
+    def _liste(metin, taban):
+        """m3u8 -> (alt_listeler [(bant, url)], parcalar [(sira, url, anahtar, map)], hedef_sure)"""
+        from urllib.parse import urljoin
+        alt, parcalar, sira, hedef = [], [], 0, 4.0
+        anahtar, harita, bant = None, None, None
+        satirlar = [s.strip() for s in metin.splitlines() if s.strip()]
+        for s in satirlar:
+            if s.startswith("#EXT-X-MEDIA-SEQUENCE:"):
+                sira = int(s.split(":", 1)[1])
+            elif s.startswith("#EXT-X-TARGETDURATION:"):
+                hedef = float(s.split(":", 1)[1])
+            elif s.startswith("#EXT-X-STREAM-INF:"):
+                import re
+                m = re.search(r"BANDWIDTH=(\d+)", s)
+                bant = int(m.group(1)) if m else 0
+            elif s.startswith("#EXT-X-KEY:"):
+                anahtar = _ozellik(s, taban)
+            elif s.startswith("#EXT-X-MAP:"):
+                harita = _ozellik(s, taban).get("URI")
+            elif not s.startswith("#"):
+                if bant is not None:
+                    alt.append((bant, urljoin(taban, s)))
+                    bant = None
+                else:
+                    parcalar.append((sira, urljoin(taban, s), anahtar, harita))
+                    sira += 1
+        return alt, parcalar, hedef
 
-                def err_oku():
-                    for satir in p_err:
-                        self.ffmpeg_son = satir.decode(errors="replace").strip()[-200:]
-                threading.Thread(target=err_oku, daemon=True).start()
-                try:
-                    os.setpriority(os.PRIO_PROCESS, self.p.pid, 5)
-                except Exception:  # noqa: BLE001
-                    pass
-                tampon = b""
-                while self.calis and time.time() - t0 < 540:
-                    parca = self.p.stdout.read1(65536) if hasattr(self.p.stdout, "read1") else self.p.stdout.read(4096)
-                    if not parca:
-                        break
-                    self.bayt += len(parca)
-                    tampon += parca
-                    while True:
-                        a = tampon.find(b"\xff\xd8")
-                        b = tampon.find(b"\xff\xd9", a + 2) if a >= 0 else -1
-                        if a < 0 or b < 0:
-                            break
-                        with self.kilit:
-                            self.kareler = (self.kareler + [(time.time(), tampon[a:b + 2])])[-15:]
-                        self.hata = ""
-                        tampon = tampon[b + 2:]
-                    if len(tampon) > 4_000_000:
-                        tampon = b""
-            except Exception as e:  # noqa: BLE001
-                self.hata = str(e)[:150]
+    def _indir(self, oturum, url):
+        r = oturum.get(url, timeout=15)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        self.bayt += len(r.content)
+        return r.content
+
+    def _coz(self, veri):
+        """Parcanin ilk anahtar karesi -> JPEG (yoksa tum parca cozulur, son kare)."""
+        for ek in (["-skip_frame", "nokey"], []):
+            cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2"] + ek + [
+                "-i", "pipe:0", "-an", "-vf", "scale=960:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg",
+                "pipe:1"] + (["-frames:v", "1"] if ek else [])
+            self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
-                if self.p:
-                    self.p.kill()
-                    self.p.wait(timeout=5)
+                os.setpriority(os.PRIO_PROCESS, self.p.pid, 5)
             except Exception:  # noqa: BLE001
                 pass
+            try:
+                out, err = self.p.communicate(veri, timeout=25)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                out, err = self.p.communicate()
+            son = out.rfind(b"\xff\xd8")
+            if son >= 0 and out.find(b"\xff\xd9", son) > 0:
+                return out[son:out.find(b"\xff\xd9", son) + 2]
+            self.ffmpeg_son = (err or b"").decode(errors="replace").strip()[-150:]
+        raise RuntimeError("parçadan kare çıkmadı" + (f": {self.ffmpeg_son}" if self.ffmpeg_son else ""))
+
+    def _dongu(self):
+        import requests
+        self.ffmpeg_son = ""
+        while self.calis:
+            t0 = time.time()
+            self.baglanti = t0
+            oturum = requests.Session()
+            anahtarlar = {}
+            son_sira = None
+            hata_say = 0
+            try:
+                url = self.adres_al()
+                if not url:
+                    raise RuntimeError("kamera adresi gelmedi")
+                while self.calis and time.time() - t0 < 540 and hata_say < 4:
+                    try:
+                        r = oturum.get(url, timeout=15)
+                        if r.status_code != 200:
+                            raise RuntimeError(f"liste HTTP {r.status_code}")
+                        alt, parcalar, hedef = self._liste(r.text, r.url)
+                        if alt and not parcalar:   # ana liste: en dusuk bant genisligi (laptop az cozsun)
+                            url = sorted(alt)[0][1]
+                            continue
+                        if not parcalar:
+                            raise RuntimeError("listede parça yok")
+                        yeni = [p for p in parcalar if son_sira is None or p[0] > son_sira]
+                        if son_sira is None or (yeni and yeni[0][0] > son_sira + 3):
+                            yeni = yeni[-1:]   # ilk acilista ya da cok geride kaldiysak: sadece en son parca
+                        for sira, purl, anahtar, harita in yeni:
+                            veri = self._indir(oturum, purl)
+                            if anahtar and anahtar.get("METHOD", "NONE") != "NONE":
+                                veri = self._sifre_coz(oturum, veri, anahtar, sira, anahtarlar)
+                            if harita:
+                                if harita not in anahtarlar:
+                                    anahtarlar[harita] = self._indir(oturum, harita)
+                                veri = anahtarlar[harita] + veri
+                            self.parca += 1
+                            son_sira = sira
+                            jpg = self._coz(veri)
+                            self.kare_say += 1
+                            with self.kilit:
+                                self.kareler = (self.kareler + [(time.time(), jpg)])[-15:]
+                            self.hata = ""
+                            hata_say = 0
+                        time.sleep(max(1.0, min(hedef / 2, 4.0)))
+                    except Exception as e:  # noqa: BLE001
+                        hata_say += 1
+                        self.hata = str(e)[:150]
+                        time.sleep(2)
+            except Exception as e:  # noqa: BLE001
+                self.hata = str(e)[:150]
             if self.calis and time.time() - t0 < 30:
-                if not self.hata:
-                    self.hata = "kamera yayını kesildi" + (f" ({self.ffmpeg_son})" if self.ffmpeg_son else "")
                 time.sleep(10)
+
+    def _sifre_coz(self, oturum, veri, anahtar, sira, onbellek):
+        if anahtar.get("METHOD") != "AES-128":
+            raise RuntimeError(f"şifre türü desteklenmiyor: {anahtar.get('METHOD')}")
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        uri = anahtar.get("URI")
+        if uri not in onbellek:
+            onbellek[uri] = self._indir(oturum, uri)
+        iv = anahtar.get("IV")
+        iv = bytes.fromhex(iv[2:] if iv.lower().startswith("0x") else iv) if iv else sira.to_bytes(16, "big")
+        d = Cipher(algorithms.AES(onbellek[uri]), modes.CBC(iv)).decryptor()
+        acik = d.update(veri) + d.finalize()
+        return acik[:-acik[-1]] if acik and 1 <= acik[-1] <= 16 else acik
 
     def al(self, once=0):
         """Su anki kare ve ~once sn onceki kare."""
@@ -321,6 +392,18 @@ class SurekliKare:
         son = k[-1]
         eski = next((x for x in reversed(k) if son[0] - x[0] >= once), k[0])
         return son[1], eski[1]
+
+
+def _ozellik(satir, taban):
+    """#EXT-X-KEY:METHOD=AES-128,URI="..." -> sozluk (URI tam adres)."""
+    import re
+    from urllib.parse import urljoin
+    d = {}
+    for m in re.finditer(r'([A-Z0-9-]+)=("([^"]*)"|[^,]*)', satir.split(":", 1)[1]):
+        d[m.group(1)] = m.group(3) if m.group(3) is not None else m.group(2)
+    if "URI" in d:
+        d["URI"] = urljoin(taban, d["URI"])
+    return d
 
 
 class KameraIzci:
@@ -415,7 +498,11 @@ class KameraIzci:
             self.akis.baslat()
         if now - self.son_bebek >= self.BEBEK_ARALIK:
             son, eski = self.akis.al(1)
-            if son is None and time.time() - self.akis.baslama > 40:
+            if son is not None and son == eski:
+                return   # yeni parca henuz gelmedi: ayni kareyi kendisiyle karsilastirma
+            if son is None and time.time() - self.akis.baslama > 60:
+                if now - self.son_bebek < 15:
+                    return   # tek tek yol yavas ve her seferinde yeni Tuya adresi alir: en fazla 15 sn'de bir
                 # surekli yayin kare vermiyorsa eski yol: her turda kisa bir baglanti (yavas ama calisiyordu)
                 try:
                     k = kare_al(self.adres(salon[0]), 2)
@@ -471,6 +558,7 @@ class KameraIzci:
         esik = max(self.ESIK_ALT, taban * 1.6, taban + 0.003)
         if alan:
             esik = max(esik, 0.01)
+        esik = min(esik, 0.012)   # sinir kendi kendine yukselip uyanmayi kacirmasin (2026-12-18)
         b["olcum"]["esik"] = round(esik, 4)
         hareket = olc > esik
         if hareket:
