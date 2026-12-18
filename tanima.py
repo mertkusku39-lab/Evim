@@ -210,10 +210,12 @@ class Tanima:
                         raise
 
 
-def kare_al(url, adet=3, sure=30):
-    """Yayin adresinden 1 sn arayla `adet` JPEG kare (bellekte, diske yazilmaz)."""
+def kare_al(url, adet=3, sure=30, atla=4):
+    """Yayin adresinden 1 sn arayla `adet` JPEG kare (bellekte, diske yazilmaz).
+    2026-12-18 (Mert'in denemesi): Tuya kamera yayin yeni acilinca ilk saniyelerde siyah "yukleniyor" karesi gonderiyor;
+    ilk `atla` saniye atilir, yine de neredeyse bos (cok kucuk) kareler sayilmaz."""
     cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-rw_timeout", "15000000",
-           "-i", url, "-an", "-vf", "fps=1,scale=960:-2", "-frames:v", str(adet), "-q:v", "4",
+           "-i", url, "-an", "-ss", str(atla), "-vf", "fps=1,scale=960:-2", "-frames:v", str(adet + 3), "-q:v", "4",
            "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]
     r = subprocess.run(cmd, capture_output=True, timeout=sure)
     veri, kareler = r.stdout, []
@@ -229,7 +231,10 @@ def kare_al(url, adet=3, sure=30):
         i = b + 2
     if not kareler:
         raise RuntimeError((r.stderr or b"").decode(errors="replace").strip()[-200:] or "kare alınamadı")
-    return kareler
+    dolu = [k for k in kareler if len(k) > 7000]   # siyah/bos kare ~3-5 KB
+    if not dolu:
+        raise RuntimeError("kamera sadece boş/siyah kare gönderdi (yayın henüz açılmamış olabilir)")
+    return dolu[-adet:]
 
 
 class SurekliKare:
@@ -365,6 +370,8 @@ class SurekliKare:
                             self.parca += 1
                             son_sira = sira
                             jpg = self._coz(veri)
+                            if len(jpg) < 7000:
+                                continue   # siyah "yukleniyor" karesi
                             self.kare_say += 1
                             with self.kilit:
                                 self.kareler = (self.kareler + [(time.time(), jpg)])[-15:]
@@ -516,7 +523,7 @@ class KameraIzci:
                     return   # tek tek yol yavas ve her seferinde yeni Tuya adresi alir: en fazla 15 sn'de bir
                 # surekli yayin kare vermiyorsa eski yol: her turda kisa bir baglanti (yavas ama calisiyordu)
                 try:
-                    k = kare_al(self.adres(salon[0]), 2)
+                    k = kare_al(self.adres(salon[0]), 2, sure=35)
                     son, eski = k[-1], k[0]
                     b["yol"] = "tek tek (sürekli yayın: " + self.akis.teshis() + ")"
                 except Exception as e:  # noqa: BLE001
@@ -535,7 +542,7 @@ class KameraIzci:
     def _hareket_analiz(self, cid, ad):
         url = self.adres(cid)
         bulunan, araclar = {}, []
-        for k in kare_al(url, 3):
+        for k in kare_al(url, 3, sure=40):
             for x in self.t.tani(k):
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
                     if x["s"] in ARAC:

@@ -5837,7 +5837,7 @@ def api_bebek_kare():
             kare = IZCI.son_goruntu[1]                     # ya da bebek izlemenin son baktigi kare
         if kare is None:
             from tanima import kare_al
-            kare = kare_al(SL.stream_url(kam[0]), 1, sure=20)[-1]
+            kare = kare_al(SL.stream_url(kam[0]), 1, sure=22, atla=3)[-1]
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"Görüntü alınamadı: {e}"), 502
     return app.response_class(kare, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
@@ -5883,7 +5883,7 @@ def api_kamera_tanima_dene():
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
     try:
         en_iyi = None
-        for k in kare_al(SL.stream_url(cid), 3, sure=35):
+        for k in kare_al(SL.stream_url(cid), 3, sure=45):
             bulunan = TANIMA.tani(k)
             if en_iyi is None or len(bulunan) > len(en_iyi[1]):
                 en_iyi = (k, bulunan)
