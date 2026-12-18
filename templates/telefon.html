@@ -399,7 +399,7 @@ async function deneYap(k, btn) {
   $("deneResim").removeAttribute("src"); $("deneYaz").style.display = ""; $("deneYaz").textContent = "Görüntü alınıyor ve bakılıyor… (10-30 sn)";
   $("deneSonuc").textContent = "";
   try {
-    const ac = new AbortController(), zt = setTimeout(() => ac.abort(), 60000);
+    const ac = new AbortController(), zt = setTimeout(() => ac.abort(), 90000);
     const r = await fetch("/api/kamera-tanima/dene", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: k.id }), signal: ac.signal });
     clearTimeout(zt);
     const j = await r.json();
@@ -422,7 +422,7 @@ async function deneYap(k, btn) {
       + (diger.length ? " · Diğer gördükleri (gri): " + diger.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "") + " · (" + j.kb + " KB)";
   } catch (e) {
     if (no !== deneSira) return;
-    $("deneYaz").textContent = "Olmadı: " + (e.name === "AbortError" ? "laptop 60 sn'de cevap vermedi" : e.message);
+    $("deneYaz").textContent = "Olmadı: " + (e.name === "AbortError" ? "laptop 90 sn'de cevap vermedi (Evim o sırada güncelleniyor olabilir, tekrar dene)" : e.message);
   }
 }
 function alanKapat() { $("alanOv").classList.remove("show"); $("alanResim").removeAttribute("src"); }

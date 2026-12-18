@@ -5883,7 +5883,7 @@ def api_kamera_tanima_dene():
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
     try:
         en_iyi = None
-        for k in kare_al(SL.stream_url(cid), 3, sure=45):
+        for k in kare_al(SL.stream_url(cid), 3, sure=40):
             bulunan = TANIMA.tani(k)
             if en_iyi is None or len(bulunan) > len(en_iyi[1]):
                 en_iyi = (k, bulunan)
