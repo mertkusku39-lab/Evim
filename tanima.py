@@ -25,7 +25,7 @@ COCO = ("person bicycle car motorcycle airplane bus train truck boat traffic_lig
         "potted_plant bed dining_table toilet tv laptop mouse remote keyboard cell_phone microwave oven toaster sink "
         "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
 ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek", "car": "araba", "truck": "kamyon", "motorcycle": "motosiklet", "bird": "kuş/tavuk"}
-ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45, "bird": 0.4}   # arac: Mert 2026-12-18
+ESIK = {"person": 0.6, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45, "bird": 0.4}   # arac: Mert 2026-12-18
 ARAC = {"car", "truck", "motorcycle"}
 
 
@@ -133,6 +133,8 @@ def _isci(model):
                 tam = [0, 0, W, H]
                 cevap = {"ok": bulunan, "kutu": tam, "kisi": len(maske), "maske": maske, "kisa": fark(kareler[0], kareler[1], tam, maske),
                          "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
+            elif ist.get("mod") == "kutufark":   # tanınan kutularin icinde iki kare arasi degisim orani
+                cevap = {"ok": [], "f": [fark(kareler[0], kareler[1], k) for k in ist.get("kutular", [])]}
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
         except Exception as e:  # noqa: BLE001
@@ -582,8 +584,30 @@ class KameraIzci:
             self._bebek_tur(son, eski, now)
             b["not"] = ""
 
+    KUTU_HAREKET = 0.02   # kutunun en az %2'si degismeli (yerinde duran bir seyi insan sanmasin, Mert 2026-12-18)
+
+    def _hareketli(self, eski, son, liste):
+        """Arac disindaki tanimalar sadece kutusunun icinde hareket varsa sayilir (gece IR'da sabit nesneler insan
+        sanildi). Araclar park hafizasiyla ayrica ayiklanir."""
+        bak = [x for x in liste if x["s"] not in ARAC]
+        if not bak or eski is None:
+            return [x for x in liste if x["s"] in ARAC] if eski is None else liste
+        try:
+            f = self.t.istek({"mod": "kutufark", "kutular": [x["k"] for x in bak]}, [eski, son]).get("f") or []
+        except Exception:  # noqa: BLE001
+            return liste
+        tut = {id(x) for x, d in zip(bak, f) if d is None or d >= self.KUTU_HAREKET}
+        for x, d in zip(bak, f):
+            x["hareket"] = d
+        return [x for x in liste if x["s"] in ARAC or id(x) in tut]
+
     def _hareket_analiz(self, cid, ad):
-        self._degerlendir(cid, ad, [self.t.tani(k) for k in kare_al(self.adres(cid), 3, sure=40)])
+        kareler = kare_al(self.adres(cid), 3, sure=40)
+        listeler = []
+        for i, k in enumerate(kareler):
+            liste = self.t.tani(k)
+            listeler.append(self._hareketli(kareler[0] if i else None, k, liste) if len(kareler) > 1 else liste)
+        self._degerlendir(cid, ad, listeler)
 
     def _degerlendir(self, cid, ad, listeler, kaydet=True):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
@@ -650,6 +674,8 @@ class KameraIzci:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
             liste = [x for x in self.t.tani(kare) if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]]
+            ham = sorted({x["s"] for x in liste})
+            liste = self._hareketli(k_son, kare, liste)
             gecmis = (gecmis + [liste])[-3:]
             self.son_sk[cid] = (now, kare, gecmis)
             onayli = []
@@ -657,7 +683,8 @@ class KameraIzci:
                 kac = sum(1 for g in gecmis if any(y["s"] == x["s"] for y in g))
                 if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2 or x["s"] in ARAC:
                     onayli.append(x)
-            self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste})}
+            self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste}),
+                                      "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
             self.son_analiz[cid] = now
             if onayli:
                 self._degerlendir(cid, ad, [onayli], kaydet=False)
