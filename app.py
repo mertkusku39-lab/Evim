@@ -4257,6 +4257,38 @@ TV_TUSLAR = {   # mantiksal tus -> Tuya standart / ogrenilmis tus adlarinda aran
     "kaynak": ("source", "input", "kaynak", "tvav", "av"),
 }
 _tv_tus_cache = {"t": 0, "tuslar": None, "hata": ""}
+# Mert 2026-12-18: gelistirici IR servisi kapali -> tuslar Tuya Smart 'Dokun-Calistir' senaryolariyla (TV ac/kapa gibi).
+# Senaryo adinda TV kelimesi + asagidaki kelimeler gecmeli, orn. "TV ses aç", "TV ses kıs", "TV kanal ileri", "TV sessiz".
+TV_SAHNE = {
+    "ses_art": (("ses", "volume", "vol"), ("aç", "ac", "art", "artır", "arttır", "yükselt", "up", "yukarı", "arti", "artı")),
+    "ses_azal": (("ses", "volume", "vol"), ("kıs", "kis", "azalt", "düşür", "down", "aşağı", "eksi")),
+    "sessiz": (("sessiz", "mute", "sustur"),),
+    "kanal_art": (("kanal", "channel", "ch"), ("ileri", "sonraki", "art", "yukarı", "up", "next", "arti", "artı")),
+    "kanal_azal": (("kanal", "channel", "ch"), ("geri", "önceki", "azal", "aşağı", "down", "prev", "eksi")),
+    "yukari": (("yukarı", "yukari", "up"),), "asagi": (("aşağı", "asagi", "down"),),
+    "sol": (("sol", "left"),), "sag": (("sağ", "sag", "right"),),
+    "ok": (("ok", "tamam", "enter", "seç"),), "geri": (("geri", "back", "dön"),),
+    "ana": (("ana", "home", "menü", "menu", "hub"),), "kaynak": (("kaynak", "source", "input"),),
+}
+TV_KELIME = ("tv", "televizyon", "televizyonu", "tele", "samsung")
+
+
+def tv_sahne(tus):
+    if find_scene(TV_KELIME) is None and not _scene_cache.get("list"):
+        return None
+    for sc in _scene_cache.get("list") or []:
+        if sc.get("enabled", True) is False or is_koy(sc["name"]):
+            continue
+        ws = re.split(r"[^0-9a-zçğıöşü]+", lower_tr(sc["name"]))
+        if not any(w in ws for w in TV_KELIME):
+            continue
+        if not all(any(w in ws for w in g) for g in TV_SAHNE[tus]):
+            continue
+        # yon tuslari: ses/kanal senaryolarini yon sanma; "geri": kanal geri senaryosunu sanma
+        if tus in ("yukari", "asagi", "sol", "sag", "ok", "geri", "ana") and any(w in ws for w in ("ses", "kanal", "volume", "channel", "vol", "ch")):
+            continue
+        return sc
+    return None
 
 
 def _tv_norm(s):
@@ -4303,20 +4335,29 @@ def tv_tuslar(force=False):
 def api_telefon_tv():
     """GET: hangi tuslar var. POST {tus}: 'guc' -> Burgaz ekranindaki TV ac/kapa (senaryo ya da guc tusu), digerleri IR tus."""
     if request.method == "GET":
+        sahne = [k for k in TV_TUSLAR if tv_sahne(k)]
         try:
             t = tv_tuslar(force=request.args.get("yenile") == "1")
-            return jsonify(tuslar=sorted(t), hata=_tv_tus_cache.get("hata") or "")
+            return jsonify(tuslar=sorted(set(t) | set(sahne)), sahne=sahne, hata=_tv_tus_cache.get("hata") or "")
         except Exception as e:  # noqa: BLE001
-            return jsonify(tuslar=[], hata=str(e)[:200])
+            return jsonify(tuslar=sorted(sahne), sahne=sahne, hata=str(e)[:200])
     tus = (request.get_json(silent=True) or {}).get("tus")
     if tus == "guc":
         return api_burgaz_tv()
     if tus not in TV_TUSLAR:
         return jsonify(error="Bilinmeyen tuş"), 400
+    sc = tv_sahne(tus)
+    if sc:
+        try:
+            if not DEMO:
+                run_scene(sc)
+            return jsonify(ok=True, how="senaryo", scene=sc["name"])
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=f"Senaryo ({sc['name']}) çalışmadı: {e}"[:250]), 502
     try:
         t = tv_tuslar().get(tus)
         if not t:
-            return jsonify(error="Bu tuş TV kumandasında bulunamadı"), 404
+            return jsonify(error="Bu tuş için Tuya Smart'ta senaryo yok"), 404
         tv = find_tv()
         if not DEMO:
             if t[0] == "learned":

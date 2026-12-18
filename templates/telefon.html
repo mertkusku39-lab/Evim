@@ -592,7 +592,7 @@ async function tvYukle() {
   } catch (e) { /* sonra */ }
 }
 document.querySelectorAll(".rk[data-t]").forEach(b => b.addEventListener("click", async () => {
-  const t = b.dataset.t; if (b.classList.contains("yok")) { toast("Bu tuş TV kumandasında bulunamadı"); return; }
+  const t = b.dataset.t; if (b.classList.contains("yok")) { toast("Bu tuş için Tuya Smart'ta senaryo yok (örn. \"TV ses aç\")"); return; }
   try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* */ }
   b.classList.add("bas"); setTimeout(() => b.classList.remove("bas"), 180);
   try {
