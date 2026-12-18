@@ -116,11 +116,56 @@ document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("dblclick",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <style>html,body{touch-action:pan-x pan-y;}</style>
+<style>/* ---- Gorsel yenileme (Mert 2026-12-18: "biraz daha gorselligi guzellestir"). Icerik ayni, sadece gorunum. ---- */
+  body { background:#0e131d; }
+  body::before { content:""; position:fixed; top:0; left:0; right:0; bottom:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(circle at 12% 0%, rgba(80,130,255,.28), transparent 46%),
+               radial-gradient(circle at 100% 38%, rgba(170,100,255,.20), transparent 42%),
+               radial-gradient(circle at 0% 100%, rgba(255,130,70,.14), transparent 45%),
+               linear-gradient(170deg, #121a29 0%, #171c2c 50%, #1d1828 100%); }
+  .wrap { padding:20px 16px 120px; }
+  .hdr { margin-bottom:20px; }
+  .selam { font-size:13px; font-weight:600; color:#8f9bb3; letter-spacing:.02em; margin-bottom:1px; }
+  .ttl { font-size:30px; font-weight:800; letter-spacing:-.02em; background:linear-gradient(90deg, #8fc7ff, #b99bff 60%, #ff9fd0); -webkit-background-clip:text; background-clip:text; }
+  .fat:empty { display:none !important; }
+  .fat { display:inline-block; font-size:12px; padding:3px 9px; margin-top:5px; border-radius:20px; background:rgba(243,211,139,.12); border:1px solid rgba(243,211,139,.28); }
+  .clk { color:#c9d2e0; font-weight:600; }
+  .upd, .bell { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.12); box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  .ptl { font-size:22px; font-weight:800; color:#f1f4fa; text-transform:none; letter-spacing:-.01em; margin:4px 4px 14px; display:flex; align-items:center; gap:10px; }
+  .ptl::after { content:""; flex:1; height:2px; border-radius:2px; background:linear-gradient(90deg, rgba(140,160,255,.55), transparent); }
+  .card, .kcam, .srow { background:linear-gradient(150deg, rgba(255,255,255,.09), rgba(255,255,255,.035)); border:1px solid rgba(255,255,255,.09);
+    border-radius:22px; box-shadow:0 12px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); transition:transform .15s; }
+  .card:active { transform:scale(.985); }
+  .srow { border-radius:18px; }
+  .ico { width:50px; height:50px; flex:0 0 50px; border-radius:16px; border:0; color:#ffd7b5;
+         background:linear-gradient(140deg, rgba(255,160,80,.45), rgba(255,100,60,.16)); box-shadow:0 6px 16px rgba(255,120,60,.18), inset 0 1px 0 rgba(255,255,255,.15); }
+  .ico.door { color:#dbe3ff; background:linear-gradient(140deg, rgba(110,140,255,.55), rgba(140,100,255,.18)); box-shadow:0 6px 16px rgba(110,140,255,.22), inset 0 1px 0 rgba(255,255,255,.15); }
+  .ico.hot { color:#fff; background:linear-gradient(140deg, #ff9a3e, #ff5d3d); box-shadow:0 0 22px rgba(255,120,40,.55); }
+  .nm { font-size:17px; font-weight:700; letter-spacing:-.01em; }
+  .note { color:#8a96aa; }
+  .sw { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.1); }
+  .sw.on { background:linear-gradient(90deg, #ffa24a, #ff5f45); box-shadow:0 0 14px rgba(255,110,60,.45); }
+  .btn { border-radius:15px; box-shadow:0 8px 20px rgba(100,110,255,.35); }
+  .kb { border-radius:14px; box-shadow:0 6px 16px rgba(0,0,0,.25); }
+  .kb.kapat { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.1); }
+  .kstat .akim { background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.06); }
+  .sgrp { color:#a5b0c6; }
+  .srow.on { border-color:rgba(61,220,132,.3); }
+  .alanBtn { border-radius:14px; }
+  .pg.show { animation:pgIn .28s ease; }
+  @keyframes pgIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .tabbar { left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom)); padding:6px; border-radius:24px; border:1px solid rgba(255,255,255,.1);
+            background:rgba(22,27,40,.82); box-shadow:0 14px 34px rgba(0,0,0,.45); }
+  .tabbar button { border-radius:18px; padding:8px 0 7px; transition:color .2s, background .2s; }
+  .tabbar button.on { color:#fff; background:linear-gradient(140deg, rgba(110,140,255,.38), rgba(180,110,255,.26)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
+  .tabbar button.on svg { filter:drop-shadow(0 0 6px rgba(160,170,255,.7)); }
+  .toast { bottom:96px; border-radius:14px; background:#2a3247; border:1px solid rgba(255,255,255,.1); }
+</style>
 </head>
 <body>
 <div class="wrap">
   <div class="hdr">
-    <div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (5'inden 5'ine)"></div></div>
+    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (5'inden 5'ine)"></div></div>
     <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
       <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
@@ -258,7 +303,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script>
 const $ = id => document.getElementById(id);
-function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
+function tick() { const d = new Date(), h = d.getHours();
+  $("selam").textContent = h < 5 ? "İyi geceler" : h < 11 ? "Günaydın" : h < 17 ? "İyi günler" : h < 22 ? "İyi akşamlar" : "İyi geceler"; $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
 tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
 async function ping() {
