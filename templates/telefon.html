@@ -175,6 +175,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .dpad .ok { top:54px; left:54px; width:52px; height:52px; border-radius:50%; font-size:15px; background:linear-gradient(140deg, rgba(110,140,255,.5), rgba(170,110,255,.3)); }
   .rrow { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:14px; }
   .rrow .rk { font-size:13px; font-weight:700; padding:10px 0; }
+  .tvkart .tvic { display:none; } .tvkart.acik .tvic { display:block; animation:pgIn .22s ease; }
+  .tvok { color:#8f9bb3; transition:transform .2s; display:flex; } .tvkart.acik .tvok { transform:rotate(180deg); }
+  #tvBas { cursor:pointer; }
   .toast { bottom:96px; border-radius:14px; background:#2a3247; border:1px solid rgba(255,255,255,.1); }
 </style>
 </head>
@@ -213,12 +216,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
     </div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
-    <div class="card">
-      <div class="row">
+    <div class="card tvkart" id="tvKart">
+      <div class="row" id="tvBas">
         <span class="ico tvi"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
-        <div class="tx"><div class="nm">TV kumandası</div><div class="sub" id="tvNote">Burgaz ev · Samsung</div></div>
+        <div class="tx"><div class="nm">TV kumandası</div><div class="sub" id="tvNote">Burgaz ev · dokun, açılsın</div></div>
+        <span class="tvok" id="tvOk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
         <button class="rk guc" data-t="guc" title="Aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>
       </div>
+      <div class="tvic">
       <div class="remote">
         <div class="rcol"><button class="rk" data-t="ses_art">+</button><span>SES</span><button class="rk" data-t="ses_azal">−</button></div>
         <div class="dpad">
@@ -228,6 +233,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="rcol"><button class="rk" data-t="kanal_art">+</button><span>KANAL</span><button class="rk" data-t="kanal_azal">−</button></div>
       </div>
       <div class="rrow"><button class="rk w" data-t="geri">Geri</button><button class="rk w" data-t="ana">Ana menü</button><button class="rk w" data-t="kaynak">Kaynak</button><button class="rk w" data-t="sessiz">Sessiz</button></div>
+      </div>
     </div>
     </div>
     <!-- Mert 2026-12-17: Klima sekmesi -->
@@ -596,6 +602,9 @@ document.querySelectorAll(".rk[data-t]").forEach(b => b.addEventListener("click"
   } catch (e) { toast(e.message); }
 }));
 setTimeout(tvYukle, 1200);
+// Mert 2026-12-18: kumanda ana ekranda dogrudan acik durmasin; basliga dokununca acilir/kapanir (guc tusu her zaman gorunur)
+$("tvBas").addEventListener("click", e => { if (e.target.closest(".rk")) return; $("tvKart").classList.toggle("acik");
+  $("tvNote").textContent = $("tvKart").classList.contains("acik") ? "Burgaz ev · dokun, kapansın" : "Burgaz ev · dokun, açılsın"; });
 function deneAc() {
   const ks = (tn && tn.kameralar) || [];
   $("deneKam").innerHTML = ""; $("deneSonuc").textContent = ks.length ? "Bir kameraya dokun." : "Açık kamera bulunamadı.";
