@@ -216,7 +216,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
     </div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
-    <div class="card tvkart" id="tvKart">
+    <div class="card tvkart" id="tvKart" style="display:none">   <!-- Mert 2026-12-18: "kaldır şimdilik" (kod duruyor) -->
       <div class="row" id="tvBas">
         <span class="ico tvi"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
         <div class="tx"><div class="nm">TV kumandası</div><div class="sub" id="tvNote">Burgaz ev · dokun, açılsın</div></div>
@@ -601,7 +601,7 @@ document.querySelectorAll(".rk[data-t]").forEach(b => b.addEventListener("click"
     if (t === "guc") toast("TV aç/kapa gönderildi");
   } catch (e) { toast(e.message); }
 }));
-setTimeout(tvYukle, 1200);
+// setTimeout(tvYukle, 1200);   // kart gizli (Mert)
 // Mert 2026-12-18: kumanda ana ekranda dogrudan acik durmasin; basliga dokununca acilir/kapanir (guc tusu her zaman gorunur)
 $("tvBas").addEventListener("click", e => { if (e.target.closest(".rk")) return; $("tvKart").classList.toggle("acik");
   $("tvNote").textContent = $("tvKart").classList.contains("acik") ? "Burgaz ev · dokun, kapansın" : "Burgaz ev · dokun, açılsın"; });
