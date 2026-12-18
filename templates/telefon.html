@@ -52,6 +52,14 @@
   .alanBtns { margin-top:14px; display:flex; gap:8px; justify-content:center; }
   .alanBtns button { font:inherit; font-size:15px; font-weight:700; border:0; border-radius:12px; padding:10px 14px; cursor:pointer; }
   .alanBtns .y { background:#ff8a3d; color:#fff; } .alanBtns .n { background:#3a4352; color:#e9eef5; }
+  .deneKam { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:12px; }
+  .deneKam button { font:inherit; font-size:14px; font-weight:600; border:1px solid rgba(255,255,255,.18); background:#2c3446; color:#e9eef5; border-radius:12px; padding:8px 12px; cursor:pointer; }
+  .deneKam button.on { background:#ff8a3d; border-color:#ff8a3d; color:#fff; }
+  .deneImg em { position:absolute; border:2px solid #4ade80; border-radius:4px; font-style:normal; }
+  .deneImg em.z { border-color:#94a3b8; border-style:dashed; }
+  .deneImg em b { position:absolute; left:-2px; top:-20px; font-size:12px; margin:0; background:#4ade80; color:#0b1220; padding:1px 5px; border-radius:4px; white-space:nowrap; }
+  .deneImg em.z b { background:#94a3b8; }
+  .deneSonuc { margin-top:10px; font-size:14px; color:#cfd6e2; line-height:1.5; }
   .askb { width:86%; max-width:360px; background:#1f2636; border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:22px; text-align:center; }
   .askb b { display:block; font-size:18px; margin-bottom:16px; }
   .askb button { font:inherit; font-size:16px; font-weight:700; border:0; border-radius:12px; padding:11px 22px; margin:0 5px; cursor:pointer; }
@@ -175,6 +183,7 @@
         <div class="sw" id="tnSw" role="switch" onclick="tanimaTap('kamera_tanima')"></div>
       </div>
       <div class="note" id="tnNote">Yükleniyor…</div>
+      <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
     </div>
     <div class="card">
       <div class="row">
@@ -193,6 +202,15 @@
   <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
 </nav>
+<div class="alanOv" id="deneOv">
+  <div class="alanBox">
+    <b>Hangi kamerada denensin?</b>
+    <div class="deneKam" id="deneKam"></div>
+    <div class="alanImg" id="deneImg" style="display:none"><img id="deneResim" alt=""><span id="deneYaz"></span></div>
+    <div class="deneSonuc" id="deneSonuc"></div>
+    <div class="alanBtns"><button class="n" onclick="deneKapat()">Kapat</button></div>
+  </div>
+</div>
 <div class="alanOv" id="alanOv">
   <div class="alanBox">
     <b>Beşiğin olduğu alanı parmağınla çiz</b>
@@ -363,6 +381,49 @@ function alanAc() {
     if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error || m; } catch (e) { /* json degil */ } throw new Error(m); }
     im.src = URL.createObjectURL(await r.blob());
   }).catch(e => { $("alanYaz").style.display = ""; $("alanYaz").textContent = "Görüntü alınamadı: " + (e.name === "AbortError" ? "laptop 25 sn'de cevap vermedi" : e.message); });
+}
+function deneAc() {
+  const ks = (tn && tn.kameralar) || [];
+  $("deneKam").innerHTML = ""; $("deneSonuc").textContent = ks.length ? "Bir kameraya dokun." : "Açık kamera bulunamadı.";
+  $("deneImg").style.display = "none";
+  ks.forEach(k => { const b = document.createElement("button"); b.textContent = k.ad; b.onclick = () => deneYap(k, b); $("deneKam").appendChild(b); });
+  $("deneOv").classList.add("show");
+}
+function deneKapat() { $("deneOv").classList.remove("show"); $("deneResim").removeAttribute("src"); }
+let deneSira = 0;
+async function deneYap(k, btn) {
+  const no = ++deneSira;
+  document.querySelectorAll("#deneKam button").forEach(x => x.classList.toggle("on", x === btn));
+  const box = $("deneImg"); box.className = "alanImg deneImg"; box.style.display = "";
+  box.querySelectorAll("em").forEach(e => e.remove());
+  $("deneResim").removeAttribute("src"); $("deneYaz").style.display = ""; $("deneYaz").textContent = "Görüntü alınıyor ve bakılıyor… (10-30 sn)";
+  $("deneSonuc").textContent = "";
+  try {
+    const ac = new AbortController(), zt = setTimeout(() => ac.abort(), 60000);
+    const r = await fetch("/api/kamera-tanima/dene", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: k.id }), signal: ac.signal });
+    clearTimeout(zt);
+    const j = await r.json();
+    if (no !== deneSira) return;
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    const im = $("deneResim");
+    im.onload = () => {
+      $("deneYaz").style.display = "none";
+      const W = im.naturalWidth, H = im.naturalHeight;
+      j.bulunan.forEach(x => {
+        const e = document.createElement("em"); if (!x.bildirim) e.className = "z";
+        e.style.left = (x.k[0] / W * 100) + "%"; e.style.top = (x.k[1] / H * 100) + "%";
+        e.style.width = (x.k[2] / W * 100) + "%"; e.style.height = (x.k[3] / H * 100) + "%";
+        const l = document.createElement("b"); l.textContent = x.ad + " %" + Math.round(x.p * 100); e.appendChild(l); box.appendChild(e);
+      });
+    };
+    im.src = "data:image/jpeg;base64," + j.kare;
+    const bil = j.bulunan.filter(x => x.bildirim), diger = j.bulunan.filter(x => !x.bildirim);
+    $("deneSonuc").textContent = (bil.length ? "Bildirim giderdi: " + bil.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "İnsan, kedi ya da köpek görmedi, bildirim gitmezdi.")
+      + (diger.length ? " · Diğer gördükleri (gri): " + diger.map(x => x.ad + " %" + Math.round(x.p * 100)).join(", ") : "");
+  } catch (e) {
+    if (no !== deneSira) return;
+    $("deneYaz").textContent = "Olmadı: " + (e.name === "AbortError" ? "laptop 60 sn'de cevap vermedi" : e.message);
+  }
 }
 function alanKapat() { $("alanOv").classList.remove("show"); $("alanResim").removeAttribute("src"); }
 (function () {

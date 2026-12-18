@@ -5866,8 +5866,34 @@ def api_kamera_tanima():
     d = IZCI.durum()
     d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
-             kameralar=[{"ad": a, "salon": s} for _, a, s in _tanima_kameralar()])
+             kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()])
     return jsonify(d)
+
+
+@app.route("/api/kamera-tanima/dene", methods=["POST"])
+@login_required
+def api_kamera_tanima_dene():
+    """Mert 2026-12-18: secilen kamerada tanimayi elle dene. 3 kare alinir, en cok sey bulunan kare ve kutular doner.
+    Kayit yok: kare sadece cevapta gider, diske yazilmaz."""
+    import base64
+    from tanima import kare_al, ESIK, ADLAR
+    cid = (request.get_json(silent=True) or {}).get("id")
+    kam = next(((c, a) for c, a, _ in _tanima_kameralar() if c == cid), None)
+    if not kam:
+        return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
+    try:
+        en_iyi = None
+        for k in kare_al(SL.stream_url(cid), 3, sure=35):
+            bulunan = TANIMA.tani(k)
+            if en_iyi is None or len(bulunan) > len(en_iyi[1]):
+                en_iyi = (k, bulunan)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"{e}"[:200]), 502
+    kare, bulunan = en_iyi
+    for x in bulunan:
+        x["ad"] = ADLAR.get(x["s"], x["s"].replace("_", " "))
+        x["bildirim"] = x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
+    return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan)
 
 
 TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
@@ -6295,7 +6321,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
