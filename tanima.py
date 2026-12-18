@@ -24,8 +24,18 @@ COCO = ("person bicycle car motorcycle airplane bus train truck boat traffic_lig
         "fork knife spoon bowl banana apple sandwich orange broccoli carrot hot_dog pizza donut cake chair couch "
         "potted_plant bed dining_table toilet tv laptop mouse remote keyboard cell_phone microwave oven toaster sink "
         "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
-ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek"}
-ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45}
+ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek", "car": "araba", "truck": "kamyon", "motorcycle": "motosiklet"}
+ESIK = {"person": 0.5, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45}   # arac: Mert 2026-12-18
+ARAC = {"car", "truck", "motorcycle"}
+
+
+def _ortusme(a, b):
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    w, h = min(ax + aw, bx + bw) - max(ax, bx), min(ay + ah, by + bh) - max(ay, by)
+    if w <= 0 or h <= 0:
+        return 0.0
+    return w * h / float(aw * ah + bw * bh - w * h)
 
 
 # ---------------------------------------------------------------- isci surec (opencv sadece burada) ---------------
@@ -423,6 +433,7 @@ class KameraIzci:
         self.gorulen = {}       # cam id -> son bakilan hareket zamani
         self.son_analiz = {}    # cam id -> epoch
         self.son_bildirim = {}  # (cam, sinif) -> epoch
+        self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
@@ -523,11 +534,24 @@ class KameraIzci:
 
     def _hareket_analiz(self, cid, ad):
         url = self.adres(cid)
-        bulunan = {}
+        bulunan, araclar = {}, []
         for k in kare_al(url, 3):
             for x in self.t.tani(k):
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
+                    if x["s"] in ARAC:
+                        araclar.append(x)
+                        continue
                     bulunan[x["s"]] = max(bulunan.get(x["s"], 0), x["p"])
+        # Park etmis arac her harekette tekrar bildirilmesin: ayni yerde (kutu ortusuyor) daha once gorulen arac sayilmaz.
+        # Yeni gelen / yer degistiren arac bildirilir. Hafiza 12 saat.
+        now = time.time()
+        eski = [e for e in self.park.get(cid, []) if now - e[1] < 43200]
+        for x in araclar:
+            if not any(_ortusme(x["k"], e[0]) > 0.5 for e in eski):
+                bulunan[x["s"]] = max(bulunan.get(x["s"], 0), x["p"])
+        for x in araclar:
+            eski = [e for e in eski if _ortusme(x["k"], e[0]) <= 0.5] + [(x["k"], now)]
+        self.park[cid] = eski[-20:]
         self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
         for s, p in bulunan.items():
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
