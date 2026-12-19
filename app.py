@@ -2985,8 +2985,9 @@ def api_dosya_indir():
         tam = _dosya_yol(request.args.get("yol"))
         if os.path.isdir(tam):
             raise FileNotFoundError("Klasör")
+        mt = "video/mp4" if tam.lower().endswith(".lrf") else None     # DJI dusuk cozunurluklu video (mp4)
         return send_file(tam, as_attachment=bool(request.args.get("indir")), download_name=os.path.basename(tam),
-                         conditional=True, max_age=3600)
+                         conditional=True, max_age=3600, mimetype=mt)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 404
 
@@ -3015,7 +3016,7 @@ def api_dosya_kucuk():
                 except Exception:  # noqa: BLE001
                     ok = False
             if not ok and shutil.which("ffmpeg"):
-                ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi") else []
+                ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi", ".lrf", ".m4v") else []
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
                                 "-vf", "scale=360:360:force_original_aspect_ratio=decrease", cik],
                                timeout=30, capture_output=True)

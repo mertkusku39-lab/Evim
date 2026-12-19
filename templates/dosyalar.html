@@ -174,7 +174,7 @@ function zaman(t) {
 function tur(ad) {
   const u = (ad.split(".").pop() || "").toLowerCase();
   if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg"].includes(u)) return "res";
-  if (["mp4", "mov", "mkv", "webm", "3gp", "avi", "m4v"].includes(u)) return "vid";
+  if (["mp4", "mov", "mkv", "webm", "3gp", "avi", "m4v", "lrf"].includes(u)) return "vid";
   if (["mp3", "m4a", "ogg", "wav", "aac", "flac", "opus", "amr"].includes(u)) return "ses";
   if (u === "pdf") return "pdf";
   if (["txt", "md", "csv", "json", "log", "xml", "html", "ini"].includes(u)) return "yazi";
@@ -200,8 +200,9 @@ async function yukle() {
     if (r.status === 401) { location.href = "/giris?next=/dosyalar"; return; }
     const j = await r.json();
     if (j.error) { if (yol) { yol = ""; return yukle(); } $("lst").innerHTML = `<div class="bos">${esc(j.error)}</div>`; return; }
-    // DJI kameranin kucuk onizleme kopyalari (.LRF / .THM): Mert'e gerekmez, gizle
-    liste = (j.liste || []).filter(x => x.klasor || !/\.(lrf|thm)$/i.test(x.ad)); kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
+    // DJI: .LRF = videonun dusuk cozunurluklu kopyasi (mp4). Ayni adli asil .MP4 varsa LRF'yi gizle, yoksa video olarak goster.
+    const tum = j.liste || [], adlar = new Set(tum.map(x => x.ad.toLowerCase()));
+    liste = tum.filter(x => x.klasor || !(/\.thm$/i.test(x.ad) || (/\.lrf$/i.test(x.ad) && adlar.has(x.ad.toLowerCase().replace(/\.lrf$/, ".mp4"))))); kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
     $("yer").innerHTML = (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "");
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
