@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{% if notlar %}<title>Notlar</title>
+{% if dosyalar %}<title>Dosyalarım</title>
+<link rel="manifest" href="/static/dosyalar.json">
+<link rel="icon" href="/static/dosya-192.png">
+<link rel="apple-touch-icon" href="/static/dosya-192.png">
+{% elif notlar %}<title>Notlar</title>
 <link rel="manifest" href="/static/notlar.json">
 <link rel="icon" href="/static/not-192.png">
 <link rel="apple-touch-icon" href="/static/not-192.png">
@@ -21,7 +25,7 @@
 </head>
 <body>
 <form method="post">
-  <h1>{{ 'Notlar' if notlar else 'Evim' }}</h1>
+  <h1>{{ 'Dosyalarım' if dosyalar else 'Notlar' if notlar else 'Evim' }}</h1>
   <div>PIN kodunu gir</div>
   <input name="pin" type="password" inputmode="numeric" autofocus>
   {% if error %}<div class="err">{{ error }}</div>{% endif %}

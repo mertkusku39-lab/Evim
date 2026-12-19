@@ -5,6 +5,7 @@ Sonra telefondan (ayni WiFi'da):  http://<bilgisayarin-IP-adresi>:5000
 """
 import base64
 import collections
+import hashlib
 import hmac
 import json
 import random
@@ -1963,7 +1964,8 @@ def login():
                 error = "5 kez yanlış girildi. 15 dakika kilitlendi."
             else:
                 error = "PIN yanlış"
-    return render_template("login.html", error=error, notlar=request.args.get("next", "").startswith("/notlar"))
+    nx = request.args.get("next", "")
+    return render_template("login.html", error=error, notlar=nx.startswith("/notlar"), dosyalar=nx.startswith("/dosyalar"))
 
 
 # --- ilk kurulum (sadece bu cihazin kendisinden) ------------------------------
@@ -2658,6 +2660,235 @@ def api_notlar():
         n["guncel"] = simdi
         _notlar_yaz(lst)
         return jsonify(ok=True, not_=n)
+
+
+# --- Dosyalarim (Mert 2026-12-19: "her seyi atabilecegim, butun telefonlarimdan ulasabilecegim bir dosya") -------------
+# Dosyalar sadece sunucuda (veri/dosyalar/) durur. Notlar linkinde (Funnel 10000 -> 5003) /dosyalar olarak acilir.
+# Silinenler veri/dosyalar_cop/ altina tasinir, 30 gun sonra kendiliginden silinir.
+DOSYA_DIR = os.path.join(HERE, "veri", "dosyalar")
+DOSYA_COP = os.path.join(HERE, "veri", "dosyalar_cop")
+DOSYA_KUCUK = os.path.join(HERE, "veri", "dosyalar_kucuk")
+_dosya_lock = threading.Lock()
+
+
+def _dosya_yol(rel, olmali=True):
+    """Kullanicinin verdigi goreli yolu guvenli mutlak yola cevir (DOSYA_DIR disina cikamaz)."""
+    rel = str(rel or "").replace("\\", "/").strip("/")
+    parca = [p for p in rel.split("/") if p not in ("", ".")]
+    if ".." in parca:
+        raise ValueError("Geçersiz yol")
+    tam = os.path.realpath(os.path.join(DOSYA_DIR, *parca))
+    kok = os.path.realpath(DOSYA_DIR)
+    if tam != kok and not tam.startswith(kok + os.sep):
+        raise ValueError("Geçersiz yol")
+    if olmali and not os.path.exists(tam):
+        raise FileNotFoundError("Bulunamadı")
+    return tam
+
+
+def _dosya_ad(ad):
+    ad = os.path.basename(str(ad or "").replace("\\", "/")).strip()
+    ad = re.sub(r'[\x00-\x1f<>:"|?*/]', "_", ad).strip(". ")
+    return ad[:150] or "dosya"
+
+
+def _dosya_bos_ad(klasor, ad):
+    """Ayni adda dosya varsa 'ad (2).uzanti' yap."""
+    kok, uz = os.path.splitext(ad)
+    aday, n = ad, 2
+    while os.path.exists(os.path.join(klasor, aday)):
+        aday, n = f"{kok} ({n}){uz}", n + 1
+    return aday
+
+
+def _dosya_cop_temizle():
+    try:
+        for ad in os.listdir(DOSYA_COP):
+            p = os.path.join(DOSYA_COP, ad)
+            if time.time() - os.path.getmtime(p) > 30 * 86400:
+                shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
+    except OSError:
+        pass
+
+
+@app.route("/dosyalar")
+@login_required
+def dosyalar_sayfa():
+    return render_template("dosyalar.html")
+
+
+@app.route("/api/dosyalar")
+@login_required
+def api_dosyalar():
+    """GET ?yol=klasor -> klasordeki dosyalar; ?ara=kelime -> tum dosyalarda ad aramasi."""
+    os.makedirs(DOSYA_DIR, exist_ok=True)
+    kok = os.path.realpath(DOSYA_DIR)
+
+    def kayit(tam):
+        st = os.stat(tam)
+        rel = os.path.relpath(tam, kok).replace(os.sep, "/")
+        return {"ad": os.path.basename(tam), "yol": rel, "klasor": os.path.isdir(tam),
+                "boyut": 0 if os.path.isdir(tam) else st.st_size, "zaman": int(st.st_mtime)}
+    try:
+        ara = str(request.args.get("ara") or "").strip()
+        liste = []
+        if request.args.get("klasorler"):     # tasima penceresi icin butun klasorler
+            for dp, dns, _ in os.walk(kok):
+                dns[:] = sorted(x for x in dns if not x.startswith("."))
+                liste += [os.path.relpath(os.path.join(dp, x), kok).replace(os.sep, "/") for x in dns]
+            return jsonify(klasorler=liste[:2000])
+        if ara:
+            a = lower_tr(ara)
+            for dp, dns, fns in os.walk(kok):
+                for ad in dns + fns:
+                    if a in lower_tr(ad):
+                        liste.append(kayit(os.path.join(dp, ad)))
+                if len(liste) > 300:
+                    break
+        else:
+            yer = _dosya_yol(request.args.get("yol"))
+            if not os.path.isdir(yer):
+                raise FileNotFoundError("Klasör değil")
+            liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
+        du = shutil.disk_usage(kok)
+        return jsonify(liste=liste, bos=du.free, toplam=du.total)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
+def _dosya_kaydet(dosyalar, yer):
+    os.makedirs(yer, exist_ok=True)
+    kaydedilen = []
+    for f in dosyalar:
+        if not f or not f.filename:
+            continue
+        with _dosya_lock:
+            ad = _dosya_bos_ad(yer, _dosya_ad(f.filename))
+            tam = os.path.join(yer, ad)
+            open(tam, "wb").close()        # adi ayir (ayni anda gelen ayni adli dosya ezmesin)
+        f.save(tam)
+        kaydedilen.append(ad)
+    return kaydedilen
+
+
+@app.route("/api/dosyalar/yukle", methods=["POST"])
+@login_required
+def api_dosya_yukle():
+    try:
+        yer = _dosya_yol(request.form.get("yol"), olmali=False)
+        return jsonify(ok=True, kaydedilen=_dosya_kaydet(request.files.getlist("dosya"), yer))
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.route("/dosyalar/paylas", methods=["POST"])
+@login_required
+def dosya_paylas():
+    """Telefonda 'Paylas -> Dosyalarim' (manifest share_target): gelen dosyalar 'Paylasilanlar' klasorune."""
+    try:
+        yer = _dosya_yol("Paylaşılanlar", olmali=False)
+        kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
+        metin = "\n".join(x for x in (request.form.get("baslik"), request.form.get("metin"), request.form.get("link")) if x)
+        if metin.strip() and not kay:
+            with _dosya_lock:
+                ad = _dosya_bos_ad(yer, time.strftime("Not %Y-%m-%d %H.%M.txt"))
+                with open(os.path.join(yer, ad), "w", encoding="utf-8") as fh:
+                    fh.write(metin)
+            kay.append(ad)
+        return redirect("/dosyalar?yol=Payla%C5%9F%C4%B1lanlar&gelen=" + str(len(kay)))
+    except (ValueError, OSError):
+        return redirect("/dosyalar")
+
+
+@app.route("/api/dosyalar/indir")
+@login_required
+def api_dosya_indir():
+    try:
+        tam = _dosya_yol(request.args.get("yol"))
+        if os.path.isdir(tam):
+            raise FileNotFoundError("Klasör")
+        return send_file(tam, as_attachment=bool(request.args.get("indir")), download_name=os.path.basename(tam),
+                         conditional=True, max_age=3600)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 404
+
+
+@app.route("/api/dosyalar/kucuk")
+@login_required
+def api_dosya_kucuk():
+    """Resim / video icin kucuk onizleme (Pillow ya da ffmpeg varsa; yoksa 404 ve ekran simge gosterir)."""
+    try:
+        tam = _dosya_yol(request.args.get("yol"))
+        st = os.stat(tam)
+        anahtar = hashlib.sha1(f"{tam}|{st.st_mtime}|{st.st_size}".encode()).hexdigest()
+        cik = os.path.join(DOSYA_KUCUK, anahtar + ".jpg")
+        if not os.path.exists(cik):
+            os.makedirs(DOSYA_KUCUK, exist_ok=True)
+            uz = os.path.splitext(tam)[1].lower()
+            ok = False
+            if uz in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic"):
+                try:
+                    from PIL import Image, ImageOps
+                    with Image.open(tam) as im:
+                        im = ImageOps.exif_transpose(im).convert("RGB")
+                        im.thumbnail((360, 360))
+                        im.save(cik, "JPEG", quality=78)
+                    ok = True
+                except Exception:  # noqa: BLE001
+                    ok = False
+            if not ok and shutil.which("ffmpeg"):
+                ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi") else []
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
+                                "-vf", "scale=360:360:force_original_aspect_ratio=decrease", cik],
+                               timeout=30, capture_output=True)
+                ok = os.path.exists(cik) and os.path.getsize(cik) > 0
+            if not ok:
+                return jsonify(error="önizleme yok"), 404
+        return send_file(cik, mimetype="image/jpeg", max_age=86400)
+    except (ValueError, OSError, subprocess.SubprocessError) as e:
+        return jsonify(error=str(e)), 404
+
+
+@app.route("/api/dosyalar/islem", methods=["POST"])
+@login_required
+def api_dosya_islem():
+    """{islem: klasor|ad|tasi|sil, yol, ad?, hedef?}"""
+    b = request.get_json(silent=True) or {}
+    try:
+        with _dosya_lock:
+            os.makedirs(DOSYA_DIR, exist_ok=True)
+            islem = b.get("islem")
+            if islem == "klasor":
+                yer = _dosya_yol(b.get("yol"))
+                ad = _dosya_ad(b.get("ad"))
+                if os.path.exists(os.path.join(yer, ad)):
+                    raise ValueError("Bu adda bir şey zaten var")
+                os.makedirs(os.path.join(yer, ad))
+                return jsonify(ok=True)
+            tam = _dosya_yol(b.get("yol"))
+            if tam == os.path.realpath(DOSYA_DIR):
+                raise ValueError("Ana klasör")
+            if islem == "ad":
+                ad = _dosya_ad(b.get("ad"))
+                yeni = os.path.join(os.path.dirname(tam), ad)
+                if os.path.exists(yeni):
+                    raise ValueError("Bu adda bir şey zaten var")
+                os.rename(tam, yeni)
+            elif islem == "tasi":
+                hedef = _dosya_yol(b.get("hedef"))
+                if not os.path.isdir(hedef) or hedef == tam or hedef.startswith(tam + os.sep):
+                    raise ValueError("Buraya taşınamaz")
+                shutil.move(tam, os.path.join(hedef, _dosya_bos_ad(hedef, os.path.basename(tam))))
+            elif islem == "sil":
+                os.makedirs(DOSYA_COP, exist_ok=True)
+                shutil.move(tam, os.path.join(DOSYA_COP, time.strftime("%Y%m%d-%H%M%S-") + os.path.basename(tam)))
+                os.utime(DOSYA_COP)
+                _dosya_cop_temizle()
+            else:
+                raise ValueError("Bilinmeyen işlem")
+        return jsonify(ok=True)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.route("/telefon")
@@ -6989,7 +7220,10 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
 # Notlar (Mert 2026-12-19: "ayri link yapalim", Evim'le baglantili gorunmesin): ayri port, sadece /notlar
 # (Funnel https 10000 -> 127.0.0.1:5003)
 NOT_PORT = int(CONFIG.get("not_port", 5003))
-NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png")
+NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
+              # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
+              "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir",
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):

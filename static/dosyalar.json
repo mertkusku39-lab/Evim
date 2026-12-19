@@ -1,0 +1,25 @@
+{
+  "name": "Dosyalarım",
+  "short_name": "Dosyalar",
+  "start_url": "/dosyalar",
+  "scope": "/dosyalar",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10141c",
+  "theme_color": "#10141c",
+  "icons": [
+    { "src": "/static/dosya-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/static/dosya-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "share_target": {
+    "action": "/dosyalar/paylas",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "baslik",
+      "text": "metin",
+      "url": "link",
+      "files": [{ "name": "dosya", "accept": ["*/*", "image/*", "video/*", "audio/*", "application/*", "text/*"] }]
+    }
+  }
+}

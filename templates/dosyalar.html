@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10141c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/static/dosyalar.json">
+<link rel="icon" href="/static/dosya-192.png">
+<link rel="apple-touch-icon" href="/static/dosya-192.png">
+<title>Dosyalarım</title>
+<!-- Mert 2026-12-19: kendi dosya uygulamasi. Dosyalar sadece sunucuda (veri/dosyalar/) durur. -->
+<style>
+  * { box-sizing:border-box; }
+  html, body { overflow-x:hidden; }
+  body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9eef5; background:#10141c; -webkit-tap-highlight-color:transparent; }
+  body::before { content:""; position:fixed; top:0; left:0; right:0; bottom:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(circle at 0% 0%, rgba(90,140,255,.18), transparent 45%), radial-gradient(circle at 100% 35%, rgba(255,190,80,.10), transparent 50%); }
+  .wrap { max-width:760px; margin:0 auto; padding:18px 14px 120px; }
+  .hdr { display:flex; align-items:flex-end; justify-content:space-between; margin:4px 4px 14px; gap:10px; }
+  .hdr h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.02em; }
+  .hdr small { color:#8e99a8; font-size:12.5px; text-align:right; }
+  .ara { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:16px; padding:0 14px; margin-bottom:12px; }
+  .ara input { flex:1; font:inherit; font-size:16px; color:#e9eef5; background:none; border:0; outline:0; padding:12px 0; }
+  .ara svg { color:#8e99a8; flex:0 0 auto; }
+  .yolb { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:0 2px 10px; font-size:14px; }
+  .yolb button { font:inherit; color:#9cc2ff; background:none; border:0; padding:4px 6px; border-radius:8px; cursor:pointer; }
+  .yolb button.son { color:#e9eef5; font-weight:700; }
+  .yolb span { color:#5d6878; }
+  .sira { margin-left:auto; color:#8e99a8 !important; font-size:13px !important; }
+  .lst { display:flex; flex-direction:column; gap:8px; }
+  .dr { display:flex; align-items:center; gap:12px; padding:10px 8px 10px 10px; border-radius:16px; background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.07); cursor:pointer; }
+  .dr:active { background:rgba(255,255,255,.09); }
+  .ik { width:48px; height:48px; border-radius:12px; flex:0 0 48px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; overflow:hidden; background:#243047; color:#9cc2ff; position:relative; }
+  .ik img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ik.kl { background:linear-gradient(145deg,#ffcf6a,#ffa940); color:#4a2c00; }
+  .ik.res { background:#2a2f45; color:#c6a8ff; } .ik.vid { background:#3a2433; color:#ff9ac4; } .ik.pdf { background:#3b2222; color:#ff8f8f; }
+  .ik.ses { background:#203a33; color:#7fe0bd; } .ik.yazi { background:#2a3340; color:#b9c6d6; } .ik.zip { background:#33301e; color:#f3d36b; }
+  .ik .oy { position:absolute; right:3px; bottom:3px; width:16px; height:16px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
+  .bil { flex:1; min-width:0; }
+  .bil b { display:block; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bil small { display:block; color:#8e99a8; font-size:12.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .uc { width:40px; height:40px; border:0; border-radius:12px; background:none; color:#8e99a8; font-size:22px; line-height:1; cursor:pointer; flex:0 0 40px; }
+  .uc:active { background:rgba(255,255,255,.08); }
+  .bos { text-align:center; color:#8e99a8; padding:60px 20px; font-size:15px; line-height:1.6; } .bos b { display:block; color:#e9eef5; font-size:18px; margin-bottom:4px; }
+  .fab { position:fixed; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:62px; height:62px; border-radius:22px; border:0; cursor:pointer; color:#0d1a33; z-index:5;
+         background:linear-gradient(145deg,#8fb8ff,#4d86ff); box-shadow:0 10px 26px rgba(77,134,255,.45); display:flex; align-items:center; justify-content:center; }
+  /* alt menu */
+  .ort { position:fixed; top:0; left:0; right:0; bottom:0; z-index:20; background:rgba(0,0,0,.55); display:none; align-items:flex-end; justify-content:center; }
+  .ort.show { display:flex; }
+  .sayfa { width:100%; max-width:560px; background:#1a202b; border-radius:22px 22px 0 0; padding:10px 12px calc(16px + env(safe-area-inset-bottom)); border:1px solid rgba(255,255,255,.08); max-height:85vh; overflow:auto; }
+  .sayfa .tut { width:42px; height:5px; border-radius:3px; background:#3a4352; margin:2px auto 10px; }
+  .sayfa h3 { margin:2px 8px 10px; font-size:16px; font-weight:700; word-break:break-word; }
+  .sayfa .sb { display:flex; align-items:center; gap:14px; width:100%; font:inherit; font-size:16px; color:#e9eef5; background:none; border:0; border-radius:14px; padding:13px 10px; cursor:pointer; text-align:left; }
+  .sayfa .sb:active { background:rgba(255,255,255,.07); } .sayfa .sb.kir { color:#ff8f8f; }
+  .sayfa .sb i { width:24px; text-align:center; font-style:normal; font-size:19px; }
+  .sayfa input[type=text] { width:100%; font:inherit; font-size:17px; color:#e9eef5; background:#10141c; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:12px 14px; outline:0; margin:4px 0 12px; }
+  .sat { display:flex; gap:10px; } .sat button { flex:1; font:inherit; font-size:16px; font-weight:700; border:0; border-radius:14px; padding:13px; cursor:pointer; background:#2a3242; color:#e9eef5; }
+  .sat button.ana { background:#4d86ff; color:#fff; }
+  .kls { display:flex; flex-direction:column; gap:4px; max-height:50vh; overflow:auto; margin-bottom:12px; }
+  .kls button { font:inherit; font-size:15px; text-align:left; color:#e9eef5; background:rgba(255,255,255,.04); border:1px solid transparent; border-radius:12px; padding:11px 12px; cursor:pointer; }
+  .kls button.sec { border-color:#4d86ff; background:rgba(77,134,255,.15); }
+  /* onizleme */
+  .on { position:fixed; top:0; left:0; right:0; bottom:0; z-index:15; background:#05070b; display:none; flex-direction:column; }
+  .on.show { display:flex; }
+  .onb { display:flex; align-items:center; gap:6px; padding:calc(10px + env(safe-area-inset-top)) 8px 8px; }
+  .onb b { flex:1; min-width:0; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ib { width:44px; height:44px; border:0; border-radius:14px; background:none; color:#d6dde8; display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto; }
+  .ib:active { background:rgba(255,255,255,.1); }
+  .ong { flex:1; display:flex; align-items:center; justify-content:center; overflow:auto; min-height:0; }
+  .ong img, .ong video { max-width:100%; max-height:100%; display:block; }
+  .ong audio { width:90%; }
+  .ong pre { white-space:pre-wrap; word-wrap:break-word; margin:0; padding:16px; font-size:14px; line-height:1.5; color:#d6dde8; align-self:flex-start; width:100%; }
+  .ong .yok { text-align:center; color:#8e99a8; padding:30px; line-height:1.6; }
+  .ong .yok .ik { width:84px; height:84px; margin:0 auto 14px; font-size:18px; border-radius:22px; }
+  .onal { display:flex; gap:8px; padding:10px 12px calc(14px + env(safe-area-inset-bottom)); justify-content:center; }
+  .onal button { font:inherit; font-size:14.5px; font-weight:600; border:0; border-radius:14px; padding:11px 14px; background:#1f2633; color:#e9eef5; cursor:pointer; }
+  .onal button.kir { color:#ff8f8f; }
+  /* yukleme */
+  .yuk { position:fixed; left:14px; right:14px; bottom:calc(96px + env(safe-area-inset-bottom)); z-index:12; max-width:560px; margin:0 auto; background:#1f2738; border:1px solid rgba(255,255,255,.1);
+         border-radius:16px; padding:12px 14px; display:none; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  .yuk.show { display:block; }
+  .yuk .ust { display:flex; justify-content:space-between; font-size:14px; margin-bottom:8px; gap:10px; }
+  .yuk .ust span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { height:8px; border-radius:5px; background:rgba(255,255,255,.08); overflow:hidden; } .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#8fb8ff,#4d86ff); transition:width .2s; }
+  .toast { position:fixed; left:50%; bottom:calc(100px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; z-index:30;
+           background:#2a3140; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:11px 16px; font-size:14px; pointer-events:none; max-width:90vw; text-align:center; }
+  .toast.show { opacity:1; transform:translateX(-50%); }
+  .birak { position:fixed; top:0; left:0; right:0; bottom:0; z-index:40; background:rgba(77,134,255,.25); border:3px dashed #8fb8ff; display:none; align-items:center; justify-content:center; font-size:22px; font-weight:700; pointer-events:none; }
+  .birak.show { display:flex; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr"><h1>Dosyalarım</h1><small id="yer"></small></div>
+  <div class="ara">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="ara" type="search" placeholder="Dosya ara" autocomplete="off">
+  </div>
+  <div class="yolb" id="yolb"></div>
+  <div class="lst" id="lst"><div class="bos">Yükleniyor…</div></div>
+</div>
+<button class="fab" id="fab" aria-label="Ekle"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<input type="file" id="fDosya" multiple style="display:none">
+<input type="file" id="fFoto" multiple accept="image/*,video/*" style="display:none">
+
+<div class="ort" id="ort"><div class="sayfa" id="sayfa"></div></div>
+<div class="on" id="on">
+  <div class="onb">
+    <button class="ib" id="onKapat" aria-label="Kapat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b id="onAd"></b>
+  </div>
+  <div class="ong" id="ong"></div>
+  <div class="onal" id="onal"></div>
+</div>
+<div class="yuk" id="yuk"><div class="ust"><span id="yukAd"></span><b id="yukYuz"></b></div><div class="bar"><i id="yukBar"></i></div></div>
+<div class="toast" id="toast"></div>
+<div class="birak" id="birak">Buraya bırak, yükleyeyim</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const qs = new URLSearchParams(location.search);
+let yol = qs.get("yol") || "", liste = [], sira = localStorage.getItem("dSira") || "tarih", araT = null;
+
+function boyut(b) {
+  if (b < 1024) return b + " B";
+  const u = ["KB", "MB", "GB", "TB"]; let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+  return (b >= 100 ? Math.round(b) : b.toFixed(1).replace(".", ",")) + " " + u[i];
+}
+function zaman(t) {
+  const d = new Date(t * 1000), bug = new Date();
+  if (d.toDateString() === bug.toDateString()) return "Bugün " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: d.getFullYear() === bug.getFullYear() ? undefined : "numeric" });
+}
+function tur(ad) {
+  const u = (ad.split(".").pop() || "").toLowerCase();
+  if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg"].includes(u)) return "res";
+  if (["mp4", "mov", "mkv", "webm", "3gp", "avi", "m4v"].includes(u)) return "vid";
+  if (["mp3", "m4a", "ogg", "wav", "aac", "flac", "opus", "amr"].includes(u)) return "ses";
+  if (u === "pdf") return "pdf";
+  if (["txt", "md", "csv", "json", "log", "xml", "html", "ini"].includes(u)) return "yazi";
+  if (["zip", "rar", "7z", "tar", "gz"].includes(u)) return "zip";
+  return "";
+}
+function uzanti(ad) { const p = ad.split("."); return p.length > 1 ? p.pop().slice(0, 4).toUpperCase() : "DOSYA"; }
+const url = (y, ind) => "/api/dosyalar/indir?yol=" + encodeURIComponent(y) + (ind ? "&indir=1" : "");
+function toast(m, ms) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._z); t._z = setTimeout(() => t.classList.remove("show"), ms || 2500); }
+const KLASOR_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.6 0 1.2.3 1.6.7L12 6h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
+function ikon(x, buyuk) {
+  if (x.klasor) return `<div class="ik kl">${KLASOR_SVG}</div>`;
+  const t = tur(x.ad);
+  if ((t === "res" || t === "vid") && !buyuk)
+    return `<div class="ik ${t}"><img loading="lazy" src="/api/dosyalar/kucuk?yol=${encodeURIComponent(x.yol)}&t=${x.zaman}" onerror="this.remove()" alt="">${t === "vid" ? '<span class="oy"><svg width="8" height="8" viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#fff"/></svg></span>' : ""}<span style="position:absolute;z-index:-1">${uzanti(x.ad)}</span></div>`;
+  return `<div class="ik ${t}">${uzanti(x.ad)}</div>`;
+}
+
+async function yukle() {
+  const a = $("ara").value.trim();
+  try {
+    const r = await fetch(a ? "/api/dosyalar?ara=" + encodeURIComponent(a) : "/api/dosyalar?yol=" + encodeURIComponent(yol), { cache: "no-store" });
+    if (r.status === 401) { location.href = "/giris?next=/dosyalar"; return; }
+    const j = await r.json();
+    if (j.error) { if (yol) { yol = ""; return yukle(); } $("lst").innerHTML = `<div class="bos">${esc(j.error)}</div>`; return; }
+    liste = j.liste || [];
+    $("yer").textContent = j.bos != null ? boyut(j.bos) + " boş yer" : "";
+    ciz();
+  } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
+}
+function ciz() {
+  const a = $("ara").value.trim();
+  const p = yol ? yol.split("/") : [];
+  let h = `<button class="${p.length || a ? "" : "son"}" data-y="">Ana klasör</button>`;
+  if (a) h += `<span>›</span><button class="son">“${esc(a)}” araması</button>`;
+  else p.forEach((x, i) => { h += `<span>›</span><button class="${i === p.length - 1 ? "son" : ""}" data-y="${esc(p.slice(0, i + 1).join("/"))}">${esc(x)}</button>`; });
+  h += `<button class="sira" id="sira">${sira === "tarih" ? "Yeni önce" : "A → Z"} ⇅</button>`;
+  $("yolb").innerHTML = h;
+  $("yolb").querySelectorAll("button[data-y]").forEach(b => b.onclick = () => { $("ara").value = ""; git(b.dataset.y); });
+  $("sira").onclick = () => { sira = sira === "tarih" ? "ad" : "tarih"; localStorage.setItem("dSira", sira); ciz(); };
+  const l = liste.slice().sort((x, y) => (y.klasor - x.klasor) || (sira === "ad" ? x.ad.localeCompare(y.ad, "tr") : y.zaman - x.zaman));
+  if (!l.length) {
+    $("lst").innerHTML = a ? '<div class="bos"><b>Bulunamadı</b>Bu adda bir dosya yok.</div>'
+      : '<div class="bos"><b>' + (yol ? "Bu klasör boş" : "Henüz dosya yok") + '</b>Sağ alttaki + ile dosya, fotoğraf ya da klasör ekle.<br>Telefonda bir dosyada “Paylaş → Dosyalarım” da diyebilirsin.</div>';
+    return;
+  }
+  $("lst").innerHTML = l.map((x, i) => `<div class="dr" data-i="${i}">${ikon(x)}<div class="bil"><b>${esc(x.ad)}</b><small>${a && x.yol.includes("/") ? esc(x.yol.slice(0, x.yol.lastIndexOf("/"))) + " · " : ""}${x.klasor ? "Klasör" : boyut(x.boyut)} · ${zaman(x.zaman)}</small></div><button class="uc" data-m="${i}" aria-label="Seçenekler">⋮</button></div>`).join("");
+  $("lst").querySelectorAll(".dr").forEach(r => r.onclick = e => {
+    const x = l[+r.dataset.i];
+    if (e.target.closest(".uc")) { menu(x); return; }
+    if (x.klasor) { $("ara").value = ""; git(x.yol); } else onizle(x);
+  });
+}
+function git(y) {
+  yol = y; history.pushState({ yol }, "", "/dosyalar" + (y ? "?yol=" + encodeURIComponent(y) : ""));
+  $("lst").innerHTML = '<div class="bos">Yükleniyor…</div>'; yukle(); scrollTo(0, 0);
+}
+window.addEventListener("popstate", e => {
+  if ($("on").classList.contains("show")) { kapatOn(true); return; }
+  if ($("ort").classList.contains("show")) kapatOrt();
+  yol = (e.state && e.state.yol) || new URLSearchParams(location.search).get("yol") || ""; yukle();
+});
+$("ara").oninput = () => { clearTimeout(araT); araT = setTimeout(yukle, 300); };
+
+// --- alt menuler ---
+function ac(h) { $("sayfa").innerHTML = '<div class="tut"></div>' + h; $("ort").classList.add("show"); }
+function kapatOrt() { $("ort").classList.remove("show"); }
+$("ort").onclick = e => { if (e.target === $("ort")) kapatOrt(); };
+$("fab").onclick = () => {
+  ac(`<h3>${yol ? "“" + esc(yol.split("/").pop()) + "” klasörüne ekle" : "Ekle"}</h3>
+    <button class="sb" id="mFoto"><i>🖼</i>Fotoğraf ya da video</button>
+    <button class="sb" id="mDosya"><i>📄</i>Dosya</button>
+    <button class="sb" id="mKlasor"><i>📁</i>Yeni klasör</button>`);
+  $("mFoto").onclick = () => { kapatOrt(); $("fFoto").click(); };
+  $("mDosya").onclick = () => { kapatOrt(); $("fDosya").click(); };
+  $("mKlasor").onclick = () => adSor("Yeni klasör", "", "Oluştur", async ad => islem({ islem: "klasor", yol, ad }, "Klasör oluşturuldu"));
+};
+function adSor(baslik, deger, dugme, fn) {
+  if (!$("ort").classList.contains("show")) ac("");
+  $("sayfa").innerHTML = `<div class="tut"></div><h3>${esc(baslik)}</h3><input type="text" id="adIn" value="${esc(deger)}" autocomplete="off"><div class="sat"><button id="adVaz">Vazgeç</button><button class="ana" id="adTam">${esc(dugme)}</button></div>`;
+  const i = $("adIn"); i.focus();
+  const n = deger.lastIndexOf("."); try { i.setSelectionRange(0, n > 0 ? n : deger.length); } catch (e) { /* */ }
+  const tamam = () => { const v = i.value.trim(); if (!v) return; kapatOrt(); fn(v); };
+  $("adTam").onclick = tamam; $("adVaz").onclick = () => kapatOrt(); i.onkeydown = e => { if (e.key === "Enter") tamam(); };
+}
+async function islem(b, mesaj) {
+  try {
+    const j = await (await fetch("/api/dosyalar/islem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
+    if (j.error) { toast(j.error); return false; }
+    if (mesaj) toast(mesaj); yukle(); return true;
+  } catch (e) { toast("Bağlantı yok"); return false; }
+}
+function menu(x) {
+  ac(`<h3>${esc(x.ad)}</h3>
+    ${x.klasor ? "" : '<button class="sb" id="mAc"><i>👁</i>Aç</button><button class="sb" id="mInd"><i>⬇</i>İndir</button>' + (navigator.share ? '<button class="sb" id="mPay"><i>↗</i>Paylaş</button>' : "")}
+    <button class="sb" id="mAd"><i>✎</i>Adını değiştir</button>
+    <button class="sb" id="mTas"><i>➜</i>Taşı</button>
+    <button class="sb kir" id="mSil"><i>🗑</i>Sil</button>`);
+  if (!x.klasor) {
+    $("mAc").onclick = () => { kapatOrt(); onizle(x); };
+    $("mInd").onclick = () => { kapatOrt(); indir(x); };
+    if ($("mPay")) $("mPay").onclick = () => { kapatOrt(); paylas(x); };
+  }
+  $("mAd").onclick = () => adDegistir(x);
+  $("mTas").onclick = () => tasi(x);
+  $("mSil").onclick = () => sil(x);
+}
+function adDegistir(x) { adSor("Adını değiştir", x.ad, "Kaydet", ad => { if (ad !== x.ad) islem({ islem: "ad", yol: x.yol, ad }, "Adı değişti").then(ok => { if (ok && $("on").classList.contains("show")) kapatOn(); }); }); }
+function sil(x) {
+  if (!$("ort").classList.contains("show")) ac("");
+  $("sayfa").innerHTML = `<div class="tut"></div><h3>“${esc(x.ad)}” silinsin mi?</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${x.klasor ? "Klasör içindekilerle birlikte silinir. " : ""}Silinenler 30 gün sunucuda saklanır, sonra tamamen gider.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
+  $("silVaz").onclick = () => kapatOrt();
+  $("silTam").onclick = async () => { kapatOrt(); if (await islem({ islem: "sil", yol: x.yol }, "Silindi") && $("on").classList.contains("show")) kapatOn(); };
+}
+async function tasi(x) {
+  if (!$("ort").classList.contains("show")) ac("");
+  $("sayfa").innerHTML = '<div class="tut"></div><h3>Nereye taşınsın?</h3><div class="kls" id="kls">Yükleniyor…</div><div class="sat"><button id="tVaz">Vazgeç</button><button class="ana" id="tTam">Buraya taşı</button></div>';
+  $("tVaz").onclick = () => kapatOrt();
+  let sec = null;
+  try {
+    const j = await (await fetch("/api/dosyalar?klasorler=1", { cache: "no-store" })).json();
+    const ust = x.yol.includes("/") ? x.yol.slice(0, x.yol.lastIndexOf("/")) : "";
+    const k = [""].concat(j.klasorler || []).filter(y => y !== ust && y !== x.yol && !y.startsWith(x.yol + "/"));
+    $("kls").innerHTML = k.length ? k.map(y => `<button data-y="${esc(y)}">${y ? "📁 " + esc(y.split("/").join(" › ")) : "🏠 Ana klasör"}</button>`).join("") : '<div style="color:#8e99a8;padding:10px">Başka klasör yok. Önce + ile yeni klasör oluştur.</div>';
+    $("kls").querySelectorAll("button").forEach(b => b.onclick = () => { $("kls").querySelectorAll("button").forEach(z => z.classList.remove("sec")); b.classList.add("sec"); sec = b.dataset.y; });
+  } catch (e) { $("kls").textContent = "Bağlantı yok"; }
+  $("tTam").onclick = async () => { if (sec === null) { toast("Bir klasör seç"); return; } kapatOrt(); if (await islem({ islem: "tasi", yol: x.yol, hedef: sec }, "Taşındı") && $("on").classList.contains("show")) kapatOn(); };
+}
+function indir(x) { const a = document.createElement("a"); a.href = url(x.yol, 1); a.download = x.ad; document.body.appendChild(a); a.click(); a.remove(); }
+async function paylas(x) {
+  try {
+    if (x.boyut < 60 * 1024 * 1024 && navigator.canShare) {
+      toast("Hazırlanıyor…", 8000);
+      const bl = await (await fetch(url(x.yol))).blob();
+      const f = new File([bl], x.ad, { type: bl.type || "application/octet-stream" });
+      if (navigator.canShare({ files: [f] })) { $("toast").classList.remove("show"); await navigator.share({ files: [f], title: x.ad }); return; }
+    }
+    await navigator.share({ title: x.ad, url: location.origin + url(x.yol, 1) });
+  } catch (e) { if (e.name !== "AbortError") toast("Paylaşılamadı"); }
+}
+
+// --- onizleme ---
+function onizle(x) {
+  const t = tur(x.ad), u = url(x.yol);
+  $("onAd").textContent = x.ad;
+  let h;
+  if (t === "res") h = `<img src="${u}" alt="">`;
+  else if (t === "vid") h = `<video src="${u}" controls autoplay playsinline></video>`;
+  else if (t === "ses") h = `<audio src="${u}" controls autoplay></audio>`;
+  else if (t === "yazi" && x.boyut < 2 * 1024 * 1024) { h = '<pre id="yz">Yükleniyor…</pre>'; fetch(u).then(r => r.text()).then(s => { if ($("yz")) $("yz").textContent = s; }).catch(() => {}); }
+  else h = `<div class="yok">${ikon(x, true)}<b style="color:#e9eef5;word-break:break-word">${esc(x.ad)}</b><br>${boyut(x.boyut)} · ${zaman(x.zaman)}<br><br>${t === "pdf" ? "PDF'i aç ile telefonun kendi görüntüleyicisinde açabilirsin." : "Bu dosyayı burada gösteremiyorum. İndir ya da Aç ile telefonda açabilirsin."}</div>`;
+  $("ong").innerHTML = h;
+  $("onal").innerHTML = (t === "pdf" || !t || t === "zip" || t === "yazi" ? '<button id="oAc">Aç</button>' : "") + '<button id="oInd">İndir</button>' + (navigator.share ? '<button id="oPay">Paylaş</button>' : "") + '<button id="oUc">Diğer</button>';
+  if ($("oAc")) $("oAc").onclick = () => window.open(u, "_blank");
+  $("oInd").onclick = () => indir(x);
+  if ($("oPay")) $("oPay").onclick = () => paylas(x);
+  $("oUc").onclick = () => {
+    ac(`<h3>${esc(x.ad)}</h3><button class="sb" id="mAd"><i>✎</i>Adını değiştir</button><button class="sb" id="mTas"><i>➜</i>Taşı</button><button class="sb kir" id="mSil"><i>🗑</i>Sil</button>`);
+    $("mAd").onclick = () => adDegistir(x); $("mTas").onclick = () => tasi(x); $("mSil").onclick = () => sil(x);
+  };
+  $("on").classList.add("show"); history.pushState({ yol, on: 1 }, "", location.href);
+}
+function kapatOn(geri) {
+  if (!$("on").classList.contains("show")) return;
+  $("on").classList.remove("show"); $("ong").innerHTML = "";
+  if (!geri) history.back();
+}
+$("onKapat").onclick = () => kapatOn();
+
+// --- yukleme ---
+let kuyruk = [], yukleniyor = false;
+function ekle(files) {
+  const fs = Array.from(files || []); if (!fs.length) return;
+  kuyruk.push(...fs.map(f => ({ f, yol }))); if (!yukleniyor) sirada();
+}
+async function sirada() {
+  yukleniyor = true; let n = 0, hata = 0;
+  while (kuyruk.length) {
+    const { f, yol: hedef } = kuyruk.shift();
+    $("yuk").classList.add("show"); $("yukAd").textContent = f.name + (kuyruk.length ? ` (+${kuyruk.length})` : "");
+    const ok = await new Promise(res => {
+      const fd = new FormData(); fd.append("yol", hedef); fd.append("dosya", f, f.name);
+      const x = new XMLHttpRequest(); x.open("POST", "/api/dosyalar/yukle");
+      x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); $("yukBar").style.width = p + "%"; $("yukYuz").textContent = "%" + p; } };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* */ } res(x.status === 200 && !j.error); };
+      x.onerror = () => res(false); x.send(fd);
+    });
+    ok ? n++ : hata++;
+    $("yukBar").style.width = "0"; $("yukYuz").textContent = "";
+    if (hedef === yol) yukle();
+  }
+  $("yuk").classList.remove("show"); yukleniyor = false;
+  toast(hata ? `${n} dosya yüklendi, ${hata} dosya yüklenemedi` : `${n} dosya yüklendi`);
+}
+$("fDosya").onchange = e => { ekle(e.target.files); e.target.value = ""; };
+$("fFoto").onchange = e => { ekle(e.target.files); e.target.value = ""; };
+let surukle = 0;
+addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { surukle++; $("birak").classList.add("show"); } });
+addEventListener("dragleave", () => { if (--surukle <= 0) { surukle = 0; $("birak").classList.remove("show"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); surukle = 0; $("birak").classList.remove("show"); ekle(e.dataTransfer.files); });
+addEventListener("beforeunload", e => { if (yukleniyor) { e.preventDefault(); e.returnValue = ""; } });
+
+history.replaceState({ yol }, "", location.href.replace(/[?&]gelen=\d+/, ""));
+const gelen = +qs.get("gelen");
+if (gelen) setTimeout(() => toast(gelen + " dosya “Paylaşılanlar” klasörüne kaydedildi"), 400);
+yukle();
+</script>
+</body>
+</html>
