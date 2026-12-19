@@ -2762,6 +2762,27 @@ def _dosya_bos_ad(klasor, ad):
     return aday
 
 
+DOSYA_SIRA = os.path.join(HERE, "veri", "dosyalar_sira.json")   # Mert: kendi siralamasi (klasor -> adlar)
+
+
+@app.route("/api/dosyalar/sira", methods=["POST"])
+@login_required
+def api_dosya_sira():
+    b = request.get_json(silent=True) or {}
+    try:
+        yer = _dosya_yol(b.get("yol"))
+        kok = os.path.realpath(DOSYA_DIR)
+        anahtar = os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")
+        adlar = [str(x)[:200] for x in (b.get("sira") or [])][:5000]
+        with _dosya_lock:
+            d = _load_json(DOSYA_SIRA) or {}
+            d[anahtar] = adlar
+            _save_json(DOSYA_SIRA, d)
+        return jsonify(ok=True)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
 _dosya_boyut = {"t": 0, "v": 0}
 
 
@@ -2829,7 +2850,8 @@ def api_dosyalar():
                 raise FileNotFoundError("Klasör değil")
             liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
         du = shutil.disk_usage(kok)
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok))
+        sira = [] if ara else ((_load_json(DOSYA_SIRA) or {}).get(os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")) or [])
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok), sira=sira)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
 
@@ -7303,7 +7325,7 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
