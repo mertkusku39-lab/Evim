@@ -2188,12 +2188,21 @@ def salon_sensor():
     return next((d for d in lst if d.get("site") == "Lüleburgaz ev"), None) or (lst[0] if lst else None)
 
 
+def _akim_gecmis(d, n=90):
+    """Mert 2026-12-19: telefon klima ekranindaki ince akim grafigi icin son 1 saatin akimi [[t, A], ...] (en fazla n nokta)."""
+    h = [x for x in ((d or {}).get("history") or []) if isinstance(x, (list, tuple)) and len(x) > 1 and isinstance(x[1], (int, float))]
+    k = max(1, -(-len(h) // n))
+    return [[int(x[0]), round(x[1], 2)] for x in h[::k]]
+
+
 @app.route("/api/telefon/ev-durum")
 @login_required
 def api_telefon_ev_durum():
     """Mert 2026-12-17: ev (Burgaz) klimasi karti: salon derecesi + Burgaz analizor akimi."""
     a, t = burgaz_analizor(), salon_sensor()
-    out = {"akim": (a or {}).get("current"), "guc": (a or {}).get("power"), "online": (a or {}).get("online")}
+    out = {"akim": (a or {}).get("current"), "guc": (a or {}).get("power"), "online": (a or {}).get("online"), "gecmis": _akim_gecmis(a)}
+    kl = _load_json(_bz_klima_path()) or {}
+    out["klima"] = {"on": bool(kl.get("on")), "mode": kl.get("mode") or "cool"}
     if not a:
         out["error"] = "Ev analizörü bulunamadı"
     if t:
@@ -2246,9 +2255,14 @@ def api_telefon_koy_akim():
     except Exception:  # noqa: BLE001
         pass
     sic = {"sicaklik": t.get("temp"), "nem": t.get("humidity"), "sensor": t["name"]} if t else {}
+    try:
+        kst = klima_settings()
+        sic["klima"] = {"on": bool(kst.get("ac_on")), "mode": kst.get("mode") or "heat"}
+    except Exception:  # noqa: BLE001
+        pass
     if not d:
         return jsonify(error="Köy analizörü bulunamadı", **sic)
-    return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"], **sic)
+    return jsonify(akim=d.get("current"), guc=d.get("power"), online=d.get("online"), ad=d["name"], gecmis=_akim_gecmis(d), **sic)
 
 
 @app.route("/api/telefon/fatura")

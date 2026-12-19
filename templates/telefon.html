@@ -108,6 +108,56 @@
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
   .tdot.show { display:block; }
+  /* Mert 2026-12-19: yeni klima ekrani (ornek gorsele benzer) */
+  .kev { display:flex; align-items:center; gap:14px; padding:16px; margin-bottom:12px; border-radius:22px; cursor:pointer;
+         background:linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.09); }
+  .kev .tx { flex:1; } .kev .nm { font-size:18px; font-weight:700; } .kev .sub { font-size:13px; color:#9aa6b6; margin-top:2px; }
+  .kevi { width:50px; height:50px; border-radius:16px; display:flex; align-items:center; justify-content:center; background:#232b38; color:#8fa0b5; flex:0 0 50px; }
+  .kevi.cool { background:linear-gradient(145deg, #3ec3ff, #2a7be4); color:#fff; box-shadow:0 0 18px rgba(62,170,255,.45); }
+  .kevi.heat { background:linear-gradient(145deg, #ffa04a, #ff5f3a); color:#fff; box-shadow:0 0 18px rgba(255,120,60,.45); }
+  .kevd { font-size:24px; font-weight:300; } .chev { font-size:28px; color:#6c7787; margin-left:2px; }
+  .kgeri { font:inherit; font-size:15px; font-weight:600; color:#9fd0ff; background:none; border:0; padding:4px 2px 10px; cursor:pointer; }
+  .kpan { background:linear-gradient(180deg, #1d2530 0%, #121821 100%); border:1px solid rgba(255,255,255,.07); border-radius:28px; padding:20px 18px 18px; box-shadow:0 18px 40px rgba(0,0,0,.35); }
+  .khd { display:flex; align-items:center; justify-content:space-between; } .khd b { font-size:21px; font-weight:600; }
+  .kpwr { width:42px; height:42px; border-radius:50%; border:0; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#fff;
+          background:#3a4352; } .kpwr.on { background:linear-gradient(145deg, #ff9a4a, #ff5e2e); box-shadow:0 0 18px rgba(255,110,50,.6); } .kpwr:disabled { opacity:.5; }
+  .kunit { position:relative; margin:14px auto 0; width:78%; }
+  .kubody { position:relative; height:58px; border-radius:14px 14px 20px 20px; background:linear-gradient(180deg, #2b323c, #1a1f26); border:2px solid #6b7480;
+            box-shadow:inset 0 2px 0 rgba(255,255,255,.12), 0 8px 18px rgba(0,0,0,.4); }
+  .kubody i { position:absolute; left:10%; right:10%; bottom:9px; height:4px; border-radius:3px; background:#3a434f; }
+  .kpan.cool .kubody i { background:linear-gradient(90deg, #1aa0ff, #7fd6ff, #1aa0ff); box-shadow:0 0 12px #2aa8ff; }
+  .kpan.heat .kubody i { background:linear-gradient(90deg, #ff7a2e, #ffc07a, #ff7a2e); box-shadow:0 0 12px #ff8a3a; }
+  .kuled { position:absolute; right:14px; top:12px; width:5px; height:5px; border-radius:50%; background:#555; }
+  .kpan.cool .kuled { background:#5cd0ff; } .kpan.heat .kuled { background:#ffb070; }
+  .kuglow { height:20px; margin:0 8%; border-radius:0 0 50% 50%; }
+  .kpan.cool .kuglow { background:radial-gradient(ellipse at top, rgba(40,160,255,.32), transparent 70%); }
+  .kpan.heat .kuglow { background:radial-gradient(ellipse at top, rgba(255,120,50,.3), transparent 70%); }
+  .kdial { position:relative; width:240px; height:240px; margin:8px auto 4px; }
+  .kdial svg { position:absolute; left:0; top:0; }
+  .ktrack, .kval { fill:none; stroke-width:5; stroke-linecap:round; } .ktrack { stroke:rgba(255,255,255,.08); stroke-dasharray:471 629; }
+  .kval { stroke:#8a96a6; stroke-dasharray:0 629; transition:stroke-dasharray .6s; } .kknob { fill:#fff; stroke:#8a96a6; stroke-width:3; transition:cx .6s, cy .6s; }
+  .kpan.cool .kval { stroke:#3aa9ff; } .kpan.cool .kknob { stroke:#3aa9ff; } .kpan.heat .kval { stroke:#ff8a3a; } .kpan.heat .kknob { stroke:#ff8a3a; }
+  .kl { position:absolute; font-size:13px; color:#aeb8c6; font-weight:600; } .kl20 { left:0; right:0; text-align:center; top:-4px; }
+  .kl10 { left:-30px; top:112px; } .kl30 { right:-30px; top:112px; }
+  .kball { position:absolute; left:40px; top:40px; width:160px; height:160px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+           background:radial-gradient(circle at 35% 30%, #4a5462, #2a313b 70%); box-shadow:0 0 0 14px rgba(255,255,255,.03), 0 10px 30px rgba(0,0,0,.45); }
+  .kpan.cool .kball { background:radial-gradient(circle at 35% 30%, #5cc4ff, #1f8de0 70%); box-shadow:0 0 0 14px rgba(40,150,255,.12), 0 0 40px rgba(40,150,255,.35); }
+  .kpan.heat .kball { background:radial-gradient(circle at 35% 30%, #ffb26a, #f0622f 70%); box-shadow:0 0 0 14px rgba(255,120,50,.12), 0 0 40px rgba(255,120,50,.35); }
+  .kball b { font-size:44px; font-weight:500; line-height:1.05; letter-spacing:-.02em; } .kball small { font-size:14px; color:rgba(255,255,255,.8); }
+  .kball .koda { font-size:11px; opacity:.75; margin-top:2px; }
+  .ksub { font-size:17px; font-weight:600; margin:14px 2px 10px; }
+  .kmods { display:flex; gap:10px; }
+  .km { flex:1; font:inherit; border:0; border-radius:18px; padding:14px 0 11px; cursor:pointer; color:#e9eef5; background:#1a212b; border:1px solid rgba(255,255,255,.05);
+        display:flex; flex-direction:column; align-items:center; gap:6px; font-size:14px; font-weight:700; }
+  .km.sel.cool { background:linear-gradient(160deg, #3ec3ff, #2a7be4); box-shadow:0 8px 20px rgba(42,140,240,.35); }
+  .km.sel.heat { background:linear-gradient(160deg, #ffa04a, #f0582f); box-shadow:0 8px 20px rgba(240,100,50,.35); }
+  .km.sel.off { background:#3a4352; } .km:disabled { opacity:.55; }
+  .ktiles { display:flex; gap:10px; margin-top:10px; }
+  .kt { flex:1; display:flex; align-items:center; gap:10px; background:#1a212b; border:1px solid rgba(255,255,255,.05); border-radius:18px; padding:12px 14px; }
+  .kt small, .kar small { display:block; font-size:12px; color:#8e99a8; } .kt b { font-size:22px; font-weight:600; } .kti { color:#aeb8c6; display:flex; }
+  .kakim { margin-top:10px; background:#1a212b; border:1px solid rgba(255,255,255,.05); border-radius:18px; padding:12px 14px 8px; }
+  .kar { display:flex; align-items:flex-end; justify-content:space-between; } .kar b { font-size:26px; font-weight:600; } .kmm { font-size:11px; color:#7f8a99; text-align:right; }
+  .kspark { display:block; width:100%; height:54px; margin-top:6px; }
 </style>
 <script>/* Mert 2026-12-18: telefon ekraninda yakinlastirma olmasin */
 (function(){var o={passive:false};
@@ -236,22 +286,43 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
     </div>
     </div>
-    <!-- Mert 2026-12-17: Klima sekmesi -->
+    <!-- Mert 2026-12-19: Klima sekmesi yeni gorunum: once Koy / Burgaz secimi, sonra kadranli klima ekrani -->
     <div class="pg" id="pg-klima">
-      <div class="ptl">Klima</div>
-    <!-- Mert 2026-12-17: koy klimasi + Burgaz ev klimasi (Tuya senaryolari) -->
-    <div class="card">
-      <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
-        <div class="tx"><div class="nm">Köy kliması</div><div class="sub" id="kl-koy">Sıcak 29° · Soğuk 22°</div></div></div>
-      <div class="kstat"><div class="akim sic" id="koyDer" title="Köy ev sıcaklığı" style="display:none"><b>–</b><small>ev içi</small></div><div class="akim" id="koyAkim" title="Köy analizörü anlık akım"><b>–</b><small>köy akım</small></div></div>
-      <div class="kbtns"><button class="kb sicak" onclick="klima('koy','heat',this)">Sıcak</button><button class="kb soguk" onclick="klima('koy','cool',this)">Soğuk</button><button class="kb kapat" onclick="klima('koy','off',this)">Kapat</button></div>
-    </div>
-    <div class="card">
-      <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
-        <div class="tx"><div class="nm">Ev kliması</div><div class="sub" id="kl-ev">Burgaz ev</div></div></div>
-      <div class="kstat"><div class="akim sic" id="evDer" title="Salon sıcaklığı" style="display:none"><b>–</b><small>salon</small></div><div class="akim" id="evAkim" title="Ev analizörü anlık akım"><b>–</b><small>ev akım</small></div></div>
-      <div class="kbtns"><button class="kb ac" onclick="klima('ev','on',this)">Aç</button><button class="kb kapat" onclick="klima('ev','off',this)">Kapat</button></div>
-    </div>
+      <div id="klSec">
+        <div class="ptl">Klima</div>
+        <div class="kev" onclick="klAc('koy')"><span class="kevi" id="kevi-koy"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+          <div class="tx"><div class="nm">Köy</div><div class="sub" id="kevs-koy">Yükleniyor…</div></div><span class="kevd" id="kevd-koy">–</span><span class="chev">›</span></div>
+        <div class="kev" onclick="klAc('ev')"><span class="kevi" id="kevi-ev"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+          <div class="tx"><div class="nm">Burgaz ev</div><div class="sub" id="kevs-ev">Yükleniyor…</div></div><span class="kevd" id="kevd-ev">–</span><span class="chev">›</span></div>
+      </div>
+      <div id="klDet" style="display:none">
+        <button class="kgeri" onclick="klKapat()">‹ Klima</button>
+        <div class="kpan" id="kpan">
+          <div class="khd"><b id="kTtl">Köy kliması</b><button class="kpwr" id="kPwr" onclick="klGuc(this)" title="Aç / kapat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></button></div>
+          <div class="kunit"><div class="kubody"><i></i><span class="kuled"></span></div><div class="kuglow"></div></div>
+          <div class="kdial">
+            <span class="kl kl20">20°C</span><span class="kl kl10">10°C</span><span class="kl kl30">30°C</span>
+            <svg viewBox="0 0 240 240" width="240" height="240">
+              <circle cx="120" cy="120" r="100" class="ktrack" transform="rotate(135 120 120)"/>
+              <circle cx="120" cy="120" r="100" class="kval" id="kVal" transform="rotate(135 120 120)"/>
+              <circle cx="120" cy="120" r="7" class="kknob" id="kKnob"/>
+            </svg>
+            <div class="kball"><small id="kMod">Kapalı</small><b id="kDer">–</b><small class="koda">oda sıcaklığı</small></div>
+          </div>
+          <div class="ksub">Mod</div>
+          <div class="kmods" id="kMods"></div>
+          <div class="ktiles">
+            <div class="kt"><span class="kti"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span><div><small>Nem</small><b id="kNem">–</b></div></div>
+            <div class="kt"><span class="kti"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><div><small>Güç</small><b id="kGuc">–</b></div></div>
+          </div>
+          <div class="kakim">
+            <div class="kar"><div><small id="kAkY">Akım · son 1 saat</small><b id="kAkim">–</b></div><span class="kmm" id="kMm"></span></div>
+            <svg viewBox="0 0 300 54" preserveAspectRatio="none" class="kspark"><defs><linearGradient id="kGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb3ff" stop-opacity=".28"/><stop offset="1" stop-color="#4fb3ff" stop-opacity="0"/></linearGradient></defs>
+              <path id="kSpA" fill="url(#kGr)" d=""/><path id="kSpL" fill="none" stroke="#6cc4ff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" d=""/></svg>
+          </div>
+          <div class="note" id="kNot" style="text-align:center"></div>
+        </div>
+      </div>
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
     <div class="pg" id="pg-oto">
@@ -743,53 +814,89 @@ async function loadFatura() {
   } catch (e) { /* */ }
 }
 loadFatura(); setInterval(loadFatura, 300000);
-async function klima(ev, ne, b) {   // Mert 2026-12-17: koy / ev klimasi
+// Mert 2026-12-19: Klima sekmesi: once Koy / Burgaz secimi, sonra kadranli ekran (ortada oda sicakligi, altta ince akim grafigi)
+const KL_URL = { koy: "/api/telefon/koy-akim", ev: "/api/telefon/ev-durum" };
+const KL_AD = { koy: "Köy kliması", ev: "Burgaz ev kliması" };
+const KL_D = {};   // son okunan durumlar
+let klSecili = null;
+const SV = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC_COOL = SV('<path d="M12 2v20M4 7l16 10M20 7L4 17"/>'), IC_HEAT = SV('<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>'),
+      IC_OFF = SV('<path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/>'), IC_ON = SV('<path d="M5 12l5 5L20 7"/>');
+const virg = (x, n) => x.toFixed(n).replace(".", ",");
+function klDurum(j) { const k = j && j.klima; return !k || !k.on ? "off" : (k.mode === "heat" ? "heat" : "cool"); }
+async function klOku(ev) {
+  try { const j = await (await fetch(KL_URL[ev], { cache: "no-store" })).json(); KL_D[ev] = j; return j; } catch (e) { return KL_D[ev] || null; }
+}
+function klSecCiz(ev) {
+  const j = KL_D[ev]; if (!j) return;
+  const m = klDurum(j);
+  $("kevi-" + ev).className = "kevi" + (m === "off" ? "" : " " + m);
+  $("kevd-" + ev).textContent = typeof j.sicaklik === "number" ? virg(j.sicaklik, 1) + "°" : "–";
+  $("kevs-" + ev).textContent = (m === "heat" ? "Isıtıyor" : m === "cool" ? (ev === "koy" ? "Soğutuyor" : "Açık") : "Kapalı")
+    + (typeof j.akim === "number" ? " · " + virg(j.akim, 1) + " A" : "");
+}
+async function klSecYukle() { await Promise.all(["koy", "ev"].map(async ev => { await klOku(ev); klSecCiz(ev); })); }
+function klAc(ev) {
+  klSecili = ev; $("klSec").style.display = "none"; $("klDet").style.display = "";
+  $("kTtl").textContent = KL_AD[ev]; $("kNot").textContent = "";
+  klDetCiz(); klDetYukle(); window.scrollTo(0, 0);
+}
+function klKapat() { klSecili = null; $("klDet").style.display = "none"; $("klSec").style.display = ""; klSecYukle(); }
+function klDetCiz() {
+  const ev = klSecili, j = KL_D[ev] || {}, m = klDurum(j);
+  $("kpan").className = "kpan" + (m === "off" ? "" : " " + m);
+  $("kPwr").className = "kpwr" + (m === "off" ? "" : " on");
+  $("kMod").textContent = m === "heat" ? "Isıtıyor" : m === "cool" ? (ev === "koy" ? "Soğutuyor" : "Açık") : "Kapalı";
+  const t = j.sicaklik;
+  $("kDer").textContent = typeof t === "number" ? virg(t, 1) + "°C" : "–";
+  // kadran: 10..30 derece, 270 derecelik yay
+  const f = typeof t === "number" ? Math.max(0, Math.min(1, (t - 10) / 20)) : 0, L = 471.2;
+  $("kVal").style.strokeDasharray = (L * f).toFixed(1) + " 629";
+  const a = (135 + 270 * f) * Math.PI / 180;
+  $("kKnob").setAttribute("cx", (120 + 100 * Math.cos(a)).toFixed(1)); $("kKnob").setAttribute("cy", (120 + 100 * Math.sin(a)).toFixed(1));
+  $("kKnob").style.display = typeof t === "number" ? "" : "none";
+  const btn = (ne, cls, ic, ad, sel) => `<button class="km ${cls}${sel ? " sel" : ""}" onclick="klima('${ev}','${ne}',this)">${ic}<span>${ad}</span></button>`;
+  $("kMods").innerHTML = ev === "koy"
+    ? btn("cool", "cool", IC_COOL, "Soğutma", m === "cool") + btn("heat", "heat", IC_HEAT, "Isıtma", m === "heat") + btn("off", "off", IC_OFF, "Kapat", m === "off")
+    : btn("on", "cool", IC_ON, "Aç", m !== "off") + btn("off", "off", IC_OFF, "Kapat", m === "off");
+  $("kNem").textContent = typeof j.nem === "number" ? "%" + Math.round(j.nem) : "–";
+  $("kGuc").textContent = typeof j.guc === "number" ? (j.guc >= 1000 ? virg(j.guc / 1000, 2) + " kW" : Math.round(j.guc) + " W") : "–";
+  $("kAkY").textContent = (ev === "koy" ? "Köy" : "Ev") + " akım · son 1 saat";
+  $("kAkim").textContent = typeof j.akim === "number" ? virg(j.akim, 1) + " A" : (j.online === false ? "çevrim dışı" : "–");
+  // ince akim cizgisi
+  const g = (j.gecmis || []).slice();
+  if (typeof j.akim === "number") g.push([Date.now() / 1000, j.akim]);
+  if (g.length > 1) {
+    const vs = g.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), r = (hi - lo) || 1, t0 = g[0][0], dt = (g[g.length - 1][0] - t0) || 1;
+    const pts = g.map(p => [((p[0] - t0) / dt * 300).toFixed(1), (50 - (p[1] - lo) / r * 44).toFixed(1)]);
+    const d = "M" + pts.map(p => p.join(",")).join(" L");
+    $("kSpL").setAttribute("d", d); $("kSpA").setAttribute("d", d + " L300,54 L0,54 Z");
+    $("kMm").innerHTML = "en çok " + virg(hi, 1) + " A<br>en az " + virg(lo, 1) + " A";
+  } else { $("kSpL").setAttribute("d", ""); $("kSpA").setAttribute("d", ""); $("kMm").textContent = ""; }
+}
+async function klDetYukle() { if (!klSecili) return; const ev = klSecili; await klOku(ev); if (klSecili === ev) klDetCiz(); }
+function klGuc(b) {
+  const m = klDurum(KL_D[klSecili] || {});
+  if (m !== "off") return klima(klSecili, "off", b);
+  const son = ((KL_D[klSecili] || {}).klima || {}).mode;
+  klima(klSecili, klSecili === "koy" ? (son === "cool" ? "cool" : "heat") : "on", b);
+}
+async function klima(ev, ne, b) {   // Mert 2026-12-17: koy / ev klimasi (Tuya senaryolari)
   const ad = { heat: "sıcak açıldı", cool: "soğuk açıldı", on: "açıldı", off: "kapatıldı" }[ne];
-  const n = $("kl-" + ev), t0 = Date.now(); b.disabled = true;
+  const t0 = Date.now(); b.disabled = true;
   try {
     const j = await (await fetch(`/api/telefon/klima/${ev}/${ne}`, { method: "POST" })).json();
     if (j.error) throw new Error(j.error);
-    n.textContent = "Son: " + ad + " · " + new Date().toTimeString().slice(0, 5);
+    const d = KL_D[ev] || (KL_D[ev] = {});
+    d.klima = { on: ne !== "off", mode: ne === "on" ? ((d.klima || {}).mode || "cool") : ne === "off" ? ((d.klima || {}).mode || "") : ne };
+    if (klSecili === ev) { klDetCiz(); $("kNot").textContent = "Son: " + ad + " · " + new Date().toTimeString().slice(0, 5); }
     toast((ev === "koy" ? "Köy kliması " : "Ev kliması ") + ad + sureYaz(t0));
   } catch (e) { toast("Olmadı: " + e.message); }
   b.disabled = false;
 }
-// Mert 2026-12-17: koy klimasi acildi mi teyit icin koy analizorunun anlik akimi (Klima sekmesinde 5 sn'de bir)
-function statYaz(j, e, t, yer, tAd) {
-  if (typeof j.sicaklik === "number") {
-    t.style.display = ""; t.querySelector("b").textContent = j.sicaklik.toFixed(1).replace(".", ",") + "°";
-    t.querySelector("small").textContent = tAd + (typeof j.nem === "number" ? " · %" + Math.round(j.nem) : "");
-  }
-  if (typeof j.akim !== "number") { e.querySelector("b").textContent = j.online === false ? "çevrim dışı" : "–"; e.querySelector("small").textContent = j.error ? "analizör bulunamadı" : "akım okunamadı"; return; }
-  e.querySelector("b").textContent = j.akim.toFixed(1).replace(".", ",") + " A";
-  e.querySelector("small").textContent = typeof j.guc === "number" ? yer + " · " + Math.round(j.guc) + " W" : yer + " akım";
-  e.className = "akim" + (j.akim >= 5 ? " yuk" : "");
-}
-async function loadEv() {
-  if (!$("pg-klima").classList.contains("show")) return;
-  try { statYaz(await (await fetch("/api/telefon/ev-durum", { cache: "no-store" })).json(), $("evAkim"), $("evDer"), "ev", "salon"); } catch (x) { /* */ }
-}
-setInterval(loadEv, 5000);
-document.querySelectorAll('#tabbar button[data-p="klima"]').forEach(b => b.addEventListener("click", () => setTimeout(loadEv, 50)));
-setTimeout(loadEv, 600);
-async function loadAkim() {
-  if (!$("pg-klima").classList.contains("show")) return;
-  try {
-    const j = await (await fetch("/api/telefon/koy-akim", { cache: "no-store" })).json(), e = $("koyAkim"), t = $("koyDer");
-    if (typeof j.sicaklik === "number") {
-      t.style.display = ""; t.querySelector("b").textContent = j.sicaklik.toFixed(1).replace(".", ",") + "°";
-      t.querySelector("small").textContent = "ev içi" + (typeof j.nem === "number" ? " · %" + Math.round(j.nem) : "");
-      t.title = j.sensor || "Köy ev sıcaklığı";
-    }
-    if (typeof j.akim !== "number") { e.querySelector("b").textContent = j.online === false ? "çevrim dışı" : "–"; e.querySelector("small").textContent = j.error ? "analizör bulunamadı" : "akım okunamadı"; return; }
-    e.querySelector("b").textContent = j.akim.toFixed(1).replace(".", ",") + " A";
-    e.querySelector("small").textContent = typeof j.guc === "number" ? "köy · " + Math.round(j.guc) + " W" : "köy akım";
-    e.className = "akim" + (j.akim >= 5 ? " yuk" : "");
-  } catch (x) { /* */ }
-}
-setInterval(loadAkim, 5000);
-document.querySelectorAll('#tabbar button[data-p="klima"]').forEach(b => b.addEventListener("click", () => setTimeout(loadAkim, 50)));
-setTimeout(loadAkim, 500);
+setInterval(() => { if (!$("pg-klima").classList.contains("show")) return; if (klSecili) klDetYukle(); else klSecYukle(); }, 5000);
+document.querySelectorAll('#tabbar button[data-p="klima"]').forEach(b => b.addEventListener("click", () => { if (klSecili) klKapat(); else setTimeout(klSecYukle, 50); }));
+setTimeout(klSecYukle, 500);
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
