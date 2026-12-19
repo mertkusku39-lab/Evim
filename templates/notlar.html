@@ -53,6 +53,11 @@
            background:#2a3140; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:11px 14px; font-size:14px; display:flex; gap:14px; align-items:center; pointer-events:none; white-space:nowrap; }
   .toast.show { opacity:1; transform:translateX(-50%); pointer-events:auto; } .toast button { font:inherit; font-weight:700; color:#ffc94d; background:none; border:0; cursor:pointer; padding:0; }
   .cev { font-size:12px; color:#ff9b8f; text-align:center; margin:-6px 0 10px; display:none; }
+  /* Mert 2026-12-19: notlar tek sutun, sadece baslik */
+  .grid { columns:1 !important; display:flex; flex-direction:column; gap:8px; }
+  .nt { display:flex !important; align-items:center; gap:12px; margin:0 !important; padding:14px 16px !important; border-radius:16px !important; }
+  .nt b { flex:1; min-width:0; margin:0 !important; font-size:16px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nt small { margin:0 !important; flex:0 0 auto; }
 </style>
 </head>
 <body>
@@ -109,7 +114,9 @@ function ciz() {
   if (!lst.length) { $("liste").innerHTML = '<div class="bos">"' + esc(q) + '" geçen not yok.</div>'; return; }
   const kart = n => {
     const sat = (n.metin || "").split("\n"), bas = sat[0].trim(), govde = sat.slice(1).join("\n").trim();
-    return `<div class="nt${n.renk ? " r-" + n.renk : ""}" onclick="ac('${n.id}')">${bas ? "<b>" + isaretle(bas, q) + "</b>" : ""}${govde ? "<p>" + isaretle(govde.slice(0, 600), q) + "</p>" : (bas ? "" : "<p>(boş not)</p>")}<small>${tarih(n.guncel)}</small></div>`;
+    // Mert 2026-12-19: sadece baslik, alt alta liste (icerik acilmaz)
+    const bas2 = bas || (govde ? govde.split("\n")[0].slice(0, 80) : "(boş not)");
+    return `<div class="nt${n.renk ? " r-" + n.renk : ""}" onclick="ac('${n.id}')"><b>${isaretle(bas2, q)}</b><small>${tarih(n.guncel)}</small></div>`;
   };
   const s = lst.filter(n => n.sabit), d = lst.filter(n => !n.sabit);
   $("liste").innerHTML = (s.length ? '<div class="bas">Sabitlenenler</div><div class="grid">' + s.map(kart).join("") + "</div>" + (d.length ? '<div class="bas">Diğer</div>' : "") : "")
