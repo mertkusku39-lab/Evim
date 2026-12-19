@@ -1032,6 +1032,7 @@ def get_devices(force=False):
             _save_history(now)
         if d.get("energy") is not None or "current" in d or "power" in d:
             track_energy(d, now)
+            gun_profil_ekle(d, now)
         if d["id"] in _history:
             d["history"] = list(_history[d["id"]])
         if "well" in d:
@@ -1608,6 +1609,107 @@ def koy_since(dev_id, start):
     kwh = sum(per_month.values())
     return {"start": start, "days": (today - d0).days + 1, "kwh": round(kwh, 1), "tl": round(tl, 2),
             "est_days": est_days, "months": [{"month": k, "kwh": round(v, 1)} for k, v in sorted(per_month.items())]}
+
+
+# --- Enerji ajandasi (Mert 2026-12-19): Burgaz ekraninda takvim, gune dokununca koy + Burgaz ev o gun kac kWh / kac TL ---
+# --- Gun boyu enerji profili (Mert 2026-12-19: ajandada "tum gunun grafigi"): analizorlerin 5 dk'lik ortalama akim / guc ---
+GUN_DIR = os.path.join(HERE, "veri", "gunluk")
+_gun_prof = {"gun": None, "veri": {}, "kayit": 0}
+_gun_lock = threading.Lock()
+
+
+def _gun_yol(gun):
+    return os.path.join(GUN_DIR, gun + ".json")
+
+
+def gun_profil_ekle(d, now):
+    if d.get("category") not in ENERGY_CATS or not d.get("online"):
+        return
+    a, w = d.get("current"), d.get("power")
+    if not isinstance(a, (int, float)) and not isinstance(w, (int, float)):
+        return
+    lt = time.localtime(now)
+    gun, dk = time.strftime("%Y-%m-%d", lt), (lt.tm_hour * 60 + lt.tm_min) // 5 * 5
+    with _gun_lock:
+        if _gun_prof["gun"] != gun:
+            _gun_kaydet(zorla=True)
+            _gun_prof.update(gun=gun, veri=_load_json(_gun_yol(gun)) or {})
+            try:   # 400 gunden eskileri sil
+                for f in sorted(os.listdir(GUN_DIR))[:-400]:
+                    os.remove(os.path.join(GUN_DIR, f))
+            except OSError:
+                pass
+        b = _gun_prof["veri"].setdefault(d["id"], {}).setdefault(str(dk), [0.0, 0.0, 0])
+        b[0] += float(a) if isinstance(a, (int, float)) else 0.0
+        b[1] += float(w) if isinstance(w, (int, float)) else 0.0
+        b[2] += 1
+        if now - _gun_prof["kayit"] > 60:
+            _gun_kaydet()
+
+
+def _gun_kaydet(zorla=False):
+    if not _gun_prof["gun"] or not _gun_prof["veri"]:
+        return
+    try:
+        os.makedirs(GUN_DIR, exist_ok=True)
+        _save_json(_gun_yol(_gun_prof["gun"]), _gun_prof["veri"])
+        _gun_prof["kayit"] = time.time()
+    except OSError:
+        pass
+
+
+@app.route("/api/enerji-gun")
+@login_required
+def api_enerji_gun():
+    """?gun=YYYY-MM-DD: koy ve Burgaz ev analizorunun o gunki 5 dk'lik akim / guc ortalamalari [[dakika, A, W], ...]."""
+    gun = request.args.get("gun") or time.strftime("%Y-%m-%d")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", gun):
+        return jsonify(error="gun YYYY-MM-DD olmali"), 400
+    with _gun_lock:
+        veri = dict(_gun_prof["veri"]) if _gun_prof["gun"] == gun else (_load_json(_gun_yol(gun)) or {})
+    out = {}
+    for anahtar, dev in (("koy", koy_analizor()), ("ev", burgaz_analizor())):
+        if not dev:
+            continue
+        p = veri.get(dev["id"]) or {}
+        out[anahtar] = [[int(k), round(v[0] / v[2], 2), round(v[1] / v[2])] for k, v in sorted(p.items(), key=lambda x: int(x[0])) if v[2]]
+    return jsonify(gun=gun, seri=out)
+
+
+@app.route("/api/enerji-ajanda")
+@login_required
+def api_enerji_ajanda():
+    """?ay=YYYY-MM (bos = bu ay). Gun gun kWh ve TL; TL o ayin o gune kadarki toplamina gore kademe (240 kWh ustu yuksek fiyat)."""
+    import calendar
+    ay = request.args.get("ay") or time.strftime("%Y-%m")
+    if not re.fullmatch(r"\d{4}-\d{2}", ay):
+        return jsonify(error="ay YYYY-MM olmali"), 400
+    y, m = int(ay[:4]), int(ay[5:])
+    gun_say = calendar.monthrange(y, m)[1]
+    out, ilk = {}, None
+    for anahtar, ad, dev in (("koy", "Köy", koy_analizor()), ("ev", "Burgaz ev", burgaz_analizor())):
+        if not dev:
+            continue
+        e = _energy_log.get(dev["id"], {})
+        days = e.get("days") or {}
+        if days:
+            ilk = min(ilk or "9999", min(days))
+        birikim, gunler = 0.0, {}
+        for g in range(1, gun_say + 1):
+            k = f"{ay}-{g:02d}"
+            if k not in days:
+                continue
+            kwh = float(days[k] or 0)
+            if dev["id"] in _prices:
+                tl = kwh * _prices[dev["id"]]
+            else:   # kademe: o ay icinde 240 kWh'ye kadar dusuk, ustu yuksek (gun sinirdan gecerse bolunur)
+                dusuk = max(0.0, min(kwh, TARIFF["limit"] - birikim))
+                tl = dusuk * TARIFF["low"] + (kwh - dusuk) * TARIFF["high"]
+            birikim += kwh
+            gunler[k] = {"kwh": round(kwh, 2), "tl": round(tl, 2)}
+        out[anahtar] = {"ad": ad, "gunler": gunler, "kwh": round(sum(x["kwh"] for x in gunler.values()), 1),
+                        "tl": round(sum(x["tl"] for x in gunler.values()), 2)}
+    return jsonify(ay=ay, bugun=time.strftime("%Y-%m-%d"), ilk=ilk, analizor=out)
 
 
 @app.route("/api/koy-fatura", methods=["GET", "POST"])

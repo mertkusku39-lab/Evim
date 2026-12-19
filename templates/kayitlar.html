@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kamera kayıtları</title>
+<title>Kayıtlar</title>
 <meta name="theme-color" content="#0d1117">
 <style>
   :root { --bg:#0d1117; --card:#1a212c; --text:#eef1f5; --muted:#8b95a5; --line:#2a3340; --rec:#56606e; --mot:#ef4444; --acc:#ffb648; }
@@ -54,14 +54,45 @@
   .err { color:#ffb4b4; font-size:13px; margin:4px 0; }
   h3 { font-size:15px; color:var(--muted); font-weight:600; margin:16px 0 8px; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
+.ajw{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.ajcal{flex:0 0 340px;max-width:100%}
+.ajnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ajnav b{font-size:17px;color:#fff}.ajnav button{font:inherit;font-size:20px;width:38px;height:34px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8ef;cursor:pointer}
+.ajnav button[disabled]{opacity:.3}
+.ajgr{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.ajgr .wd{font-size:11px;color:#8fa3b3;text-align:center;padding-bottom:2px}
+.ajd{position:relative;height:44px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);color:#9aa8b5;text-align:center;font-size:14px;padding-top:4px;cursor:default}
+.ajd.var{color:#fff;cursor:pointer;background:rgba(110,200,255,var(--o,.1));border-color:rgba(110,200,255,.28)}
+.ajd small{display:block;font-size:10px;color:#cfe6f5;margin-top:1px;white-space:nowrap}
+.ajd.bug{box-shadow:inset 0 0 0 2px #f3d38b}
+.ajd.sec{background:linear-gradient(160deg,#c9a7ff,#8f7aff);border-color:#c9a7ff;color:#1b1530}.ajd.sec small{color:#2b2245}
+.ajdet{flex:1 1 380px;min-width:0}
+.ajdet .ajt{font-size:17px;color:#fff;font-weight:600;margin-bottom:8px}
+.ajk{display:flex;gap:10px}
+.ajc{flex:1;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.ajc span{display:flex;align-items:center;gap:6px;font-size:13px;color:#b9c6d2}.ajc span i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.ajc b{display:block;font-size:24px;font-weight:600;color:#fff;margin-top:2px}.ajc em{font-style:normal;font-size:14px;color:#f3d38b;font-weight:600}
+.ajc.top{background:rgba(243,211,139,.12);border-color:rgba(243,211,139,.4)}
+.ajch{position:relative;margin-top:10px;background:linear-gradient(160deg,#1c2733,#141c25);border-radius:14px;padding:10px 10px 6px 34px}
+.ajch svg{display:block;width:100%;height:150px}
+.ajch .yl{position:absolute;left:4px;font-size:10px;color:#7d8f9d;width:26px;text-align:right}
+.ajch .xl{display:flex;justify-content:space-between;font-size:10px;color:#7d8f9d;margin-top:3px}
+.ajch .lg{display:flex;gap:14px;font-size:12px;color:#b9c6d2;margin-bottom:4px}.ajch .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.ajch .bos{height:150px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#7d8f9d;text-align:center;padding:0 10px}
+.ajay{margin-top:10px;font-size:13px;color:#b9c6d2;line-height:1.5}.ajay b{color:#fff}
+  .sek { display:flex; gap:6px; background:rgba(255,255,255,.06); border-radius:12px; padding:4px; }
+  .sek button { font:inherit; font-size:16px; font-weight:600; border:0; border-radius:9px; padding:7px 14px; background:none; color:var(--muted); cursor:pointer; }
+  .sek button.sel { background:var(--acc); color:#1a1200; }
+  #enBol .ajch svg { height:190px; } #enBol .ajch .bos { height:190px; }
 </style>
 </head>
 <body>
 <div class="top">
   <a class="back" href="javascript:history.length>1?history.back():location.href='/'">← Geri</a>
-  <h1>Kamera kayıtları</h1>
+  <div class="sek"><button id="sk-kam" class="sel" onclick="bolum('kam')">Kamera kayıtları</button><button id="sk-en" onclick="bolum('en')">Enerji · günlük</button></div>
   <span class="disk" id="disk"></span>
 </div>
+<div id="kamBol">
 <div class="chips" id="cams"></div>
 <div class="err" id="eksik"></div>
 <div class="chips days" id="days"></div>
@@ -95,6 +126,9 @@
 <div class="delrow"><button class="btn del" id="delGun" onclick="silBas('gun')">🗑 Bu günü sil</button><button class="btn del" id="delHep" onclick="silBas('hep')">🗑 Bu kameranın tüm kayıtlarını sil</button></div>
 <h3 id="mh">Hareketler</h3>
 <div class="mlist" id="mlist"></div>
+</div>
+<!-- Mert 2026-12-19: enerji ajandasi (koy + Burgaz ev gun gun kWh / TL + gun boyu akim grafigi) -->
+<div id="enBol" style="display:none"><div id="ajBody"></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -331,6 +365,91 @@ v.addEventListener("error", () => {
 
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(true); }, 60000);
+const fmtK = v => (+v).toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 2 : 0 });
+const fmtTL = v => (+v).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+const num = (v, dg) => (+v).toLocaleString("tr-TR", { minimumFractionDigits: dg, maximumFractionDigits: dg });
+function bolum(b) {
+  $("kamBol").style.display = b === "kam" ? "" : "none"; $("enBol").style.display = b === "en" ? "" : "none";
+  $("sk-kam").className = b === "kam" ? "sel" : ""; $("sk-en").className = b === "en" ? "sel" : "";
+  $("disk").style.display = b === "kam" ? "" : "none";
+  if (b === "en") { try { $("v").pause(); } catch (e) { /* */ } if (!ajVeri) ajAc(); }
+  history.replaceState(null, "", b === "en" ? "#enerji" : "#");
+}
+// Enerji ajandasi (Mert 2026-12-19): takvimde gune dokun -> koy + Burgaz ev o gun kac kWh / kac TL + tum gunun akim grafigi
+const AJ_RENK = { koy: "#f3b35b", ev: "#6cc8ff" };
+let ajAy = null, ajGun = null, ajVeri = null;
+function ajAc() { const t = new Date(); ajAy = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0"); ajGun = null; ajYukle(); }
+function ajKay(n) {
+  let y = +ajAy.slice(0, 4), m = +ajAy.slice(5) + n;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  ajAy = y + "-" + String(m).padStart(2, "0"); ajGun = null; ajYukle();
+}
+async function ajYukle() {
+  $("ajBody").innerHTML = '<div class="ajay">Yükleniyor…</div>';
+  try { ajVeri = await (await fetch("/api/enerji-ajanda?ay=" + ajAy, { cache: "no-store" })).json(); } catch (e) { $("ajBody").innerHTML = '<div class="ajay">Yüklenemedi.</div>'; return; }
+  if (!ajGun) ajGun = ajVeri.bugun.slice(0, 7) === ajAy ? ajVeri.bugun : null;
+  ajCiz();
+}
+function ajGunTop(k) {
+  const a = ajVeri.analizor || {}, s = { kwh: 0, tl: 0, var: false };
+  ["koy", "ev"].forEach(x => { const g = a[x] && a[x].gunler[k]; if (g) { s.kwh += g.kwh; s.tl += g.tl; s.var = true; } });
+  return s;
+}
+function ajCiz() {
+  const y = +ajAy.slice(0, 4), m = +ajAy.slice(5), son = new Date(y, m, 0).getDate(), bas = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const ayAd = new Date(y, m - 1, 15).toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
+  let mx = 0; for (let g = 1; g <= son; g++) mx = Math.max(mx, ajGunTop(ajAy + "-" + String(g).padStart(2, "0")).tl);
+  let h = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map(x => `<div class="wd">${x}</div>`).join("");
+  for (let i = 0; i < bas; i++) h += "<div></div>";
+  for (let g = 1; g <= son; g++) {
+    const k = ajAy + "-" + String(g).padStart(2, "0"), s = ajGunTop(k);
+    const cls = "ajd" + (s.var ? " var" : "") + (k === ajVeri.bugun ? " bug" : "") + (k === ajGun ? " sec" : "");
+    const o = s.var && mx ? (.08 + .4 * s.tl / mx).toFixed(2) : "";
+    h += `<div class="${cls}" ${s.var ? `onclick="ajSec('${k}')" style="--o:${o}"` : ""}>${g}${s.var ? `<small>${Math.round(s.tl)} ₺</small>` : ""}</div>`;
+  }
+  const ileriYok = ajAy >= ajVeri.bugun.slice(0, 7), geriYok = ajVeri.ilk && ajAy <= ajVeri.ilk.slice(0, 7);
+  const a = ajVeri.analizor || {};
+  const ayT = ["koy", "ev"].filter(x => a[x]).map(x => `<span style="color:${AJ_RENK[x]}">●</span> ${a[x].ad}: <b>${fmtK(a[x].kwh)} kWh · ${fmtTL(a[x].tl)}</b>`).join("<br>");
+  $("ajBody").innerHTML = `<div class="ajw"><div class="ajcal">
+      <div class="ajnav"><button onclick="ajKay(-1)" ${geriYok ? "disabled" : ""}>‹</button><b>${ayAd.charAt(0).toLocaleUpperCase("tr-TR") + ayAd.slice(1)}</b><button onclick="ajKay(1)" ${ileriYok ? "disabled" : ""}>›</button></div>
+      <div class="ajgr">${h}</div>
+      <div class="ajay">${ayT ? "Bu ay toplam:<br>" + ayT : "Bu ay için kayıt yok."}</div></div>
+    <div class="ajdet" id="ajDet"></div></div>`;
+  ajDetCiz();
+}
+function ajSec(k) { ajGun = k; ajCiz(); }
+function ajDetCiz() {
+  const el = $("ajDet"); if (!el) return;
+  if (!ajGun) { el.innerHTML = '<div class="ajay">Takvimden bir güne dokun: o gün köyde ve Burgaz evde kaç kWh, kaç ₺ harcandığı ve günün grafiği burada çıkar.</div>'; return; }
+  const a = ajVeri.analizor || {}, s = ajGunTop(ajGun);
+  const ad = new Date(ajGun + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+  const kart = x => { const g = a[x] && a[x].gunler[ajGun]; return a[x] ? `<div class="ajc"><span><i style="background:${AJ_RENK[x]}"></i>${a[x].ad}</span><b>${g ? fmtK(g.kwh) : "–"} <small>kWh</small></b><em>${g ? fmtTL(g.tl) : "kayıt yok"}</em></div>` : ""; };
+  el.innerHTML = `<div class="ajt">${ad}${ajGun === ajVeri.bugun ? " · bugün (devam ediyor)" : ""}</div>
+    <div class="ajk">${kart("koy")}${kart("ev")}</div>
+    <div class="ajk" style="margin-top:10px"><div class="ajc top"><span>İkisi toplam</span><b>${fmtK(s.kwh)} <small>kWh</small></b><em>${fmtTL(s.tl)}</em></div></div>
+    <div class="ajch" id="ajCh"><div class="bos">Grafik yükleniyor…</div></div>`;
+  ajGrafik(ajGun);
+}
+async function ajGrafik(gun) {
+  let j; try { j = await (await fetch("/api/enerji-gun?gun=" + gun, { cache: "no-store" })).json(); } catch (e) { return; }
+  if (gun !== ajGun || !$("ajCh")) return;
+  const sr = j.seri || {}, ks = ["koy", "ev"].filter(x => sr[x] && sr[x].length);
+  if (!ks.length) { $("ajCh").innerHTML = '<div class="bos">Bu gün için gün boyu grafik yok. (Gün boyu kayıt 19 Aralık 2026\'da başladı.)</div>'; return; }
+  let mx = 0; ks.forEach(x => sr[x].forEach(p => { mx = Math.max(mx, p[1]); }));
+  const step = mx > 40 ? 10 : mx > 16 ? 5 : mx > 6 ? 2 : 1, top = Math.max(step, Math.ceil(mx / step) * step);
+  const W = 480, H = 190, X = dk => dk / 1440 * W, Y = v => H - 4 - v / top * (H - 10);
+  let g = "";
+  for (let hh = 3; hh < 24; hh += 3) g += `<line x1="${X(hh * 60)}" y1="0" x2="${X(hh * 60)}" y2="${H}" stroke="rgba(255,255,255,.07)" vector-effect="non-scaling-stroke"/>`;
+  let yl = "";
+  for (let v = 0; v <= top; v += step) { g += `<line x1="0" y1="${Y(v).toFixed(1)}" x2="${W}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.07)" vector-effect="non-scaling-stroke"/>`; yl += `<span class="yl" style="top:${(10 + 14 + Y(v) - 6).toFixed(0)}px">${v}</span>`; }
+  const yol = (pts) => { let d = "", son = null; pts.forEach(p => { d += (son !== null && p[0] - son <= 15 ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1) + " "; son = p[0]; }); return d; };
+  const cizgi = ks.map(x => `<path d="${yol(sr[x])}" fill="none" stroke="${AJ_RENK[x]}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join("");
+  const lg = ks.map(x => `<span><i style="background:${AJ_RENK[x]}"></i>${(ajVeri.analizor[x] || {}).ad || x} · en çok ${num(Math.max(...sr[x].map(p => p[1])), 1)} A</span>`).join("");
+  $("ajCh").innerHTML = `<div class="lg">${lg}</div>${yl}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}${cizgi}</svg>
+    <div class="xl"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
+    <div class="ajay" style="margin-top:2px">Akım (A), 5 dakikalık ortalama</div>`;
+}
+if (location.hash === "#enerji") bolum("en");
 </script>
 </body>
 </html>
