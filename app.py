@@ -3055,33 +3055,53 @@ def api_dosya_kucuk():
     try:
         tam = _dosya_yol(request.args.get("yol"))
         st = os.stat(tam)
-        anahtar = hashlib.sha1(f"{tam}|{st.st_mtime}|{st.st_size}".encode()).hexdigest()
+        anahtar = hashlib.sha1(f"v2|{tam}|{st.st_mtime}|{st.st_size}".encode()).hexdigest()   # v2: eski yesil yarimlar yeniden yapilir
         cik = os.path.join(DOSYA_KUCUK, anahtar + ".jpg")
         if not os.path.exists(cik):
-            os.makedirs(DOSYA_KUCUK, exist_ok=True)
-            uz = os.path.splitext(tam)[1].lower()
-            ok = False
-            if uz in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic"):
-                try:
-                    from PIL import Image, ImageOps
-                    with Image.open(tam) as im:
-                        im = ImageOps.exif_transpose(im).convert("RGB")
-                        im.thumbnail((360, 360))
-                        im.save(cik, "JPEG", quality=78)
-                    ok = True
-                except Exception:  # noqa: BLE001
-                    ok = False
-            if not ok and shutil.which("ffmpeg"):
-                ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi", ".lrf", ".m4v") else []
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
-                                "-vf", "scale=360:360:force_original_aspect_ratio=decrease", cik],
-                               timeout=30, capture_output=True)
-                ok = os.path.exists(cik) and os.path.getsize(cik) > 0
-            if not ok:
-                return jsonify(error="önizleme yok"), 404
+            # Mert 2026-12-20: esitleme sirasinda yarim inen fotonun onizlemesi yesil yarim cikiyordu ->
+            # son 30 sn icinde degisen dosyaya onizleme yapma (sonra tekrar denenir), ayni anda tek onizleme (eski laptop CPU)
+            if time.time() - max(st.st_mtime, st.st_ctime) < 30:
+                r = jsonify(error="dosya hâlâ yükleniyor")
+                r.headers["Cache-Control"] = "no-store"
+                return r, 404
+            with _kucuk_kilit:
+                if not os.path.exists(cik):
+                    _kucuk_yap(tam, cik)
+            if not os.path.exists(cik):
+                r = jsonify(error="önizleme yok")
+                r.headers["Cache-Control"] = "no-store"
+                return r, 404
         return send_file(cik, mimetype="image/jpeg", max_age=86400)
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         return jsonify(error=str(e)), 404
+
+
+_kucuk_kilit = threading.Semaphore(1)
+
+
+def _kucuk_yap(tam, cik):
+    os.makedirs(DOSYA_KUCUK, exist_ok=True)
+    uz = os.path.splitext(tam)[1].lower()
+    ok = False
+    resim = uz in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic")
+    if resim:
+        try:
+            from PIL import Image, ImageOps
+            with Image.open(tam) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((360, 360))
+                im.save(cik, "JPEG", quality=78)
+            ok = True
+        except Exception:  # noqa: BLE001
+            ok = False
+    if not ok and not (resim and uz != ".heic") and shutil.which("ffmpeg"):   # bozuk/yarim JPG'yi ffmpeg yesil boyar
+        ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi", ".lrf", ".m4v") else []
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
+                        "-vf", "scale=360:360:force_original_aspect_ratio=decrease", cik],
+                       timeout=30, capture_output=True)
+        ok = os.path.exists(cik) and os.path.getsize(cik) > 0
+    if not ok and os.path.exists(cik):
+        os.remove(cik)
 
 
 @app.route("/api/dosyalar/islem", methods=["POST"])
