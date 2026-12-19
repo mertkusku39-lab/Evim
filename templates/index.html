@@ -533,6 +533,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div style="height:10px"></div>
 <div class="energy" id="energy"></div>
 <button class="btn yearbtn" id="yearBtn" onclick="showYear()" style="display:none">📊 Bu yıl · ay ay tüketim</button>
+<button class="btn yearbtn" id="gunBtn" onclick="showGun()" style="display:none">📅 Gün gün tüketim · köy</button>
 <button class="btn yearbtn" id="wellBtn" onclick="showWell()" style="display:none">💧 Kuyu · son 1 hafta çalışma</button>
 <button class="btn yearbtn" id="pumpBtn" onclick="showPump()" style="display:none">⚡ Hidrofor · son 1 hafta çalışma</button>
 <div class="camrow" id="camRow" style="display:none"><button class="btn camallbtn" id="camAllBtn" onclick="camWallOpen()"></button><a class="btn camallbtn camrec" href="/kayitlar">● Kayıtlar</a></div>
@@ -550,6 +551,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="toast" id="toast"></div>
 <div class="ask year" id="yearAsk"><div class="box"><div class="q" id="yearQ">Bu yıl</div><div id="yearBody">Yükleniyor…</div>
   <div class="row" style="margin-top:16px"><button id="yearClose">Kapat</button></div></div></div>
+<div class="ask year" id="gunAsk"><div class="box"><div class="q">📅 Köy · gün gün tüketim</div><div id="kyAj"></div>
+  <div class="row" style="margin-top:16px"><button id="gunClose">Kapat</button></div></div></div>
 <div class="ask year" id="outAsk"><div class="box"><div class="q">⚡ Kesintiler</div><div id="outBody"></div>
   <div class="row" style="margin-top:16px"><button id="outClose">Kapat</button></div></div></div>
 <div class="ask year" id="weekAsk"><div class="box"><div class="q" id="weekTitle">Hava · 7 gün</div><div id="weekBody"></div>
@@ -966,6 +969,13 @@ async function setPrice(id) {
   m.onclick = e => { if (e.target === m) close(); };
 }
 
+// Mert 2026-12-19: gun gun tuketim ayri menu (ay ay dugmesinin altinda), sadece koy
+function showGun() {
+  const m = $("gunAsk"); m.classList.add("show");
+  const close = () => m.classList.remove("show");
+  $("gunClose").onclick = close; m.onclick = e => { if (e.target === m) close(); };
+  if (window.ajandaAc) ajandaAc($("kyAj"), "koy"); else $("kyAj").textContent = "Yüklenemedi, Güncelle'ye bas.";
+}
 async function showYear() {
   const m = $("yearAsk"); m.classList.add("show"); $("yearBody").textContent = "Yükleniyor…";
   const close = () => m.classList.remove("show");
@@ -988,11 +998,8 @@ async function showYear() {
       <tr class="tot"><td>Yıl toplamı</td><td class="r">${fmtK(d.kwh)} kWh</td><td class="r">${fmtTL(d.tl)}</td></tr></table>
       ${d.source === "evim" ? `<div class="note">Evim'in kurulduğu günden itibaren sayılıyor. "–" olan aylarda kayıt yok.</div>` : ""}`).join("")
       + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "")
-      + `<div id="kfBox" style="margin-top:16px;border:1px solid rgba(251,191,36,.6);border-radius:14px;padding:12px 14px"></div>`
-      // Mert 2026-12-19: ay ay tuketimin en altinda gun gun (takvim, gune dokun: koy + Burgaz ev kWh / TL + gun boyu grafik)
-      + `<h4 style="margin-top:22px">Gün gün tüketim</h4><div id="kyAj"></div>`;
+      + `<div id="kfBox" style="margin-top:16px;border:1px solid rgba(251,191,36,.6);border-radius:14px;padding:12px 14px"></div>`;
     loadKoyFatura();
-    if (window.ajandaAc) ajandaAc($("kyAj"), "koy");
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
 }
 /* Koy fatura kesimi: Mert son okuma tarihini girer, o tarihten beri kac kWh / TL (sunucuda saklanir) */
@@ -1243,6 +1250,7 @@ function voltHTML(d) {
 function renderEnergy() {
   const list = devices.filter(isEnergy);
   $("yearBtn").style.display = list.length ? "" : "none";
+  $("gunBtn").style.display = list.length ? "" : "none";
   $("energy").innerHTML = list.map(d => {
     const a = d.current;
     const lvl = a === undefined ? "" : a < 5 ? "lvl-low" : a < 15 ? "lvl-mid" : "lvl-high";
