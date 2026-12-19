@@ -992,7 +992,7 @@ async function showYear() {
       // Mert 2026-12-19: ay ay tuketimin en altinda gun gun (takvim, gune dokun: koy + Burgaz ev kWh / TL + gun boyu grafik)
       + `<h4 style="margin-top:22px">Gün gün tüketim</h4><div id="kyAj"></div>`;
     loadKoyFatura();
-    if (window.ajandaAc) ajandaAc($("kyAj"));
+    if (window.ajandaAc) ajandaAc($("kyAj"), "koy");
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
 }
 /* Koy fatura kesimi: Mert son okuma tarihini girer, o tarihten beri kac kWh / TL (sunucuda saklanir) */
@@ -2247,6 +2247,6 @@ loadAyar(() => render()); setInterval(() => loadAyar(() => render()), 60000);
 loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
-<script src="/static/ajanda.js?v=1219b"></script>
+<script src="/static/ajanda.js?v=1219c"></script>
 </body>
 </html>

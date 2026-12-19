@@ -719,7 +719,7 @@ function billSel(i) {
 function billsGunluk() {
   $("bills").querySelector(".billsbox").classList.add("ajwide");
   $("billsBody").innerHTML = '<div class="ajsek"><button onclick="showBills()">Aylık faturalar</button><button class="sel">Günlük ajanda</button></div><div id="bzAj"></div>';
-  if (window.ajandaAc) ajandaAc($("bzAj"));
+  if (window.ajandaAc) ajandaAc($("bzAj"), "ev");
 }
 function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
@@ -2285,6 +2285,6 @@ window.addEventListener("message", ev => {
 setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 tvLoad();
 </script>
-<script src="/static/ajanda.js?v=1219b"></script>
+<script src="/static/ajanda.js?v=1219c"></script>
 </body>
 </html>

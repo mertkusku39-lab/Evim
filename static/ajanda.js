@@ -10,7 +10,9 @@ const pad2 = n => (n < 10 ? "0" : "") + n;
 const AJ_RENK = { koy: "#f3b35b", ev: "#6cc8ff" };
 let ajAy = null, ajGun = null, ajVeri = null;
 let ajKok = null;
-function ajandaAc(kok) { ajKok = kok; const t = new Date(); ajAy = t.getFullYear() + "-" + pad2(t.getMonth() + 1); ajGun = null; ajVeri = null; ajYukle(); }
+let ajSadece = null;
+function ajKs() { return ajSadece ? [ajSadece] : ["koy", "ev"]; }
+function ajandaAc(kok, sadece) { ajKok = kok; ajSadece = sadece || null; const t = new Date(); ajAy = t.getFullYear() + "-" + pad2(t.getMonth() + 1); ajGun = null; ajVeri = null; ajYukle(); }
 function ajKay(n) {
   let y = +ajAy.slice(0, 4), m = +ajAy.slice(5) + n;
   if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
@@ -24,7 +26,7 @@ async function ajYukle() {
 }
 function ajGunTop(k) {
   const a = ajVeri.analizor || {}, s = { kwh: 0, tl: 0, var: false };
-  ["koy", "ev"].forEach(x => { const g = a[x] && a[x].gunler[k]; if (g) { s.kwh += g.kwh; s.tl += g.tl; s.var = true; } });
+  ajKs().forEach(x => { const g = a[x] && a[x].gunler[k]; if (g) { s.kwh += g.kwh; s.tl += g.tl; s.var = true; } });
   return s;
 }
 function ajCiz() {
@@ -41,7 +43,7 @@ function ajCiz() {
   }
   const ileriYok = ajAy >= ajVeri.bugun.slice(0, 7), geriYok = ajVeri.ilk && ajAy <= ajVeri.ilk.slice(0, 7);
   const a = ajVeri.analizor || {};
-  const ayT = ["koy", "ev"].filter(x => a[x]).map(x => `<span style="color:${AJ_RENK[x]}">●</span> ${a[x].ad}: <b>${fmtK(a[x].kwh)} kWh · ${fmtTL(a[x].tl)}</b>`).join("<br>");
+  const ayT = ajKs().filter(x => a[x]).map(x => `<span style="color:${AJ_RENK[x]}">●</span> ${a[x].ad}: <b>${fmtK(a[x].kwh)} kWh · ${fmtTL(a[x].tl)}</b>`).join("<br>");
   ajKok.innerHTML = `<div class="ajw"><div class="ajcal">
       <div class="ajnav"><button onclick="ajKay(-1)" ${geriYok ? "disabled" : ""}>‹</button><b>${ayAd.charAt(0).toLocaleUpperCase("tr-TR") + ayAd.slice(1)}</b><button onclick="ajKay(1)" ${ileriYok ? "disabled" : ""}>›</button></div>
       <div class="ajgr">${h}</div>
@@ -52,20 +54,20 @@ function ajCiz() {
 function ajSec(k) { ajGun = k; ajCiz(); }
 function ajDetCiz() {
   const el = $("ajDet"); if (!el) return;
-  if (!ajGun) { el.innerHTML = '<div class="ajay">Takvimden bir güne dokun: o gün köyde ve Burgaz evde kaç kWh, kaç ₺ harcandığı ve günün grafiği burada çıkar.</div>'; return; }
+  if (!ajGun) { el.innerHTML = '<div class="ajay">Takvimden bir güne dokun: o gün ' + (ajSadece === "koy" ? "köyde" : ajSadece === "ev" ? "Burgaz evde" : "köyde ve Burgaz evde") + ' kaç kWh, kaç ₺ harcandığı ve günün grafiği burada çıkar.</div>'; return; }
   const a = ajVeri.analizor || {}, s = ajGunTop(ajGun);
   const ad = new Date(ajGun + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
   const kart = x => { const g = a[x] && a[x].gunler[ajGun]; return a[x] ? `<div class="ajc"><span><i style="background:${AJ_RENK[x]}"></i>${a[x].ad}</span><b>${g ? fmtK(g.kwh) : "–"} <small>kWh</small></b><em>${g ? fmtTL(g.tl) : "kayıt yok"}</em></div>` : ""; };
   el.innerHTML = `<div class="ajt">${ad}${ajGun === ajVeri.bugun ? " · bugün (devam ediyor)" : ""}</div>
-    <div class="ajk">${kart("koy")}${kart("ev")}</div>
-    <div class="ajk" style="margin-top:10px"><div class="ajc top"><span>İkisi toplam</span><b>${fmtK(s.kwh)} <small>kWh</small></b><em>${fmtTL(s.tl)}</em></div></div>
+    <div class="ajk">${ajKs().map(kart).join("")}</div>
+    ${ajSadece ? "" : `<div class="ajk" style="margin-top:10px"><div class="ajc top"><span>İkisi toplam</span><b>${fmtK(s.kwh)} <small>kWh</small></b><em>${fmtTL(s.tl)}</em></div></div>`}
     <div class="ajch" id="ajCh"><div class="bos">Grafik yükleniyor…</div></div>`;
   ajGrafik(ajGun);
 }
 async function ajGrafik(gun) {
   let j; try { j = await (await fetch("/api/enerji-gun?gun=" + gun, { cache: "no-store" })).json(); } catch (e) { return; }
   if (gun !== ajGun || !$("ajCh")) return;
-  const sr = j.seri || {}, ks = ["koy", "ev"].filter(x => sr[x] && sr[x].length);
+  const sr = j.seri || {}, ks = ajKs().filter(x => sr[x] && sr[x].length);
   if (!ks.length) { $("ajCh").innerHTML = '<div class="bos">Bu gün için gün boyu grafik yok. (Gün boyu kayıt 19 Aralık 2026\'da başladı.)</div>'; return; }
   let mx = 0; ks.forEach(x => sr[x].forEach(p => { mx = Math.max(mx, p[1]); }));
   const step = mx > 40 ? 10 : mx > 16 ? 5 : mx > 6 ? 2 : 1, top = Math.max(step, Math.ceil(mx / step) * step);
