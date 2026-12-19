@@ -2762,6 +2762,37 @@ def _dosya_bos_ad(klasor, ad):
     return aday
 
 
+DOSYA_SIFRE = os.path.join(HERE, "veri", "dosyalar_sifre.json")   # klasor silme sifresi (sadece sunucuda, ozetli)
+_ks_hata = {"n": 0, "kilit": 0}
+
+
+def _ks_ozet(sifre, tuz):
+    return hashlib.pbkdf2_hmac("sha256", str(sifre).encode(), bytes.fromhex(tuz), 200000).hex()
+
+
+def _klasor_sifre_kontrol(b):
+    """Mert 2026-12-19: klasor silmek icin sifre. Sifre kodda/depoda yok; ilk klasor silmede Mert belirler."""
+    d = _load_json(DOSYA_SIFRE) or {}
+    if not d.get("ozet"):
+        yeni = str(b.get("sifre_yeni") or "").strip()
+        if not re.fullmatch(r"\d{4,8}", yeni):
+            raise ValueError("SIFRE_YOK")
+        tuz = os.urandom(16).hex()
+        _save_json(DOSYA_SIFRE, {"tuz": tuz, "ozet": _ks_ozet(yeni, tuz)})
+        return
+    if time.time() < _ks_hata["kilit"]:
+        raise ValueError(f"Çok fazla yanlış deneme. {int((_ks_hata['kilit'] - time.time()) // 60) + 1} dk sonra tekrar dene.")
+    sifre = str(b.get("sifre") or "").strip()
+    if not sifre:
+        raise ValueError("SIFRE_GEREKLI")
+    if not hmac.compare_digest(_ks_ozet(sifre, d["tuz"]), d["ozet"]):
+        _ks_hata["n"] += 1
+        if _ks_hata["n"] >= 5:
+            _ks_hata.update(n=0, kilit=time.time() + 900)
+        raise ValueError("SIFRE_YANLIS")
+    _ks_hata["n"] = 0
+
+
 DOSYA_SIRA = os.path.join(HERE, "veri", "dosyalar_sira.json")   # Mert: kendi siralamasi (klasor -> adlar)
 
 
@@ -2982,6 +3013,8 @@ def api_dosya_islem():
                     raise ValueError("Buraya taşınamaz")
                 shutil.move(tam, os.path.join(hedef, _dosya_bos_ad(hedef, os.path.basename(tam))))
             elif islem == "sil":
+                if os.path.isdir(tam):
+                    _klasor_sifre_kontrol(b)        # Mert: klasor silerken sifre (tek dosya / fotograf haric)
                 # Mert 2026-12-19: "silinenleri tutmana gerek yok" -> dogrudan silinir (eski cop klasoru de temizlenir)
                 shutil.rmtree(tam) if os.path.isdir(tam) else os.remove(tam)
                 shutil.rmtree(DOSYA_COP, ignore_errors=True)

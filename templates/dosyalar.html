@@ -358,14 +358,37 @@ function menu(x) {
   $("mSil").onclick = () => sil(x);
 }
 function adDegistir(x) { adSor("Adını değiştir", x.ad, "Kaydet", ad => { if (ad !== x.ad) islem({ islem: "ad", yol: x.yol, ad }, "Adı değişti").then(ok => { if (ok && $("on").classList.contains("show")) kapatOn(); }); }); }
-function sil(x) {
-  const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1;
+function sil(x, kur) {
+  const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1, klasorVar = xs.some(y => y.klasor);
   if (!$("ort").classList.contains("show")) ac("");
-  $("sayfa").innerHTML = `<div class="tut"></div><h3>${tek ? "“" + esc(xs[0].ad) + "” silinsin mi?" : xs.length + " öğe silinsin mi?"}</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${xs.some(y => y.klasor) ? "Klasörler içindekilerle birlikte silinir. " : ""}Tamamen silinir, geri alınamaz.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
+  // Mert 2026-12-19: klasor silerken sifre sorulur (tek dosya / fotograf silerken sorulmaz)
+  const sifreH = !klasorVar ? "" : kur
+    ? '<div style="color:#ffcf6a;font-size:14px;margin:0 8px 6px">Klasör silme şifresi daha önce belirlenmemiş. Şimdi belirle (4-8 rakam), bundan sonra hep bu sorulacak.</div><input type="password" inputmode="numeric" id="silSifre" placeholder="Yeni şifre" autocomplete="off">'
+    : '<input type="password" inputmode="numeric" id="silSifre" placeholder="Klasör silme şifresi" autocomplete="off">';
+  $("sayfa").innerHTML = `<div class="tut"></div><h3>${tek ? "“" + esc(xs[0].ad) + "” silinsin mi?" : xs.length + " öğe silinsin mi?"}</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${klasorVar ? "Klasörler içindekilerle birlikte silinir. " : ""}Tamamen silinir, geri alınamaz.</div>${sifreH}<div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
+  if ($("silSifre")) { $("silSifre").focus(); $("silSifre").onkeydown = e => { if (e.key === "Enter") $("silTam").click(); }; }
   $("silVaz").onclick = () => kapatOrt();
-  $("silTam").onclick = async () => { kapatOrt();
-    if (!tek) { topluIslem(xs, { islem: "sil" }, "silindi"); return; }
-    if (await islem({ islem: "sil", yol: xs[0].yol }, "Silindi") && $("on").classList.contains("show")) kapatOn(); };
+  $("silTam").onclick = async () => {
+    const sifre = $("silSifre") ? $("silSifre").value.trim() : "";
+    if (klasorVar && !sifre) { toast("Şifreyi gir"); return; }
+    kapatOrt();
+    let ok = 0, hata = "";
+    // once klasorler (sifre yanlissa hicbir sey silinmesin), sonra dosyalar
+    const sirali = xs.filter(y => y.klasor).concat(xs.filter(y => !y.klasor));
+    for (const y of sirali) {
+      const b = { islem: "sil", yol: y.yol };
+      if (y.klasor) { b.sifre = sifre; if (kur) b.sifre_yeni = sifre; }
+      try {
+        const j = await (await fetch("/api/dosyalar/islem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
+        if (j.error === "SIFRE_YOK") { sil(xs, true); return; }
+        if (j.error === "SIFRE_YANLIS" || j.error === "SIFRE_GEREKLI") { toast("Şifre yanlış, hiçbir şey silinmedi"); return; }
+        if (j.error) { hata = j.error; if (y.klasor) break; } else { ok++; kur = false; }
+      } catch (e) { hata = "Bağlantı yok"; break; }
+    }
+    toast(hata ? (ok ? ok + " tanesi silindi, " : "") + hata : tek ? "Silindi" : ok + " tanesi silindi");
+    if (secMod) secBitir(); yukle();
+    if (ok && tek && $("on").classList.contains("show")) kapatOn();
+  };
 }
 async function tasi(x) {
   const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1;
