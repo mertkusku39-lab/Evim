@@ -56,6 +56,7 @@ class SmartLife:
         self._login = None
         self.mq_count = 0
         self.mq_last = {}           # cihaz -> (zaman, ham bildirim): teshis icin
+        self.dev_home = {}          # cihaz -> ev adi (Smart Life evleri), teshis icin
         if self.data.get("token_info") and HAVE_SDK:
             threading.Thread(target=self.connect, daemon=True).start()
 
@@ -141,6 +142,7 @@ class SmartLife:
             full = {}
             for home in m.user_homes:
                 for dev in m.device_repository.query_devices_by_home(home.id):
+                    self.dev_home[dev.id] = home.name
                     dev.set_up = True       # MQTT bu cihazlara abone olsun
                     full[dev.id] = dev
             if full:
@@ -171,6 +173,18 @@ class SmartLife:
         finally:
             self._busy = False
 
+    def bilgi(self, device_id):
+        """Mert 2026-12-19 teshis: cihazin Tuya'daki turu, urun adi, hangi evde, son veri zamani."""
+        m = self.manager
+        dev = m.device_map.get(device_id) if m else None
+        if dev is None:
+            return {}
+        g = lambda k: getattr(dev, k, None)  # noqa: E731
+        mq = self.mq_last.get(device_id)
+        return {"kategori": g("category"), "urun": g("product_name"), "ev": self.dev_home.get(device_id),
+                "alt_cihaz": bool(g("sub")), "guncelleme": g("update_time"), "aktif": g("active_time"),
+                "mq": mq[0] if mq else None, "online": bool(g("online"))}
+
     def _on_mq(self, msg):
         try:
             self.mq_count += 1
@@ -192,6 +206,7 @@ class SmartLife:
                 if not res or not res.get("success"):
                     raise RuntimeError((res or {}).get("msg") or "liste alinamadi")
                 for item in res.get("result") or []:
+                    self.dev_home[item.get("id")] = home.name
                     st = {s["code"]: s["value"] for s in item.get("status") or []
                           if "code" in s and "value" in s}
                     dev = m.device_map.get(item.get("id"))

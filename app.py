@@ -2337,7 +2337,21 @@ def api_telefon_sulama():
         if z.get("code") and d.get("gangs"):
             g = next((x for x in d["gangs"] if x.get("code") == z["code"]), None)
             on = g.get("on") if g else on
-        out.append({"tur": "sulama", "ad": z.get("name") or d["name"], "online": d.get("online", True), "acik": bool(on)})
+        out.append({"tur": "sulama", "ad": z.get("name") or d["name"], "online": d.get("online", True), "acik": bool(on),
+                    "id": d["id"], "cihaz": d["name"]})
+    # Mert 2026-12-19: "Tuya'da cevrimici ama burada cevrim disi" -> satira dokununca Tuya'daki tur / urun / ev / son veri
+    for x in out:
+        d = by_id.get(x.get("id")) or next((y for y in devs if y["name"] == (x.get("cihaz") or x["ad"])), None)
+        if not d:
+            continue
+        b = {"tur": d.get("type"), "kategori": d.get("category")}
+        try:
+            if SL is not None and SL.active:
+                b.update({k: v for k, v in SL.bilgi(d["id"]).items() if v not in (None, "")})
+        except Exception:  # noqa: BLE001
+            pass
+        b["id_son"] = d["id"][-4:]
+        x["bilgi"] = b
     return jsonify(liste=out)
 
 

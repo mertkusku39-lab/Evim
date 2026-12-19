@@ -71,6 +71,7 @@
   .kcam .kd { position:absolute; right:8px; top:8px; font:inherit; font-size:13px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border:0; border-radius:10px; padding:6px 10px; cursor:pointer; display:none; }
   .kcam .kd.on { display:block; }
   .srow { display:flex; align-items:center; gap:12px; background:#1f2636; border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:14px 16px; margin-bottom:10px; }
+  .sdet { white-space:pre-line; font-size:13px; line-height:1.5; color:#aab4c3; background:rgba(255,255,255,.05); border-radius:12px; padding:10px 14px; margin:-4px 0 12px; }
   .srow .sl { width:14px; height:14px; border-radius:50%; background:#4b5566; flex:none; }
   .srow.on .sl { background:#3ddc84; box-shadow:0 0 10px rgba(61,220,132,.7); }
   .srow.off .sl { background:#7a2b2b; }
@@ -725,6 +726,7 @@ function kamDur(id, c) {
 function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) kamHepsiDur(); });
 // ---- Sulama sekmesi (Mert 2026-12-18): kuyu, hidrofor, sulama bolgeleri sadece acik/kapali, dokunulmaz ----
+const sulAcik = new Set();
 async function loadSul() {
   try {
     const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json();
@@ -746,7 +748,19 @@ async function loadSul() {
         const r = document.createElement("div"); r.className = "srow" + (yan ? " on" : yan === null ? " off" : "");
         r.innerHTML = '<i class="sl"></i><div class="st"><b></b><small></small></div><span class="sv"></span>';
         r.querySelector("b").textContent = x.ad; r.querySelector("small").textContent = alt; r.querySelector(".sv").textContent = ust;
-        el.appendChild(r);
+        // Mert 2026-12-19: dokununca Tuya bilgisi (ne cihazi, hangi evde, son veri) - cevrim disi teshisi
+        const bi = x.bilgi;
+        if (bi) {
+          const zs = t => { if (!t) return ""; const d = new Date(t * (t > 1e11 ? 1 : 1000)); return d.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+          const sat = [bi.tur && ("Tür: " + bi.tur + (bi.kategori ? " (" + bi.kategori + ")" : "")), bi.urun && ("Ürün: " + bi.urun),
+            x.cihaz && x.cihaz !== x.ad && ("Tuya adı: " + x.cihaz), bi.ev && ("Ev: " + bi.ev), bi.alt_cihaz && "Ağ geçidine bağlı alt cihaz",
+            bi.guncelleme && ("Son güncelleme: " + zs(bi.guncelleme)), bi.mq && ("Son anlık bildirim: " + zs(bi.mq)),
+            "Tuya bulutu: " + (x.online ? "çevrimiçi" : "çevrim dışı diyor"), "Kimlik sonu: " + bi.id_son].filter(Boolean);
+          const dt = document.createElement("div"); dt.className = "sdet"; dt.style.display = "none"; dt.textContent = sat.join("\n");
+          if (sulAcik.has(x.ad)) dt.style.display = "";
+          r.onclick = () => { const a = dt.style.display === "none"; dt.style.display = a ? "" : "none"; a ? sulAcik.add(x.ad) : sulAcik.delete(x.ad); };
+          r.style.cursor = "pointer"; el.appendChild(r); el.appendChild(dt);
+        } else el.appendChild(r);
       });
     });
   } catch (e) { /* sonra tekrar */ }
