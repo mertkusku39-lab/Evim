@@ -2627,6 +2627,63 @@ def _notlar_yaz(lst):
     _save_json(NOT_PATH, {"notlar": lst})
 
 
+def _tailscale_adres():
+    """Laptopun Tailscale adi (Funnel linkleri icin) ve 100.x adresi. Repo herkese acik: adres kodda yazmaz, buradan okunur."""
+    try:
+        j = json.loads(subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=10).stdout or "{}")
+        self_ = j.get("Self") or {}
+        ip = next((x for x in self_.get("TailscaleIPs") or [] if x.startswith("100.")), None)
+        return (self_.get("DNSName") or "").rstrip(".") or None, ip
+    except Exception:  # noqa: BLE001
+        return None, None
+
+
+def _notlar_linkler_tohum():
+    """Mert 2026-12-19: "butun bu linkleri benim notlarima kaydet" -> bir kere, sabitlenmis "Linklerim" notu."""
+    isaret = os.path.join(HERE, "veri", "notlar_tohum.json")
+    if (_load_json(isaret) or {}).get("linkler"):
+        return
+    host, ip = _tailscale_adres()
+    if not host:
+        h = (request.host or "").split(":")[0]
+        host = h if h.endswith(".ts.net") else None
+    if not host:
+        return                      # adres bilinmiyor: sonra tekrar dene
+    yerel = f"http://{ip}:5000" if ip else None
+    satir = ["Linklerim", "",
+             "📱 Evim telefon: https://" + host + "/telefon",
+             "→ Kendi telefon uygulamam: dış kapı, kettle, banyo ısıtıcı, klima, sulama, kameralar, fonlar. Her yerden açılır.", "",
+             "👵 Annemler: https://" + host + ":8443",
+             "→ Annemlerin sayfası: dış kapı, köy ışıkları, köy kapıları, köy kliması.", "",
+             "📝 Notlarım: https://" + host + ":10000",
+             "→ Not uygulamam (bu sayfa). Evim'den ayrı.", "",
+             "📁 Dosyalarım: https://" + host + ":10000/dosyalar",
+             "→ Her türlü dosya, fotoğraf, belge. Laptopun diskinde durur. Telefonda Paylaş → Dosyalarım.", ""]
+    if yerel:
+        satir += ["Sadece Tailscale açıkken açılanlar:", "",
+                  "🖥 Ekran seçimi: " + yerel + "/secim",
+                  "→ Köy mü Burgaz mı, tabletlerin açılış sayfası.", "",
+                  "🏡 Köy ekranı: " + yerel + "/?secim=1",
+                  "→ Köydeki duvar tableti ekranı.", "",
+                  "🏙 Burgaz ekranı: " + yerel + "/burgaz",
+                  "→ Burgaz evdeki tablet ekranı.", "",
+                  "🎥 Kamera kayıtları: " + yerel + "/kayitlar",
+                  "→ Kameraların geçmiş kayıtları.", "",
+                  "⚙ Ayarlar: " + yerel + "/ayarlar",
+                  "→ Uyarıları ve kuralları aç/kapat.", ""]
+    satir += ["Laptopta bu linkleri açan komutlar (her biri bir kere yeter):",
+              "sudo tailscale funnel --bg 5001  → Evim telefon",
+              "sudo tailscale funnel --bg --https=8443 5002  → Annemler",
+              "sudo tailscale funnel --bg --https=10000 5003  → Notlarım + Dosyalarım"]
+    with _not_lock:
+        lst = _notlar_oku()
+        simdi = int(time.time() * 1000)
+        lst.append({"id": "linklerim-evim", "olus": simdi, "guncel": simdi, "metin": "\n".join(satir),
+                    "renk": "mavi" if "mavi" in NOT_RENKLER else "", "sabit": True})
+        _notlar_yaz(lst)
+    _save_json(isaret, {"linkler": True})
+
+
 @app.route("/notlar")
 @login_required
 def notlar_sayfa():
@@ -2638,6 +2695,10 @@ def notlar_sayfa():
 def api_notlar():
     """GET: tum notlar. POST {id?, metin, renk, sabit} kaydeder (id yoksa yeni); {id, sil: true} siler."""
     if request.method == "GET":
+        try:
+            _notlar_linkler_tohum()
+        except Exception:  # noqa: BLE001
+            pass
         return jsonify(notlar=_notlar_oku())
     b = request.get_json(silent=True) or {}
     with _not_lock:
