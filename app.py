@@ -2274,6 +2274,210 @@ def api_telefon_fatura():
     return jsonify(tl=b.get("tl"), start=b.get("start"), end=b.get("end"), kwh=b.get("kwh"), est_tl=b.get("est_tl"))
 
 
+# ---- Fonlar (Mert 2026-12-19): telefon sayfasinda yatirim fonlari bolumu + grafik ----
+# Hangi fondan kac pay oldugu SADECE laptopta veri/fonlar.json'da durur (depo herkese acik, GitHub'a girmez).
+# Fiyatlar TEFAS'tan (tefas.gov.tr) gunluk; gecmis 1 yil, her saat basi en fazla bir kez tazelenir.
+FON_PATH = os.path.join(HERE, "veri", "fonlar.json")
+_fon_lock = threading.Lock()
+_fon_durum = {"son": 0, "hata": None, "calisiyor": False}
+TEFAS = "https://www.tefas.gov.tr"
+_TEFAS_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+
+
+def fon_yukle():
+    d = _load_json(FON_PATH) or {}
+    d.setdefault("fonlar", [])     # [{"kod": "ABC", "adet": 1000, "maliyet": 1500.0}]
+    d.setdefault("fiyat", {})      # {"ABC": {"2026-12-19": 1.234567, ...}}
+    d.setdefault("ad", {})         # {"ABC": "Fonun tam adi"}
+    return d
+
+
+def fon_kaydet(d):
+    os.makedirs(os.path.dirname(FON_PATH), exist_ok=True)
+    _save_json(FON_PATH, d)
+
+
+def _sayi(x):
+    """'1.000' / '1.500,50' / '0,123456' / 1500.5 -> float (Turk yazimi da olur)."""
+    if isinstance(x, (int, float)):
+        return float(x)
+    s = str(x or "").strip().replace("TL", "").replace(" ", "")
+    if not s:
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif s.count(".") > 1 or re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _tefas_oturum():
+    s = requests.Session()
+    s.headers.update({"User-Agent": _TEFAS_UA, "Accept-Language": "tr-TR,tr;q=0.9"})
+    try:
+        s.get(TEFAS + "/TarihselVeriler.aspx", timeout=20)
+    except requests.RequestException:
+        pass
+    return s
+
+
+def _tefas_gecmis(s, kod, bas, bit):
+    """TEFAS tarihsel veri: [(YYYY-MM-DD, fiyat, unvan)]. Bir istekte en fazla ~3 ay."""
+    r = s.post(TEFAS + "/api/DB/BindHistoryInfo", timeout=30, headers={
+        "X-Requested-With": "XMLHttpRequest", "Referer": TEFAS + "/TarihselVeriler.aspx",
+        "Origin": TEFAS, "Accept": "application/json, text/javascript, */*; q=0.01"},
+        data={"fontip": "YAT", "sfontur": "", "fonkod": kod, "fongrup": "", "bastarih": bas.strftime("%d.%m.%Y"),
+              "bittarih": bit.strftime("%d.%m.%Y"), "fonturkod": "", "fonunvantip": "", "kurucukod": ""})
+    r.raise_for_status()
+    out = []
+    for x in (r.json() or {}).get("data") or []:
+        try:
+            t = time.strftime("%Y-%m-%d", time.localtime(int(str(x.get("TARIH"))) / 1000))
+            f = float(x.get("FIYAT"))
+        except (TypeError, ValueError):
+            continue
+        if f > 0:
+            out.append((t, f, x.get("FONUNVAN") or ""))
+    return out
+
+
+def _tefas_son_fiyat(s, kod):
+    """Yedek yol: fon analiz sayfasindan son fiyat + unvan."""
+    r = s.get(TEFAS + "/FonAnaliz.aspx", params={"FonKod": kod}, timeout=25)
+    r.raise_for_status()
+    m = re.search(r"Son Fiyat[^<]*</[^>]+>\s*<[^>]+>\s*([\d.,]+)", r.text)
+    ad = re.search(r'id="MainContent_FormViewMainIndicators_LabelFund"[^>]*>([^<]+)<', r.text)
+    return (_sayi(m.group(1)) if m else None), (ad.group(1).strip() if ad else "")
+
+
+def fon_tazele(zorla=False):
+    """TEFAS'tan fiyatlari ceker (ilk seferde 1 yil, sonra son 10 gun). Saatte bir kezden sik calismaz."""
+    import datetime as _dt
+    if _fon_durum["calisiyor"] or (not zorla and time.time() - _fon_durum["son"] < 3600):
+        return
+    _fon_durum["calisiyor"] = True
+    try:
+        d = fon_yukle()
+        kodlar = sorted({f["kod"] for f in d["fonlar"]})
+        if not kodlar:
+            return
+        s, bugun, hatalar = _tefas_oturum(), _dt.date.today(), []
+        for kod in kodlar:
+            seri = d["fiyat"].setdefault(kod, {})
+            gun = 10 if len(seri) > 30 else 365
+            bas = bugun - _dt.timedelta(days=gun)
+            try:
+                while bas <= bugun:
+                    bit = min(bugun, bas + _dt.timedelta(days=88))
+                    for t, f, ad in _tefas_gecmis(s, kod, bas, bit):
+                        seri[t] = f
+                        if ad:
+                            d["ad"][kod] = ad
+                    bas = bit + _dt.timedelta(days=1)
+            except Exception as e:  # noqa: BLE001
+                try:
+                    f, ad = _tefas_son_fiyat(s, kod)
+                    if f:
+                        seri[bugun.isoformat()] = f
+                    if ad:
+                        d["ad"][kod] = ad
+                    if not f:
+                        hatalar.append(f"{kod}: {e}")
+                except Exception as e2:  # noqa: BLE001
+                    hatalar.append(f"{kod}: {e2}")
+            cut = (bugun - _dt.timedelta(days=400)).isoformat()
+            d["fiyat"][kod] = {k: v for k, v in sorted(seri.items()) if k >= cut}
+        with _fon_lock:
+            son = fon_yukle()
+            son["fiyat"].update(d["fiyat"]); son["ad"].update(d["ad"])
+            fon_kaydet(son)
+        _fon_durum["hata"] = "; ".join(hatalar) or None
+    finally:
+        _fon_durum["son"] = time.time()
+        _fon_durum["calisiyor"] = False
+
+
+def _fon_ozet():
+    d = fon_yukle()
+    fonlar, gunler = [], set()
+    for f in d["fonlar"]:
+        seri = d["fiyat"].get(f["kod"]) or {}
+        gunler.update(seri)
+    gunler = sorted(gunler)
+    toplam_seri = {}
+    for f in d["fonlar"]:
+        kod, adet = f["kod"], float(f.get("adet") or 0)
+        seri = sorted((d["fiyat"].get(kod) or {}).items())
+        fiyat = seri[-1][1] if seri else None
+        onceki = seri[-2][1] if len(seri) > 1 else None
+        deger = fiyat * adet if fiyat is not None else None
+        mal = f.get("maliyet")
+        fonlar.append({"kod": kod, "ad": d["ad"].get(kod) or f.get("ad") or kod, "adet": adet, "fiyat": fiyat,
+                       "tarih": seri[-1][0] if seri else None, "deger": deger, "maliyet": mal,
+                       "kz": (deger - mal) if deger is not None and mal else None,
+                       "kz_yuzde": ((deger - mal) / mal * 100) if deger is not None and mal else None,
+                       "gunluk_yuzde": ((fiyat - onceki) / onceki * 100) if fiyat and onceki else None,
+                       "seri": [[t, p] for t, p in seri]})
+        # toplam deger serisi (bugunku adetlerle): eksik gunlerde son bilinen fiyat
+        son = None
+        for t in gunler:
+            if t in (d["fiyat"].get(kod) or {}):
+                son = d["fiyat"][kod][t]
+            if son is not None:
+                toplam_seri[t] = toplam_seri.get(t, 0) + son * adet
+    deger = sum(x["deger"] or 0 for x in fonlar)
+    mal = sum(x["maliyet"] or 0 for x in fonlar if x["maliyet"])
+    seri = [[t, round(v, 2)] for t, v in sorted(toplam_seri.items())]
+    gunluk = (seri[-1][1] - seri[-2][1]) if len(seri) > 1 else None
+    return {"fonlar": sorted(fonlar, key=lambda x: -(x["deger"] or 0)), "toplam": {"deger": deger, "maliyet": mal,
+            "kz": (deger - mal) if mal else None, "kz_yuzde": ((deger - mal) / mal * 100) if mal else None, "gunluk": gunluk},
+            "seri": seri, "guncel": _fon_durum["son"] or None, "hata": _fon_durum["hata"], "bos": not d["fonlar"],
+            "liste": "\n".join(f"{f['kod']} {_tr_sayi(f.get('adet'))} {_tr_sayi(f.get('maliyet'))}".strip() for f in d["fonlar"])}
+
+
+def _tr_sayi(x):
+    if x is None or x == "":
+        return ""
+    x = float(x)
+    return (str(int(x)) if x == int(x) else f"{x:.2f}".replace(".", ","))
+
+
+@app.route("/api/telefon/fonlar", methods=["GET", "POST"])
+@login_required
+def api_telefon_fonlar():
+    """GET: fonlarin degeri, kar/zarar, gecmis. POST {metin}: her satir 'KOD ADET [MALIYET_TL]' ile listeyi kaydeder."""
+    if request.method == "POST":
+        b = request.get_json(silent=True) or {}
+        if b.get("tazele"):
+            threading.Thread(target=fon_tazele, kwargs={"zorla": True}, daemon=True).start()
+            return jsonify(ok=True)
+        fonlar = []
+        for satir in str(b.get("metin") or "").splitlines():
+            p = satir.replace(";", " ").replace("\t", " ").split()
+            if not p:
+                continue
+            kod = re.sub(r"[^A-Za-z0-9]", "", p[0]).upper()
+            adet = _sayi(p[1]) if len(p) > 1 else None
+            if not kod or len(kod) > 6 or adet is None:
+                return jsonify(error=f"Anlaşılmadı: '{satir.strip()}' (örnek: ABC 1000 1500,50)"), 400
+            mal = _sayi(p[2]) if len(p) > 2 else None
+            fonlar.append({"kod": kod, "adet": adet, "maliyet": mal})
+        with _fon_lock:
+            d = fon_yukle()
+            d["fonlar"] = fonlar
+            fon_kaydet(d)
+        threading.Thread(target=fon_tazele, kwargs={"zorla": True}, daemon=True).start()
+        return jsonify(ok=True, sayi=len(fonlar))
+    if time.time() - _fon_durum["son"] > 3600:
+        threading.Thread(target=fon_tazele, daemon=True).start()
+    out = _fon_ozet()
+    out["yukleniyor"] = _fon_durum["calisiyor"]
+    return jsonify(out)
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -6501,7 +6705,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

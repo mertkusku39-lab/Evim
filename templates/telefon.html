@@ -158,6 +158,28 @@
   .kakim { margin-top:10px; background:#1a212b; border:1px solid rgba(255,255,255,.05); border-radius:18px; padding:12px 14px 8px; }
   .kar { display:flex; align-items:flex-end; justify-content:space-between; } .kar b { font-size:26px; font-weight:600; } .kmm { font-size:11px; color:#7f8a99; text-align:right; }
   .kspark { display:block; width:100%; height:54px; margin-top:6px; }
+  /* Mert 2026-12-19: Fonlar */
+  .fhero { background:linear-gradient(160deg, #222a45 0%, #171c2c 100%); border:1px solid rgba(255,255,255,.08); border-radius:26px; padding:18px 16px 14px; margin-bottom:12px; box-shadow:0 14px 34px rgba(0,0,0,.3); }
+  .fhtop { display:flex; align-items:center; justify-content:space-between; } .fhtop small { color:#9aa6b6; font-size:13px; }
+  .fgoz { width:34px; height:30px; border:0; border-radius:10px; background:rgba(255,255,255,.07); color:#aeb8c6; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .fbig { font-size:34px; font-weight:700; letter-spacing:-.02em; margin-top:2px; }
+  .fkz { font-size:14px; font-weight:600; margin-top:2px; } .up { color:#4fe08a; } .dn { color:#ff6b6b; }
+  .fper { display:flex; gap:6px; margin:14px 0 6px; } .fper button { flex:1; font:inherit; font-size:12px; font-weight:700; color:#9aa6b6; background:rgba(255,255,255,.05); border:0; border-radius:10px; padding:6px 0; cursor:pointer; }
+  .fper button.on { color:#fff; background:rgba(124,140,255,.35); }
+  .fchart { position:relative; height:130px; touch-action:pan-y; } .fchart svg { width:100%; height:130px; display:block; }
+  .fdot { position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px rgba(164,176,255,.35); display:none; pointer-events:none; }
+  .ftip { position:absolute; top:-4px; transform:translateX(-50%); background:#0e1220; border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:3px 7px; font-size:11px; white-space:nowrap; display:none; pointer-events:none; }
+  .fdeg { display:flex; justify-content:space-between; font-size:11px; color:#7f8a99; margin-top:4px; }
+  .fbar { display:flex; height:8px; border-radius:5px; overflow:hidden; margin-top:12px; gap:2px; } .fbar i { display:block; height:100%; }
+  .frow { display:flex; align-items:center; gap:12px; padding:13px 14px; margin-bottom:8px; border-radius:18px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); cursor:pointer; }
+  .fbad { width:46px; height:46px; flex:0 0 46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#fff; letter-spacing:.02em; }
+  .frow .tx .nm { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .frow .tx .sub { font-size:12px; }
+  .frt { text-align:right; flex:0 0 auto; } .frt b { display:block; font-size:16px; } .frt small { display:block; font-size:12px; font-weight:600; margin-top:2px; }
+  .fdet { margin:-4px 0 10px; padding:6px 14px 10px; border-radius:0 0 18px 18px; background:rgba(255,255,255,.03); display:none; } .fdet.show { display:block; }
+  .fdet svg { width:100%; height:60px; display:block; } .fdet .fdeg { margin-top:2px; }
+  .fnote { font-size:11px; color:#7f8a99; text-align:center; margin:6px 0 10px; }
+  .ftxt { width:100%; font:15px/1.5 ui-monospace, monospace; color:#e9eef5; background:#141a26; border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:10px; resize:vertical; }
+  .gizli .gz { filter:blur(9px); }
 </style>
 <script>/* Mert 2026-12-18: telefon ekraninda yakinlastirma olmasin */
 (function(){var o={passive:false};
@@ -355,6 +377,24 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="note" id="kNote">Yükleniyor…</div>
     </div>
     </div>
+    <!-- Mert 2026-12-19: Fonlar sekmesi (TEFAS fiyatlari, adetler sadece laptopta) -->
+    <div class="pg" id="pg-fon">
+      <div class="ptl">Fonlar</div>
+      <div class="fhero" id="fHero">
+        <div class="fhtop"><small>Toplam değer</small><button class="fgoz" id="fGoz" onclick="fonGizle()" title="Tutarları gizle / göster"></button></div>
+        <div class="fbig gz" id="fTop">–</div>
+        <div class="fkz" id="fKz"></div>
+        <div class="fper" id="fPer"><button data-g="30">1A</button><button data-g="90">3A</button><button data-g="180">6A</button><button data-g="365">1Y</button></div>
+        <div class="fchart" id="fChart"><svg viewBox="0 0 320 130" preserveAspectRatio="none"><defs><linearGradient id="fGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c8cff" stop-opacity=".45"/><stop offset="1" stop-color="#7c8cff" stop-opacity="0"/></linearGradient></defs>
+          <path id="fA" fill="url(#fGr)" d=""/><path id="fL" fill="none" stroke="#a4b0ff" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" d=""/></svg>
+          <div class="fdot" id="fDot"></div><div class="ftip" id="fTip"></div></div>
+        <div class="fdeg" id="fDeg"></div>
+        <div class="fbar" id="fBar"></div>
+      </div>
+      <div id="fList"><div class="note">Yükleniyor…</div></div>
+      <div class="fnote" id="fNot"></div>
+      <button class="alanBtn" onclick="fonDuzenAc()">Fonları düzenle</button>
+    </div>
     <!-- Mert 2026-12-18: Sulama sekmesi, sadece acik/kapali gosterir (mudahale yok) -->
     <div class="pg" id="pg-sul">
       <div class="ptl">Sulama</div>
@@ -392,7 +432,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
   <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
   <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kameralar</span></button>
+  <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
 </nav>
+<div class="alanOv" id="fonOv">
+  <div class="alanBox" style="text-align:left">
+    <b>Fonlarım</b>
+    <div class="note" style="margin:0 0 8px">Her satıra: <b style="display:inline;font-size:12px">KOD ADET MALİYET</b> (maliyet = toplam ödediğin TL, istersen boş bırak). Örnek: ABC 1000 1500,50<br>Bu liste sadece Evim'in çalıştığı bilgisayarda durur, internete konmaz.</div>
+    <textarea id="fonTxt" rows="7" class="ftxt" spellcheck="false" autocapitalize="characters"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="kb kapat" onclick="$('fonOv').classList.remove('show')">Vazgeç</button><button class="kb ac" onclick="fonKaydet(this)">Kaydet</button></div>
+  </div>
+</div>
 <div class="alanOv" id="deneOv">
   <div class="alanBox">
     <b>Hangi kamerada denensin?</b>
@@ -917,8 +966,104 @@ function bekle() {
     if (n > 60) { clearInterval(t); b.disabled = false; b.textContent = "⟳ Güncelle"; toast("Evim geri gelmedi."); }
   }, 2000);
 }
+// Mert 2026-12-19: Fonlar sekmesi
+const escH = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let FON = null, fonGun = +(localStorage.fonGun || 90), fonAcik = {};
+const FON_RENK = ["#7c8cff", "#3ec3ff", "#ffa04a", "#4fe08a", "#ff6b9a", "#c38bff", "#ffd166", "#5ce0d0"];
+const tl = (x, n) => x == null ? "–" : x.toLocaleString("tr-TR", { minimumFractionDigits: n ?? 2, maximumFractionDigits: n ?? 2 }) + " TL";
+const yz = x => x == null ? "" : (x >= 0 ? "+" : "") + x.toFixed(2).replace(".", ",") + "%";
+const isr = x => x == null ? "" : (x >= 0 ? "up" : "dn");
+const GOZ = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const GOZK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-3.2 3.9M6.6 6.6C3.4 8.4 1 12 1 12s4 7 11 7c1.8 0 3.4-.5 4.8-1.2"/></svg>';
+function fonGizle(t) {
+  let g = localStorage.fonGizli === "1"; if (t !== false) { g = !g; localStorage.fonGizli = g ? "1" : "0"; }
+  $("pg-fon").classList.toggle("gizli", g); $("fGoz").innerHTML = g ? GOZK : GOZ;
+}
+fonGizle(false);
+function fonKes(seri) {
+  if (!seri || !seri.length) return [];
+  const son = new Date(seri[seri.length - 1][0]); son.setDate(son.getDate() - fonGun);
+  const s = son.toISOString().slice(0, 10); const r = seri.filter(p => p[0] >= s); return r.length > 1 ? r : seri.slice(-2);
+}
+function yol(seri, W, H, pad) {
+  const vs = seri.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), r = (hi - lo) || 1;
+  const pts = seri.map((p, i) => [i / Math.max(1, seri.length - 1) * W, H - pad - (p[1] - lo) / r * (H - pad * 2)]);
+  return { d: "M" + pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" L"), pts, lo, hi };
+}
+const gunAd = t => { const d = new Date(t); return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()] + (fonGun > 200 ? " " + String(d.getFullYear()).slice(2) : ""); };
+function fonCiz() {
+  const j = FON; if (!j) return;
+  if (j.bos) {
+    $("fTop").textContent = "–"; $("fKz").textContent = ""; $("fList").innerHTML = '<div class="card empty"><b>Henüz fon yok</b>Aşağıdaki "Fonları düzenle" ile fon kodlarını ve adetlerini yaz.</div>';
+    $("fChart").style.display = "none"; return;
+  }
+  $("fChart").style.display = "";
+  const t = j.toplam || {};
+  $("fTop").textContent = tl(t.deger);
+  $("fKz").innerHTML = (t.kz != null ? `<span class="${isr(t.kz)}"><span class="gz">${(t.kz >= 0 ? "+" : "") + tl(t.kz)}</span> (${yz(t.kz_yuzde)})</span> toplam` : "")
+    + (t.gunluk != null ? ` · <span class="${isr(t.gunluk)}">bugün <span class="gz">${(t.gunluk >= 0 ? "+" : "") + tl(t.gunluk, 0)}</span></span>` : "");
+  $("fKz").className = "fkz";
+  document.querySelectorAll("#fPer button").forEach(b => b.classList.toggle("on", +b.dataset.g === fonGun));
+  const s = fonKes(j.seri);
+  if (s.length > 1) {
+    const y = yol(s, 320, 130, 10); $("fL").setAttribute("d", y.d); $("fA").setAttribute("d", y.d + " L320,130 L0,130 Z");
+    const ilk = s[0][1], son = s[s.length - 1][1], c = son >= ilk ? "#4fe08a" : "#ff6b6b";
+    $("fL").setAttribute("stroke", c); document.querySelectorAll("#fGr stop").forEach(e => e.setAttribute("stop-color", c));
+    $("fDeg").innerHTML = `<span>${gunAd(s[0][0])}</span><span class="${isr(son - ilk)}">bu dönem ${yz((son - ilk) / ilk * 100)}</span><span>${gunAd(s[s.length - 1][0])}</span>`;
+    $("fChart")._s = s; $("fChart")._y = y;
+  } else { $("fL").setAttribute("d", ""); $("fA").setAttribute("d", ""); $("fDeg").innerHTML = '<span>Geçmiş fiyatlar geliyor…</span>'; }
+  const top = t.deger || 1;
+  $("fBar").innerHTML = j.fonlar.map((f, i) => `<i style="width:${((f.deger || 0) / top * 100).toFixed(1)}%;background:${FON_RENK[i % 8]}"></i>`).join("");
+  $("fList").innerHTML = j.fonlar.map((f, i) => {
+    const pay = f.deger != null ? Math.round(f.deger / top * 100) + "%" : "";
+    return `<div class="frow" onclick="fonAc('${f.kod}')"><span class="fbad" style="background:${FON_RENK[i % 8]}">${f.kod}</span>
+      <div class="tx"><div class="nm">${escH(f.ad)}</div><div class="sub">${f.adet.toLocaleString("tr-TR")} adet · ${f.fiyat != null ? f.fiyat.toLocaleString("tr-TR", { maximumFractionDigits: 6 }) + " TL" : "fiyat yok"}${pay ? " · " + pay : ""}</div></div>
+      <div class="frt"><b class="gz">${tl(f.deger)}</b>${f.kz != null ? `<small class="${isr(f.kz)}"><span class="gz">${(f.kz >= 0 ? "+" : "") + tl(f.kz)}</span> · ${yz(f.kz_yuzde)}</small>` : ""}
+      ${f.gunluk_yuzde != null ? `<small class="${isr(f.gunluk_yuzde)}" style="font-weight:500">bugün ${yz(f.gunluk_yuzde)}</small>` : ""}</div></div>
+      <div class="fdet${fonAcik[f.kod] ? " show" : ""}" id="fd-${f.kod}">${fonMini(f, FON_RENK[i % 8])}</div>`;
+  }).join("");
+  const g = j.guncel ? new Date(j.guncel * 1000) : null;
+  $("fNot").textContent = (j.yukleniyor ? "TEFAS'tan fiyatlar alınıyor… · " : "") + (g ? "Fiyatlar TEFAS · son bakış " + g.toTimeString().slice(0, 5) : "Fiyatlar TEFAS'tan") + (j.hata ? " · Sorun: " + j.hata : "");
+}
+function fonMini(f, renk) {
+  const s = fonKes(f.seri); if (s.length < 2) return '<div class="note">Geçmiş fiyat yok.</div>';
+  const y = yol(s, 300, 60, 4), a = s[0][1], b = s[s.length - 1][1];
+  return `<svg viewBox="0 0 300 60" preserveAspectRatio="none"><path d="${y.d}" fill="none" stroke="${renk}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
+    <div class="fdeg"><span>${gunAd(s[0][0])}</span><span>en düşük ${y.lo.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} · en yüksek ${y.hi.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} · <b class="${isr(b - a)}">${yz((b - a) / a * 100)}</b></span><span>${gunAd(s[s.length - 1][0])}</span></div>`;
+}
+function fonAc(k) { fonAcik[k] = !fonAcik[k]; const e = $("fd-" + k); if (e) e.classList.toggle("show", fonAcik[k]); }
+async function loadFon() {
+  try { FON = await (await fetch("/api/telefon/fonlar", { cache: "no-store" })).json(); fonCiz(); if (FON.yukleniyor) setTimeout(loadFon, 6000); } catch (e) { /* */ }
+}
+document.querySelectorAll("#fPer button").forEach(b => b.onclick = () => { fonGun = +b.dataset.g; localStorage.fonGun = fonGun; fonCiz(); });
+(function () {   // grafikte parmakla gezince o gunun degeri
+  const c = $("fChart");
+  const goster = ev => {
+    if (!c._s) return; const r = c.getBoundingClientRect(), x = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width;
+    const i = Math.max(0, Math.min(c._s.length - 1, Math.round(x * (c._s.length - 1)))), p = c._y.pts[i];
+    const d = $("fDot"), t = $("fTip"); d.style.display = t.style.display = "block";
+    d.style.left = (p[0] / 320 * 100) + "%"; d.style.top = (p[1] / 130 * 100) + "%";
+    t.style.left = Math.max(18, Math.min(82, p[0] / 320 * 100)) + "%";
+    t.innerHTML = gunAd(c._s[i][0]) + " · <span class='gz'>" + tl(c._s[i][1], 0) + "</span>";
+  };
+  const gizle = () => { $("fDot").style.display = $("fTip").style.display = "none"; };
+  c.addEventListener("touchstart", goster, { passive: true }); c.addEventListener("touchmove", goster, { passive: true });
+  c.addEventListener("touchend", () => setTimeout(gizle, 1500)); c.addEventListener("mousemove", goster); c.addEventListener("mouseleave", gizle);
+})();
+function fonDuzenAc() { $("fonTxt").value = (FON && FON.liste) || ""; $("fonOv").classList.add("show"); }
+async function fonKaydet(b) {
+  b.disabled = true;
+  try {
+    const j = await (await fetch("/api/telefon/fonlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metin: $("fonTxt").value }) })).json();
+    if (j.error) throw new Error(j.error);
+    $("fonOv").classList.remove("show"); toast(j.sayi + " fon kaydedildi, fiyatlar alınıyor…"); setTimeout(loadFon, 1500);
+  } catch (e) { toast(e.message); }
+  b.disabled = false;
+}
+setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam", "sul", "fon"].includes(p) ? p : "ana";
+  if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
