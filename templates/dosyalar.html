@@ -200,7 +200,8 @@ async function yukle() {
     if (r.status === 401) { location.href = "/giris?next=/dosyalar"; return; }
     const j = await r.json();
     if (j.error) { if (yol) { yol = ""; return yukle(); } $("lst").innerHTML = `<div class="bos">${esc(j.error)}</div>`; return; }
-    liste = j.liste || []; kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
+    // DJI kameranin kucuk onizleme kopyalari (.LRF / .THM): Mert'e gerekmez, gizle
+    liste = (j.liste || []).filter(x => x.klasor || !/\.(lrf|thm)$/i.test(x.ad)); kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
     $("yer").innerHTML = (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "");
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
