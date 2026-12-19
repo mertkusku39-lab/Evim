@@ -122,10 +122,15 @@
   .toast.show { opacity:1; transform:translateX(-50%); }
   .birak { position:fixed; top:0; left:0; right:0; bottom:0; z-index:40; background:rgba(77,134,255,.25); border:3px dashed #8fb8ff; display:none; align-items:center; justify-content:center; font-size:22px; font-weight:700; pointer-events:none; }
   .birak.show { display:flex; }
+  .lap { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; font-size:11.5px; color:#9aa6b8; min-height:18px; }
+  .lap span { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:999px; padding:2px 8px; white-space:nowrap; }
+  .lap b { color:#e9eef5; font-weight:600; }
+  .lap .sc { color:#ffb36b; } .lap .cs { color:#ff7a7a; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="lap" id="lap"></div>
   <div class="hdr"><h1>Dosyalarım</h1><small id="yer"></small></div>
   <div class="ara">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -518,6 +523,21 @@ history.replaceState({ yol }, "", location.href.replace(/[?&]gelen=\d+/, ""));
 const gelen = +qs.get("gelen");
 if (gelen) setTimeout(() => toast(gelen + " dosya “Paylaşılanlar” klasörüne kaydedildi"), 400);
 yukle();
+// Mert 2026-12-20: en ustte ufak laptop durumu (CPU, sicaklik, WiFi/kablo, internet)
+async function laptop() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/api/dosyalar/laptop", { cache: "no-store" }); if (!r.ok) return;
+    const j = await r.json(), h = [], n = v => String(Math.round(v));
+    if (j.cpu != null) h.push(`<span>CPU <b>%${n(j.cpu)}</b></span>`);
+    if (j.sicaklik != null) h.push(`<span>Isı <b class="${j.sicaklik >= 85 ? "cs" : j.sicaklik >= 70 ? "sc" : ""}">${n(j.sicaklik)}°</b></span>`);
+    if (j.kablo) h.push(`<span>Kablo <b>${j.kablo}</b> Mbit</span>`);
+    else if (j.wifi != null) h.push(`<span>Wi-Fi <b>${n(j.wifi)}</b> Mbit</span>`);
+    if (j.net && j.net[1] != null) h.push(`<span>Net <b>↓${n(j.net[1])} ↑${n(j.net[2])}</b> Mbit</span>`);
+    $("lap").innerHTML = h.join("");
+  } catch (e) { /* */ }
+}
+laptop(); setInterval(laptop, 15000); document.addEventListener("visibilitychange", laptop);
 </script>
 </body>
 </html>

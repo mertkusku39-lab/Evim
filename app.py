@@ -2840,6 +2840,40 @@ def _klasor_sifre_kontrol(b):
 DOSYA_SIRA = os.path.join(HERE, "veri", "dosyalar_sira.json")   # Mert: kendi siralamasi (klasor -> adlar)
 
 
+@app.route("/api/dosyalar/laptop")
+@login_required
+def api_dosyalar_laptop():
+    """Dosyalarim ust seridi (Mert 2026-12-20): laptop CPU, sicaklik, WiFi/kablo hizi, son internet olcumu."""
+    out = {"cpu": _sunucu.get("cpu"), "sicaklik": _sicaklik()}
+    try:   # kablo bagliysa onu goster
+        import glob
+        for d in sorted(glob.glob("/sys/class/net/*")):
+            ad = os.path.basename(d)
+            if ad == "lo" or os.path.exists(os.path.join(d, "wireless")) or not os.path.exists(os.path.join(d, "device")):
+                continue
+            with open(os.path.join(d, "operstate")) as f:
+                if f.read().strip() != "up":
+                    continue
+            with open(os.path.join(d, "speed")) as f:
+                hz = int(f.read().strip())
+            if hz > 0:
+                out["kablo"] = hz
+                break
+    except (OSError, ValueError):
+        pass
+    if "kablo" not in out:
+        try:
+            w = api_wifi_sinyal().get_json() or {}
+            if w.get("ok"):
+                out.update(wifi=w.get("hiz"), sinyal=w.get("sinyal"), bant=w.get("bant"))
+        except Exception:  # noqa: BLE001
+            pass
+    t = _net_tests()
+    if t:
+        out["net"] = t[-1]
+    return jsonify(out)
+
+
 @app.route("/api/dosyalar/sira", methods=["POST"])
 @login_required
 def api_dosya_sira():
@@ -7404,7 +7438,7 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
