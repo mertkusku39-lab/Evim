@@ -180,6 +180,14 @@
   .fnote { font-size:11px; color:#7f8a99; text-align:center; margin:6px 0 10px; }
   .ftxt { width:100%; font:15px/1.5 ui-monospace, monospace; color:#e9eef5; background:#141a26; border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:10px; resize:vertical; }
   .gizli .gz { filter:blur(9px); }
+  /* Mert 2026-12-19: ev soguk uyarisi */
+  .sgOdalar { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .sgo { display:flex; align-items:center; gap:10px; background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.06); border-radius:14px; padding:9px 12px; }
+  .sgo .ad { flex:1; font-size:15px; font-weight:600; } .sgo .ad small { display:block; font-size:12px; font-weight:500; color:#8e99a8; margin-top:2px; }
+  .sgo .ad small.soguk { color:#6cc4ff; }
+  .sgo label { font-size:12px; color:#8e99a8; }
+  .sgo input { width:68px; font:inherit; font-size:18px; font-weight:700; text-align:center; color:#e9eef5; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:6px 4px; }
+  .sgo input:focus { outline:0; border-color:#6cc4ff; }
 </style>
 <script>/* Mert 2026-12-18: telefon ekraninda yakinlastirma olmasin */
 (function(){var o={passive:false};
@@ -349,6 +357,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
     <div class="pg" id="pg-oto">
       <div class="ptl">Otomasyon</div>
+    <!-- Mert 2026-12-19: Burgaz ev soguk uyarisi (salon / yatak odasi sinirin altina dusunce bildirim), sinirlari Mert yazar -->
+    <div class="card" id="soguk">
+      <div class="row">
+        <span class="ico" id="sgIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg></span>
+        <div class="tx"><div class="nm">Ev soğuk uyarısı</div><div class="sub">Burgaz evde oda derecesi sınırın altına düşüp 5 dk öyle kalırsa telefona bildirim gelir</div></div>
+        <div class="sw" id="sgSw" role="switch" onclick="sogukTap()"></div>
+      </div>
+      <div class="sgOdalar" id="sgOda"></div>
+      <div class="note" id="sgNote">Yükleniyor…</div>
+    </div>
     <!-- Mert 2026-12-16: banyo isitici zamanlayicisi (hafta ici 07:00 ac, 07:07 kapat) -->
     <div class="card" id="banyo">
       <div class="row">
@@ -570,7 +588,38 @@ async function kettleTap() {
   } catch (e) { ket.on = !v; renderKettle(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
   sw.classList.remove("busy");
 }
-loadKettle(); setInterval(loadKettle, 10000);   // kettle anlik durumu (Mert)
+loadKettle(); setInterval(loadKettle, 10000);
+// Mert 2026-12-19: ev soguk uyarisi
+let sg = null;
+function renderSoguk() {
+  if (!sg) return;
+  $("sgSw").classList.toggle("on", !!sg.on); $("sgIco").className = "ico" + (sg.on ? " hot" : "");
+  const odak = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.oda : null;
+  if (!odak) $("sgOda").innerHTML = sg.odalar.map(o => {
+    const t = typeof o.derece === "number" ? o.derece.toFixed(1).replace(".", ",") + "°" : null, alt = t && o.derece < o.sinir;
+    return `<div class="sgo"><div class="ad">${o.ad}<small class="${alt ? "soguk" : ""}">${t ? "Şu an " + t + (alt ? " · sınırın altında" : "") : (o.sensor ? "Derece okunamadı" : "Sensör bulunamadı")}</small></div>
+      <label>altına düşerse</label><input type="text" inputmode="decimal" data-oda="${o.key}" value="${String(o.sinir).replace(".", ",")}" onchange="sogukSinir(this)" onkeydown="if(event.key==='Enter')this.blur()"><label>°</label></div>`;
+  }).join("");
+  $("sgNote").textContent = (sg.on ? "Açık" : "Kapalı") + (sg.son ? " · Son uyarı: " + sg.son : "");
+}
+async function loadSoguk() { try { const r = await fetch("/api/telefon/ev-soguk", { cache: "no-store" }); if (r.ok) { sg = await r.json(); renderSoguk(); } } catch (e) { /* */ } }
+async function sogukTap() {
+  if (!sg) return; const v = !sg.on; sg.on = v; renderSoguk();
+  try {
+    const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "ev_soguk", on: v }) });
+    if (!r.ok) throw new Error();
+  } catch (e) { sg.on = !v; renderSoguk(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
+}
+async function sogukSinir(inp) {
+  const b = {}; b[inp.dataset.oda] = inp.value;
+  try {
+    const j = await (await fetch("/api/telefon/ev-soguk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
+    if (j.error) throw new Error(j.error);
+    sg = j; inp.blur(); renderSoguk(); toast("Sınır kaydedildi: " + inp.value + "°");
+  } catch (e) { toast(e.message || "Kaydedilemedi"); }
+}
+loadSoguk(); setInterval(loadSoguk, 30000);
+   // kettle anlik durumu (Mert)
 let tn = null;
 function renderTanima() {
   const t = tn; if (!t) return;
@@ -1074,7 +1123,7 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
-function otoDot() { $("otoDot").classList.toggle("show", !!((banyo && (banyo.on || banyo.aksam)) || (ket && ket.on) || (tn && tn.bebek_on))); }
+function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on) || (tn && tn.bebek_on))); }
 setInterval(otoDot, 2000);
 function sor() {
   return new Promise(res => { const m = $("ask"); m.classList.add("show");

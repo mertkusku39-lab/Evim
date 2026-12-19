@@ -554,6 +554,8 @@ AYARLAR = [
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
      "Açıkken laptop salon kamerasını sürekli açık tutar ve 5 saniyede bir bakar (kayıt yok, kareler sadece bellekte). Bebek 2 dakika kıpırdamazsa \"Bebek uyudu\", sakinken en ufak kıpırtıda \"Bebek kıpırdadı\" (uyuyorsa \"Bebek uyandı\") bildirimi. Varsayılan kapalı."),
+    ("ev_soguk", "Arka plan", "Burgaz ev soğuk uyarısı",
+     "Burgaz salon ya da yatak odası derecesi 5 dakika boyunca sınırın altında kalırsa telefona \"Ev soğuk\" bildirimi (sınırlar telefondan yazılır: salon 23°, yatak odası 22°). 0,5° ısınınca yeniden kurulur."),
     ("kamera_filtre", "Arka plan", "Security kamerası yanlış alarm süzgeci",
      "Adında \"security\" olan kamera 5 dakikada en az 3 alarm verirse hareket sayılır. Kapatılırsa her alarm hareket sayılır."),
 ]
@@ -6133,7 +6135,83 @@ def _banyo_loop():
             _kettle_kontrol(simdi_tr())
         except Exception as e:  # noqa: BLE001
             _kettle["son"] = f"Hata: {e}"
+        try:
+            _ev_soguk_kontrol()
+        except Exception as e:  # noqa: BLE001
+            _ev_soguk["son"] = f"Hata: {e}"
         time.sleep(20)
+
+
+# --- Ev soguk uyarisi (Mert 2026-12-19): Burgaz salon / yatak odasi derecesi sinirin altina dusunce telefona bildirim ---
+EV_SOGUK_PATH = os.path.join(HERE, "veri", "ev_soguk.json")
+EV_SOGUK_ODALAR = (("salon", "Salon", 23.0), ("yatak", "Yatak odası", 22.0))   # (anahtar, ad, varsayilan sinir) - sinirlari Mert telefondan yazar
+EV_SOGUK_TEYIT = 300    # 5 dk boyunca altinda kalsin (tek okumada ziplamasin)
+_ev_soguk = {"alti": {}, "son": None}
+
+
+def _ev_soguk_ayar():
+    d = _load_json(EV_SOGUK_PATH) or {}
+    d.setdefault("sinir", {})
+    d.setdefault("uyarildi", {})
+    for k, _, v in EV_SOGUK_ODALAR:
+        d["sinir"].setdefault(k, v)
+    return d
+
+
+def _oda_sensor(kelime, devs=None):
+    lst = [d for d in (devs or get_devices()) if isinstance(d.get("temp"), (int, float)) and kelime in _tr_ascii(d["name"]) and not is_koy(d["name"])]
+    return next((d for d in lst if d.get("site") == "Lüleburgaz ev"), None) or (lst[0] if lst else None)
+
+
+def _ev_soguk_kontrol():
+    if not ayar("ev_soguk"):
+        return
+    st, devs, simdi, degisti = _ev_soguk_ayar(), get_devices(), time.time(), False
+    for k, ad, _ in EV_SOGUK_ODALAR:
+        d = _oda_sensor(k, devs)
+        if not d or d.get("online") is False:
+            continue
+        t, sinir = float(d["temp"]), float(st["sinir"][k])
+        if t < sinir:
+            bas = _ev_soguk["alti"].setdefault(k, simdi)
+            if not st["uyarildi"].get(k) and simdi - bas >= EV_SOGUK_TEYIT:
+                yazi = f"{ad} {t:.1f}° (sınır {sinir:g}°)".replace(".", ",")
+                bildirim("Ev soğuk", yazi + " · " + f"{simdi_tr():%H:%M}", "ev_soguk_" + k)
+                st["uyarildi"][k] = True
+                _ev_soguk["son"] = f"{simdi_tr():%d.%m %H:%M} {yazi}"
+                degisti = True
+        else:
+            _ev_soguk["alti"].pop(k, None)
+            if st["uyarildi"].get(k) and t >= sinir + 0.5:   # 0,5° isininca yeniden kurulur
+                st["uyarildi"][k] = False
+                degisti = True
+    if degisti:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(EV_SOGUK_PATH, st)
+
+
+@app.route("/api/telefon/ev-soguk", methods=["GET", "POST"])
+@login_required
+def api_telefon_ev_soguk():
+    """GET: odalar, anlik derece, sinirlar. POST {salon: 23, yatak: 22}: sinirlari kaydeder."""
+    st = _ev_soguk_ayar()
+    if request.method == "POST":
+        b = request.get_json(silent=True) or {}
+        for k, ad, _ in EV_SOGUK_ODALAR:
+            if k in b:
+                v = _sayi(b[k])
+                if v is None or not 5 <= v <= 35:
+                    return jsonify(error=f"{ad} için 5 ile 35 arasında bir derece yaz."), 400
+                st["sinir"][k] = round(v, 1)
+                st["uyarildi"][k] = False
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(EV_SOGUK_PATH, st)
+    odalar = []
+    for k, ad, _ in EV_SOGUK_ODALAR:
+        d = _oda_sensor(k)
+        odalar.append({"key": k, "ad": ad, "sinir": st["sinir"][k], "derece": d.get("temp") if d else None,
+                       "sensor": d["name"] if d else None, "uyarildi": bool(st["uyarildi"].get(k))})
+    return jsonify(on=ayar("ev_soguk"), odalar=odalar, son=_ev_soguk["son"])
 
 
 # --- Kettle gece korumasi (Mert 2026-12-16): 01:00-07:00 arasi 10 dk boyunca >100 W -> prizi kapat ---
@@ -6336,7 +6414,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])
@@ -6761,7 +6839,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
