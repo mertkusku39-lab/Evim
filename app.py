@@ -2903,10 +2903,10 @@ def _dosya_boyut_toplam(kok):
         top, say = 0, {}
         for dp, dns, fns in os.walk(kok):
             dns[:] = [x for x in dns if not x.startswith(".")]
-            f_, v_ = 0, 0
+            f_, v_, b_ = 0, 0, 0
             for f in fns:
                 try:
-                    top += os.path.getsize(os.path.join(dp, f))
+                    b_ += os.path.getsize(os.path.join(dp, f))
                 except OSError:
                     pass
                 u = os.path.splitext(f)[1].lower()
@@ -2914,14 +2914,16 @@ def _dosya_boyut_toplam(kok):
                     f_ += 1
                 elif u in _VIDEO_UZ or (u == ".lrf" and not any(os.path.splitext(f)[0] + x in fns for x in (".MP4", ".mp4"))):
                     v_ += 1
-            if f_ or v_:   # sayiyi ust klasorlere de ekle
+            top += b_
+            if f_ or v_ or b_:   # sayiyi ve boyutu ust klasorlere de ekle (Mert 2026-12-20: klasor kac GB)
                 rel = os.path.relpath(dp, kok).replace(os.sep, "/")
                 parca = [] if rel == "." else rel.split("/")
                 for i in range(len(parca) + 1):
                     k = "/".join(parca[:i])
-                    c = say.setdefault(k, [0, 0])
+                    c = say.setdefault(k, [0, 0, 0])
                     c[0] += f_
                     c[1] += v_
+                    c[2] += b_
         _dosya_boyut.update(t=time.time(), v=top, say=say)
     return _dosya_boyut["v"]
 
@@ -2981,8 +2983,8 @@ def api_dosyalar():
         say = _dosya_boyut["say"]
         for x in liste:
             if x["klasor"]:
-                x["foto"], x["video"] = say.get(x["yol"], [0, 0])
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, sira=sira, sayim=say.get("", [0, 0]),
+                x["foto"], x["video"], x["boyut"] = say.get(x["yol"], [0, 0, 0])
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
