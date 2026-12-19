@@ -1,0 +1,14 @@
+{
+  "name": "Notlarım",
+  "short_name": "Notlar",
+  "start_url": "/notlar",
+  "scope": "/notlar",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#11151d",
+  "theme_color": "#11151d",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -2479,6 +2479,61 @@ def api_telefon_fonlar():
     return jsonify(out)
 
 
+# ---- Notlar (Mert 2026-12-19): kendi notlar uygulamasi, /notlar. Notlar SADECE sunucuda veri/notlar.json (GitHub'a girmez). ----
+NOT_PATH = os.path.join(HERE, "veri", "notlar.json")
+_not_lock = threading.Lock()
+NOT_RENKLER = ("", "sari", "yesil", "mavi", "mor", "pembe", "turuncu")
+
+
+def _notlar_oku():
+    return (_load_json(NOT_PATH) or {}).get("notlar") or []
+
+
+def _notlar_yaz(lst):
+    os.makedirs(os.path.dirname(NOT_PATH), exist_ok=True)
+    if os.path.exists(NOT_PATH):
+        try:
+            shutil.copyfile(NOT_PATH, NOT_PATH + ".yedek")   # bir onceki hali (yanlislikla silmeye karsi)
+        except OSError:
+            pass
+    _save_json(NOT_PATH, {"notlar": lst})
+
+
+@app.route("/notlar")
+@login_required
+def notlar_sayfa():
+    return render_template("notlar.html")
+
+
+@app.route("/api/notlar", methods=["GET", "POST"])
+@login_required
+def api_notlar():
+    """GET: tum notlar. POST {id?, metin, renk, sabit} kaydeder (id yoksa yeni); {id, sil: true} siler."""
+    if request.method == "GET":
+        return jsonify(notlar=_notlar_oku())
+    b = request.get_json(silent=True) or {}
+    with _not_lock:
+        lst = _notlar_oku()
+        nid = str(b.get("id") or "")
+        if b.get("sil"):
+            lst = [n for n in lst if n.get("id") != nid]
+            _notlar_yaz(lst)
+            return jsonify(ok=True)
+        metin = str(b.get("metin") or "")[:100000]
+        n = next((x for x in lst if x.get("id") == nid), None) if nid else None
+        simdi = int(time.time() * 1000)
+        if not n:
+            n = {"id": nid if re.fullmatch(r"[A-Za-z0-9_-]{6,40}", nid) else base64.urlsafe_b64encode(os.urandom(9)).decode(),
+                 "olus": int(b.get("olus") or simdi)}
+            lst.append(n)
+        n["metin"] = metin
+        n["renk"] = b.get("renk") if b.get("renk") in NOT_RENKLER else n.get("renk", "")
+        n["sabit"] = bool(b.get("sabit", n.get("sabit", False)))
+        n["guncel"] = simdi
+        _notlar_yaz(lst)
+        return jsonify(ok=True, not_=n)
+
+
 @app.route("/telefon")
 @login_required
 def telefon():
@@ -6706,7 +6761,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/notlar", "/api/notlar", "/static/notlar.json", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

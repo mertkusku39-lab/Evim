@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11151d">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/static/notlar.json">
+<link rel="icon" href="/static/icon-192.png">
+<title>Notlar</title>
+<!-- Mert 2026-12-19: kendi notlar uygulamasi. Notlar sadece sunucuda (veri/notlar.json) durur. -->
+<style>
+  * { box-sizing:border-box; }
+  html, body { overflow-x:hidden; }
+  body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9eef5; background:#11151d; -webkit-tap-highlight-color:transparent; }
+  body::before { content:""; position:fixed; top:0; left:0; right:0; bottom:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(circle at 10% 0%, rgba(255,200,90,.14), transparent 45%), radial-gradient(circle at 100% 30%, rgba(140,120,255,.12), transparent 50%); }
+  .wrap { max-width:720px; margin:0 auto; padding:18px 14px 110px; }
+  .hdr { display:flex; align-items:flex-end; justify-content:space-between; margin:4px 4px 14px; }
+  .hdr h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.02em; }
+  .hdr small { color:#8e99a8; font-size:13px; }
+  .ara { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:16px; padding:0 14px; margin-bottom:16px; }
+  .ara input { flex:1; font:inherit; font-size:16px; color:#e9eef5; background:none; border:0; outline:0; padding:12px 0; }
+  .ara svg { color:#8e99a8; flex:0 0 auto; }
+  .bas { font-size:12px; font-weight:700; letter-spacing:.1em; color:#8e99a8; margin:6px 6px 8px; text-transform:uppercase; }
+  .grid { columns:2; column-gap:10px; } @media (min-width:600px) { .grid { columns:3; } }
+  .nt { break-inside:avoid; margin:0 0 10px; padding:13px 14px 11px; border-radius:18px; background:#1b212c; border:1px solid rgba(255,255,255,.08); cursor:pointer;
+        display:inline-block; width:100%; }
+  .nt b { display:block; font-size:15px; margin-bottom:5px; word-wrap:break-word; }
+  .nt p { margin:0; font-size:13.5px; line-height:1.45; color:#c3cad5; white-space:pre-wrap; word-wrap:break-word; max-height:12.5em; overflow:hidden; }
+  .nt small { display:block; margin-top:8px; font-size:11px; color:#7d8796; }
+  .nt mark { background:rgba(255,210,80,.35); color:inherit; border-radius:3px; }
+  .r-sari { background:#3a3420; border-color:#5a4e25; } .r-yesil { background:#1f3427; border-color:#2f5139; } .r-mavi { background:#1d2c40; border-color:#2b4566; }
+  .r-mor { background:#2c2440; border-color:#463866; } .r-pembe { background:#3a2230; border-color:#5d3149; } .r-turuncu { background:#3c2a1c; border-color:#61422a; }
+  .bos { text-align:center; color:#8e99a8; padding:60px 20px; font-size:15px; line-height:1.6; } .bos b { display:block; color:#e9eef5; font-size:18px; }
+  .fab { position:fixed; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:62px; height:62px; border-radius:22px; border:0; cursor:pointer; color:#1b1404;
+         background:linear-gradient(145deg, #ffd36b, #ffa53d); box-shadow:0 10px 26px rgba(255,160,60,.4); display:flex; align-items:center; justify-content:center; }
+  /* duzenleyici */
+  .ed { position:fixed; top:0; left:0; right:0; bottom:0; z-index:20; display:none; flex-direction:column; background:#151a23; }
+  .ed.show { display:flex; }
+  .edb { display:flex; align-items:center; gap:4px; padding:calc(10px + env(safe-area-inset-top)) 8px 8px; border-bottom:1px solid rgba(255,255,255,.07); }
+  .ib { width:44px; height:44px; border:0; border-radius:14px; background:none; color:#c3cad5; display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto; }
+  .ib.on { color:#ffc94d; } .ib:active { background:rgba(255,255,255,.08); }
+  .edb .bosluk { flex:1; } .durum { font-size:12px; color:#7d8796; margin-right:4px; white-space:nowrap; }
+  .ed textarea { flex:1; width:100%; max-width:720px; margin:0 auto; display:block; font:inherit; font-size:17px; line-height:1.55; color:#e9eef5; background:none; border:0; outline:0;
+                 padding:16px 18px 40px; resize:none; }
+  .renkler { display:none; gap:10px; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid rgba(255,255,255,.07); overflow-x:auto; }
+  .renkler.show { display:flex; }
+  .rk { width:34px; height:34px; border-radius:50%; border:2px solid rgba(255,255,255,.2); cursor:pointer; flex:0 0 34px; background:#1b212c; }
+  .rk.sec { border-color:#ffc94d; box-shadow:0 0 0 2px rgba(255,201,77,.35); }
+  .toast { position:fixed; left:50%; bottom:calc(100px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; z-index:30;
+           background:#2a3140; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:11px 14px; font-size:14px; display:flex; gap:14px; align-items:center; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translateX(-50%); pointer-events:auto; } .toast button { font:inherit; font-weight:700; color:#ffc94d; background:none; border:0; cursor:pointer; padding:0; }
+  .cev { font-size:12px; color:#ff9b8f; text-align:center; margin:-6px 0 10px; display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr"><h1>Notlar</h1><small id="say"></small></div>
+  <div class="ara"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input id="ara" type="search" placeholder="Notlarda ara" autocomplete="off"></div>
+  <div class="cev" id="cev">Evim'e ulaşılamıyor. Notların bu telefonda saklanıyor, bağlantı gelince gönderilecek.</div>
+  <div id="liste"></div>
+</div>
+<button class="fab" onclick="yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<div class="ed" id="ed">
+  <div class="edb">
+    <button class="ib" onclick="kapat()" title="Geri"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="bosluk"></span><span class="durum" id="durum"></span>
+    <button class="ib" id="pinB" onclick="sabitle()" title="Sabitle"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/></svg></button>
+    <button class="ib" onclick="$('renkler').classList.toggle('show')" title="Renk"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button>
+    <button class="ib" onclick="paylas()" title="Paylaş / kopyala"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12M7 8l5-5 5 5"/></svg></button>
+    <button class="ib" onclick="sil()" title="Sil"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+  </div>
+  <textarea id="txt" placeholder="Başlık&#10;Notunu yaz…" spellcheck="true"></textarea>
+  <div class="renkler" id="renkler"></div>
+</div>
+<div class="toast" id="toast"><span id="toastY"></span><button id="toastB"></button></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const RENK = { "": "#1b212c", sari: "#5a4e25", yesil: "#2f5139", mavi: "#2b4566", mor: "#463866", pembe: "#5d3149", turuncu: "#61422a" };
+let NOTLAR = [], acik = null, kayitT = null;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// cevrimdisi: notlar ve gonderilemeyenler bu telefonda da saklanir
+function yerelYaz() { try { localStorage.notlar = JSON.stringify(NOTLAR); } catch (e) { /* */ } }
+function bekleyen() { try { return JSON.parse(localStorage.notBekle || "{}"); } catch (e) { return {}; } }
+function bekleyenYaz(b) { try { localStorage.notBekle = JSON.stringify(b); } catch (e) { /* */ } }
+try { NOTLAR = JSON.parse(localStorage.notlar || "[]"); } catch (e) { NOTLAR = []; }
+
+function tarih(ms) {
+  const d = new Date(ms), b = new Date();
+  if (d.toDateString() === b.toDateString()) return d.toTimeString().slice(0, 5);
+  const ay = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()];
+  return d.getDate() + " " + ay + (d.getFullYear() !== b.getFullYear() ? " " + d.getFullYear() : "");
+}
+function isaretle(t, q) {
+  const e = esc(t); if (!q) return e;
+  const r = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); return e.replace(r, m => "<mark>" + m + "</mark>");
+}
+function ciz() {
+  const q = $("ara").value.trim(), ql = q.toLocaleLowerCase("tr");
+  const lst = NOTLAR.filter(n => !q || (n.metin || "").toLocaleLowerCase("tr").includes(ql)).sort((a, b) => b.guncel - a.guncel);
+  $("say").textContent = NOTLAR.length ? NOTLAR.length + " not" : "";
+  if (!NOTLAR.length) { $("liste").innerHTML = '<div class="bos"><b>Henüz not yok</b>Sağ alttaki + ile ilk notunu yaz.<br>İlk satır notun başlığı olur.</div>'; return; }
+  if (!lst.length) { $("liste").innerHTML = '<div class="bos">"' + esc(q) + '" geçen not yok.</div>'; return; }
+  const kart = n => {
+    const sat = (n.metin || "").split("\n"), bas = sat[0].trim(), govde = sat.slice(1).join("\n").trim();
+    return `<div class="nt${n.renk ? " r-" + n.renk : ""}" onclick="ac('${n.id}')">${bas ? "<b>" + isaretle(bas, q) + "</b>" : ""}${govde ? "<p>" + isaretle(govde.slice(0, 600), q) + "</p>" : (bas ? "" : "<p>(boş not)</p>")}<small>${tarih(n.guncel)}</small></div>`;
+  };
+  const s = lst.filter(n => n.sabit), d = lst.filter(n => !n.sabit);
+  $("liste").innerHTML = (s.length ? '<div class="bas">Sabitlenenler</div><div class="grid">' + s.map(kart).join("") + "</div>" + (d.length ? '<div class="bas">Diğer</div>' : "") : "")
+    + '<div class="grid">' + d.map(kart).join("") + "</div>";
+}
+$("ara").addEventListener("input", ciz);
+
+async function yukle() {
+  await gonderBekleyen();
+  try {
+    const r = await fetch("/api/notlar", { cache: "no-store" });
+    if (r.status === 401) { location.href = "/giris?next=/notlar"; return; }
+    const j = await r.json(), b = bekleyen();
+    if (acik) return;   // duzenleme sirasinda listeyi degistirme
+    NOTLAR = (j.notlar || []).filter(n => !(b[n.id] && b[n.id].sil)).map(n => b[n.id] && !b[n.id].sil ? Object.assign({}, n, b[n.id]) : n);
+    Object.values(b).forEach(x => { if (!x.sil && !NOTLAR.some(n => n.id === x.id)) NOTLAR.push(x); });
+    $("cev").style.display = "none"; yerelYaz();
+  } catch (e) { $("cev").style.display = "block"; }
+  if (!acik) ciz();
+}
+async function gonder(n) {
+  const r = await fetch("/api/notlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(n) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function gonderBekleyen() {
+  const b = bekleyen(); let degisti = false;
+  for (const id of Object.keys(b)) {
+    try { await gonder(b[id]); delete b[id]; degisti = true; } catch (e) { break; }
+  }
+  if (degisti) bekleyenYaz(b);
+  $("cev").style.display = Object.keys(b).length ? "block" : "none";
+}
+async function kaydet(n) {
+  const b = bekleyen(); b[n.id] = n; bekleyenYaz(b); yerelYaz();
+  $("durum").textContent = "Kaydediliyor…";
+  try { await gonder(n); const c = bekleyen(); if (c[n.id] && c[n.id].guncel === n.guncel) { delete c[n.id]; bekleyenYaz(c); } $("durum").textContent = "Kaydedildi"; $("cev").style.display = "none"; }
+  catch (e) { $("durum").textContent = "Telefonda saklandı"; $("cev").style.display = "block"; }
+}
+
+function renkCiz() {
+  const n = NOTLAR.find(x => x.id === acik) || {};
+  $("renkler").innerHTML = Object.keys(RENK).map(k => `<span class="rk${(n.renk || "") === k ? " sec" : ""}" style="background:${RENK[k]}" onclick="renk('${k}')"></span>`).join("");
+  $("pinB").classList.toggle("on", !!n.sabit);
+  $("ed").className = "ed show";
+  $("ed").style.background = { sari: "#3a3420", yesil: "#1f3427", mavi: "#1d2c40", mor: "#2c2440", pembe: "#3a2230", turuncu: "#3c2a1c" }[n.renk] || "";
+}
+function ac(id) {
+  acik = id; const n = NOTLAR.find(x => x.id === id); if (!n) return;
+  $("txt").value = n.metin || ""; $("durum").textContent = ""; $("renkler").classList.remove("show");
+  renkCiz(); history.pushState({ ed: 1 }, "", "#not");
+}
+function yeni() {
+  const n = { id: yeniId(), metin: "", renk: "", sabit: false, olus: Date.now(), guncel: Date.now(), yeni: true };
+  NOTLAR.push(n); ac(n.id); setTimeout(() => $("txt").focus(), 50);
+}
+function degis(alan, deger) {
+  const n = NOTLAR.find(x => x.id === acik); if (!n) return;
+  n[alan] = deger; n.guncel = Date.now(); delete n.yeni;
+  clearTimeout(kayitT); kayitT = setTimeout(() => kaydet({ id: n.id, metin: n.metin, renk: n.renk, sabit: n.sabit, olus: n.olus, guncel: n.guncel }), 700);
+  $("durum").textContent = "…";
+}
+$("txt").addEventListener("input", () => degis("metin", $("txt").value));
+function renk(k) { degis("renk", k); renkCiz(); }
+function sabitle() { const n = NOTLAR.find(x => x.id === acik); if (n) { degis("sabit", !n.sabit); renkCiz(); toastGoster(n.sabit ? "Sabitlendi" : "Sabitleme kaldırıldı"); } }
+function kapat(geri) {
+  const n = NOTLAR.find(x => x.id === acik);
+  if (n && !(n.metin || "").trim() && n.yeni) NOTLAR = NOTLAR.filter(x => x !== n);   // bos yeni not kaydedilmez
+  else if (n && kayitT) { clearTimeout(kayitT); kayitT = null; kaydet({ id: n.id, metin: n.metin, renk: n.renk, sabit: n.sabit, olus: n.olus, guncel: n.guncel }); }
+  acik = null; $("ed").className = "ed"; ciz();
+  if (!geri && location.hash === "#not") history.back();
+}
+window.addEventListener("popstate", () => { if (acik) kapat(true); });
+let silinen = null;
+async function sil() {
+  const n = NOTLAR.find(x => x.id === acik); if (!n) return;
+  clearTimeout(kayitT); kayitT = null; silinen = Object.assign({}, n);
+  NOTLAR = NOTLAR.filter(x => x.id !== n.id); acik = null; $("ed").className = "ed"; ciz();
+  if (location.hash === "#not") history.back();
+  if (!n.yeni) {
+    const b = bekleyen(); b[n.id] = { id: n.id, sil: true }; bekleyenYaz(b); yerelYaz();
+    try { await gonder({ id: n.id, sil: true }); const c = bekleyen(); delete c[n.id]; bekleyenYaz(c); } catch (e) { /* bekliyor */ }
+  }
+  toastGoster("Not silindi", "Geri al", () => { const g = silinen; if (!g) return; delete g.yeni; NOTLAR.push(g); ciz(); kaydet(g); silinen = null; });
+}
+async function paylas() {
+  const t = $("txt").value;
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(t); toastGoster("Kopyalandı"); } catch (e) { toastGoster("Kopyalanamadı"); }
+}
+let toastT = null;
+function toastGoster(y, bt, fn) {
+  $("toastY").textContent = y; $("toastB").textContent = bt || ""; $("toastB").style.display = bt ? "" : "none";
+  $("toastB").onclick = () => { $("toast").classList.remove("show"); fn && fn(); };
+  $("toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), bt ? 6000 : 2500);
+}
+ciz(); yukle();
+setInterval(() => { if (!acik) yukle(); else gonderBekleyen(); }, 30000);
+window.addEventListener("online", yukle);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !acik) yukle(); });
+</script>
+</body>
+</html>
