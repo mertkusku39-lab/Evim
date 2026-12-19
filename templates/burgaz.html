@@ -507,12 +507,14 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tvmsg button,.tvmsg a{display:inline-block;margin:12px 6px 0;border:0;border-radius:12px;padding:10px 16px;font-size:16px;background:rgba(255,255,255,.2);color:#fff;text-decoration:none;cursor:pointer}
 @media (max-width:900px){.chg{grid-template-columns:repeat(3,1fr)}.ytg{grid-template-columns:repeat(2,1fr)}}
 </style>
-<style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }</style>
+<style>html, body { touch-action:pan-x pan-y; -ms-touch-action:pan-x pan-y; }.billsbox.ajwide{max-width:900px}
+</style>
 <script>/* yakinlastirma kapali: iki parmak, cift dokunma, ctrl+tekerlek */
 (function(){var o={passive:false};
 document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault();},o);
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
+<link rel="stylesheet" href="/static/ajanda.css?v=1219b">
 </head>
 <body>
 <div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="Televizyon aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span class="tvt"><span>Televizyon</span><b>Aç / kapat</b></span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div><div class="puan" id="puan"></div></div><div class="tcol"><div class="trow"><span class="wsig" id="wsig"></span><h1 class="title">Burgaz ev</h1><span class="tpills"><span class="tnet" id="tnet" onclick="section = 'net'; renderSections()"></span><span class="tnet data" id="tdata" onclick="section = 'net'; renderSections()"></span></span></div><div class="bwx" id="bwx" onclick="showWeekBz()"></div><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="tbat" id="tbat"></div><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
@@ -713,6 +715,12 @@ function billSel(i) {
   const x = (window._billList || [])[i]; if (!x) return;
   $("bsel").innerHTML = `<b>${billMonth(x.start)}</b> · ${fmtK(x.kwh)} kWh · ${fmtTL(x.tl)}${x._cur ? " · devam ediyor" : ""}`;
 }
+// Mert 2026-12-19: Gecmis faturalar penceresinde "Gunluk ajanda" (koy + Burgaz ev gun gun kWh / TL + gun boyu akim grafigi)
+function billsGunluk() {
+  $("bills").querySelector(".billsbox").classList.add("ajwide");
+  $("billsBody").innerHTML = '<div class="ajsek"><button onclick="showBills()">Aylık faturalar</button><button class="sel">Günlük ajanda</button></div><div id="bzAj"></div>';
+  if (window.ajandaAc) ajandaAc($("bzAj"));
+}
 function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;
@@ -721,7 +729,8 @@ function showBills() {
     <td class="r">${fmtK(x.kwh)} <small>kWh</small></td><td class="r"><b>${fmtTL(x.tl)}</b>${cur && b.est_tl != null ? `<div class="bn">tahmini ~${fmtTL(b.est_tl)}</div>` : ""}</td></tr>`;
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
-  $("billsBody").innerHTML = billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+  $("bills").querySelector(".billsbox").classList.remove("ajwide");
+  $("billsBody").innerHTML = '<div class="ajsek"><button class="sel">Aylık faturalar</button><button onclick="billsGunluk()">Günlük ajanda</button></div>' + billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
     ${row(b, true)}${hist.map(x => row(x)).join("")}
     ${hist.length > 1 ? `<tr class="sum"><td>Geçmiş ${hist.length} dönem toplam</td><td class="r">${fmtK(tot[0])} <small>kWh</small></td><td class="r"><b>${fmtTL(tot[1])}</b></td></tr>` : ""}</table>
     ${hist.length ? "" : `<div class="bnote">Henüz kapanmış dönem yok. İlk dönem ${dm(b.end)} günü kapanınca burada listelenecek; her ay bir satır eklenir (en fazla 12).</div>`}
@@ -733,6 +742,7 @@ function showBills() {
 // Mesken tarifesi: zam gelince buradan degistirilir (Mert'in faturasindaki birim fiyatlar)
 async function loadTariff(edit) {
   let t; try { t = await (await fetch("/api/tarife")).json(); } catch (e) { return; }
+  if (!$("tarf")) return;   // bu arada Gunluk ajandaya gecildiyse
   const f = v => String(v).replace(".", ",");
   const upd = t.updated ? new Date(t.updated + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) : "";
   $("tarf").innerHTML = !edit
@@ -2275,5 +2285,6 @@ window.addEventListener("message", ev => {
 setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 tvLoad();
 </script>
+<script src="/static/ajanda.js?v=1219b"></script>
 </body>
 </html>

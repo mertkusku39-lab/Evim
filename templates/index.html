@@ -185,7 +185,7 @@
   .shint { color:var(--muted); font-size:13px; margin-top:6px; }
   .ask select { width:100%; padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--bg2); color:var(--text); font:inherit; font-size:16px; margin-bottom:14px; }
   .yearbtn { width:100%; margin:-4px 0 16px; padding:12px; font-size:16px; }
-  .ask.year .box { max-width:720px; max-height:88vh; overflow:auto; text-align:left; }
+  .ask.year .box { max-width:920px; max-height:88vh; overflow:auto; text-align:left; }
   .year h4 { margin:14px 0 6px; font-size:16px; }
   .year table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
   .year td { padding:6px 4px; border-bottom:1px solid var(--line); }
@@ -459,6 +459,7 @@
 document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault();},o);
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
+<link rel="stylesheet" href="/static/ajanda.css?v=1219b">
 </head>
 <body>
 <div class="top">
@@ -987,13 +988,16 @@ async function showYear() {
       <tr class="tot"><td>Yıl toplamı</td><td class="r">${fmtK(d.kwh)} kWh</td><td class="r">${fmtTL(d.tl)}</td></tr></table>
       ${d.source === "evim" ? `<div class="note">Evim'in kurulduğu günden itibaren sayılıyor. "–" olan aylarda kayıt yok.</div>` : ""}`).join("")
       + (r.devices.length > 1 ? `<table style="margin-top:14px"><tr class="tot"><td>Hepsi birlikte</td><td class="r">${fmtK(all[0])} kWh</td><td class="r">${fmtTL(all[1])}</td></tr></table>` : "")
-      + `<div id="kfBox" style="margin-top:16px;border:1px solid rgba(251,191,36,.6);border-radius:14px;padding:12px 14px"></div>`;
+      + `<div id="kfBox" style="margin-top:16px;border:1px solid rgba(251,191,36,.6);border-radius:14px;padding:12px 14px"></div>`
+      // Mert 2026-12-19: ay ay tuketimin en altinda gun gun (takvim, gune dokun: koy + Burgaz ev kWh / TL + gun boyu grafik)
+      + `<h4 style="margin-top:22px">Gün gün tüketim</h4><div id="kyAj"></div>`;
     loadKoyFatura();
+    if (window.ajandaAc) ajandaAc($("kyAj"));
   } catch (e) { $("yearBody").textContent = "Yüklenemedi: " + e.message; }
 }
 /* Koy fatura kesimi: Mert son okuma tarihini girer, o tarihten beri kac kWh / TL (sunucuda saklanir) */
 async function loadKoyFatura(tarih) {
-  const box = $("kfBox"); if (!box) return;
+  let box = $("kfBox"); if (!box) return;
   let r = {};
   try {
     r = await (await fetch("/api/koy-fatura", tarih ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tarih }) } : {})).json();
@@ -1007,6 +1011,7 @@ async function loadKoyFatura(tarih) {
   else h += `<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:10px"><span style="font-size:28px;font-weight:700;color:#fbbf24">${fmtTL(r.tl)}</span>
       <span>${fmtK(r.kwh)} kWh · ${r.days} gün</span></div>
       <div class="note">${trDate(r.tarih)} tarihinden bugüne. Her ay kendi tüketimine göre fiyatlandı (240 kWh üstü yüksek fiyat).${r.est_days ? ` ${r.est_days} günün tüketimi o ayın toplamından ortalama alındı.` : ""}</div>`;
+  box = $("kfBox"); if (!box) return;
   box.innerHTML = h;
   $("kfSave").onclick = () => { const v = $("kfDate").value; if (v) { box.style.opacity = .6; loadKoyFatura(v).then(() => box.style.opacity = 1); } };
 }
@@ -2242,5 +2247,6 @@ loadAyar(() => render()); setInterval(() => loadAyar(() => render()), 60000);
 loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  // 10 sn'de bir tazele (enerji grafigi icin)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
+<script src="/static/ajanda.js?v=1219b"></script>
 </body>
 </html>

@@ -1,0 +1,33 @@
+/* Enerji ajandasi (Mert 2026-12-19) */
+.ajw{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;text-align:left}
+.ajcal{flex:0 0 330px;max-width:100%}
+.ajnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ajnav b{font-size:17px;color:#fff}.ajnav button{font:inherit;font-size:20px;width:38px;height:34px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe8ef;cursor:pointer}
+.ajnav button[disabled]{opacity:.3}
+.ajgr{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.ajgr .wd{font-size:11px;color:#8fa3b3;text-align:center;padding-bottom:2px}
+.ajd{position:relative;height:44px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);color:#9aa8b5;text-align:center;font-size:14px;padding-top:4px;cursor:default}
+.ajd.var{color:#fff;cursor:pointer;background:rgba(110,200,255,var(--o,.1));border-color:rgba(110,200,255,.28)}
+.ajd small{display:block;font-size:10px;color:#cfe6f5;margin-top:1px;white-space:nowrap}
+.ajd.bug{box-shadow:inset 0 0 0 2px #f3d38b}
+.ajd.sec{background:linear-gradient(160deg,#c9a7ff,#8f7aff);border-color:#c9a7ff;color:#1b1530}.ajd.sec small{color:#2b2245}
+.ajdet{flex:1 1 340px;min-width:0}
+.ajdet .ajt{font-size:17px;color:#fff;font-weight:600;margin-bottom:8px}
+.ajk{display:flex;gap:10px}
+.ajc{flex:1;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.ajc span{display:flex;align-items:center;gap:6px;font-size:13px;color:#b9c6d2}.ajc span i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.ajc b{display:block;font-size:24px;font-weight:600;color:#fff;margin-top:2px}.ajc em{font-style:normal;font-size:14px;color:#f3d38b;font-weight:600}
+.ajc.top{background:rgba(243,211,139,.12);border-color:rgba(243,211,139,.4)}
+.ajch{position:relative;margin-top:10px;background:linear-gradient(160deg,#1c2733,#141c25);border-radius:14px;padding:10px 10px 6px 34px}
+.ajch svg{display:block;width:100%;height:150px}
+.ajch .yl{position:absolute;left:4px;font-size:10px;color:#7d8f9d;width:26px;text-align:right}
+.ajch .xl{display:flex;justify-content:space-between;font-size:10px;color:#7d8f9d;margin-top:3px}
+.ajch .lg{display:flex;gap:14px;font-size:12px;color:#b9c6d2;margin-bottom:4px}.ajch .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.ajch .bos{height:150px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#7d8f9d;text-align:center;padding:0 10px}
+.ajay{margin-top:10px;font-size:13px;color:#b9c6d2;line-height:1.5}.ajay b{color:#fff}
+.ajsek{display:flex;gap:6px;background:rgba(255,255,255,.07);border-radius:12px;padding:4px;margin-bottom:12px}
+.ajsek button{flex:1;font:inherit;font-size:15px;font-weight:600;border:0;border-radius:9px;padding:8px 12px;background:none;color:#aab4c3;cursor:pointer}
+.ajsek button.sel{background:#6cc8ff;color:#0b1a26}
+/* koy ekraninin genel button stili ezmesin */
+.ajnav button{width:38px!important;min-width:38px;flex:none!important;padding:0!important;margin:0!important;height:34px;line-height:30px}
+.ajnav b{flex:1;text-align:center}
