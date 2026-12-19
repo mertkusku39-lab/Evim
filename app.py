@@ -2352,6 +2352,14 @@ def api_telefon_sulama():
             pass
         b["id_son"] = d["id"][-4:]
         x["bilgi"] = b
+    # Mert 2026-12-19: aylardir veri gelmeyen (30+ gun) cevrim disi kuyu/hidrofor cihazlarini gosterme
+    # (ornek: "Hidrafor ve tank" mini anahtar modulu, Agustos'tan beri sessiz; Mert ne oldugunu bilmiyordu)
+    def _olu(x):
+        t = (x.get("bilgi") or {}).get("guncelleme")
+        if x.get("online") or x["tur"] == "sulama" or not isinstance(t, (int, float)):
+            return False
+        return time.time() - (t / 1000 if t > 1e11 else t) > 30 * 86400
+    out = [x for x in out if not _olu(x)]
     return jsonify(liste=out)
 
 
