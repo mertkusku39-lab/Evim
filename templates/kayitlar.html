@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kayıtlar</title>
+<title>Kamera kayıtları</title>
 <meta name="theme-color" content="#0d1117">
-<link rel="stylesheet" href="/static/ajanda.css?v=1219b">
 <style>
   :root { --bg:#0d1117; --card:#1a212c; --text:#eef1f5; --muted:#8b95a5; --line:#2a3340; --rec:#56606e; --mot:#ef4444; --acc:#ffb648; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -55,19 +54,14 @@
   .err { color:#ffb4b4; font-size:13px; margin:4px 0; }
   h3 { font-size:15px; color:var(--muted); font-weight:600; margin:16px 0 8px; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
-  .sek { display:flex; gap:6px; background:rgba(255,255,255,.06); border-radius:12px; padding:4px; }
-  .sek button { font:inherit; font-size:16px; font-weight:600; border:0; border-radius:9px; padding:7px 14px; background:none; color:var(--muted); cursor:pointer; }
-  .sek button.sel { background:var(--acc); color:#1a1200; }
-  #enBol .ajch svg { height:190px; } #enBol .ajch .bos { height:190px; }
 </style>
 </head>
 <body>
 <div class="top">
   <a class="back" href="javascript:history.length>1?history.back():location.href='/'">← Geri</a>
-  <div class="sek"><button id="sk-kam" class="sel" onclick="bolum('kam')">Kamera kayıtları</button><button id="sk-en" onclick="bolum('en')">Enerji · günlük</button></div>
+  <h1>Kamera kayıtları</h1>
   <span class="disk" id="disk"></span>
 </div>
-<div id="kamBol">
 <div class="chips" id="cams"></div>
 <div class="err" id="eksik"></div>
 <div class="chips days" id="days"></div>
@@ -101,9 +95,6 @@
 <div class="delrow"><button class="btn del" id="delGun" onclick="silBas('gun')">🗑 Bu günü sil</button><button class="btn del" id="delHep" onclick="silBas('hep')">🗑 Bu kameranın tüm kayıtlarını sil</button></div>
 <h3 id="mh">Hareketler</h3>
 <div class="mlist" id="mlist"></div>
-</div>
-<!-- Mert 2026-12-19: enerji ajandasi (koy + Burgaz ev gun gun kWh / TL + gun boyu akim grafigi) -->
-<div id="enBol" style="display:none"><div id="ajBody"></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -340,16 +331,6 @@ v.addEventListener("error", () => {
 
 load();
 setInterval(() => { if (document.visibilityState === "visible") load(true); }, 60000);
-let ajKuruldu = false;
-function bolum(b) {   // Mert 2026-12-19: Kamera kayitlari | Enerji gunluk
-  $("kamBol").style.display = b === "kam" ? "" : "none"; $("enBol").style.display = b === "en" ? "" : "none";
-  $("sk-kam").className = b === "kam" ? "sel" : ""; $("sk-en").className = b === "en" ? "sel" : "";
-  $("disk").style.display = b === "kam" ? "" : "none";
-  if (b === "en") { try { $("v").pause(); } catch (e) { /* */ } if (!ajKuruldu) { ajKuruldu = true; ajandaAc($("ajBody")); } }
-  history.replaceState(null, "", b === "en" ? "#enerji" : "#");
-}
-window.addEventListener("load", () => { if (location.hash === "#enerji") bolum("en"); });
 </script>
-<script src="/static/ajanda.js?v=1219b"></script>
 </body>
 </html>
