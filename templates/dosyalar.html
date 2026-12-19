@@ -173,7 +173,7 @@ async function yukle() {
     const j = await r.json();
     if (j.error) { if (yol) { yol = ""; return yukle(); } $("lst").innerHTML = `<div class="bos">${esc(j.error)}</div>`; return; }
     liste = j.liste || [];
-    $("yer").textContent = j.bos != null ? boyut(j.bos) + " boş yer" : "";
+    $("yer").innerHTML = (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "");
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
 }

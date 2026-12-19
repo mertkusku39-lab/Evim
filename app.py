@@ -2762,6 +2762,23 @@ def _dosya_bos_ad(klasor, ad):
     return aday
 
 
+_dosya_boyut = {"t": 0, "v": 0}
+
+
+def _dosya_boyut_toplam(kok):
+    """Mert 2026-12-19: Dosyalarim toplam kac GB (30 sn onbellek)."""
+    if time.time() - _dosya_boyut["t"] > 30:
+        top = 0
+        for dp, _, fns in os.walk(kok):
+            for f in fns:
+                try:
+                    top += os.path.getsize(os.path.join(dp, f))
+                except OSError:
+                    pass
+        _dosya_boyut.update(t=time.time(), v=top)
+    return _dosya_boyut["v"]
+
+
 def _dosya_cop_temizle():
     try:
         for ad in os.listdir(DOSYA_COP):
@@ -2812,7 +2829,7 @@ def api_dosyalar():
                 raise FileNotFoundError("Klasör değil")
             liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
         du = shutil.disk_usage(kok)
-        return jsonify(liste=liste, bos=du.free, toplam=du.total)
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
 
@@ -2837,7 +2854,9 @@ def _dosya_kaydet(dosyalar, yer):
 def api_dosya_yukle():
     try:
         yer = _dosya_yol(request.form.get("yol"), olmali=False)
-        return jsonify(ok=True, kaydedilen=_dosya_kaydet(request.files.getlist("dosya"), yer))
+        kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
+        _dosya_boyut["t"] = 0
+        return jsonify(ok=True, kaydedilen=kay)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
 
@@ -2946,6 +2965,7 @@ def api_dosya_islem():
                 shutil.rmtree(DOSYA_COP, ignore_errors=True)
             else:
                 raise ValueError("Bilinmeyen işlem")
+        _dosya_boyut["t"] = 0
         return jsonify(ok=True)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
