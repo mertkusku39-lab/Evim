@@ -42,6 +42,14 @@
   .bil small { display:block; color:#8e99a8; font-size:12.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .uc { width:40px; height:40px; border:0; border-radius:12px; background:none; color:#8e99a8; font-size:22px; line-height:1; cursor:pointer; flex:0 0 40px; }
   .uc:active { background:rgba(255,255,255,.08); }
+  /* Mert 2026-12-19: fotograf / video galeri gibi, adsiz kareler */
+  .gal { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin:10px 0 4px; border-radius:14px; overflow:hidden; }
+  @media (min-width:600px) { .gal { grid-template-columns:repeat(5, 1fr); } }
+  .gk { position:relative; padding-top:100%; background:#1d2433; cursor:pointer; overflow:hidden; }
+  .gk img { position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .gk .ty { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; color:#5d6878; font-size:12px; font-weight:800; }
+  .gk .oy { position:absolute; right:6px; bottom:6px; width:24px; height:24px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
+  .gk:active { opacity:.75; }
   .bos { text-align:center; color:#8e99a8; padding:60px 20px; font-size:15px; line-height:1.6; } .bos b { display:block; color:#e9eef5; font-size:18px; margin-bottom:4px; }
   .fab { position:fixed; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:62px; height:62px; border-radius:22px; border:0; cursor:pointer; color:#0d1a33; z-index:5;
          background:linear-gradient(145deg,#8fb8ff,#4d86ff); box-shadow:0 10px 26px rgba(77,134,255,.45); display:flex; align-items:center; justify-content:center; }
@@ -121,6 +129,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const qs = new URLSearchParams(location.search);
+let galeri = [], gecerli = null;
 let yol = qs.get("yol") || "", liste = [], sira = localStorage.getItem("dSira") || "tarih", araT = null;
 
 function boyut(b) {
@@ -184,9 +193,15 @@ function ciz() {
       : '<div class="bos"><b>' + (yol ? "Bu klasör boş" : "Henüz dosya yok") + '</b>Sağ alttaki + ile dosya, fotoğraf ya da klasör ekle.<br>Telefonda bir dosyada “Paylaş → Dosyalarım” da diyebilirsin.</div>';
     return;
   }
-  $("lst").innerHTML = l.map((x, i) => `<div class="dr" data-i="${i}">${ikon(x)}<div class="bil"><b>${esc(x.ad)}</b><small>${a && x.yol.includes("/") ? esc(x.yol.slice(0, x.yol.lastIndexOf("/"))) + " · " : ""}${x.klasor ? "Klasör" : boyut(x.boyut)} · ${zaman(x.zaman)}</small></div><button class="uc" data-m="${i}" aria-label="Seçenekler">⋮</button></div>`).join("");
+  const medya = l.filter(x => !x.klasor && (tur(x.ad) === "res" || tur(x.ad) === "vid"));
+  galeri = medya;
+  const satirlar = l.filter(x => !medya.includes(x));
+  const OY = '<span class="oy"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#fff"/></svg></span>';
+  const galH = medya.length ? '<div class="gal">' + medya.map((x, i) => `<div class="gk" data-g="${i}"><span class="ty">${uzanti(x.ad)}</span><img loading="lazy" src="/api/dosyalar/kucuk?yol=${encodeURIComponent(x.yol)}&t=${x.zaman}" onerror="this.remove()" alt="">${tur(x.ad) === "vid" ? OY : ""}</div>`).join("") + "</div>" : "";
+  $("lst").innerHTML = satirlar.map((x, i) => `<div class="dr" data-i="${i}">${ikon(x)}<div class="bil"><b>${esc(x.ad)}</b><small>${a && x.yol.includes("/") ? esc(x.yol.slice(0, x.yol.lastIndexOf("/"))) + " · " : ""}${x.klasor ? "Klasör" : boyut(x.boyut)} · ${zaman(x.zaman)}</small></div><button class="uc" data-m="${i}" aria-label="Seçenekler">⋮</button></div>`).join("") + galH;
+  $("lst").querySelectorAll(".gk").forEach(g => g.onclick = () => onizle(medya[+g.dataset.g]));
   $("lst").querySelectorAll(".dr").forEach(r => r.onclick = e => {
-    const x = l[+r.dataset.i];
+    const x = satirlar[+r.dataset.i];
     if (e.target.closest(".uc")) { menu(x); return; }
     if (x.klasor) { $("ara").value = ""; git(x.yol); } else onizle(x);
   });
@@ -280,9 +295,11 @@ async function paylas(x) {
 }
 
 // --- onizleme ---
-function onizle(x) {
+function onizle(x, degistir) {
   const t = tur(x.ad), u = url(x.yol);
-  $("onAd").textContent = x.ad;
+  gecerli = x;
+  // galeride ad yerine tarih (Mert: numara yazmasina gerek yok)
+  $("onAd").textContent = (t === "res" || t === "vid") ? new Date(x.zaman * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : x.ad;
   let h;
   if (t === "res") h = `<img src="${u}" alt="">`;
   else if (t === "vid") h = `<video src="${u}" controls autoplay playsinline></video>`;
@@ -298,11 +315,28 @@ function onizle(x) {
     ac(`<h3>${esc(x.ad)}</h3><button class="sb" id="mAd"><i>✎</i>Adını değiştir</button><button class="sb" id="mTas"><i>➜</i>Taşı</button><button class="sb kir" id="mSil"><i>🗑</i>Sil</button>`);
     $("mAd").onclick = () => adDegistir(x); $("mTas").onclick = () => tasi(x); $("mSil").onclick = () => sil(x);
   };
-  $("on").classList.add("show"); history.pushState({ yol, on: 1 }, "", location.href);
+  if (!degistir) { $("on").classList.add("show"); history.pushState({ yol, on: 1 }, "", location.href); }
 }
+// galeride sola / saga kaydirinca onceki / sonraki fotograf
+let kx = null, ky = null;
+$("ong").addEventListener("touchstart", e => { kx = e.touches[0].clientX; ky = e.touches[0].clientY; }, { passive: true });
+$("ong").addEventListener("touchend", e => {
+  if (kx === null || !gecerli) return;
+  const dx = e.changedTouches[0].clientX - kx, dy = e.changedTouches[0].clientY - ky; kx = null;
+  const i = galeri.indexOf(gecerli);
+  if (i < 0 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const y = galeri[i + (dx < 0 ? 1 : -1)];
+  if (y) onizle(y, true);
+});
+addEventListener("keydown", e => {
+  if (!$("on").classList.contains("show") || !gecerli) return;
+  const i = galeri.indexOf(gecerli); if (i < 0) return;
+  const y = e.key === "ArrowRight" ? galeri[i + 1] : e.key === "ArrowLeft" ? galeri[i - 1] : null;
+  if (y) onizle(y, true);
+});
 function kapatOn(geri) {
   if (!$("on").classList.contains("show")) return;
-  $("on").classList.remove("show"); $("ong").innerHTML = "";
+  $("on").classList.remove("show"); $("ong").innerHTML = ""; gecerli = null;
   if (!geri) history.back();
 }
 $("onKapat").onclick = () => kapatOn();
