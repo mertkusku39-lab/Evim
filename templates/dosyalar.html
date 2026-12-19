@@ -50,6 +50,24 @@
   .gk .ty { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; color:#5d6878; font-size:12px; font-weight:800; }
   .gk .oy { position:absolute; right:6px; bottom:6px; width:24px; height:24px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; }
   .gk:active { opacity:.75; }
+  /* Mert 2026-12-19: coklu secim (tikleme) */
+  .ck { position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,.35); display:none; z-index:2; }
+  .secmod .ck { display:block; }
+  .gk.sec .ck, .dr.sec .ck { background:#4d86ff; border-color:#4d86ff; }
+  .gk.sec .ck::after, .dr.sec .ck::after { content:""; position:absolute; left:6px; top:2px; width:6px; height:11px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
+  .gk.sec img { transform:scale(.86); border-radius:10px; }
+  .gk img { transition:transform .12s; }
+  .dr .ck { position:relative; top:auto; left:auto; flex:0 0 24px; margin:0 8px; }
+  .secmod .dr .uc { display:none; }
+  .dr.sec { border-color:#4d86ff; background:rgba(77,134,255,.12); }
+  .secbar { position:fixed; left:10px; right:10px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:11; max-width:620px; margin:0 auto; display:none; align-items:center; gap:4px;
+            background:#1f2738; border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:6px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .secbar.show { display:flex; }
+  .secbar b { flex:1; font-size:15px; padding:0 6px; white-space:nowrap; }
+  .secbar button { font:inherit; font-size:14px; font-weight:600; border:0; border-radius:14px; padding:10px 11px; background:none; color:#e9eef5; cursor:pointer; white-space:nowrap; }
+  .secbar button:active { background:rgba(255,255,255,.08); }
+  .secbar .kir { color:#ff8f8f; } .secbar .ana { background:#4d86ff; color:#fff; }
+  body.secmod .fab { display:none; }
   .bos { text-align:center; color:#8e99a8; padding:60px 20px; font-size:15px; line-height:1.6; } .bos b { display:block; color:#e9eef5; font-size:18px; margin-bottom:4px; }
   .fab { position:fixed; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:62px; height:62px; border-radius:22px; border:0; cursor:pointer; color:#0d1a33; z-index:5;
          background:linear-gradient(145deg,#8fb8ff,#4d86ff); box-shadow:0 10px 26px rgba(77,134,255,.45); display:flex; align-items:center; justify-content:center; }
@@ -122,6 +140,7 @@
   <div class="onal" id="onal"></div>
 </div>
 <div class="yuk" id="yuk"><div class="ust"><span id="yukAd"></span><b id="yukYuz"></b></div><div class="bar"><i id="yukBar"></i></div></div>
+<div class="secbar" id="secBar"><button id="sbKapat" aria-label="Seçimi bitir">✕</button><b id="sbSay">0 seçildi</b><button id="sbTum">Tümü</button><button class="ana" id="sbTas">Taşı</button><button class="kir" id="sbSil">Sil</button></div>
 <div class="toast" id="toast"></div>
 <div class="birak" id="birak">Buraya bırak, yükleyeyim</div>
 
@@ -183,9 +202,10 @@ function ciz() {
   let h = `<button class="${p.length || a ? "" : "son"}" data-y="">Ana klasör</button>`;
   if (a) h += `<span>›</span><button class="son">“${esc(a)}” araması</button>`;
   else p.forEach((x, i) => { h += `<span>›</span><button class="${i === p.length - 1 ? "son" : ""}" data-y="${esc(p.slice(0, i + 1).join("/"))}">${esc(x)}</button>`; });
-  h += `<button class="sira" id="sira">${sira === "tarih" ? "Yeni önce" : "A → Z"} ⇅</button>`;
+  h += `<button class="sira" id="secBtn" style="margin-left:auto;margin-right:-2px">${secMod ? "Bitir" : "Seç"}</button><button class="sira" id="sira" style="margin-left:0">${sira === "tarih" ? "Yeni önce" : "A → Z"} ⇅</button>`;
   $("yolb").innerHTML = h;
   $("yolb").querySelectorAll("button[data-y]").forEach(b => b.onclick = () => { $("ara").value = ""; git(b.dataset.y); });
+  $("secBtn").onclick = () => secMod ? secBitir() : secBasla();
   $("sira").onclick = () => { sira = sira === "tarih" ? "ad" : "tarih"; localStorage.setItem("dSira", sira); ciz(); };
   const l = liste.slice().sort((x, y) => (y.klasor - x.klasor) || (sira === "ad" ? x.ad.localeCompare(y.ad, "tr") : y.zaman - x.zaman));
   if (!l.length) {
@@ -197,14 +217,49 @@ function ciz() {
   galeri = medya;
   const satirlar = l.filter(x => !medya.includes(x));
   const OY = '<span class="oy"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#fff"/></svg></span>';
-  const galH = medya.length ? '<div class="gal">' + medya.map((x, i) => `<div class="gk" data-g="${i}"><span class="ty">${uzanti(x.ad)}</span><img loading="lazy" src="/api/dosyalar/kucuk?yol=${encodeURIComponent(x.yol)}&t=${x.zaman}" onerror="this.remove()" alt="">${tur(x.ad) === "vid" ? OY : ""}</div>`).join("") + "</div>" : "";
-  $("lst").innerHTML = satirlar.map((x, i) => `<div class="dr" data-i="${i}">${ikon(x)}<div class="bil"><b>${esc(x.ad)}</b><small>${a && x.yol.includes("/") ? esc(x.yol.slice(0, x.yol.lastIndexOf("/"))) + " · " : ""}${x.klasor ? "Klasör" : boyut(x.boyut)} · ${zaman(x.zaman)}</small></div><button class="uc" data-m="${i}" aria-label="Seçenekler">⋮</button></div>`).join("") + galH;
-  $("lst").querySelectorAll(".gk").forEach(g => g.onclick = () => onizle(medya[+g.dataset.g]));
+  const galH = medya.length ? '<div class="gal">' + medya.map((x, i) => `<div class="gk${secili.has(x.yol) ? " sec" : ""}" data-g="${i}"><i class="ck"></i><span class="ty">${uzanti(x.ad)}</span><img loading="lazy" src="/api/dosyalar/kucuk?yol=${encodeURIComponent(x.yol)}&t=${x.zaman}" onerror="this.remove()" alt="">${tur(x.ad) === "vid" ? OY : ""}</div>`).join("") + "</div>" : "";
+  $("lst").innerHTML = satirlar.map((x, i) => `<div class="dr${secili.has(x.yol) ? " sec" : ""}" data-i="${i}"><i class="ck"></i>${ikon(x)}<div class="bil"><b>${esc(x.ad)}</b><small>${a && x.yol.includes("/") ? esc(x.yol.slice(0, x.yol.lastIndexOf("/"))) + " · " : ""}${x.klasor ? "Klasör" : boyut(x.boyut)} · ${zaman(x.zaman)}</small></div><button class="uc" data-m="${i}" aria-label="Seçenekler">⋮</button></div>`).join("") + galH;
+  gorunen = satirlar.concat(medya);
+  $("lst").querySelectorAll(".gk").forEach(g => { const x = medya[+g.dataset.g]; uzunBas(g, x);
+    g.onclick = () => { if (uzunOldu) { uzunOldu = false; return; } secMod ? secDegis(x, g) : onizle(x); }; });
+  $("lst").querySelectorAll(".dr").forEach(r => { uzunBas(r, satirlar[+r.dataset.i]); });
   $("lst").querySelectorAll(".dr").forEach(r => r.onclick = e => {
     const x = satirlar[+r.dataset.i];
+    if (uzunOldu) { uzunOldu = false; return; }
+    if (secMod) { secDegis(x, r); return; }
     if (e.target.closest(".uc")) { menu(x); return; }
     if (x.klasor) { $("ara").value = ""; git(x.yol); } else onizle(x);
   });
+}
+// --- coklu secim (Mert: resimleri tikleyip toplu tasi / sil) ---
+let secMod = false, secili = new Set(), gorunen = [], uzunOldu = false;
+function uzunBas(el, x) {
+  let t = null, sx = 0, sy = 0;
+  el.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    t = setTimeout(() => { t = null; uzunOldu = true; if (navigator.vibrate) navigator.vibrate(25); if (!secMod) secBasla(); secDegis(x, el); }, 480); }, { passive: true });
+  el.addEventListener("touchmove", e => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) { clearTimeout(t); t = null; } }, { passive: true });
+  el.addEventListener("touchend", () => { if (t) { clearTimeout(t); t = null; } });
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
+function secBasla() { secMod = true; secili.clear(); document.body.classList.add("secmod"); $("lst").classList.add("secmod"); $("secBar").classList.add("show"); secSay(); ciz(); }
+function secBitir() { secMod = false; secili.clear(); document.body.classList.remove("secmod"); $("lst").classList.remove("secmod"); $("secBar").classList.remove("show"); ciz(); }
+function secDegis(x, el) { secili.has(x.yol) ? secili.delete(x.yol) : secili.add(x.yol); if (el) el.classList.toggle("sec", secili.has(x.yol)); secSay(); }
+function secSay() { $("sbSay").textContent = secili.size + " seçildi"; $("sbTum").textContent = gorunen.length && gorunen.every(x => secili.has(x.yol)) ? "Hiçbiri" : "Tümü"; }
+const seciliOgeler = () => gorunen.filter(x => secili.has(x.yol));
+$("sbKapat").onclick = secBitir;
+$("sbTum").onclick = () => { const hep = gorunen.every(x => secili.has(x.yol)); gorunen.forEach(x => hep ? secili.delete(x.yol) : secili.add(x.yol)); ciz(); secSay(); };
+$("sbTas").onclick = () => { const xs = seciliOgeler(); if (!xs.length) { toast("Önce dokunarak seç"); return; } tasi(xs); };
+$("sbSil").onclick = () => { const xs = seciliOgeler(); if (!xs.length) { toast("Önce dokunarak seç"); return; } sil(xs); };
+async function topluIslem(xs, b, mesaj) {
+  let ok = 0, hata = "";
+  for (const x of xs) {
+    try {
+      const j = await (await fetch("/api/dosyalar/islem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ yol: x.yol }, b)) })).json();
+      j.error ? (hata = j.error) : ok++;
+    } catch (e) { hata = "Bağlantı yok"; }
+  }
+  toast(hata ? `${ok} tanesi ${mesaj}, bazıları olmadı: ${hata}` : `${ok} tanesi ${mesaj}`);
+  if (secMod) secBitir(); yukle(); return ok > 0;
 }
 function git(y) {
   yol = y; history.pushState({ yol }, "", "/dosyalar" + (y ? "?yol=" + encodeURIComponent(y) : ""));
@@ -262,24 +317,34 @@ function menu(x) {
 }
 function adDegistir(x) { adSor("Adını değiştir", x.ad, "Kaydet", ad => { if (ad !== x.ad) islem({ islem: "ad", yol: x.yol, ad }, "Adı değişti").then(ok => { if (ok && $("on").classList.contains("show")) kapatOn(); }); }); }
 function sil(x) {
+  const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1;
   if (!$("ort").classList.contains("show")) ac("");
-  $("sayfa").innerHTML = `<div class="tut"></div><h3>“${esc(x.ad)}” silinsin mi?</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${x.klasor ? "Klasör içindekilerle birlikte silinir. " : ""}Tamamen silinir, geri alınamaz.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
+  $("sayfa").innerHTML = `<div class="tut"></div><h3>${tek ? "“" + esc(xs[0].ad) + "” silinsin mi?" : xs.length + " öğe silinsin mi?"}</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${xs.some(y => y.klasor) ? "Klasörler içindekilerle birlikte silinir. " : ""}Tamamen silinir, geri alınamaz.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
   $("silVaz").onclick = () => kapatOrt();
-  $("silTam").onclick = async () => { kapatOrt(); if (await islem({ islem: "sil", yol: x.yol }, "Silindi") && $("on").classList.contains("show")) kapatOn(); };
+  $("silTam").onclick = async () => { kapatOrt();
+    if (!tek) { topluIslem(xs, { islem: "sil" }, "silindi"); return; }
+    if (await islem({ islem: "sil", yol: xs[0].yol }, "Silindi") && $("on").classList.contains("show")) kapatOn(); };
 }
 async function tasi(x) {
+  const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1;
   if (!$("ort").classList.contains("show")) ac("");
-  $("sayfa").innerHTML = '<div class="tut"></div><h3>Nereye taşınsın?</h3><div class="kls" id="kls">Yükleniyor…</div><div class="sat"><button id="tVaz">Vazgeç</button><button class="ana" id="tTam">Buraya taşı</button></div>';
+  $("sayfa").innerHTML = '<div class="tut"></div><h3>' + (tek ? "Nereye taşınsın?" : xs.length + " öğe nereye taşınsın?") + '</h3><div class="kls" id="kls">Yükleniyor…</div><div class="sat"><button id="tVaz">Vazgeç</button><button class="ana" id="tTam">Buraya taşı</button></div>';
   $("tVaz").onclick = () => kapatOrt();
   let sec = null;
   try {
     const j = await (await fetch("/api/dosyalar?klasorler=1", { cache: "no-store" })).json();
-    const ust = x.yol.includes("/") ? x.yol.slice(0, x.yol.lastIndexOf("/")) : "";
-    const k = [""].concat(j.klasorler || []).filter(y => y !== ust && y !== x.yol && !y.startsWith(x.yol + "/"));
+    const ustu = z => z.yol.includes("/") ? z.yol.slice(0, z.yol.lastIndexOf("/")) : "";
+    const hepsiAyni = xs.every(z => ustu(z) === ustu(xs[0]));
+    const k = [""].concat(j.klasorler || []).filter(y => !(hepsiAyni && y === ustu(xs[0])) && !xs.some(z => z.klasor && (y === z.yol || y.startsWith(z.yol + "/"))));
     $("kls").innerHTML = k.length ? k.map(y => `<button data-y="${esc(y)}">${y ? "📁 " + esc(y.split("/").join(" › ")) : "🏠 Ana klasör"}</button>`).join("") : '<div style="color:#8e99a8;padding:10px">Başka klasör yok. Önce + ile yeni klasör oluştur.</div>';
     $("kls").querySelectorAll("button").forEach(b => b.onclick = () => { $("kls").querySelectorAll("button").forEach(z => z.classList.remove("sec")); b.classList.add("sec"); sec = b.dataset.y; });
   } catch (e) { $("kls").textContent = "Bağlantı yok"; }
-  $("tTam").onclick = async () => { if (sec === null) { toast("Bir klasör seç"); return; } kapatOrt(); if (await islem({ islem: "tasi", yol: x.yol, hedef: sec }, "Taşındı") && $("on").classList.contains("show")) kapatOn(); };
+  $("kls").insertAdjacentHTML("afterend", '<button class="sb" id="tYeni" style="margin:-4px 0 10px"><i>＋</i>Yeni klasör oluştur</button>');
+  $("tYeni").onclick = () => adSor("Yeni klasör" + (yol ? " (" + yol.split("/").pop() + " içinde)" : ""), "", "Oluştur",
+    ad => islem({ islem: "klasor", yol, ad }, "Klasör oluşturuldu").then(ok => { if (ok) tasi(xs); }));
+  $("tTam").onclick = async () => { if (sec === null) { toast("Bir klasör seç"); return; } kapatOrt();
+    if (!tek) { topluIslem(xs, { islem: "tasi", hedef: sec }, "taşındı"); return; }
+    if (await islem({ islem: "tasi", yol: xs[0].yol, hedef: sec }, "Taşındı") && $("on").classList.contains("show")) kapatOn(); };
 }
 function indir(x) { const a = document.createElement("a"); a.href = url(x.yol, 1); a.download = x.ad; document.body.appendChild(a); a.click(); a.remove(); }
 async function paylas(x) {
