@@ -263,7 +263,7 @@ function menu(x) {
 function adDegistir(x) { adSor("Adını değiştir", x.ad, "Kaydet", ad => { if (ad !== x.ad) islem({ islem: "ad", yol: x.yol, ad }, "Adı değişti").then(ok => { if (ok && $("on").classList.contains("show")) kapatOn(); }); }); }
 function sil(x) {
   if (!$("ort").classList.contains("show")) ac("");
-  $("sayfa").innerHTML = `<div class="tut"></div><h3>“${esc(x.ad)}” silinsin mi?</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${x.klasor ? "Klasör içindekilerle birlikte silinir. " : ""}Silinenler 30 gün sunucuda saklanır, sonra tamamen gider.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
+  $("sayfa").innerHTML = `<div class="tut"></div><h3>“${esc(x.ad)}” silinsin mi?</h3><div style="color:#8e99a8;font-size:14px;margin:0 8px 14px">${x.klasor ? "Klasör içindekilerle birlikte silinir. " : ""}Tamamen silinir, geri alınamaz.</div><div class="sat"><button id="silVaz">Vazgeç</button><button class="ana" id="silTam" style="background:#e5484d">Sil</button></div>`;
   $("silVaz").onclick = () => kapatOrt();
   $("silTam").onclick = async () => { kapatOrt(); if (await islem({ islem: "sil", yol: x.yol }, "Silindi") && $("on").classList.contains("show")) kapatOn(); };
 }

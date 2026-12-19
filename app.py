@@ -2725,7 +2725,7 @@ def api_notlar():
 
 # --- Dosyalarim (Mert 2026-12-19: "her seyi atabilecegim, butun telefonlarimdan ulasabilecegim bir dosya") -------------
 # Dosyalar sadece sunucuda (veri/dosyalar/) durur. Notlar linkinde (Funnel 10000 -> 5003) /dosyalar olarak acilir.
-# Silinenler veri/dosyalar_cop/ altina tasinir, 30 gun sonra kendiliginden silinir.
+# Silinenler dogrudan silinir (Mert: silinenleri tutma).
 DOSYA_DIR = os.path.join(HERE, "veri", "dosyalar")
 DOSYA_COP = os.path.join(HERE, "veri", "dosyalar_cop")
 DOSYA_KUCUK = os.path.join(HERE, "veri", "dosyalar_kucuk")
@@ -2941,10 +2941,9 @@ def api_dosya_islem():
                     raise ValueError("Buraya taşınamaz")
                 shutil.move(tam, os.path.join(hedef, _dosya_bos_ad(hedef, os.path.basename(tam))))
             elif islem == "sil":
-                os.makedirs(DOSYA_COP, exist_ok=True)
-                shutil.move(tam, os.path.join(DOSYA_COP, time.strftime("%Y%m%d-%H%M%S-") + os.path.basename(tam)))
-                os.utime(DOSYA_COP)
-                _dosya_cop_temizle()
+                # Mert 2026-12-19: "silinenleri tutmana gerek yok" -> dogrudan silinir (eski cop klasoru de temizlenir)
+                shutil.rmtree(tam) if os.path.isdir(tam) else os.remove(tam)
+                shutil.rmtree(DOSYA_COP, ignore_errors=True)
             else:
                 raise ValueError("Bilinmeyen işlem")
         return jsonify(ok=True)
