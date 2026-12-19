@@ -2892,20 +2892,37 @@ def api_dosya_sira():
         return jsonify(error=str(e)), 400
 
 
-_dosya_boyut = {"t": 0, "v": 0}
+_dosya_boyut = {"t": 0, "v": 0, "say": {}}
+_FOTO_UZ = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif", ".bmp", ".dng")
+_VIDEO_UZ = (".mp4", ".mov", ".m4v", ".3gp", ".mkv", ".webm", ".avi")
 
 
 def _dosya_boyut_toplam(kok):
-    """Mert 2026-12-19: Dosyalarim toplam kac GB (30 sn onbellek)."""
+    """Mert 2026-12-19: Dosyalarim toplam kac GB; 2026-12-20: her klasorde (alt klasorler dahil) kac foto/video (30 sn onbellek)."""
     if time.time() - _dosya_boyut["t"] > 30:
-        top = 0
-        for dp, _, fns in os.walk(kok):
+        top, say = 0, {}
+        for dp, dns, fns in os.walk(kok):
+            dns[:] = [x for x in dns if not x.startswith(".")]
+            f_, v_ = 0, 0
             for f in fns:
                 try:
                     top += os.path.getsize(os.path.join(dp, f))
                 except OSError:
                     pass
-        _dosya_boyut.update(t=time.time(), v=top)
+                u = os.path.splitext(f)[1].lower()
+                if u in _FOTO_UZ:
+                    f_ += 1
+                elif u in _VIDEO_UZ or (u == ".lrf" and not any(os.path.splitext(f)[0] + x in fns for x in (".MP4", ".mp4"))):
+                    v_ += 1
+            if f_ or v_:   # sayiyi ust klasorlere de ekle
+                rel = os.path.relpath(dp, kok).replace(os.sep, "/")
+                parca = [] if rel == "." else rel.split("/")
+                for i in range(len(parca) + 1):
+                    k = "/".join(parca[:i])
+                    c = say.setdefault(k, [0, 0])
+                    c[0] += f_
+                    c[1] += v_
+        _dosya_boyut.update(t=time.time(), v=top, say=say)
     return _dosya_boyut["v"]
 
 
@@ -2960,7 +2977,12 @@ def api_dosyalar():
             liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
         du = shutil.disk_usage(kok)
         sira = [] if ara else ((_load_json(DOSYA_SIRA) or {}).get(os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")) or [])
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok), sira=sira,
+        kul = _dosya_boyut_toplam(kok)
+        say = _dosya_boyut["say"]
+        for x in liste:
+            if x["klasor"]:
+                x["foto"], x["video"] = say.get(x["yol"], [0, 0])
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, sira=sira, sayim=say.get("", [0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
