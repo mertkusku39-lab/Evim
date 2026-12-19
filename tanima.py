@@ -25,7 +25,7 @@ COCO = ("person bicycle car motorcycle airplane bus train truck boat traffic_lig
         "potted_plant bed dining_table toilet tv laptop mouse remote keyboard cell_phone microwave oven toaster sink "
         "refrigerator book clock vase scissors teddy_bear hair_drier toothbrush").split()
 ADLAR = {"person": "insan", "cat": "kedi", "dog": "köpek", "car": "araba", "truck": "kamyon", "motorcycle": "motosiklet", "bird": "kuş/tavuk"}
-ESIK = {"person": 0.6, "cat": 0.45, "dog": 0.45, "car": 0.5, "truck": 0.5, "motorcycle": 0.45, "bird": 0.4}   # arac: Mert 2026-12-18
+ESIK = {"person": 0.6, "cat": 0.45, "dog": 0.45, "car": 0.6, "truck": 0.6, "motorcycle": 0.55, "bird": 0.4}   # arac: Mert 2026-12-18
 ARAC = {"car", "truck", "motorcycle"}
 
 
@@ -587,26 +587,28 @@ class KameraIzci:
     KUTU_HAREKET = 0.02   # kutunun en az %2'si degismeli (yerinde duran bir seyi insan sanmasin, Mert 2026-12-18)
 
     def _hareketli(self, eski, son, liste):
-        """Arac disindaki tanimalar sadece kutusunun icinde hareket varsa sayilir (gece IR'da sabit nesneler insan
-        sanildi). Araclar park hafizasiyla ayrica ayiklanir."""
-        bak = [x for x in liste if x["s"] not in ARAC]
-        if not bak or eski is None:
-            return [x for x in liste if x["s"] in ARAC] if eski is None else liste
+        """Tanimalar sadece kutusunun icinde hareket varsa sayilir (gece IR'da sabit nesneler insan sanildi).
+        2026-12-19 (Mert: "araba yok, araba goruldu bildirimi geliyor"): araclar da artik ayni kurala tabi; park etmis
+        ya da yanlis taninan duran arac bildirilmez, gelen/giden (hareket eden) arac bildirilir."""
+        if not liste or eski is None:
+            return []
         try:
-            f = self.t.istek({"mod": "kutufark", "kutular": [x["k"] for x in bak]}, [eski, son]).get("f") or []
+            f = self.t.istek({"mod": "kutufark", "kutular": [x["k"] for x in liste]}, [eski, son]).get("f") or []
         except Exception:  # noqa: BLE001
-            return liste
-        tut = {id(x) for x, d in zip(bak, f) if d is None or d >= self.KUTU_HAREKET}
-        for x, d in zip(bak, f):
+            return []
+        out = []
+        for x, d in zip(liste, f):
             x["hareket"] = d
-        return [x for x in liste if x["s"] in ARAC or id(x) in tut]
+            if d is not None and d >= self.KUTU_HAREKET:
+                out.append(x)
+        return out
 
     def _hareket_analiz(self, cid, ad):
         kareler = kare_al(self.adres(cid), 3, sure=40)
         listeler = []
         for i, k in enumerate(kareler):
-            liste = self.t.tani(k)
-            listeler.append(self._hareketli(kareler[0] if i else None, k, liste) if len(kareler) > 1 else liste)
+            liste = [x for x in self.t.tani(k) if x["s"] in ESIK]
+            listeler.append(self._hareketli(kareler[0] if i else None, k, liste))
         self._degerlendir(cid, ad, listeler)
 
     def _degerlendir(self, cid, ad, listeler, kaydet=True):
@@ -681,7 +683,7 @@ class KameraIzci:
             onayli = []
             for x in liste:
                 kac = sum(1 for g in gecmis if any(y["s"] == x["s"] for y in g))
-                if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2 or x["s"] in ARAC:
+                if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2:
                     onayli.append(x)
             self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste}),
                                       "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
