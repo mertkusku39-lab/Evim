@@ -2638,6 +2638,46 @@ def _tailscale_adres():
         return None, None
 
 
+def _notlar_dji_tohum():
+    """Mert 2026-12-19: DJI kamera NAS (SMB) ayarlarini notlara kaydet. Bir kere; sifre yazilmaz."""
+    isaret = os.path.join(HERE, "veri", "notlar_tohum.json")
+    d = _load_json(isaret) or {}
+    if d.get("dji"):
+        return
+    try:
+        conf = open("/etc/samba/smb.conf", encoding="utf-8", errors="ignore").read()
+    except OSError:
+        return
+    if "[DJI]" not in conf:
+        return                      # paylasim kurulmamis
+    import getpass
+    kul = getpass.getuser()
+    ipler = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=5).stdout.split()
+    lan = next((x for x in ipler if x.startswith(("192.168.", "10.", "172."))), ipler[0] if ipler else "?")
+    _, ts = _tailscale_adres()
+    satir = ["DJI kamera ve NAS ayarları", "",
+             "DJI Mimo > Kamera Dosya Yükleme Ayarları > NAS:",
+             "SMB Adresi: " + lan,
+             "SMB Bağlama Noktası Adı: DJI",
+             "Hesap: " + kul,
+             "Şifre: laptopta kurulumda belirlediğin SMB şifresi", "",
+             "→ Kamera videoları Dosyalarım'daki DJI klasörüne orijinal kalitede yüklenir.",
+             "→ Kamera ile laptop aynı WiFi'de (köy modemi) olmalı.", "",
+             "Telefondan arka planda senkron (FolderSync vb.):",
+             "Sunucu: " + (ts or lan) + "  Paylaşım: Dosyalarim  Kullanıcı: " + kul,
+             "→ Tailscale açıkken her yerden çalışır.", "",
+             "Kurulum komutu (laptopta, bir kere):",
+             "wget -qO- https://raw.githubusercontent.com/mertkusku39-lab/evim/main/dji-paylasim.sh | sudo bash"]
+    with _not_lock:
+        lst = _notlar_oku()
+        simdi = int(time.time() * 1000)
+        lst.append({"id": "dji-nas-evim", "olus": simdi, "guncel": simdi, "metin": "\n".join(satir),
+                    "renk": "turuncu", "sabit": True})
+        _notlar_yaz(lst)
+    d["dji"] = True
+    _save_json(isaret, d)
+
+
 def _notlar_linkler_tohum():
     """Mert 2026-12-19: "butun bu linkleri benim notlarima kaydet" -> bir kere, sabitlenmis "Linklerim" notu."""
     isaret = os.path.join(HERE, "veri", "notlar_tohum.json")
@@ -2681,7 +2721,7 @@ def _notlar_linkler_tohum():
         lst.append({"id": "linklerim-evim", "olus": simdi, "guncel": simdi, "metin": "\n".join(satir),
                     "renk": "mavi" if "mavi" in NOT_RENKLER else "", "sabit": True})
         _notlar_yaz(lst)
-    _save_json(isaret, {"linkler": True})
+    _save_json(isaret, dict(_load_json(isaret) or {}, linkler=True))
 
 
 @app.route("/notlar")
@@ -2697,6 +2737,10 @@ def api_notlar():
     if request.method == "GET":
         try:
             _notlar_linkler_tohum()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            _notlar_dji_tohum()
         except Exception:  # noqa: BLE001
             pass
         return jsonify(notlar=_notlar_oku())
