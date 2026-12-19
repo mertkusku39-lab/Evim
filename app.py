@@ -1859,7 +1859,7 @@ def login():
                 error = "5 kez yanlış girildi. 15 dakika kilitlendi."
             else:
                 error = "PIN yanlış"
-    return render_template("login.html", error=error)
+    return render_template("login.html", error=error, notlar=request.args.get("next", "").startswith("/notlar"))
 
 
 # --- ilk kurulum (sadece bu cihazin kendisinden) ------------------------------
@@ -6761,7 +6761,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/notlar", "/api/notlar", "/static/notlar.json", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -6782,6 +6782,16 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
         return [body]
     environ["HTTP_TAILSCALE_FUNNEL_REQUEST"] = environ.get("HTTP_TAILSCALE_FUNNEL_REQUEST") or "?1"   # yerel sayilmasin
     return app.wsgi_app(environ, start_response)
+
+
+# Notlar (Mert 2026-12-19: "ayri link yapalim", Evim'le baglantili gorunmesin): ayri port, sadece /notlar
+# (Funnel https 10000 -> 127.0.0.1:5003)
+NOT_PORT = int(CONFIG.get("not_port", 5003))
+NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png")
+
+
+def _not_app(environ, start_response):
+    return _disari_app(environ, start_response, NOT_IZINLI, "/notlar")
 
 
 def _anne_app(environ, start_response):
@@ -6820,6 +6830,7 @@ if __name__ == "__main__":
         IZCI.baslat()
     threading.Thread(target=_disari_baslat, daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()
+    threading.Thread(target=_disari_baslat, args=(NOT_PORT, _not_app), daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
     if not DEMO and CONFIG.get("auto_update", True):

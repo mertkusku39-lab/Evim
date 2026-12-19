@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evim · Giriş</title>
+{% if notlar %}<title>Notlar</title>
+<link rel="manifest" href="/static/notlar.json">
+<link rel="icon" href="/static/not-192.png">
+<link rel="apple-touch-icon" href="/static/not-192.png">
+{% else %}<title>Evim · Giriş</title>
 <link rel="manifest" href="/static/manifest.json">
-<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">{% endif %}
 <style>
   body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#111827; color:#fff; display:flex;
          min-height:100vh; align-items:center; justify-content:center; padding:16px; }
@@ -17,7 +21,7 @@
 </head>
 <body>
 <form method="post">
-  <h1>Evim</h1>
+  <h1>{{ 'Notlar' if notlar else 'Evim' }}</h1>
   <div>PIN kodunu gir</div>
   <input name="pin" type="password" inputmode="numeric" autofocus>
   {% if error %}<div class="err">{{ error }}</div>{% endif %}
