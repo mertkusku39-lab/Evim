@@ -718,7 +718,7 @@ function billSel(i) {
 // Mert 2026-12-19: Gecmis faturalar penceresinde "Gunluk ajanda" (koy + Burgaz ev gun gun kWh / TL + gun boyu akim grafigi)
 function billsGunluk() {
   $("bills").querySelector(".billsbox").classList.add("ajwide");
-  $("billsBody").innerHTML = '<div class="ajsek"><button onclick="showBills()">Aylık faturalar</button><button class="sel">Günlük ajanda</button></div><div id="bzAj"></div>';
+  $("billsBody").innerHTML = '<div class="ajsek"><button onclick="showBills()">Aylık faturalar</button><button class="sel">Günlük faturalar</button></div><div id="bzAj"></div>';
   if (window.ajandaAc) ajandaAc($("bzAj"), "ev");
 }
 function showBills() {
@@ -730,7 +730,7 @@ function showBills() {
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
   $("bills").querySelector(".billsbox").classList.remove("ajwide");
-  $("billsBody").innerHTML = '<div class="ajsek"><button class="sel">Aylık faturalar</button><button onclick="billsGunluk()">Günlük ajanda</button></div>' + billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+  $("billsBody").innerHTML = '<div class="ajsek"><button class="sel">Aylık faturalar</button><button onclick="billsGunluk()">Günlük faturalar</button></div>' + billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
     ${row(b, true)}${hist.map(x => row(x)).join("")}
     ${hist.length > 1 ? `<tr class="sum"><td>Geçmiş ${hist.length} dönem toplam</td><td class="r">${fmtK(tot[0])} <small>kWh</small></td><td class="r"><b>${fmtTL(tot[1])}</b></td></tr>` : ""}</table>
     ${hist.length ? "" : `<div class="bnote">Henüz kapanmış dönem yok. İlk dönem ${dm(b.end)} günü kapanınca burada listelenecek; her ay bir satır eklenir (en fazla 12).</div>`}
