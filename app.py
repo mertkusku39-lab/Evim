@@ -2276,7 +2276,7 @@ def api_telefon_fatura():
 
 # ---- Fonlar (Mert 2026-12-19): telefon sayfasinda yatirim fonlari bolumu + grafik ----
 # Hangi fondan kac pay oldugu SADECE laptopta veri/fonlar.json'da durur (depo herkese acik, GitHub'a girmez).
-# Fiyatlar TEFAS'tan (tefas.gov.tr) gunluk; gecmis 1 yil, her saat basi en fazla bir kez tazelenir.
+# Fiyatlar TEFAS'in yeni API'sinden (tefas.gov.tr/api/funds/fonGnlBlgSiraliGetir) gunluk; gecmis 1 yil, her saat basi en fazla bir kez tazelenir.
 FON_PATH = os.path.join(HERE, "veri", "fonlar.json")
 _fon_lock = threading.Lock()
 _fon_durum = {"son": 0, "hata": None, "calisiyor": False}
@@ -2314,43 +2314,52 @@ def _sayi(x):
         return None
 
 
+def _tr_baslik(t):
+    """'AK PORTFÖY YENİ TEKNOLOJİLER' -> 'Ak Portföy Yeni Teknolojiler' (Turkce i/ı dogru)."""
+    alt = lambda w: w.replace("I", "ı").replace("İ", "i").lower()
+    ust = lambda c: {"i": "İ", "ı": "I"}.get(c, c.upper())
+    kisa = {"BIST", "TL", "ABD", "USD", "EUR", "BYF", "KFS", "AB", "ESG", "S&P"}
+    def kel(w):
+        if not w or w.strip("()-,.") in kisa:
+            return w
+        a = alt(w); i = next((k for k, c in enumerate(a) if c.isalpha()), 0)
+        return a[:i] + ust(a[i:i + 1]) + a[i + 1:]
+    return " ".join(kel(w) for w in str(t).split(" "))
+
+
 def _tefas_oturum():
     s = requests.Session()
-    s.headers.update({"User-Agent": _TEFAS_UA, "Accept-Language": "tr-TR,tr;q=0.9"})
-    try:
-        s.get(TEFAS + "/TarihselVeriler.aspx", timeout=20)
-    except requests.RequestException:
-        pass
+    s.headers.update({"User-Agent": _TEFAS_UA, "Accept": "*/*", "Accept-Language": "tr-TR,tr;q=0.9",
+                      "Origin": TEFAS, "Referer": TEFAS + "/tr/fon-verileri"})
     return s
 
 
 def _tefas_gecmis(s, kod, bas, bit):
-    """TEFAS tarihsel veri: [(YYYY-MM-DD, fiyat, unvan)]. Bir istekte en fazla ~3 ay."""
-    r = s.post(TEFAS + "/api/DB/BindHistoryInfo", timeout=30, headers={
-        "X-Requested-With": "XMLHttpRequest", "Referer": TEFAS + "/TarihselVeriler.aspx",
-        "Origin": TEFAS, "Accept": "application/json, text/javascript, */*; q=0.01"},
-        data={"fontip": "YAT", "sfontur": "", "fonkod": kod, "fongrup": "", "bastarih": bas.strftime("%d.%m.%Y"),
-              "bittarih": bit.strftime("%d.%m.%Y"), "fonturkod": "", "fonunvantip": "", "kurucukod": ""})
-    r.raise_for_status()
+    """TEFAS'in yeni API'si (2026, eski /api/DB/... kapandi): [(YYYY-MM-DD, fiyat, unvan)]. Bir istekte en fazla ~1 ay."""
+    body = {"fonTipi": "YAT", "fonKodu": kod, "aramaMetni": None, "fonTurKod": None, "fonGrubu": None, "sfonTurKod": None,
+            "fonTurAciklama": None, "kurucuKod": None, "basTarih": bas.strftime("%Y%m%d"), "bitTarih": bit.strftime("%Y%m%d"),
+            "basSira": 1, "bitSira": 100000, "dil": "TR", "sFonTurKod": "", "fonKod": "", "fonGrup": "", "fonUnvanTip": ""}
+    for deneme in range(3):
+        r = s.post(TEFAS + "/api/funds/fonGnlBlgSiraliGetir", json=body, timeout=30)
+        if r.status_code == 429:
+            time.sleep(5 * (deneme + 1))
+            continue
+        r.raise_for_status()
+        break
+    j = r.json() or {}
+    msg = j.get("errorMessage") or ""
+    if msg and not any(m in msg.lower() for m in ("out of bounds", "veri bulunamad")):
+        raise RuntimeError("TEFAS: " + msg)
     out = []
-    for x in (r.json() or {}).get("data") or []:
+    for x in j.get("resultList") or []:
         try:
-            t = time.strftime("%Y-%m-%d", time.localtime(int(str(x.get("TARIH"))) / 1000))
-            f = float(x.get("FIYAT"))
+            f = float(x.get("fiyat"))
         except (TypeError, ValueError):
             continue
-        if f > 0:
-            out.append((t, f, x.get("FONUNVAN") or ""))
+        t = str(x.get("tarih") or "")[:10]
+        if f > 0 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t):
+            out.append((t, f, (x.get("fonUnvan") or "").strip()))
     return out
-
-
-def _tefas_son_fiyat(s, kod):
-    """Yedek yol: fon analiz sayfasindan son fiyat + unvan."""
-    r = s.get(TEFAS + "/FonAnaliz.aspx", params={"FonKod": kod}, timeout=25)
-    r.raise_for_status()
-    m = re.search(r"Son Fiyat[^<]*</[^>]+>\s*<[^>]+>\s*([\d.,]+)", r.text)
-    ad = re.search(r'id="MainContent_FormViewMainIndicators_LabelFund"[^>]*>([^<]+)<', r.text)
-    return (_sayi(m.group(1)) if m else None), (ad.group(1).strip() if ad else "")
 
 
 def fon_tazele(zorla=False):
@@ -2371,23 +2380,15 @@ def fon_tazele(zorla=False):
             bas = bugun - _dt.timedelta(days=gun)
             try:
                 while bas <= bugun:
-                    bit = min(bugun, bas + _dt.timedelta(days=88))
+                    bit = min(bugun, bas + _dt.timedelta(days=27))
                     for t, f, ad in _tefas_gecmis(s, kod, bas, bit):
                         seri[t] = f
                         if ad:
-                            d["ad"][kod] = ad
+                            d["ad"][kod] = _tr_baslik(ad)
                     bas = bit + _dt.timedelta(days=1)
+                    time.sleep(0.3)
             except Exception as e:  # noqa: BLE001
-                try:
-                    f, ad = _tefas_son_fiyat(s, kod)
-                    if f:
-                        seri[bugun.isoformat()] = f
-                    if ad:
-                        d["ad"][kod] = ad
-                    if not f:
-                        hatalar.append(f"{kod}: {e}")
-                except Exception as e2:  # noqa: BLE001
-                    hatalar.append(f"{kod}: {e2}")
+                hatalar.append(f"{kod}: {e}")
             cut = (bugun - _dt.timedelta(days=400)).isoformat()
             d["fiyat"][kod] = {k: v for k, v in sorted(seri.items()) if k >= cut}
         with _fon_lock:
