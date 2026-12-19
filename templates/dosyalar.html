@@ -88,7 +88,7 @@
   .sayfa .sb { display:flex; align-items:center; gap:14px; width:100%; font:inherit; font-size:16px; color:#e9eef5; background:none; border:0; border-radius:14px; padding:13px 10px; cursor:pointer; text-align:left; }
   .sayfa .sb:active { background:rgba(255,255,255,.07); } .sayfa .sb.kir { color:#ff8f8f; }
   .sayfa .sb i { width:24px; text-align:center; font-style:normal; font-size:19px; }
-  .sayfa input[type=text] { width:100%; font:inherit; font-size:17px; color:#e9eef5; background:#10141c; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:12px 14px; outline:0; margin:4px 0 12px; }
+  .sayfa input[type=text], .sayfa input[type=password] { width:100%; font:inherit; font-size:17px; color:#e9eef5; background:#10141c; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:12px 14px; outline:0; margin:4px 0 12px; }
   .sat { display:flex; gap:10px; } .sat button { flex:1; font:inherit; font-size:16px; font-weight:700; border:0; border-radius:14px; padding:13px; cursor:pointer; background:#2a3242; color:#e9eef5; }
   .sat button.ana { background:#4d86ff; color:#fff; }
   .kls { display:flex; flex-direction:column; gap:4px; max-height:50vh; overflow:auto; margin-bottom:12px; }
@@ -156,7 +156,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const qs = new URLSearchParams(location.search);
-let galeri = [], gecerli = null;
+let galeri = [], gecerli = null, sifreVar = true;
 let yol = qs.get("yol") || "", liste = [], sira = localStorage.getItem("dSira") || "tarih", araT = null, kendiSira = [];
 const SIRA_AD = { tarih: "Yeni önce", eski: "Eski önce", ad: "A → Z", elle: "Kendi sıram" };
 
@@ -200,7 +200,7 @@ async function yukle() {
     if (r.status === 401) { location.href = "/giris?next=/dosyalar"; return; }
     const j = await r.json();
     if (j.error) { if (yol) { yol = ""; return yukle(); } $("lst").innerHTML = `<div class="bos">${esc(j.error)}</div>`; return; }
-    liste = j.liste || []; kendiSira = j.sira || [];
+    liste = j.liste || []; kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
     $("yer").innerHTML = (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "");
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
@@ -359,6 +359,7 @@ function menu(x) {
 }
 function adDegistir(x) { adSor("Adını değiştir", x.ad, "Kaydet", ad => { if (ad !== x.ad) islem({ islem: "ad", yol: x.yol, ad }, "Adı değişti").then(ok => { if (ok && $("on").classList.contains("show")) kapatOn(); }); }); }
 function sil(x, kur) {
+  if (kur === undefined) kur = !sifreVar;
   const xs = Array.isArray(x) ? x : [x], tek = xs.length === 1, klasorVar = xs.some(y => y.klasor);
   if (!$("ort").classList.contains("show")) ac("");
   // Mert 2026-12-19: klasor silerken sifre sorulur (tek dosya / fotograf silerken sorulmaz)
@@ -380,9 +381,14 @@ function sil(x, kur) {
       if (y.klasor) { b.sifre = sifre; if (kur) b.sifre_yeni = sifre; }
       try {
         const j = await (await fetch("/api/dosyalar/islem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
-        if (j.error === "SIFRE_YOK") { sil(xs, true); return; }
+        if (j.error === "SIFRE_YOK" && !b.sifre_yeni) {   // sifre hic belirlenmemis: yazilani yeni sifre yap, tekrar dene
+          b.sifre_yeni = sifre;
+          const j2 = await (await fetch("/api/dosyalar/islem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
+          if (j2.error) { hata = j2.error === "SIFRE_YOK" ? "Şifre 4-8 rakam olmalı" : j2.error; break; }
+          ok++; kur = false; sifreVar = true; toast("Şifre belirlendi"); continue;
+        }
         if (j.error === "SIFRE_YANLIS" || j.error === "SIFRE_GEREKLI") { toast("Şifre yanlış, hiçbir şey silinmedi"); return; }
-        if (j.error) { hata = j.error; if (y.klasor) break; } else { ok++; kur = false; }
+        if (j.error) { hata = j.error === "SIFRE_YOK" ? "Şifre 4-8 rakam olmalı" : j.error; if (y.klasor) break; } else { ok++; if (kur) { kur = false; sifreVar = true; } }
       } catch (e) { hata = "Bağlantı yok"; break; }
     }
     toast(hata ? (ok ? ok + " tanesi silindi, " : "") + hata : tek ? "Silindi" : ok + " tanesi silindi");

@@ -2882,7 +2882,8 @@ def api_dosyalar():
             liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
         du = shutil.disk_usage(kok)
         sira = [] if ara else ((_load_json(DOSYA_SIRA) or {}).get(os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")) or [])
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok), sira=sira)
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=_dosya_boyut_toplam(kok), sira=sira,
+                       sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
 
