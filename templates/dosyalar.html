@@ -213,7 +213,7 @@ async function yukle() {
     // DJI: .LRF = videonun dusuk cozunurluklu kopyasi (mp4). Ayni adli asil .MP4 varsa LRF'yi gizle, yoksa video olarak goster.
     const tum = j.liste || [], adlar = new Set(tum.map(x => x.ad.toLowerCase()));
     liste = tum.filter(x => x.klasor || !(/\.thm$/i.test(x.ad) || (/\.lrf$/i.test(x.ad) && adlar.has(x.ad.toLowerCase().replace(/\.lrf$/, ".mp4"))))); kendiSira = j.sira || []; if (j.sifre_var != null) sifreVar = j.sifre_var;
-    $("yer").innerHTML = (j.sayim && (j.sayim[0] || j.sayim[1]) ? "<b style=\"color:#e9eef5\">" + sayiYaz(j.sayim[0], j.sayim[1]).slice(3) + "</b><br>" : "") + (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "");
+    $("yer").innerHTML = (j.sayim && (j.sayim[0] || j.sayim[1]) ? "<b style=\"color:#e9eef5\">" + sayiYaz(j.sayim[0], j.sayim[1]).slice(3) + "</b><br>" : "") + (j.kullanilan != null ? "<b style=\"color:#e9eef5\">" + boyut(j.kullanilan) + "</b> kullanılıyor<br>" : "") + (j.bos != null ? boyut(j.bos) + " boş yer" : "") + (j.harici ? "<br>" + (j.harici.yok ? '<span style="color:#ff8f8f">USB disk takılı değil</span>' : "USB disk: " + boyut(j.harici.bos) + " boş") : "");
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
 }

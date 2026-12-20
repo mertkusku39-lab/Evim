@@ -3035,7 +3035,20 @@ def api_dosyalar():
         for x in liste:
             if x["klasor"]:
                 x["foto"], x["video"], x["boyut"] = say.get(x["yol"], [0, 0, 0])
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, sira=sira, sayim=say.get("", [0, 0, 0]),
+        harici = None
+        if os.path.ismount("/mnt/evim-disk"):      # harici-disk.sh ile bagli USB disk
+            try:
+                hd = shutil.disk_usage("/mnt/evim-disk")
+                harici = {"bos": hd.free, "toplam": hd.total}
+            except OSError:
+                pass
+        elif os.path.isdir("/mnt/evim-disk"):
+            try:
+                if "evim-disk" in open("/etc/fstab", encoding="utf-8", errors="ignore").read():
+                    harici = {"yok": True}          # kurulu ama disk takili degil
+            except OSError:
+                pass
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
