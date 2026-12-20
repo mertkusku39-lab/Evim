@@ -2316,6 +2316,25 @@ def api_telefon_ev_durum():
     return jsonify(out)
 
 
+@app.route("/api/widget/derece")
+def api_widget_derece():
+    """Mert 2026-12-20: telefon ana ekran widget'i (Claude uygulamasi) icin Burgaz salon + yatak odasi derece/nem.
+    Giris gerekmez (widget sifre tutamaz); sadece bu 2 sayiyi verir, baska hicbir sey."""
+    out = {"zaman": int(time.time())}
+    try:
+        devs = get_devices()
+        for k in ("salon", "yatak"):
+            d = _oda_sensor(k, devs)
+            if d:
+                out[k] = {"derece": round(float(d["temp"]), 1), "nem": d.get("humidity"),
+                          "cevrimici": d.get("online") is not False}
+    except Exception:  # noqa: BLE001
+        pass
+    r = jsonify(out)
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
 @app.route("/api/telefon/sulama")
 @login_required
 def api_telefon_sulama():
@@ -7535,7 +7554,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
