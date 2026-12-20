@@ -183,7 +183,7 @@ function zaman(t) {
 }
 function tur(ad) {
   const u = (ad.split(".").pop() || "").toLowerCase();
-  if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg"].includes(u)) return "res";
+  if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg"].includes(u)) return "res";
   if (["mp4", "mov", "mkv", "webm", "3gp", "avi", "m4v", "lrf"].includes(u)) return "vid";
   if (["mp3", "m4a", "ogg", "wav", "aac", "flac", "opus", "amr"].includes(u)) return "ses";
   if (u === "pdf") return "pdf";
@@ -335,7 +335,9 @@ $("fab").onclick = () => {
   ac(`<h3>${yol ? "“" + esc(yol.split("/").pop()) + "” klasörüne ekle" : "Ekle"}</h3>
     <button class="sb" id="mFoto"><i>🖼</i>Fotoğraf ya da video</button>
     <button class="sb" id="mDosya"><i>📄</i>Dosya</button>
-    <button class="sb" id="mKlasor"><i>📁</i>Yeni klasör</button>`);
+    <button class="sb" id="mKlasor"><i>📁</i>Yeni klasör</button>
+    ${yol ? '<button class="sb" id="mOto"><i>📲</i>iPhone otomatik yükleme</button>' : ""}`);
+  if ($("mOto")) $("mOto").onclick = otoAc;
   $("mFoto").onclick = () => { kapatOrt(); $("fFoto").click(); };
   $("mDosya").onclick = () => { kapatOrt(); $("fDosya").click(); };
   $("mKlasor").onclick = () => adSor("Yeni klasör", "", "Oluştur", async ad => islem({ islem: "klasor", yol, ad }, "Klasör oluşturuldu"));
@@ -450,7 +452,7 @@ function onizle(x, degistir) {
   // galeride ad yerine tarih (Mert: numara yazmasina gerek yok)
   $("onAd").textContent = (t === "res" || t === "vid") ? new Date(x.zaman * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : x.ad;
   let h;
-  if (t === "res") h = `<img src="${u}" alt="">`;
+  if (t === "res") h = /\.hei[cf]$/i.test(x.ad) ? `<img src="/api/dosyalar/kucuk?buyuk=1&yol=${encodeURIComponent(x.yol)}&t=${x.zaman}_${x.boyut}" alt="">` : `<img src="${u}" alt="">`;
   else if (t === "vid") h = `<video src="${u}" controls autoplay playsinline></video>`;
   else if (t === "ses") h = `<audio src="${u}" controls autoplay></audio>`;
   else if (t === "yazi" && x.boyut < 2 * 1024 * 1024) { h = '<pre id="yz">Yükleniyor…</pre>'; fetch(u).then(r => r.text()).then(s => { if ($("yz")) $("yz").textContent = s; }).catch(() => {}); }
@@ -543,6 +545,27 @@ async function laptop() {
   } catch (e) { /* */ }
 }
 laptop(); setInterval(laptop, 15000); document.addEventListener("visibilitychange", laptop);
+// Mert 2026-12-20: iPhone Kestirmeler otomatik yukleme linki (bu klasor icin)
+async function otoAc() {
+  let j = {};
+  try { j = await (await fetch("/api/dosyalar/oto?yol=" + encodeURIComponent(yol), { cache: "no-store" })).json(); } catch (e) { /* */ }
+  const ad = esc(yol.split("/").pop());
+  if (!j.link) {
+    ac(`<h3>iPhone otomatik yükleme</h3><p style="color:#9aa6b8;font-size:14px;line-height:1.5">iPhone'daki Kestirmeler otomasyonu yeni fotoğrafları bu linkle <b style="color:#e9eef5">“${ad}”</b> klasörüne gönderir. Link sadece bu klasöre dosya ekleyebilir.</p>
+      <div class="sat"><button id="oVaz">Vazgeç</button><button class="ana" id="oYap">Link oluştur</button></div>`);
+    $("oVaz").onclick = kapatOrt;
+    $("oYap").onclick = async () => { await fetch("/api/dosyalar/oto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol, islem: "olustur" }) }); otoAc(); };
+    return;
+  }
+  const son = j.son ? new Date(j.son * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "henüz yok";
+  ac(`<h3>iPhone otomatik yükleme</h3><p style="color:#9aa6b8;font-size:14px;line-height:1.5">“${ad}” klasörünün linki. Kestirmeler'de “URL İçeriğini Al” adımına bunu yapıştır.</p>
+    <textarea id="oLink" readonly style="width:100%;height:84px;border-radius:12px;background:rgba(255,255,255,.06);color:#e9eef5;border:1px solid rgba(255,255,255,.12);padding:10px;font-size:13px;word-break:break-all">${esc(j.link)}</textarea>
+    <p style="color:#9aa6b8;font-size:13px">Son gönderim: <b style="color:#e9eef5">${son}</b> · ${j.adet || 0} dosya geldi${j.atlanan ? ` · ${j.atlanan} zaten vardı` : ""}</p>
+    <button class="sb" id="oKop"><i>📋</i>Linki kopyala</button>
+    <button class="sb" id="oSil"><i>🗑</i>Linki iptal et</button>`);
+  $("oKop").onclick = async () => { try { await navigator.clipboard.writeText(j.link); toast("Link kopyalandı"); } catch (e) { $("oLink").select(); document.execCommand("copy"); toast("Link kopyalandı"); } };
+  $("oSil").onclick = async () => { if (!confirm("Link iptal edilsin mi? iPhone'daki otomasyon çalışmaz olur.")) return; await fetch("/api/dosyalar/oto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol, islem: "sil" }) }); kapatOrt(); toast("Link iptal edildi"); };
+}
 </script>
 </body>
 </html>

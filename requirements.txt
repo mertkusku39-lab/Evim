@@ -4,3 +4,5 @@ tuya-device-sharing-sdk>=0.2.1,<0.3
 cryptography>=41
 opencv-python-headless==4.10.0.84
 numpy>=1.26,<2.3
+Pillow>=10
+pillow-heif>=0.16

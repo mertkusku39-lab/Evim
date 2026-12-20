@@ -3017,6 +3017,81 @@ def api_dosya_yukle():
         return jsonify(error=str(e)), 400
 
 
+# --- iPhone otomatik yukleme (Mert 2026-12-20): Kestirmeler otomasyonu yeni fotograflari bu linke yollar ----------
+# Her klasor icin gizli bir anahtar; anahtar sadece veri/dosyalar_oto.json'da (repo herkese acik). Giris (PIN) gerekmez,
+# anahtar bilen sadece o klasore dosya ekleyebilir (okuyamaz, silemez). Ayni ad + ayni boyut varsa atlanir.
+DOSYA_OTO = os.path.join(HERE, "veri", "dosyalar_oto.json")
+
+
+def _oto_link(anahtar):
+    host, _ = _tailscale_adres()
+    kok = f"https://{host}:10000" if host else request.host_url.rstrip("/")
+    return f"{kok}/api/dosyalar/oto/yukle?k={anahtar}"
+
+
+@app.route("/api/dosyalar/oto", methods=["GET", "POST"])
+@login_required
+def api_dosya_oto():
+    d = _load_json(DOSYA_OTO) or {}
+    try:
+        if request.method == "POST":
+            b = request.get_json(silent=True) or {}
+            yol = os.path.relpath(_dosya_yol(b.get("yol")), os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
+            if not yol:
+                raise ValueError("Önce bir klasör aç (ana klasöre olmaz)")
+            for k in [k for k, v in d.items() if v.get("yol") == yol]:
+                d.pop(k)
+            if b.get("islem") == "olustur":
+                import secrets
+                d[secrets.token_urlsafe(18)] = {"yol": yol, "olusturma": int(time.time()), "adet": 0, "son": None}
+            _save_json(DOSYA_OTO, d)
+        yol = os.path.relpath(_dosya_yol(request.args.get("yol") or (request.get_json(silent=True) or {}).get("yol")),
+                              os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
+        for k, v in d.items():
+            if v.get("yol") == yol:
+                return jsonify(link=_oto_link(k), adet=v.get("adet", 0), son=v.get("son"), atlanan=v.get("atlanan", 0))
+        return jsonify(link=None)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.route("/api/dosyalar/oto/yukle", methods=["POST"])
+def api_dosya_oto_yukle():
+    k = str(request.args.get("k") or request.form.get("k") or "")
+    d = _load_json(DOSYA_OTO) or {}
+    v = next((d[x] for x in d if hmac.compare_digest(x.encode(), k.encode())), None) if k else None
+    if not v:
+        return jsonify(error="Anahtar geçersiz"), 403
+    try:
+        yer = _dosya_yol(v["yol"], olmali=False)
+        os.makedirs(yer, exist_ok=True)
+        kay, atla = [], 0
+        for f in request.files.values():
+            if not f or not f.filename:
+                continue
+            ad = _dosya_ad(f.filename)
+            hedef = os.path.join(yer, ad)
+            if os.path.exists(hedef):     # ayni ad + ayni boyut = zaten var
+                f.stream.seek(0, os.SEEK_END)
+                n = f.stream.tell()
+                f.stream.seek(0)
+                if n == os.path.getsize(hedef):
+                    atla += 1
+                    continue
+            kay += _dosya_kaydet([f], yer)
+        d = _load_json(DOSYA_OTO) or {}
+        for x in d.values():
+            if x.get("yol") == v["yol"]:
+                x["adet"] = x.get("adet", 0) + len(kay)
+                x["atlanan"] = x.get("atlanan", 0) + atla
+                x["son"] = int(time.time())
+        _save_json(DOSYA_OTO, d)
+        _dosya_boyut["t"] = 0
+        return jsonify(ok=True, kaydedilen=len(kay), atlanan=atla)
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
 @app.route("/dosyalar/paylas", methods=["POST"])
 @login_required
 def dosya_paylas():
@@ -3057,7 +3132,8 @@ def api_dosya_kucuk():
     try:
         tam = _dosya_yol(request.args.get("yol"))
         st = os.stat(tam)
-        anahtar = hashlib.sha1(f"v2|{tam}|{st.st_mtime}|{st.st_size}".encode()).hexdigest()   # v2: eski yesil yarimlar yeniden yapilir
+        boy = 1600 if request.args.get("buyuk") else 360   # buyuk: HEIC onizleme (tarayici HEIC gosteremez)
+        anahtar = hashlib.sha1(f"v2|{tam}|{st.st_mtime}|{st.st_size}|{boy}".encode()).hexdigest()   # v2: eski yesil yarimlar yeniden yapilir
         cik = os.path.join(DOSYA_KUCUK, anahtar + ".jpg")
         if not os.path.exists(cik):
             # Mert 2026-12-20: esitleme sirasinda yarim inen fotonun onizlemesi yesil yarim cikiyordu ->
@@ -3068,7 +3144,7 @@ def api_dosya_kucuk():
                 return r, 404
             with _kucuk_kilit:
                 if not os.path.exists(cik):
-                    _kucuk_yap(tam, cik)
+                    _kucuk_yap(tam, cik, boy)
             if not os.path.exists(cik):
                 r = jsonify(error="önizleme yok")
                 r.headers["Cache-Control"] = "no-store"
@@ -3081,25 +3157,31 @@ def api_dosya_kucuk():
 _kucuk_kilit = threading.Semaphore(1)
 
 
-def _kucuk_yap(tam, cik):
+def _kucuk_yap(tam, cik, boy=360):
     os.makedirs(DOSYA_KUCUK, exist_ok=True)
     uz = os.path.splitext(tam)[1].lower()
     ok = False
-    resim = uz in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic")
+    resim = uz in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif")
     if resim:
         try:
             from PIL import Image, ImageOps
+            if uz == ".heic":
+                try:   # iPhone fotolari (pillow-heif varsa)
+                    from pillow_heif import register_heif_opener
+                    register_heif_opener()
+                except ImportError:
+                    pass
             with Image.open(tam) as im:
                 im = ImageOps.exif_transpose(im).convert("RGB")
-                im.thumbnail((360, 360))
-                im.save(cik, "JPEG", quality=78)
+                im.thumbnail((boy, boy))
+                im.save(cik, "JPEG", quality=78 if boy <= 360 else 85)
             ok = True
         except Exception:  # noqa: BLE001
             ok = False
     if not ok and not (resim and uz != ".heic") and shutil.which("ffmpeg"):   # bozuk/yarim JPG'yi ffmpeg yesil boyar
         ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi", ".lrf", ".m4v") else []
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
-                        "-vf", "scale=360:360:force_original_aspect_ratio=decrease", cik],
+                        "-vf", f"scale={boy}:{boy}:force_original_aspect_ratio=decrease", cik],
                        timeout=30, capture_output=True)
         ok = os.path.exists(cik) and os.path.getsize(cik) > 0
     if not ok and os.path.exists(cik):
@@ -7482,7 +7564,7 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
