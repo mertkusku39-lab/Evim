@@ -54,7 +54,23 @@ mountpoint -q "$DISK_YER" || mount "$DISK_YER" || {
 mountpoint -q "$DISK_YER" || { echo "Disk bağlanamadı."; cp /etc/fstab.evim-yedek /etc/fstab; exit 1; }
 echo "Disk bağlandı: $DISK_YER"
 
+# ad tam yazilmadiysa ayni basla baslayan mevcut klasoru kullan (or. "Burçin fotograf")
+if [ ! -d "$DD/$AD" ]; then
+  for k in "$DD/$AD"*; do [ -d "$k" ] && { AD=$(basename "$k"); break; }; done
+fi
 H="$DISK_YER/Evim/$AD"; L="$DD/$AD"
+# baska (bos) harici disk klasorlerini kaldir: Mert 2026-12-21 "üsttekini yok et"
+while IFS= read -r m; do
+  case "$m" in "$DD"/*) ;; *) continue ;; esac
+  [ "$m" = "$L" ] && continue
+  if [ -z "$(ls -A "$m" 2>/dev/null)" ]; then
+    kaynak="$DISK_YER/Evim/$(basename "$m")"
+    umount "$m" && rmdir "$m" && echo "Boş klasör kaldırıldı: $(basename "$m")"
+    rmdir "$kaynak" 2>/dev/null || true
+  else
+    echo "UYARI: $(basename "$m") boş değil, dokunulmadı."
+  fi
+done < <(findmnt -ln -o TARGET | grep -F "$DD/" || true)
 mkdir -p "$H"; chown -R "$KUL:" "$DISK_YER/Evim" 2>/dev/null || true
 command -v rsync >/dev/null || apt-get install -y rsync >/dev/null
 systemctl stop evim || true
