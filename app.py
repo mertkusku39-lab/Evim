@@ -3106,6 +3106,68 @@ def api_dosya_oto():
         return jsonify(error=str(e)), 400
 
 
+_OTO_TUR = {"image/heic": "heic", "image/heif": "heic", "image/jpeg": "jpg", "image/png": "png",
+            "image/gif": "gif", "video/quicktime": "mov", "video/mp4": "mp4"}
+
+
+def _oto_uzanti(ct, bas):
+    ct = (ct or "").split(";")[0].strip().lower()
+    if ct in _OTO_TUR:
+        return _OTO_TUR[ct]
+    if bas[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if bas[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if bas[4:8] == b"ftyp":
+        m = bas[8:12]
+        if m in (b"heic", b"heix", b"mif1", b"msf1", b"heim", b"heis"):
+            return "heic"
+        if m == b"qt  ":
+            return "mov"
+        return "mp4"
+    return "bin"
+
+
+def _oto_ham_kaydet(yer, v):
+    """Ham govdeyi parca parca diske yazar; ayni icerik (sha1) daha once geldiyse siler. (ad, sha1)"""
+    import hashlib
+    import tempfile
+    h = hashlib.sha1()
+    fd, gec = tempfile.mkstemp(dir=yer, prefix=".oto-")
+    n, bas = 0, b""
+    try:
+        with os.fdopen(fd, "wb") as out:
+            while True:
+                parca = request.stream.read(1 << 20)
+                if not parca:
+                    break
+                if len(bas) < 16:
+                    bas += parca[:16]
+                h.update(parca)
+                out.write(parca)
+                n += len(parca)
+        if n == 0:
+            os.remove(gec)
+            return None, None
+        hx = h.hexdigest()
+        if hx in (v.get("hash") or []):
+            os.remove(gec)
+            return None, hx
+        uz = _oto_uzanti(request.content_type, bas)
+        istenen = str(request.args.get("ad") or "").strip()
+        ad = _dosya_ad(istenen) if istenen else time.strftime("IMG_%Y%m%d_%H%M%S_") + hx[:6] + "." + uz
+        if "." not in ad:
+            ad += "." + uz
+        with _dosya_lock:
+            ad = _dosya_bos_ad(yer, ad)
+            os.replace(gec, os.path.join(yer, ad))
+        return ad, hx
+    except Exception:
+        if os.path.exists(gec):
+            os.remove(gec)
+        raise
+
+
 @app.route("/api/dosyalar/oto/yukle", methods=["POST"])
 def api_dosya_oto_yukle():
     k = str(request.args.get("k") or request.form.get("k") or "")
@@ -3130,12 +3192,21 @@ def api_dosya_oto_yukle():
                     atla += 1
                     continue
             kay += _dosya_kaydet([f], yer)
+        hash_yeni = None
+        if not request.files:            # Kestirme "Istek Govdesi: Dosya" -> ham govde (ad yok)
+            ad, hash_yeni = _oto_ham_kaydet(yer, v)
+            if ad:
+                kay.append(ad)
+            elif hash_yeni:
+                atla += 1
         d = _load_json(DOSYA_OTO) or {}
         for x in d.values():
             if x.get("yol") == v["yol"]:
                 x["adet"] = x.get("adet", 0) + len(kay)
                 x["atlanan"] = x.get("atlanan", 0) + atla
                 x["son"] = int(time.time())
+                if hash_yeni and kay:
+                    x["hash"] = (x.get("hash") or [])[-30000:] + [hash_yeni]
         _save_json(DOSYA_OTO, d)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True, kaydedilen=len(kay), atlanan=atla)
