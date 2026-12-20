@@ -5,6 +5,7 @@
 # Baska ad:  ... | sudo bash -s "Klasor adi"
 set -e
 AD="${1:-Burçin yedekler 20.12.2026}"
+ESKI_ARA="${2:-}"     # istege bagli: tasinacak eski klasorun adinin basi (or. "Burçin fotograf")
 DISK_YER=/mnt/evim-disk
 
 KUL=$(systemctl show -p User --value evim 2>/dev/null || true)
@@ -59,14 +60,18 @@ command -v rsync >/dev/null || apt-get install -y rsync >/dev/null
 systemctl stop evim || true
 
 # daha once yerel olan ayni adli klasor + iPhone yukleme klasoru diske tasinir, link bozulmaz
-ESKI=$(python3 - "$EV" "$AD" <<'PY'
+ESKI=$(python3 - "$EV" "$AD" "$ESKI_ARA" <<'PY'
 import json, os, sys
-ev, ad = sys.argv[1], sys.argv[2]
+ev, ad, ara = sys.argv[1], sys.argv[2], sys.argv[3]
+dd = os.path.join(ev, "veri", "dosyalar")
 p = os.path.join(ev, "veri", "dosyalar_oto.json")
 try: d = json.load(open(p, encoding="utf-8"))
 except Exception: d = {}
-eski = [v.get("yol") for v in d.values() if v.get("yol") and v.get("yol") != ad and "/" not in v.get("yol")]
-if len(eski) == 1 and os.path.isdir(os.path.join(ev, "veri", "dosyalar", eski[0])):
+if ara:
+    eski = sorted(k for k in os.listdir(dd) if k.startswith(ara) and k != ad and os.path.isdir(os.path.join(dd, k)))[:1]
+else:
+    eski = sorted({v.get("yol") for v in d.values() if v.get("yol") and v.get("yol") != ad and "/" not in v.get("yol")})
+if len(eski) == 1 and os.path.isdir(os.path.join(dd, eski[0])):
     for v in d.values():
         if v.get("yol") == eski[0]: v["yol"] = ad
     json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
