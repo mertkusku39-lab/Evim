@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xiaomi kameralar</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#12151c;color:#e8ecf3;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}
+.kutu{background:#1d222c;border-radius:16px;padding:14px;margin-bottom:14px}
+input{font-size:18px;padding:10px;border-radius:10px;border:1px solid #3a4252;background:#12151c;color:#fff;width:100%;box-sizing:border-box}
+button{font-size:16px;padding:10px 16px;border-radius:12px;border:0;background:#3d7bd9;color:#fff;margin-top:8px}
+.kam{background:#1d222c;border-radius:16px;padding:10px;margin-bottom:14px}
+.kam img,.kam video{width:100%;border-radius:10px;background:#000;min-height:120px;display:block}
+.ad{font-size:17px;font-weight:600;margin:4px 2px 8px;display:flex;justify-content:space-between;align-items:center}
+.durum{font-size:14px;color:#9aa4b5}
+</style></head><body>
+<h1>Xiaomi kameralar (köy)</h1>
+<div class="kutu">
+  <div class="durum">Köydeki telefonun Tailscale IP'si (100. ile başlar). Boş = laptop.</div>
+  <input id="adres" placeholder="100.x.x.x" inputmode="decimal">
+  <button onclick="kaydet()">Kaydet</button>
+  <div class="durum" id="simdi" style="margin-top:8px"></div>
+</div>
+<div id="liste"><div class="durum">Yükleniyor…</div></div>
+<script>
+const $ = s => document.querySelector(s);
+async function kaydet(){
+  const r = await fetch("/api/go2rtc-adres",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({adres:$("#adres").value})});
+  const j = await r.json(); if(!j.ok){alert(j.error);return;} yukle();
+}
+let hlsLib=null;
+function hlsYukle(){ return hlsLib || (hlsLib = new Promise((res,rej)=>{const sc=document.createElement("script");
+  sc.src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js";sc.onload=()=>res(window.Hls);sc.onerror=rej;document.head.appendChild(sc);})); }
+async function canli(id, btn){
+  const kutu = btn.closest(".kam"), img = kutu.querySelector("img");
+  const v = document.createElement("video"); v.controls = true; v.muted = true; v.autoplay = true; v.playsInline = true;
+  img.replaceWith(v); btn.remove();
+  const url = "/g2r/api/stream.m3u8?src=" + encodeURIComponent(id);
+  if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = url; return; }
+  try { const Hls = await hlsYukle(); const h = new Hls(); h.loadSource(url); h.attachMedia(v); } catch(e) { v.src = url; }
+}
+async function yukle(){
+  const a = await (await fetch("/api/go2rtc-adres")).json();
+  $("#simdi").textContent = "Şu an: " + a.adres;
+  const j = await (await fetch("/api/go2rtc-kameralar")).json();
+  const L = $("#liste");
+  if (!j.ok) { L.innerHTML = '<div class="kutu durum">go2rtc\'ye ulaşılamıyor: ' + (j.error||"") + '</div>'; return; }
+  if (!j.cams.length) { L.innerHTML = '<div class="kutu durum">go2rtc çalışıyor ama kamera eklenmemiş.</div>'; return; }
+  L.innerHTML = j.cams.map(c => `<div class="kam"><div class="ad"><span>${c.name}</span><button onclick="canli('${c.id}',this)">Canlı izle</button></div>
+    <img data-id="${c.id}" alt=""><div class="durum" data-d="${c.id}">Görüntü bekleniyor…</div></div>`).join("");
+  resimler();
+}
+function resimler(){
+  document.querySelectorAll("img[data-id]").forEach(img => {
+    if (img.dataset.yuk) return; img.dataset.yuk = 1;
+    const id = img.dataset.id, d = document.querySelector(`[data-d="${id}"]`);
+    const al = new Image(); al.onload = () => { img.src = al.src; d.textContent = "Son görüntü " + new Date().toLocaleTimeString("tr-TR"); img.dataset.yuk = ""; };
+    al.onerror = () => { d.textContent = "Görüntü alınamadı (tekrar deneniyor)"; img.dataset.yuk = ""; };
+    al.src = "/g2r/api/frame.jpeg?src=" + encodeURIComponent(id) + "&t=" + Date.now();
+  });
+}
+setInterval(resimler, 4000);
+yukle();
+</script></body></html>

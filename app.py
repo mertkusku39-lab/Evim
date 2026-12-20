@@ -1183,8 +1183,40 @@ def page_bill_import():
 
 
 # --- Xiaomi (ve diger) kameralar: laptoptaki go2rtc uzerinden (sadece 127.0.0.1:1984) ---------------
+G2R_YOL = os.path.join(HERE, "veri", "go2rtc.json")   # {"adres": "http://100.x.x.x:1984"} koydeki telefon (Mert 2026-12-20)
+
+
 def _g2r():
+    try:
+        with open(G2R_YOL) as f:
+            a = (json.load(f) or {}).get("adres")
+        if a:
+            return a
+    except Exception:  # noqa: BLE001
+        pass
     return CONFIG.get("go2rtc", "http://127.0.0.1:1984")
+
+
+@app.route("/api/go2rtc-adres", methods=["GET", "POST"])
+@login_required
+def api_go2rtc_adres():
+    """Xiaomi kameralari koydeki telefonun go2rtc'sinden al. Bos adres = laptoptaki go2rtc."""
+    if request.method == "POST":
+        a = ((request.get_json(silent=True) or {}).get("adres") or "").strip()
+        if a:
+            if not re.fullmatch(r"[0-9.]+(:[0-9]+)?", a):
+                return jsonify(ok=False, error="Sadece IP yaz (örnek 100.1.2.3)"), 400
+            a = "http://" + a + ("" if ":" in a else ":1984")
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(G2R_YOL, "w") as f:
+            json.dump({"adres": a}, f)
+    return jsonify(ok=True, adres=_g2r())
+
+
+@app.route("/xiaomi-kamera")
+@login_required
+def xiaomi_kamera_sayfa():
+    return render_template("xiaomi_kamera.html")
 
 
 @app.route("/api/go2rtc-kameralar")
