@@ -6518,6 +6518,7 @@ def api_wifi_sinyal():
     """Sunucu laptopun WiFi cekisi (Mert 2026-12-15): /proc/net/wireless (dBm, kalite) + `iw dev X link` (baglanti hizi)."""
     out = {"ok": False}
     try:
+        adaylar = []
         with open("/proc/net/wireless") as f:
             for line in f.readlines()[2:]:
                 ad, rest = line.split(":", 1)
@@ -6525,8 +6526,18 @@ def api_wifi_sinyal():
                 kalite, seviye = float(p[1].rstrip(".")), float(p[2].rstrip("."))
                 if seviye > 0:   # bazi suruculer 0-255 verir
                     seviye -= 256
-                out = {"ok": True, "arayuz": ad.strip(), "kalite": round(kalite / 70 * 100), "sinyal": int(seviye)}
-                break
+                adaylar.append({"ok": True, "arayuz": ad.strip(), "kalite": round(kalite / 70 * 100), "sinyal": int(seviye)})
+        # Mert 2026-12-20: USB Wi-Fi takildi, ic Wi-Fi kapali duruyor -> bagli olani sec
+        if len(adaylar) > 1 and shutil.which("iw"):
+            for a in adaylar:
+                try:
+                    if "Connected" in subprocess.run(["iw", "dev", a["arayuz"], "link"], capture_output=True, text=True, timeout=5).stdout:
+                        adaylar = [a]
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
+        if adaylar:
+            out = adaylar[0]
     except (OSError, ValueError, IndexError):
         pass
     if out.get("ok") and shutil.which("iw"):
