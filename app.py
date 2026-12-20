@@ -3415,6 +3415,9 @@ def api_dosya_islem():
             tam = _dosya_yol(b.get("yol"))
             if tam == os.path.realpath(DOSYA_DIR):
                 raise ValueError("Ana klasör")
+            if islem in ("ad", "tasi", "sil") and os.path.ismount(tam):
+                raise ValueError("Bu klasör harici diskte, adı değiştirilemez / taşınamaz / silinemez")
+            eski_rel = os.path.relpath(tam, os.path.realpath(DOSYA_DIR)).replace(os.sep, "/")
             if islem == "ad":
                 ad = _dosya_ad(b.get("ad"))
                 yeni = os.path.join(os.path.dirname(tam), ad)
@@ -3425,7 +3428,8 @@ def api_dosya_islem():
                 hedef = _dosya_yol(b.get("hedef"))
                 if not os.path.isdir(hedef) or hedef == tam or hedef.startswith(tam + os.sep):
                     raise ValueError("Buraya taşınamaz")
-                shutil.move(tam, os.path.join(hedef, _dosya_bos_ad(hedef, os.path.basename(tam))))
+                yeni = os.path.join(hedef, _dosya_bos_ad(hedef, os.path.basename(tam)))
+                shutil.move(tam, yeni)
             elif islem == "sil":
                 if os.path.isdir(tam):
                     _klasor_sifre_kontrol(b)        # Mert: klasor silerken sifre (tek dosya / fotograf haric)
@@ -3434,6 +3438,18 @@ def api_dosya_islem():
                 shutil.rmtree(DOSYA_COP, ignore_errors=True)
             else:
                 raise ValueError("Bilinmeyen işlem")
+            if islem in ("ad", "tasi") and os.path.isdir(yeni):
+                # iPhone otomatik yukleme linki klasorle birlikte gelsin
+                yeni_rel = os.path.relpath(yeni, os.path.realpath(DOSYA_DIR)).replace(os.sep, "/")
+                d = _load_json(DOSYA_OTO) or {}
+                deg = False
+                for v in d.values():
+                    y = v.get("yol") or ""
+                    if y == eski_rel or y.startswith(eski_rel + "/"):
+                        v["yol"] = yeni_rel + y[len(eski_rel):]
+                        deg = True
+                if deg:
+                    _save_json(DOSYA_OTO, d)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True)
     except (ValueError, OSError) as e:
