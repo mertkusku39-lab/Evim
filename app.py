@@ -3059,6 +3059,7 @@ def _dosya_kaydet(dosyalar, yer):
 @app.route("/api/dosyalar/yukle", methods=["POST"])
 @login_required
 def api_dosya_yukle():
+    _son_yukleme[0] = time.time()
     try:
         yer = _dosya_yol(request.form.get("yol"), olmali=False)
         kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
@@ -3170,6 +3171,7 @@ def _oto_ham_kaydet(yer, v):
 
 @app.route("/api/dosyalar/oto/yukle", methods=["POST"])
 def api_dosya_oto_yukle():
+    _son_yukleme[0] = time.time()
     k = str(request.args.get("k") or request.form.get("k") or "")
     d = _load_json(DOSYA_OTO) or {}
     v = next((d[x] for x in d if hmac.compare_digest(x.encode(), k.encode())), None) if k else None
@@ -6318,6 +6320,9 @@ def api_update():
     return jsonify(updated=True, version=current_version())
 
 
+_son_yukleme = [0.0]     # dosya yuklemesi surerken otomatik guncelleme beklesin (Mert 2026-12-20)
+
+
 def _auto_updater():
     """10 dakikada bir GitHub'a bakar; yeni surum varsa indirir ve Evim'i yeniden baslatir.
     Acik ekranlar 1 dk icinde kendini yeniler. Evden ayrilma geri sayimi sirasinda beklenir."""
@@ -6325,6 +6330,7 @@ def _auto_updater():
     while True:
         try:
             if os.path.isdir(os.path.join(HERE, ".git")) and not leave_running() \
+                    and time.time() - _son_yukleme[0] > 300 \
                     and git("fetch", "-q", "origin").returncode == 0:
                 behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()
                 if behind.isdigit() and int(behind) > 0:
