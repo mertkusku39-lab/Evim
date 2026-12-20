@@ -3247,6 +3247,92 @@ def api_dosya_indir():
         return jsonify(error=str(e)), 404
 
 
+class _ZipAkis:
+    """zipfile'in yazdigi baytlari parca parca disari veren, geri sarilamayan akis."""
+    def __init__(self):
+        self.buf, self.n = [], 0
+
+    def write(self, b):
+        self.buf.append(bytes(b)); self.n += len(b)
+        return len(b)
+
+    def tell(self):
+        return self.n
+
+    def flush(self):
+        pass
+
+    def al(self):
+        out = b"".join(self.buf); self.buf = []
+        return out
+
+
+@app.route("/api/dosyalar/zip", methods=["GET", "POST"])
+@login_required
+def api_dosya_zip():
+    """Secilen dosya / klasorleri tek zip olarak indir (Mert 2026-12-20). Sikistirma yok, orijinal kalite."""
+    import zipfile
+    v = request.form.get("yollar") or request.args.get("yollar") or "[]"
+    try:
+        yollar = json.loads(v)
+        if isinstance(yollar, str):
+            yollar = [yollar]
+        liste, kok = [], os.path.realpath(DOSYA_DIR)
+        for rel in yollar[:2000]:
+            tam = _dosya_yol(rel)
+            ust = os.path.dirname(tam)
+            if os.path.isdir(tam):
+                for d, ks, fs in os.walk(tam):
+                    ks[:] = sorted(k for k in ks if not k.startswith("."))
+                    for f in sorted(fs):
+                        if f.startswith("."):
+                            continue
+                        t = os.path.join(d, f)
+                        liste.append((t, os.path.relpath(t, ust)))
+            elif os.path.isfile(tam):
+                liste.append((tam, os.path.basename(tam)))
+        if not liste:
+            raise FileNotFoundError("İndirilecek dosya yok")
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 404
+    if len(yollar) == 1 and os.path.isdir(_dosya_yol(yollar[0])):
+        ad = _dosya_ad(os.path.basename(_dosya_yol(yollar[0])))
+    else:
+        ad = "Dosyalarim_" + simdi_tr().strftime("%Y%m%d_%H%M")
+
+    def akis():
+        a = _ZipAkis()
+        with zipfile.ZipFile(a, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+            gorulen = set()
+            for tam, isim in liste:
+                isim = isim.replace(os.sep, "/")
+                if isim in gorulen:
+                    continue
+                gorulen.add(isim)
+                try:
+                    zi = zipfile.ZipInfo.from_file(tam, isim)
+                    zi.compress_type = zipfile.ZIP_STORED
+                    with open(tam, "rb") as f, z.open(zi, "w", force_zip64=True) as w:
+                        while True:
+                            b = f.read(1 << 20)
+                            if not b:
+                                break
+                            w.write(b)
+                            if a.n and len(a.buf) > 0:
+                                yield a.al()
+                except OSError:
+                    continue
+                yield a.al()
+        yield a.al()
+
+    from flask import Response
+    from urllib.parse import quote
+    return Response(akis(), mimetype="application/zip", headers={
+        "Content-Disposition": "attachment; filename=\"%s.zip\"; filename*=UTF-8''%s.zip" % (
+            re.sub(r"[^A-Za-z0-9_.-]", "_", ad), quote(ad)),
+        "Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
 @app.route("/api/dosyalar/kucuk")
 @login_required
 def api_dosya_kucuk():
@@ -7696,7 +7782,7 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
 NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
-              "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir",
+              "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
               "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 

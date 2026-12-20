@@ -153,7 +153,7 @@
   <div class="onal" id="onal"></div>
 </div>
 <div class="yuk" id="yuk"><div class="ust"><span id="yukAd"></span><b id="yukYuz"></b></div><div class="bar"><i id="yukBar"></i></div></div>
-<div class="secbar" id="secBar"><button id="sbKapat" aria-label="Seçimi bitir">✕</button><b id="sbSay">0 seçildi</b><button id="sbTum">Tümü</button><button class="ana" id="sbTas">Taşı</button><button class="kir" id="sbSil">Sil</button></div>
+<div class="secbar" id="secBar"><button id="sbKapat" aria-label="Seçimi bitir">✕</button><b id="sbSay">0 seçildi</b><button id="sbTum">Tümü</button><button id="sbInd">İndir</button><button class="ana" id="sbTas">Taşı</button><button class="kir" id="sbSil">Sil</button></div>
 <div class="toast" id="toast"></div>
 <div class="birak" id="birak">Buraya bırak, yükleyeyim</div>
 
@@ -304,6 +304,7 @@ const seciliOgeler = () => gorunen.filter(x => secili.has(x.yol));
 $("sbKapat").onclick = secBitir;
 $("sbTum").onclick = () => { const hep = gorunen.every(x => secili.has(x.yol)); gorunen.forEach(x => hep ? secili.delete(x.yol) : secili.add(x.yol)); ciz(); secSay(); };
 $("sbTas").onclick = () => { const xs = seciliOgeler(); if (!xs.length) { toast("Önce dokunarak seç"); return; } tasi(xs); };
+$("sbInd").onclick = () => { const xs = seciliOgeler(); if (!xs.length) { toast("Önce dokunarak seç"); return; } if (xs.length === 1 && !xs[0].klasor) indir(xs[0]); else zipIndir(xs); };
 $("sbSil").onclick = () => { const xs = seciliOgeler(); if (!xs.length) { toast("Önce dokunarak seç"); return; } sil(xs); };
 async function topluIslem(xs, b, mesaj) {
   let ok = 0, hata = "";
@@ -359,7 +360,7 @@ async function islem(b, mesaj) {
 }
 function menu(x) {
   ac(`<h3>${esc(x.ad)}</h3>
-    ${x.klasor ? "" : '<button class="sb" id="mAc"><i>👁</i>Aç</button><button class="sb" id="mInd"><i>⬇</i>İndir</button>' + (navigator.share ? '<button class="sb" id="mPay"><i>↗</i>Paylaş</button>' : "")}
+    ${x.klasor ? '<button class="sb" id="mZip"><i>⬇</i>Zip olarak indir</button>' : '<button class="sb" id="mAc"><i>👁</i>Aç</button><button class="sb" id="mInd"><i>⬇</i>İndir</button>' + (navigator.share ? '<button class="sb" id="mPay"><i>↗</i>Paylaş</button>' : "")}
     <button class="sb" id="mAd"><i>✎</i>Adını değiştir</button>
     <button class="sb" id="mTas"><i>➜</i>Taşı</button>
     <button class="sb kir" id="mSil"><i>🗑</i>Sil</button>`);
@@ -368,6 +369,7 @@ function menu(x) {
     $("mInd").onclick = () => { kapatOrt(); indir(x); };
     if ($("mPay")) $("mPay").onclick = () => { kapatOrt(); paylas(x); };
   }
+  if (x.klasor) $("mZip").onclick = () => { kapatOrt(); zipIndir([x]); };
   $("mAd").onclick = () => adDegistir(x);
   $("mTas").onclick = () => tasi(x);
   $("mSil").onclick = () => sil(x);
@@ -431,6 +433,12 @@ async function tasi(x) {
   $("tTam").onclick = async () => { if (sec === null) { toast("Bir klasör seç"); return; } kapatOrt();
     if (!tek) { topluIslem(xs, { islem: "tasi", hedef: sec }, "taşındı"); return; }
     if (await islem({ islem: "tasi", yol: xs[0].yol, hedef: sec }, "Taşındı") && $("on").classList.contains("show")) kapatOn(); };
+}
+function zipIndir(xs) {
+  const f = document.createElement("form"); f.method = "POST"; f.action = "/api/dosyalar/zip"; f.style.display = "none";
+  const i = document.createElement("input"); i.type = "hidden"; i.name = "yollar"; i.value = JSON.stringify(xs.map(z => z.yol));
+  f.appendChild(i); document.body.appendChild(f); f.submit(); f.remove();
+  toast("Zip hazırlanıyor, indirme birazdan başlar");
 }
 function indir(x) { const a = document.createElement("a"); a.href = url(x.yol, 1); a.download = x.ad; document.body.appendChild(a); a.click(); a.remove(); }
 async function paylas(x) {
