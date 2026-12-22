@@ -1191,7 +1191,8 @@ async function disKapi() {
       $("srvChips").innerHTML = c.join("");
       const y = j.yukleme || [], n = y.length;
       const parca = y.map((g, i) => [g, i]).reverse().filter(([g, i]) => g[2] > 0 || i === n - 1)
-        .map(([g, i]) => gunAd(g[0], i, n) + ": " + (g[2] ? GB(g[1]) + " · " + g[2] + " dosya" : "yükleme yok"));
+        .map(([g, i]) => gunAd(g[0], i, n) + ": " + (g[2] ? [g[2] - (g[4] || 0) ? "Laptop " + GB(g[1] - (g[3] || 0)) + " · " + (g[2] - (g[4] || 0)) + " dosya" : "",
+          g[4] ? "USB " + GB(g[3]) + " · " + g[4] + " dosya" : ""].filter(Boolean).join(", ") : "yükleme yok"));
       const t = parca.length ? "📤 Yüklenen · " + parca.join("   ·   ") : "";
       if (t !== sonKay) { sonKay = t; $("srvKayT").textContent = t; $("srvKay").style.display = t ? "" : "none"; }
       $("srvKart").style.display = "";

@@ -3067,11 +3067,15 @@ _VIDEO_UZ = (".mp4", ".mov", ".m4v", ".3gp", ".mkv", ".webm", ".avi")
 def _dosya_boyut_toplam(kok):
     """Mert 2026-12-19: Dosyalarim toplam kac GB; 2026-12-20: her klasorde (alt klasorler dahil) kac foto/video (30 sn onbellek)."""
     if time.time() - _dosya_boyut["t"] > 30:
-        top, say, gun = 0, {}, {}
+        top, say, gun, gun_usb = 0, {}, {}, {}
         sinir = time.time() - 31 * 86400
         gun_ad = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t + 3 * 3600))   # Turkiye gunu
+        usb_kok = []   # Mert 2026-12-22: USB diske bagli klasorler ayri sayilir
         for dp, dns, fns in os.walk(kok):
             dns[:] = [x for x in dns if not x.startswith(".")]
+            if dp != kok and os.path.ismount(dp):
+                usb_kok.append(dp + os.sep)
+            gun_hedef = gun_usb if any((dp + os.sep).startswith(u) for u in usb_kok) else gun
             f_, v_, b_ = 0, 0, 0
             for f in fns:
                 try:
@@ -3079,7 +3083,7 @@ def _dosya_boyut_toplam(kok):
                     b_ += st.st_size
                     if not f.startswith(".") and st.st_ctime >= sinir:
                         g = gun_ad(st.st_ctime)
-                        c = gun.setdefault(g, [0, 0])
+                        c = gun_hedef.setdefault(g, [0, 0])
                         c[0] += st.st_size
                         c[1] += 1
                 except OSError:
@@ -3099,7 +3103,7 @@ def _dosya_boyut_toplam(kok):
                     c[0] += f_
                     c[1] += v_
                     c[2] += b_
-        _dosya_boyut.update(t=time.time(), v=top, say=say, gun=gun)
+        _dosya_boyut.update(t=time.time(), v=top, say=say, gun=gun, gun_usb=gun_usb)
     return _dosya_boyut["v"]
 
 
@@ -3111,13 +3115,49 @@ def _yukleme_gunluk(gun_sayisi=14):
     except OSError:
         pass
     g = _dosya_boyut.get("gun") or {}
+    gu = _dosya_boyut.get("gun_usb") or {}
+    kay = _load_json(YUKLEME_LOG) or {}
     bugun = time.time() + 3 * 3600
     out = []
     for i in range(gun_sayisi - 1, -1, -1):
         k = time.strftime("%Y-%m-%d", time.gmtime(bugun - i * 86400))
-        b, a = g.get(k, [0, 0])
-        out.append([k, b, a])
+        pb, pa = g.get(k, [0, 0])
+        kp, ku = (kay.get(k) or {}).get("pc", [0, 0]), (kay.get(k) or {}).get("usb", [0, 0])
+        pb, pa = max(pb, kp[0]), max(pa, kp[1])
+        ub, ua = gu.get(k, [0, 0])
+        ub, ua = max(ub, ku[0]), max(ua, ku[1])
+        out.append([k, pb + ub, pa + ua, ub, ua])
     return out
+
+
+# Mert 2026-12-22: "Burcin'in telefonundan USB'ye yuklenenleri saymiyor" -> Evim'e gelen her yukleme gun gun kaydedilir
+# (USB diskteki NTFS'te dosya zamani guvenilmez). SMB/FolderSync yuklemeleri hala dosya zamanindan sayilir.
+YUKLEME_LOG = os.path.join(HERE, "veri", "yukleme_log.json")
+_ylog_lock = threading.Lock()
+
+
+def _yukleme_kaydet(yer, adlar):
+    if not adlar:
+        return
+    try:
+        b = sum(os.path.getsize(os.path.join(yer, a)) for a in adlar if os.path.exists(os.path.join(yer, a)))
+        kok, p, usb = os.path.realpath(DOSYA_DIR), os.path.abspath(yer), False
+        while p.startswith(kok) and p != kok:
+            if os.path.ismount(p):
+                usb = True
+                break
+            p = os.path.dirname(p)
+        k = simdi_tr().strftime("%Y-%m-%d")
+        with _ylog_lock:
+            d = _load_json(YUKLEME_LOG) or {}
+            c = d.setdefault(k, {}).setdefault("usb" if usb else "pc", [0, 0])
+            c[0] += b
+            c[1] += len(adlar)
+            for eski in sorted(d)[:-40]:
+                d.pop(eski, None)
+            _save_json(YUKLEME_LOG, d)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _disk_bilgi():
@@ -3263,6 +3303,7 @@ def api_dosya_yukle():
     try:
         yer = _dosya_yol(request.form.get("yol"), olmali=False)
         kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
+        _yukleme_kaydet(yer, kay)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True, kaydedilen=kay)
     except (ValueError, OSError) as e:
@@ -3410,6 +3451,7 @@ def api_dosya_oto_yukle():
                 if hash_yeni and kay:
                     x["hash"] = (x.get("hash") or [])[-30000:] + [hash_yeni]
         _save_json(DOSYA_OTO, d)
+        _yukleme_kaydet(yer, kay)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True, kaydedilen=len(kay), atlanan=atla)
     except (ValueError, OSError) as e:
@@ -3423,6 +3465,7 @@ def dosya_paylas():
     try:
         yer = _dosya_yol("Paylaşılanlar", olmali=False)
         kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
+        _yukleme_kaydet(yer, kay)
         metin = "\n".join(x for x in (request.form.get("baslik"), request.form.get("metin"), request.form.get("link")) if x)
         if metin.strip() and not kay:
             with _dosya_lock:

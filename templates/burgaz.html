@@ -1096,9 +1096,10 @@ function srvHTML() {
   const ykTop = yk.reduce((a, x) => a + x[1], 0), ykBug = yk.length ? yk[yk.length - 1] : null;
   const ykGB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : b ? "<1 MB" : "";
   const ykHTML = yk.length ? `<div class="m big"><div class="mhead"><span class="ml">Dosyalarım'a yüklenen · son ${yk.length} gün</span>
-      <span class="mv">${ykBug && ykBug[2] ? "Bugün " + ykGB(ykBug[1]) + ` <small>${ykBug[2]} dosya</small>` : "Bugün yok"}</span></div>
-      <div class="ybar">${yk.map((x, i) => `<div title="${x[0]}: ${ykGB(x[1]) || "0"} · ${x[2]} dosya"><em>${x[1] ? ykGB(x[1]) : ""}</em><i class="${x[1] ? "" : "bos"}" style="height:${x[1] ? Math.max(4, x[1] / ykMax * 70) : 2}px"></i><span>${i === yk.length - 1 ? "bugün" : new Date(x[0] + "T12:00:00").getDate()}</span></div>`).join("")}</div>
-      <div class="sinfo" style="margin-top:4px">Toplam ${ykGB(ykTop) || "0"} · ${yk.reduce((a, x) => a + x[2], 0)} dosya</div></div>` : "";
+      <span class="mv">${ykBug && ykBug[2] ? "Bugün " + [ykBug[2] - (ykBug[4] || 0) ? "Laptop " + ykGB(ykBug[1] - (ykBug[3] || 0)) + ` <small>${ykBug[2] - (ykBug[4] || 0)} dosya</small>` : "", ykBug[4] ? "USB " + ykGB(ykBug[3]) + ` <small>${ykBug[4]} dosya</small>` : ""].filter(Boolean).join(" · ") : "Bugün yok"}</span></div>
+      <div class="ybar">${yk.map((x, i) => { const u = x[1] ? Math.round((x[3] || 0) / x[1] * 100) : 0;
+        return `<div title="${x[0]}: laptop ${ykGB(x[1] - (x[3] || 0)) || "0"} · USB ${ykGB(x[3] || 0) || "0"}"><em>${x[1] ? ykGB(x[1]) : ""}</em><i class="${x[1] ? "" : "bos"}" style="height:${x[1] ? Math.max(4, x[1] / ykMax * 70) : 2}px${u ? `;background:linear-gradient(180deg,#ffc27a 0,#e08a2e ${u}%,#7fd3ff ${u}%,#2f86c9 100%)` : ""}"></i><span>${i === yk.length - 1 ? "bugün" : new Date(x[0] + "T12:00:00").getDate()}</span></div>`; }).join("")}</div>
+      <div class="sinfo" style="margin-top:4px"><span style="color:#7fd3ff">■</span> Laptop ${ykGB(ykTop - yk.reduce((a, x) => a + (x[3] || 0), 0)) || "0"} · <span style="color:#ffc27a">■</span> USB disk ${ykGB(yk.reduce((a, x) => a + (x[3] || 0), 0)) || "0"} · toplam ${yk.reduce((a, x) => a + x[2], 0)} dosya</div></div>` : "";
   const up = d.acik_sn != null ? (() => { const gn = Math.floor(d.acik_sn / 86400), sa = Math.floor(d.acik_sn % 86400 / 3600), dk = Math.floor(d.acik_sn % 3600 / 60);
     return gn ? `${gn} gün ${sa} saat` : `${sa} saat ${dk} dk`; })() : null;
   const bilgi = [up ? `Kapanmadan çalışıyor: <b>${up}</b>` : "",

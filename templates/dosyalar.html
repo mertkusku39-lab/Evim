@@ -556,7 +556,8 @@ async function laptop() {
     const GBy = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
     if (j.canli) { const akt = j.canli[0] >= 0.5 || j.canli[1] >= 0.5 || (j.son_yukleme_sn != null && j.son_yukleme_sn < 60);
       h.push(`<span class="${akt ? "akt" : ""}"><i class="dot"></i>${akt ? "Aktarım" : "Sessiz"} <b>↓${j.canli[0].toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ↑${j.canli[1].toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</b> Mbit</span>`); }
-    if (j.bugun) h.push(`<span>Bugün <b>${j.bugun[1] ? GBy(j.bugun[0]) + " · " + j.bugun[1] + " dosya" : "yükleme yok"}</b></span>`);
+    if (j.bugun) { const b = j.bugun, pn = b[1] - (b[3] || 0);
+      h.push(`<span>Bugün <b>${b[1] ? [pn ? "Laptop " + GBy(b[0] - (b[2] || 0)) + " · " + pn : "", b[3] ? "USB " + GBy(b[2]) + " · " + b[3] : ""].filter(Boolean).join(" | ") + " dosya" : "yükleme yok"}</b></span>`); }
     $("lap").innerHTML = h.join("");
   } catch (e) { /* */ }
 }
