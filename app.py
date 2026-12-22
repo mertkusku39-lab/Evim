@@ -3410,6 +3410,57 @@ def _oto_ham_kaydet(yer, v):
         raise
 
 
+# Mert 2026-12-22: 200 gunluk toplu gonderim her calismada bastan basliyor, gelmis fotograflar da bastan sona yukleniyordu.
+# Kestirme her fotografi gondermeden once burada sorar: "VAR" ise atlar, "YOK" ise gonderir.
+# Fotografin adi (IMG_1234) ya da bayt boyutu klasorde varsa VAR. Eski gelenler (adi IMG_<zaman>_<hash>) boyuttan taninir.
+_oto_var_onbellek = {}   # klasor -> (zaman, {boyutlar}, {ad kokleri})
+
+
+def _oto_var_kume(yer):
+    o = _oto_var_onbellek.get(yer)
+    if o and time.time() - o[0] < 120:
+        return o
+    boy, adlar = set(), set()
+    for dp, dns, fns in os.walk(yer):
+        dns[:] = [x for x in dns if not x.startswith(".")]
+        for f in fns:
+            if f.startswith("."):
+                continue
+            try:
+                boy.add(os.path.getsize(os.path.join(dp, f)))
+            except OSError:
+                pass
+            adlar.add(os.path.splitext(f)[0].lower())
+    o = (time.time(), boy, adlar)
+    _oto_var_onbellek[yer] = o
+    return o
+
+
+@app.route("/api/dosyalar/oto/var", methods=["GET", "POST"])
+def api_dosya_oto_var():
+    _son_yukleme[0] = time.time()
+    k = str(request.args.get("k") or "")
+    d = _load_json(DOSYA_OTO) or {}
+    v = next((d[x] for x in d if hmac.compare_digest(x.encode(), k.encode())), None) if k else None
+    if not v:
+        return "ANAHTAR", 403
+    try:
+        yer = _dosya_yol(v["yol"], olmali=False)
+    except (ValueError, OSError):
+        return "YOK"
+    _, boy, adlar = _oto_var_kume(yer)
+    ad = os.path.splitext(str(request.args.get("ad") or "").strip())[0].lower()
+    rakam = re.sub(r"\D", "", str(request.args.get("boyut") or ""))
+    var = (int(rakam) in boy) if rakam else bool(ad and ad in adlar)   # boyut geldiyse boyut belirler (IMG_0001 adlari yillar icinde tekrar eder)
+    if var:
+        for x in d.values():
+            if x.get("yol") == v["yol"]:
+                x["atlanan"] = x.get("atlanan", 0) + 1
+                x["son"] = int(time.time())
+        _save_json(DOSYA_OTO, d)
+    return "VAR" if var else "YOK"
+
+
 @app.route("/api/dosyalar/oto/yukle", methods=["POST"])
 def api_dosya_oto_yukle():
     _son_yukleme[0] = time.time()
@@ -3452,6 +3503,14 @@ def api_dosya_oto_yukle():
                     x["hash"] = (x.get("hash") or [])[-30000:] + [hash_yeni]
                 x.pop("hata", None)
         _save_json(DOSYA_OTO, d)
+        o = _oto_var_onbellek.get(yer)
+        for a in kay:
+            try:
+                if o:
+                    o[1].add(os.path.getsize(os.path.join(yer, a)))
+                    o[2].add(os.path.splitext(a)[0].lower())
+            except OSError:
+                pass
         _yukleme_kaydet(yer, kay)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True, kaydedilen=len(kay), atlanan=atla)
@@ -8160,7 +8219,7 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
