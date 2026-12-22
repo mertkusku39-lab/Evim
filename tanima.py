@@ -486,6 +486,7 @@ class KameraIzci:
         self.surekli_durum = {}  # kamera adi -> {t, not, gordu}
         self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
+        self.olay_cb = None     # fn(cid, ad, {sinif: puan}): kalici olay kaydi (app.py)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
         self.son_bebek = 0
@@ -635,6 +636,11 @@ class KameraIzci:
         self.park[cid] = eski[-20:]
         if kaydet or bulunan:
             self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
+        if bulunan and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
+            try:
+                self.olay_cb(cid, ad, bulunan)
+            except Exception:  # noqa: BLE001
+                pass
         for s, p in bulunan.items():
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
                 continue

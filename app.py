@@ -7519,6 +7519,75 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
                   lambda: (_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"))
 
 
+# --- Kamera olaylari (Mert 2026-12-22, sadece telefon): tanima ne zaman ne gordu (insan, kedi, arac...). Dokununca o aralik
+# kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun, kayitlar da 7 gun tutuluyor).
+TANIMA_OLAY_PATH = os.path.join(DATA_DIR, "tanima_olaylar.json")
+_tolay_lock = threading.Lock()
+TOLAY_BIRLESTIR = 90     # ayni kamerada 90 sn icindeki gorulmeler tek olay (bahce kamerasi 5 sn'de bir bakiyor)
+TOLAY_ONCE, TOLAY_SONRA = 15, 20   # izlerken olaydan 15 sn once basla, son gorulmeden 20 sn sonra bitir
+
+
+def _tanima_olay_kaydet(cid, ad, bulunan):
+    now = int(time.time())
+    with _tolay_lock:
+        lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
+        son = next((o for o in reversed(lst) if o.get("cid") == cid), None)
+        if son and now - son.get("son", son["t"]) <= TOLAY_BIRLESTIR:
+            son["son"] = now
+            for k, v in bulunan.items():
+                son["s"][k] = round(max(son["s"].get(k, 0), v), 2)
+        else:
+            lst.append({"t": now, "son": now, "cid": cid, "ad": ad, "s": {k: round(v, 2) for k, v in bulunan.items()}})
+        lst = [o for o in lst if now - o["t"] < 7 * 86400][-3000:]
+        _save_json(TANIMA_OLAY_PATH, {"olaylar": lst})
+
+
+IZCI.olay_cb = _tanima_olay_kaydet
+
+
+def _tolay_klip(o):
+    """Olayin kayittaki yeri: [{dosya, bas, bit}] (dosya icindeki saniyeler), ya da durum metni."""
+    if KAYIT is None:
+        return None, "Kayıt kapalı"
+    t0, t1 = o["t"] - TOLAY_ONCE, o.get("son", o["t"]) + TOLAY_SONRA
+    parca = KAYIT.parcalar(o["cid"], t0 - 400, t1)
+    out = []
+    for p in parca:
+        if p["t"] + p["sure"] <= t0 or p["t"] >= t1:
+            continue
+        if p.get("simdi") or not p.get("dosya"):
+            return out or None, "Kayıt birkaç dakika içinde hazır olur"
+        out.append({"dosya": p["dosya"], "bas": round(max(0, t0 - p["t"]), 1), "bit": round(min(p["sure"], t1 - p["t"]), 1)})
+    return (out, None) if out else (None, "Bu ana ait kayıt yok")
+
+
+@app.route("/api/telefon/kamera-olaylar")
+@login_required
+def api_telefon_kamera_olaylar():
+    from tanima import ADLAR
+    lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
+    lst = sorted(lst, key=lambda o: -o["t"])[:int(request.args.get("n", 40) or 40)]
+    out = []
+    for o in lst:
+        klip, neden = _tolay_klip(o)
+        out.append({"t": o["t"], "son": o.get("son", o["t"]), "cid": o["cid"], "kamera": o["ad"],
+                    "ne": [ADLAR.get(k, k) for k, _ in sorted(o["s"].items(), key=lambda x: -x[1])],
+                    "siniflar": sorted(o["s"], key=lambda k: -o["s"][k]), "klip": klip, "neden": neden})
+    return jsonify(olaylar=out, simdi=int(time.time()))
+
+
+@app.route("/api/telefon/kayit")
+@login_required
+def api_telefon_kayit():
+    """Telefon linkinden (Funnel) kayit dosyasi: /kayit/<id>/<dosya> ile ayni, ama sabit yol (izinli liste tam yol ister)."""
+    kid, dosya = request.args.get("id", ""), request.args.get("dosya", "")
+    yol = KAYIT.yol(kid, dosya) if KAYIT is not None else None
+    if not yol or _kayit_haric(KAYIT.adlar.get(kid, "")):
+        return "Kayıt yok.", 404
+    KAYIT.hvc1_duzelt(yol)
+    return send_file(yol, mimetype="video/mp4", conditional=True, max_age=0)
+
+
 @app.route("/api/bebek/kare")
 @login_required
 def api_bebek_kare():
@@ -8030,7 +8099,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 

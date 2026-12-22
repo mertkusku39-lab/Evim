@@ -268,6 +268,28 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .srvk .kay span { display:inline-block; padding-left:100%; animation:kayYazi 28s linear infinite; }
   @keyframes kayYazi { from { transform:translateX(0); } to { transform:translateX(-100%); } }
 </style>
+<style>
+/* Mert 2026-12-22: kamera olaylari */
+.kfil{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.kfil button{font:inherit;font-size:12.5px;font-weight:600;color:#c3cad5;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 11px;cursor:pointer}
+.kfil button.on{color:#0d1a26;background:#7fd3ff;border-color:#7fd3ff}
+.kol{display:flex;align-items:center;gap:11px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.06);cursor:pointer}
+.kol:first-child{border-top:0}
+.kol .koli{flex:0 0 36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(127,211,255,.12)}
+.kol .koli.insan{background:rgba(255,120,100,.16)}
+.kol .kolt{flex:1;min-width:0}.kol .kolt b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kol .kolt small{display:block;font-size:12px;color:#8e99a8;margin-top:2px}
+.kol .kolz{font-size:13px;font-weight:700;color:#e9eef5;white-space:nowrap}.kol.yok{opacity:.55}
+.kolda{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;color:#7fd3ff;background:none;border:0;padding:8px;cursor:pointer}
+.kov{position:fixed;top:0;left:0;right:0;bottom:0;z-index:90;background:rgba(5,8,12,.97);display:none;flex-direction:column;justify-content:center;padding:16px}
+.kov.show{display:flex}
+.kov .kb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:#e9eef5}
+.kov .kb div{flex:1;min-width:0}.kov .kb b{display:block;font-size:16px}.kov .kb small{color:#9aa6b8;font-size:12.5px}
+.kov video{width:100%;max-height:70vh;background:#000;border-radius:14px}
+.kov .kdur{font-size:13px;color:#9aa6b8;margin-top:8px;text-align:center;min-height:18px}
+.kov .kkap{font:inherit;font-weight:700;font-size:16px;color:#1b1404;background:linear-gradient(145deg,#ffd36b,#ffa53d);border:0;border-radius:14px;padding:13px;margin-top:14px;cursor:pointer}
+.kov .ktek{font:inherit;font-size:14px;color:#7fd3ff;background:none;border:0;padding:8px;cursor:pointer;display:none}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -327,6 +349,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
       <div class="rrow"><button class="rk w" data-t="geri">Geri</button><button class="rk w" data-t="ana">Ana menü</button><button class="rk w" data-t="kaynak">Kaynak</button><button class="rk w" data-t="sessiz">Sessiz</button></div>
       </div>
+    </div>
+    <!-- Mert 2026-12-22: kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
+    <div class="card" id="kolKart" style="display:none">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="M17 10l4-2v8l-4-2"/></svg></span>
+        <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Kameraların gördükleri · dokun, o anı izle</div></div>
+      </div>
+      <div class="kfil" id="kolFil"></div>
+      <div id="kolList"></div>
+      <button class="kolda" id="kolDaha" onclick="kolN += 20; kolCiz()" style="display:none">Daha fazla göster</button>
     </div>
     </div>
     <!-- Mert 2026-12-19: Klima sekmesi yeni gorunum: once Koy / Burgaz secimi, sonra kadranli klima ekrani -->
@@ -1200,6 +1232,82 @@ async function disKapi() {
   }
   yukle(); setInterval(yukle, 60000);
 })();
+</script>
+<div class="kov" id="kov">
+  <div class="kb"><div><b id="kovB"></b><small id="kovS"></small></div></div>
+  <video id="kovV" controls playsinline muted></video>
+  <div class="kdur" id="kovD"></div>
+  <button class="ktek" id="kovTek" onclick="kolOyna(kolAcik)">↻ Tekrar izle</button>
+  <button class="kkap" onclick="kolKapat()">Kapat</button>
+</div>
+<script>
+// Mert 2026-12-22: Kamera olaylari. Ornek: "Kumes kamerasi · insan · 14:32". Dokununca sadece o aralik kayittan oynar, Kapat ile kapanir.
+const KOL_IKON = { person: "🧍", cat: "🐈", dog: "🐕", car: "🚗", truck: "🚚", motorcycle: "🏍", bird: "🐦" };
+let KOL = [], kolN = 15, kolF = "", kolAcik = null, kolParca = 0;
+function kolZaman(t) {
+  const d = new Date(t * 1000), b = new Date(), dn = new Date(Date.now() - 86400000);
+  const hm = d.toTimeString().slice(0, 5);
+  if (d.toDateString() === b.toDateString()) return "Bugün " + hm;
+  if (d.toDateString() === dn.toDateString()) return "Dün " + hm;
+  return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()] + " " + hm;
+}
+const kolBas = x => x.charAt(0).toLocaleUpperCase("tr") + x.slice(1);
+function kolCiz() {
+  const kams = [...new Set(KOL.map(o => o.kamera))];
+  $("kolFil").innerHTML = kams.length > 1 ? ['<button class="' + (kolF ? "" : "on") + '" data-k="">Hepsi</button>']
+    .concat(kams.map(k => '<button class="' + (kolF === k ? "on" : "") + '" data-k="' + k.replace(/"/g, "&quot;") + '"></button>')).join("") : "";
+  [...$("kolFil").querySelectorAll("button")].forEach(b => { if (b.dataset.k) b.textContent = b.dataset.k; b.onclick = () => { kolF = b.dataset.k; kolN = 15; kolCiz(); }; });
+  const l = KOL.filter(o => !kolF || o.kamera === kolF), el = $("kolList");
+  el.innerHTML = l.length ? "" : '<div class="note" style="padding:8px 4px">Henüz bir şey görülmedi.</div>';
+  l.slice(0, kolN).forEach(o => {
+    const r = document.createElement("div"); r.className = "kol" + (o.klip ? "" : " yok");
+    const sure = o.son - o.t;
+    r.innerHTML = '<span class="koli' + (o.siniflar[0] === "person" ? " insan" : "") + '">' + (KOL_IKON[o.siniflar[0]] || "👁") + '</span><div class="kolt"><b></b><small></small></div><span class="kolz"></span>';
+    r.querySelector("b").textContent = kolBas(o.ne.join(", ")) + " algılandı";
+    r.querySelector("small").textContent = o.kamera + " · " + (o.klip ? (sure >= 60 ? Math.round(sure / 60) + " dk sürdü · " : "") + "dokun, izle" : (o.neden || "kayıt yok"));
+    r.querySelector(".kolz").textContent = kolZaman(o.t);
+    r.onclick = () => o.klip ? kolOyna(o) : toast(o.neden || "Bu ana ait kayıt yok");
+    el.appendChild(r);
+  });
+  $("kolDaha").style.display = l.length > kolN ? "" : "none";
+}
+async function kolYukle() {
+  if (document.hidden || kolAcik) return;
+  try {
+    const r = await fetch("/api/telefon/kamera-olaylar?n=150", { cache: "no-store" }); if (!r.ok) return;
+    KOL = (await r.json()).olaylar || []; $("kolKart").style.display = ""; kolCiz();
+  } catch (e) { /* */ }
+}
+function kolOyna(o) {
+  kolAcik = o; kolParca = 0;
+  $("kovB").textContent = o.kamera + " · " + kolBas(o.ne.join(", "));
+  $("kovS").textContent = kolZaman(o.t) + " · algılandığı aralık";
+  $("kovTek").style.display = "none"; $("kov").classList.add("show");
+  history.pushState({ kov: 1 }, "", location.hash || "#ana");
+  kolParcaAc();
+}
+function kolParcaAc() {
+  const o = kolAcik; if (!o) return;
+  const p = o.klip[kolParca], v = $("kovV");
+  $("kovD").textContent = "Kayıt açılıyor…";
+  v.src = "/api/telefon/kayit?id=" + encodeURIComponent(o.cid) + "&dosya=" + encodeURIComponent(p.dosya);
+  v.onloadedmetadata = () => { try { v.currentTime = p.bas; } catch (e) { /* */ } v.play().catch(() => {}); };
+  v.onplaying = () => { $("kovD").textContent = ""; };
+  v.onerror = () => { $("kovD").textContent = "Kayıt açılamadı."; };
+  v.ontimeupdate = () => {
+    if (kolAcik !== o || v.currentTime < p.bit) return;
+    if (kolParca + 1 < o.klip.length) { kolParca++; kolParcaAc(); return; }
+    v.pause(); $("kovD").textContent = "Aralık bitti."; $("kovTek").style.display = "";
+  };
+}
+function kolKapat(geri) {
+  const v = $("kovV"); kolAcik = null; v.pause(); v.removeAttribute("src"); v.load();
+  $("kov").classList.remove("show");
+  if (!geri && history.state && history.state.kov) history.back();
+}
+window.addEventListener("popstate", () => { if (kolAcik) kolKapat(true); });
+kolYukle(); setInterval(kolYukle, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) kolYukle(); });
 </script>
 </body>
 </html>
