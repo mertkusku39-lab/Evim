@@ -547,8 +547,8 @@ AYARLAR = [
      "Yarın Lüleburgaz'da don (0° ve altı), fırtına (60 km/sa üstü), yoğun yağış (15 mm üstü) ya da kar bekleniyorsa akşam 16:00'dan sonra uyarı; sabah 12:00'ye kadar o günün uyarısı."),
     ("banyo_isitici_zaman", "Arka plan", "Banyo ısıtıcı · hafta içi 07:00 aç, 07:07 kapat",
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
-    ("banyo_aksam", "Arka plan", "Banyo ısıtıcı · her akşam 18:15 aç, 18:22 kapat",
-     "Her gün akşam 18:15'te adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("banyo_aksam", "Arka plan", "Banyo ısıtıcı · akşam 18:15-18:45 banyoda hareket olunca aç, 7 dk sonra kapat",
+     "Her gün akşam 18:15 ile 18:45 arasında banyo hareket sensörü birini görürse (son 5 dakikada) adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Sensör bulunamazsa 18:15'te açar. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_tanima", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
@@ -7251,6 +7251,29 @@ def banyo_isitici():
     return adaylar[0] if adaylar else None
 
 
+BANYO_HAREKET_SN = 300   # Mert 2026-12-22: aksam isiticisi banyoda son 5 dk'da hareket varsa acilir
+
+
+def banyo_sensor():
+    return next((d for d in get_devices() if "banyo" in lower_tr(d["name"]) and not is_koy(d["name"])
+                 and ("motion" in d or d.get("category") in ("pir", "hps"))), None)
+
+
+def _banyo_hareket():
+    """Aksam kurali (Mert 2026-12-22): 18:15-18:45 arasinda banyo hareket sensoru biri gordugunde ac.
+    Sensor yoksa eskisi gibi 18:15'te acar."""
+    m = banyo_sensor()
+    if m is None:
+        _banyo["hareket"] = "banyo hareket sensörü bulunamadı, saatinde açılır"
+        return True
+    son = _last_motion.get(m["id"], 0)
+    if m.get("motion_now") or time.time() - son < BANYO_HAREKET_SN:
+        _banyo["hareket"] = ""
+        return True
+    _banyo["hareket"] = f"{m['name']}: hareket bekleniyor (18:45'e kadar)"
+    return False
+
+
 def _banyo_gonder(ac):
     d = banyo_isitici()
     if d is None:
@@ -7306,7 +7329,7 @@ def _banyo_loop():
                 _banyo.update(acildi=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açma komutu gitti",
                               dogrula={"t": time.time(), "deneme": 1, "metin": f"{ad} otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak"})
                 _save_json(BANYO_PATH, {"acilis": _banyo["acilis"], "kapandi": False})
-            elif ayar("banyo_aksam") and not _banyo["aksam"] and BANYO_AKSAM <= hm < BANYO_AKSAM_SON:
+            elif ayar("banyo_aksam") and not _banyo["aksam"] and BANYO_AKSAM <= hm < BANYO_AKSAM_SON and _banyo_hareket():
                 ad = _banyo_gonder(True)
                 _banyo.update(aksam=True, kapandi=False, acilis=time.time(), son=f"{now:%d.%m %H:%M} {ad} açma komutu gitti (akşam)",
                               dogrula={"t": time.time(), "deneme": 1, "metin": f"{ad} akşam otomatik açıldı · {now:%H:%M}, 7 dk sonra kapanacak"})
@@ -7718,7 +7741,7 @@ def api_banyo():
         d = banyo_isitici()
     except Exception:  # noqa: BLE001
         pass
-    return jsonify(on=ayar("banyo_isitici_zaman"), aksam=ayar("banyo_aksam"), cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
+    return jsonify(on=ayar("banyo_isitici_zaman"), aksam=ayar("banyo_aksam"), sensor=(banyo_sensor() or {}).get("name"), hareket=_banyo.get("hareket", "") if BANYO_AKSAM <= (simdi_tr().hour, simdi_tr().minute) < BANYO_AKSAM_SON and not _banyo["aksam"] else "", cihaz=(d or {}).get("name"), acik=(d or {}).get("on"),
                    online=(d or {}).get("online"), guc=(d or {}).get("power"), son=_banyo["son"],
                    saat=f"{simdi_tr():%H:%M}", sunucu_saat=time.strftime("%H:%M"))
 

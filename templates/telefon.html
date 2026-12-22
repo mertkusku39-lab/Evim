@@ -415,7 +415,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="card">
       <div class="row">
         <span class="ico" id="baIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span>
-        <div class="tx"><div class="nm">Banyo ısıtıcı · akşam</div><div class="sub">Her gün 18:15 açılır, 18:22 kapanır</div></div>
+        <div class="tx"><div class="nm">Banyo ısıtıcı · akşam</div><div class="sub">18:15-18:45 arası banyoda hareket olunca açılır, 7 dk sonra kapanır</div></div>
         <div class="sw" id="baSw" role="switch" onclick="aksamTap()"></div>
       </div>
       <div class="note" id="baNote">Yükleniyor…</div>
@@ -577,7 +577,7 @@ function sonrakiAksam() {
 function renderAksam() {
   const b = banyo; if (!b) return;
   $("baSw").className = "sw" + (b.aksam ? " on" : "");
-  $("baNote").textContent = b.aksam ? "Açık · sonraki: " + sonrakiAksam() : "Kapalı";
+  $("baNote").textContent = b.aksam ? "Açık · sonraki: " + sonrakiAksam() + (b.sensor ? " · sensör: " + b.sensor : " · banyo hareket sensörü bulunamadı, saatinde açılır") + (b.hareket ? " · " + b.hareket : "") : "Kapalı";
 }
 async function aksamTap() {
   if (!banyo) return;
