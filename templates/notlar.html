@@ -64,18 +64,41 @@
   .nt { display:flex !important; align-items:center; gap:12px; margin:0 !important; padding:14px 16px !important; border-radius:16px !important; }
   .nt b { flex:1; min-width:0; margin:0 !important; font-size:16px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .nt small { margin:0 !important; flex:0 0 auto; }
+  /* Mert 2026-12-22: Hatirlatmalarim bolumu */
+  .sek { display:flex; gap:6px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:4px; margin:0 0 14px; }
+  .sek button { flex:1; font:inherit; font-size:15px; font-weight:700; color:#9aa6b8; background:none; border:0; border-radius:12px; padding:10px 6px; cursor:pointer; }
+  .sek button.on { color:#1b1404; background:linear-gradient(145deg, #ffd36b, #ffa53d); }
+  .sek .rozet { display:inline-block; min-width:18px; padding:0 5px; margin-left:6px; border-radius:9px; background:#ff6b5a; color:#fff; font-size:11.5px; line-height:18px; }
+  .hy { display:flex; gap:8px; align-items:flex-end; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:16px; padding:8px 8px 8px 14px; margin-bottom:6px; }
+  .hy textarea { flex:1; font:inherit; font-size:16px; line-height:1.45; color:#e9eef5; background:none; border:0; outline:0; resize:none; padding:6px 0; min-height:30px; max-height:160px; }
+  .hy button { flex:0 0 auto; font:inherit; font-weight:700; font-size:15px; color:#1b1404; background:linear-gradient(145deg, #ffd36b, #ffa53d); border:0; border-radius:12px; padding:10px 16px; cursor:pointer; }
+  .hy button:disabled { opacity:.4; }
+  .hnot { font-size:12.5px; color:#8e99a8; margin:0 6px 16px; line-height:1.45; } .hnot.uy { color:#ffb38a; }
+  .hit { display:flex; align-items:flex-start; gap:10px; padding:12px 8px 12px 14px; border-radius:16px; background:#1b212c; border:1px solid rgba(255,255,255,.08); margin-bottom:8px; }
+  .hit .hm { flex:1; min-width:0; } .hit .hm p { margin:0; font-size:15.5px; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; }
+  .hit .hm small { display:block; margin-top:4px; font-size:12px; color:#8e99a8; }
+  .hit.bekl { border-color:#5a4e25; background:#2a2719; } .hit.bitti p { color:#9aa6b8; }
+  .hit .ib { width:36px; height:36px; color:#8e99a8; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="lap" id="lap"></div>
-  <div class="hdr"><h1>Notlar</h1><small id="say"></small></div>
+  <div class="hdr"><h1 id="hdrB">Notlar</h1><small id="say"></small></div>
+  <div class="sek"><button id="sekN" class="on" onclick="sekme('not')">Notlar</button><button id="sekH" onclick="sekme('hat')">Hatırlatmalarım<span class="rozet" id="hRoz" style="display:none"></span></button></div>
+  <div id="hatBol" style="display:none">
+    <div class="hy"><textarea id="hTxt" rows="1" placeholder="Yarın hatırlatılacak bir şey yaz…"></textarea><button id="hEkle" onclick="hEkle()" disabled>Ekle</button></div>
+    <div class="hnot" id="hNot"></div>
+    <div id="hListe"></div>
+  </div>
+  <div id="notBol">
   <div class="ara"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input id="ara" type="search" placeholder="Notlarda ara" autocomplete="off"></div>
   <div class="cev" id="cev">Evim'e ulaşılamıyor. Notların bu telefonda saklanıyor, bağlantı gelince gönderilecek.</div>
   <div id="liste"></div>
+  </div>
 </div>
-<button class="fab" onclick="yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<button class="fab" id="fab" onclick="yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div class="ed" id="ed">
   <div class="edb">
@@ -116,7 +139,7 @@ function isaretle(t, q) {
 function ciz() {
   const q = $("ara").value.trim(), ql = q.toLocaleLowerCase("tr");
   const lst = NOTLAR.filter(n => !q || (n.metin || "").toLocaleLowerCase("tr").includes(ql)).sort((a, b) => b.guncel - a.guncel);
-  $("say").textContent = NOTLAR.length ? NOTLAR.length + " not" : "";
+  if ($("hatBol").style.display === "none") $("say").textContent = NOTLAR.length ? NOTLAR.length + " not" : "";
   if (!NOTLAR.length) { $("liste").innerHTML = '<div class="bos"><b>Henüz not yok</b>Sağ alttaki + ile ilk notunu yaz.<br>İlk satır notun başlığı olur.</div>'; return; }
   if (!lst.length) { $("liste").innerHTML = '<div class="bos">"' + esc(q) + '" geçen not yok.</div>'; return; }
   const kart = n => {
@@ -244,6 +267,64 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
   }
   lap(); setInterval(lap, 15000); document.addEventListener("visibilitychange", lap);
 })();
+</script>
+<script>
+// Mert 2026-12-22: Hatirlatmalarim. Bugun yazilan ertesi gun sabah telefona bildirim olarak gelir; yazilmadiysa bir sey gelmez.
+let HAT = { liste: [], saat: "09:00", abone: 1, bugun: "" };
+function sekme(k) {
+  const h = k === "hat";
+  $("sekN").classList.toggle("on", !h); $("sekH").classList.toggle("on", h);
+  $("notBol").style.display = h ? "none" : ""; $("hatBol").style.display = h ? "" : "none";
+  $("fab").style.display = h ? "none" : ""; $("say").textContent = h ? "" : (NOTLAR.length ? NOTLAR.length + " not" : "");
+  $("hdrB").textContent = h ? "Hatırlatmalarım" : "Notlar";
+  try { localStorage.notSekme = k; } catch (e) { /* */ }
+  if (location.hash !== (h ? "#hatirlatma" : "") && location.hash !== "#not") history.replaceState(null, "", h ? "#hatirlatma" : location.pathname);
+  if (h) hYukle();
+}
+const gunAd = g => { const d = new Date(g + "T12:00:00"); return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()]; };
+function hCiz() {
+  const L = HAT.liste.slice(), b = HAT.bugun;
+  const bekl = L.filter(x => !x.gonderildi).sort((a, c) => a.olus - c.olus), bit = L.filter(x => x.gonderildi).sort((a, c) => c.gonderildi - a.gonderildi);
+  const ne = x => { if (x.gun > b) return (x.gun === yarin(b) ? "Yarın" : gunAd(x.gun)) + " " + HAT.saat + "'da hatırlatılacak"; return "Bugün " + HAT.saat + "'da hatırlatılacak"; };
+  const it = (x, son) => `<div class="hit ${son ? "bitti" : "bekl"}"><div class="hm"><p>${esc(x.metin)}</p><small>${son ? "Hatırlatıldı · " + tarih(x.gonderildi) : ne(x)}</small></div>
+    <button class="ib" onclick="hSil('${x.id}')" title="Sil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  let h = "";
+  if (bekl.length) h += '<div class="bas">Hatırlatılacak</div>' + bekl.map(x => it(x, false)).join("");
+  if (bit.length) h += '<div class="bas">Hatırlatılanlar</div>' + bit.map(x => it(x, true)).join("");
+  if (!h) h = '<div class="bos"><b>Hatırlatma yok</b>Buraya yazdığın her şey ertesi gün saat ' + HAT.saat + "'da telefonuna bildirim olarak gelir. Bir şey yazmazsan bildirim gelmez.</div>";
+  $("hListe").innerHTML = h;
+  $("hNot").className = "hnot" + (HAT.abone ? "" : " uy");
+  $("hNot").textContent = HAT.abone ? "Ertesi gün saat " + HAT.saat + "'da telefonuna bildirim gelir." : "Bildirim gelmesi için Evim telefon uygulamasında sağ üstteki zil tuşuna basıp bildirimleri aç.";
+  const n = bekl.length; $("hRoz").textContent = n; $("hRoz").style.display = n ? "" : "none";
+}
+function yarin(g) { const d = new Date(g + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+async function hYukle() {
+  try { const r = await fetch("/api/hatirlatma", { cache: "no-store" }); if (!r.ok) return; HAT = await r.json(); hCiz(); } catch (e) { /* */ }
+}
+async function hEkle() {
+  const t = $("hTxt").value.trim(); if (!t) return;
+  $("hEkle").disabled = true;
+  try {
+    const r = await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metin: t, id: yeniId() }) });
+    if (!r.ok) throw 0;
+    $("hTxt").value = ""; $("hTxt").style.height = ""; toastGoster("Yarın " + HAT.saat + "'da hatırlatılacak"); await hYukle();
+  } catch (e) { toastGoster("Kaydedilemedi, Evim'e ulaşılamıyor"); }
+  $("hEkle").disabled = !$("hTxt").value.trim();
+}
+async function hSil(id) {
+  const x = HAT.liste.find(y => y.id === id); if (!x) return;
+  HAT.liste = HAT.liste.filter(y => y.id !== id); hCiz();
+  try { await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, sil: true }) }); } catch (e) { /* */ }
+  toastGoster("Silindi", "Geri al", async () => {
+    await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id, metin: x.metin }) }).catch(() => {});
+    // geri alinca tarihi korunmaz: yeni hatirlatma gibi ertesi gune kurulur (sadece silineni geri getirir)
+    hYukle();
+  });
+}
+$("hTxt").addEventListener("input", () => { const t = $("hTxt"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; $("hEkle").disabled = !t.value.trim(); });
+sekme(location.hash === "#hatirlatma" ? "hat" : "not");
+hYukle(); setInterval(() => { if (!document.hidden) hYukle(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) hYukle(); });
 </script>
 </body>
 </html>

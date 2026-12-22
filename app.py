@@ -2818,6 +2818,86 @@ def api_notlar():
         return jsonify(ok=True, not_=n)
 
 
+# --- Hatirlatmalarim (Mert 2026-12-22): Notlar icinde ayri bolum. Bugun yazilan ertesi gun HATIRLATMA_SAAT'te telefona
+# bildirim olarak gelir. Hic yazilmadiysa hicbir sey gonderilmez. Sadece sunucuda veri/hatirlatmalar.json.
+HAT_PATH = os.path.join(HERE, "veri", "hatirlatmalar.json")
+HATIRLATMA_SAAT = (9, 0)
+_hat = {"son": None, "host": None}
+
+
+def _hat_oku():
+    return (_load_json(HAT_PATH) or {}).get("liste") or []
+
+
+def _hat_yaz(lst):
+    _save_json(HAT_PATH, {"liste": lst})
+
+
+def _hat_url():
+    if not _hat["host"]:
+        _hat["host"] = _tailscale_adres()[0]
+    return f"https://{_hat['host']}:10000/notlar#hatirlatma" if _hat["host"] else "/telefon"
+
+
+def _hatirlatma_kontrol():
+    """_banyo_loop'tan 20 sn'de bir: zamani gelen (gun <= bugun, saat >= HATIRLATMA_SAAT) ve gonderilmemisleri tek bildirimde yolla."""
+    import datetime
+    now = simdi_tr()
+    if (now.hour, now.minute) < HATIRLATMA_SAAT:
+        return
+    bugun = now.date().isoformat()
+    with _not_lock:
+        lst = _hat_oku()
+        gelen = [h for h in lst if not h.get("gonderildi") and h.get("gun", "9") <= bugun and (h.get("metin") or "").strip()]
+        # 30 gunden eski hatirlatilmislari temizle
+        sinir = (now.date() - datetime.timedelta(days=30)).isoformat()
+        temiz = [h for h in lst if not (h.get("gonderildi") and h.get("gun", "") < sinir)]
+        if not gelen:
+            if len(temiz) != len(lst):
+                _hat_yaz(temiz)
+            return
+        for h in gelen:
+            h["gonderildi"] = int(time.time() * 1000)
+        _hat_yaz(temiz)
+    satirlar = [(h["metin"] or "").strip().split("\n")[0][:120] for h in gelen]
+    baslik = "Hatırlatma" if len(gelen) == 1 else f"{len(gelen)} hatırlatma"
+    metin = satirlar[0] if len(gelen) == 1 else "\n".join("• " + x for x in satirlar)
+    n, hata = PUSH.gonder(baslik, metin, url=_hat_url(), etiket="hatirlatma")
+    _hat["son"] = f"{now:%d.%m %H:%M} {len(gelen)} hatırlatma → {n} telefon" + (f" · {'; '.join(hata)}" if hata else "")
+
+
+@app.route("/api/hatirlatma", methods=["GET", "POST"])
+@login_required
+def api_hatirlatma():
+    """GET: liste + bildirim durumu. POST {metin} ekler (ertesi gun hatirlatilir); {id, metin} duzenler; {id, sil: true} siler."""
+    import datetime
+    if request.method == "GET":
+        abone = sum(1 for x in PUSH.subs() if x.get("grup", "mert") == "mert")
+        return jsonify(liste=_hat_oku(), saat="%02d:%02d" % HATIRLATMA_SAAT, abone=abone, son=_hat["son"],
+                       bugun=simdi_tr().date().isoformat())
+    b = request.get_json(silent=True) or {}
+    with _not_lock:
+        lst = _hat_oku()
+        hid = str(b.get("id") or "")
+        if b.get("sil"):
+            _hat_yaz([h for h in lst if h.get("id") != hid])
+            return jsonify(ok=True)
+        metin = str(b.get("metin") or "").strip()[:2000]
+        if not metin:
+            return jsonify(error="Boş hatırlatma kaydedilmez"), 400
+        h = next((x for x in lst if x.get("id") == hid), None) if hid else None
+        if h:
+            h["metin"] = metin
+        else:
+            simdi = simdi_tr()
+            h = {"id": hid if re.fullmatch(r"[A-Za-z0-9_-]{6,40}", hid) else base64.urlsafe_b64encode(os.urandom(9)).decode(),
+                 "metin": metin, "olus": int(time.time() * 1000),
+                 "gun": (simdi.date() + datetime.timedelta(days=1)).isoformat(), "gonderildi": None}
+            lst.append(h)
+        _hat_yaz(lst)
+        return jsonify(ok=True, h=h)
+
+
 # --- Dosyalarim (Mert 2026-12-19: "her seyi atabilecegim, butun telefonlarimdan ulasabilecegim bir dosya") -------------
 # Dosyalar sadece sunucuda (veri/dosyalar/) durur. Notlar linkinde (Funnel 10000 -> 5003) /dosyalar olarak acilir.
 # Silinenler dogrudan silinir (Mert: silinenleri tutma).
@@ -7202,6 +7282,10 @@ def _banyo_loop():
             _ev_soguk_kontrol()
         except Exception as e:  # noqa: BLE001
             _ev_soguk["son"] = f"Hata: {e}"
+        try:
+            _hatirlatma_kontrol()
+        except Exception as e:  # noqa: BLE001
+            _hat["son"] = f"Hata: {e}"
         time.sleep(20)
 
 
@@ -7928,7 +8012,7 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
 # Notlar (Mert 2026-12-19: "ayri link yapalim", Evim'le baglantili gorunmesin): ayri port, sadece /notlar
 # (Funnel https 10000 -> 127.0.0.1:5003)
 NOT_PORT = int(CONFIG.get("not_port", 5003))
-NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
+NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
               "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
