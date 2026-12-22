@@ -25,7 +25,14 @@ fi
 if ! mountpoint -q "$D" || [ "$(findmnt -rn -o SOURCE "$D" | head -1)" != "$DEV" ]; then
   mountpoint -q "$D" && umount -l "$D"
   for m in $(findmnt -rn -o TARGET -S "$DEV" 2>/dev/null); do umount "$m" 2>/dev/null || true; done
-  mount "$D" || exit 1
+  if ! mount "$D" 2>/dev/null; then
+    # elektrik kesilince NTFS "kirli" kalir, ntfs3 baglamaz: isareti temizle, tekrar dene
+    if [ "$(blkid -o value -s TYPE "$DEV")" = "ntfs" ] && command -v ntfsfix >/dev/null; then
+      ntfsfix -d "$DEV" >/dev/null 2>&1 || true
+      logger -t evim-disk "ntfsfix -d calisti"
+    fi
+    mount "$D" || exit 1
+  fi
   logger -t evim-disk "USB disk yeniden baglandi"
 fi
 while IFS=$'\t' read -r k h; do
@@ -44,6 +51,7 @@ done <<< "$BAGLAR"
 SH
 chmod +x /usr/local/bin/evim-disk-izle
 command -v rsync >/dev/null || apt-get install -y rsync >/dev/null
+command -v ntfsfix >/dev/null || apt-get install -y ntfs-3g >/dev/null
 
 cat > /etc/systemd/system/evim-disk-izle.service <<'U'
 [Unit]
