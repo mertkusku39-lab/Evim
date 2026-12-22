@@ -17,6 +17,12 @@
   body::before { content:""; position:fixed; top:0; left:0; right:0; bottom:0; z-index:-1; pointer-events:none;
     background:radial-gradient(circle at 10% 0%, rgba(255,200,90,.14), transparent 45%), radial-gradient(circle at 100% 30%, rgba(140,120,255,.12), transparent 50%); }
   .wrap { max-width:720px; margin:0 auto; padding:18px 14px 110px; }
+  .lap { display:flex; flex-wrap:wrap; gap:6px; margin:0 4px 8px; font-size:11.5px; color:#9aa6b8; min-height:18px; }
+  .lap span { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:999px; padding:2px 8px; white-space:nowrap; }
+  .lap b { color:#e9eef5; font-weight:600; }
+  .lap .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#6b7686; margin-right:5px; vertical-align:1px; }
+  .lap .akt .dot { background:#3ee07a; box-shadow:0 0 6px #3ee07a; animation:lapNab 1s ease-in-out infinite; } .lap .akt { color:#bff3d2; }
+  @keyframes lapNab { 50% { opacity:.35; } }
   .hdr { display:flex; align-items:flex-end; justify-content:space-between; margin:4px 4px 14px; }
   .hdr h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.02em; }
   .hdr small { color:#8e99a8; font-size:13px; }
@@ -62,6 +68,7 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="lap" id="lap"></div>
   <div class="hdr"><h1>Notlar</h1><small id="say"></small></div>
   <div class="ara"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input id="ara" type="search" placeholder="Notlarda ara" autocomplete="off"></div>
@@ -217,6 +224,26 @@ ciz(); yukle();
 setInterval(() => { if (!acik) yukle(); else gonderBekleyen(); }, 30000);
 window.addEventListener("online", yukle);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !acik) yukle(); });
+</script>
+<script>
+// Mert 2026-12-22: Notlar'da da en ustte veri alisverisi (anlik) + bugun yuklenen GB
+(function () {
+  async function lap() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch("/api/dosyalar/laptop", { cache: "no-store" }); if (!r.ok) return;
+      const j = await r.json(), h = [];
+    // Mert 2026-12-22: veri alisverisi (anlik) + bugun yuklenen GB
+    const GBy = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
+    if (j.canli) { const akt = j.canli[0] >= 0.5 || j.canli[1] >= 0.5 || (j.son_yukleme_sn != null && j.son_yukleme_sn < 60);
+      h.push(`<span class="${akt ? "akt" : ""}"><i class="dot"></i>${akt ? "Aktarım" : "Sessiz"} <b>↓${j.canli[0].toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ↑${j.canli[1].toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</b> Mbit</span>`); }
+    if (j.bugun) h.push(`<span>Bugün <b>${j.bugun[1] ? GBy(j.bugun[0]) + " · " + j.bugun[1] + " dosya" : "yükleme yok"}</b></span>`);
+      if (j.net && j.net[1] != null) h.push(`<span>İnternet <b>↓${Math.round(j.net[1])} ↑${Math.round(j.net[2])}</b> Mbit</span>`);
+      document.getElementById("lap").innerHTML = h.join("");
+    } catch (e) { /* */ }
+  }
+  lap(); setInterval(lap, 15000); document.addEventListener("visibilitychange", lap);
+})();
 </script>
 </body>
 </html>

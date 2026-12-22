@@ -126,6 +126,9 @@
   .lap span { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:999px; padding:2px 8px; white-space:nowrap; }
   .lap b { color:#e9eef5; font-weight:600; }
   .lap .sc { color:#ffb36b; } .lap .cs { color:#ff7a7a; }
+  .lap .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#6b7686; margin-right:5px; vertical-align:1px; }
+  .lap .akt .dot { background:#3ee07a; box-shadow:0 0 6px #3ee07a; animation:lapNab 1s ease-in-out infinite; } .lap .akt { color:#bff3d2; }
+  @keyframes lapNab { 50% { opacity:.35; } }
 </style>
 </head>
 <body>
@@ -549,6 +552,11 @@ async function laptop() {
     if (j.kablo) h.push(`<span>Kablo <b>${j.kablo}</b> Mbit</span>`);
     else if (j.wifi != null) h.push(`<span>Wi-Fi <b>${n(j.wifi)}</b> Mbit</span>`);
     if (j.net && j.net[1] != null) h.push(`<span>Net <b>↓${n(j.net[1])} ↑${n(j.net[2])}</b> Mbit</span>`);
+    // Mert 2026-12-22: veri alisverisi (anlik) + bugun yuklenen GB
+    const GBy = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
+    if (j.canli) { const akt = j.canli[0] >= 0.5 || j.canli[1] >= 0.5 || (j.son_yukleme_sn != null && j.son_yukleme_sn < 60);
+      h.push(`<span class="${akt ? "akt" : ""}"><i class="dot"></i>${akt ? "Aktarım" : "Sessiz"} <b>↓${j.canli[0].toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ↑${j.canli[1].toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</b> Mbit</span>`); }
+    if (j.bugun) h.push(`<span>Bugün <b>${j.bugun[1] ? GBy(j.bugun[0]) + " · " + j.bugun[1] + " dosya" : "yükleme yok"}</b></span>`);
     $("lap").innerHTML = h.join("");
   } catch (e) { /* */ }
 }

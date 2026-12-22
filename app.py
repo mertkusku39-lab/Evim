@@ -2922,7 +2922,43 @@ def api_dosyalar_laptop():
     t = _net_tests()
     if t:
         out["net"] = t[-1]
+    # Mert 2026-12-22: su an veri alisverisi var mi (laptop agindaki anlik hiz) + bugun yuklenen
+    out["canli"] = _ag_canli()
+    out["son_yukleme_sn"] = int(time.time() - _son_yukleme[0]) if _son_yukleme[0] else None
+    y = _yukleme_gunluk(2)
+    out["bugun"] = y[-1][1:]
+    out["dun"] = y[0][1:]
     return jsonify(out)
+
+
+_ag_onceki = {"t": 0.0, "rx": 0, "tx": 0, "hiz": None}
+
+
+def _ag_canli():
+    """/proc/net/dev'den laptopun (lo ve tailscale haric) toplam alma/gonderme hizi, Mbit/s. Iki okuma arasi >=2 sn."""
+    try:
+        rx = tx = 0
+        with open("/proc/net/dev") as f:
+            for line in f.readlines()[2:]:
+                ad, v = line.split(":", 1)
+                ad = ad.strip()
+                if ad == "lo" or ad.startswith(("tailscale", "docker", "veth")):
+                    continue
+                p = v.split()
+                rx += int(p[0])
+                tx += int(p[8])
+        now = time.time()
+        o = _ag_onceki
+        if o["t"] and now - o["t"] < 2:
+            time.sleep(2 - (now - o["t"]))
+            return _ag_canli()
+        if o["t"] and now - o["t"] < 120 and rx >= o["rx"] and tx >= o["tx"]:
+            dt = now - o["t"]
+            o["hiz"] = [round((rx - o["rx"]) * 8 / dt / 1e6, 2), round((tx - o["tx"]) * 8 / dt / 1e6, 2)]
+        o.update(t=now, rx=rx, tx=tx)
+        return o["hiz"]
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 @app.route("/api/dosyalar/sira", methods=["POST"])
