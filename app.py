@@ -3342,7 +3342,7 @@ def api_dosya_oto():
                               os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
         for k, v in d.items():
             if v.get("yol") == yol:
-                return jsonify(link=_oto_link(k), adet=v.get("adet", 0), son=v.get("son"), atlanan=v.get("atlanan", 0))
+                return jsonify(link=_oto_link(k), adet=v.get("adet", 0), son=v.get("son"), atlanan=v.get("atlanan", 0), hata=v.get("hata"))
         return jsonify(link=None)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
@@ -3450,11 +3450,21 @@ def api_dosya_oto_yukle():
                 x["son"] = int(time.time())
                 if hash_yeni and kay:
                     x["hash"] = (x.get("hash") or [])[-30000:] + [hash_yeni]
+                x.pop("hata", None)
         _save_json(DOSYA_OTO, d)
         _yukleme_kaydet(yer, kay)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True, kaydedilen=len(kay), atlanan=atla)
     except (ValueError, OSError) as e:
+        # Mert 2026-12-22: iPhone hata gostermiyor -> son hata Dosyalarim'daki link penceresinde gorunsun
+        try:
+            d = _load_json(DOSYA_OTO) or {}
+            for x in d.values():
+                if x.get("yol") == v["yol"]:
+                    x["hata"] = [int(time.time()), str(e)[:200]]
+            _save_json(DOSYA_OTO, d)
+        except Exception:  # noqa: BLE001
+            pass
         return jsonify(error=str(e)), 400
 
 
