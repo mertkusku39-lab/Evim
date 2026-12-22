@@ -3332,6 +3332,12 @@ def api_dosya_oto():
             yol = os.path.relpath(_dosya_yol(b.get("yol")), os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
             if not yol:
                 raise ValueError("Önce bir klasör aç (ana klasöre olmaz)")
+            if b.get("islem") == "tam":   # Mert 2026-12-22: 24 saat on-kontrol kapali, hepsi gonderilip icerikten ayiklanir
+                for v in d.values():
+                    if v.get("yol") == yol:
+                        v["tam_kontrol"] = int(time.time()) + 86400 if b.get("ac", True) else 0
+                _save_json(DOSYA_OTO, d)
+                return jsonify(ok=True)
             for k in [k for k, v in d.items() if v.get("yol") == yol]:
                 d.pop(k)
             if b.get("islem") == "olustur":
@@ -3342,7 +3348,7 @@ def api_dosya_oto():
                               os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
         for k, v in d.items():
             if v.get("yol") == yol:
-                return jsonify(link=_oto_link(k), adet=v.get("adet", 0), son=v.get("son"), atlanan=v.get("atlanan", 0), hata=v.get("hata"))
+                return jsonify(link=_oto_link(k), adet=v.get("adet", 0), son=v.get("son"), atlanan=v.get("atlanan", 0), hata=v.get("hata"), tam=v.get("tam_kontrol", 0) > time.time())
         return jsonify(link=None)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
@@ -3413,24 +3419,26 @@ def _oto_ham_kaydet(yer, v):
 # Mert 2026-12-22: 200 gunluk toplu gonderim her calismada bastan basliyor, gelmis fotograflar da bastan sona yukleniyordu.
 # Kestirme her fotografi gondermeden once burada sorar: "VAR" ise atlar, "YOK" ise gonderir.
 # Fotografin adi (IMG_1234) ya da bayt boyutu klasorde varsa VAR. Eski gelenler (adi IMG_<zaman>_<hash>) boyuttan taninir.
-_oto_var_onbellek = {}   # klasor -> (zaman, {boyutlar}, {ad kokleri})
+_oto_var_onbellek = {}   # klasor -> (zaman, {boyut: {ad kokleri}}, {ad kokleri})
+_OTO_ESKI_AD = re.compile(r"^img_\d{8}_\d{6}_[0-9a-f]{6}(-\d+)?$")
 
 
 def _oto_var_kume(yer):
     o = _oto_var_onbellek.get(yer)
     if o and time.time() - o[0] < 120:
         return o
-    boy, adlar = set(), set()
+    boy, adlar = {}, set()
     for dp, dns, fns in os.walk(yer):
         dns[:] = [x for x in dns if not x.startswith(".")]
         for f in fns:
             if f.startswith("."):
                 continue
+            kok = os.path.splitext(f)[0].lower()
             try:
-                boy.add(os.path.getsize(os.path.join(dp, f)))
+                boy.setdefault(os.path.getsize(os.path.join(dp, f)), set()).add(kok)
             except OSError:
                 pass
-            adlar.add(os.path.splitext(f)[0].lower())
+            adlar.add(kok)
     o = (time.time(), boy, adlar)
     _oto_var_onbellek[yer] = o
     return o
@@ -3448,10 +3456,18 @@ def api_dosya_oto_var():
         yer = _dosya_yol(v["yol"], olmali=False)
     except (ValueError, OSError):
         return "YOK"
+    if v.get("tam_kontrol", 0) > time.time():
+        return "YOK"     # "hepsini bir kez kontrol et": her sey gonderilir, Evim icerikten (sha1) ayiklar
     _, boy, adlar = _oto_var_kume(yer)
     ad = os.path.splitext(str(request.args.get("ad") or "").strip())[0].lower()
-    rakam = re.sub(r"\D", "", str(request.args.get("boyut") or ""))
-    var = (int(rakam) in boy) if rakam else bool(ad and ad in adlar)   # boyut geldiyse boyut belirler (IMG_0001 adlari yillar icinde tekrar eder)
+    rakam = re.sub(r"\D", "", str(request.args.get("boyut") or ""))   # "2.345.678" -> 2345678
+    if rakam:
+        # Ayni boyutta iki farkli foto tesadufen olabilir: ad geldiyse ad da tutmali. Adi bilinmeyen eski gelenler
+        # (IMG_<zaman>_<hash>) sadece boyuttan taninir.
+        kokler = boy.get(int(rakam), set())
+        var = bool(kokler) and (not ad or ad in kokler or any(_OTO_ESKI_AD.match(x) for x in kokler))
+    else:
+        var = bool(ad and ad in adlar)
     if var:
         for x in d.values():
             if x.get("yol") == v["yol"]:
@@ -3507,7 +3523,7 @@ def api_dosya_oto_yukle():
         for a in kay:
             try:
                 if o:
-                    o[1].add(os.path.getsize(os.path.join(yer, a)))
+                    o[1].setdefault(os.path.getsize(os.path.join(yer, a)), set()).add(os.path.splitext(a)[0].lower())
                     o[2].add(os.path.splitext(a)[0].lower())
             except OSError:
                 pass

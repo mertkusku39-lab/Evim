@@ -578,8 +578,11 @@ async function otoAc() {
   ac(`<h3>iPhone otomatik yükleme</h3><p style="color:#9aa6b8;font-size:14px;line-height:1.5">“${ad}” klasörünün linki. Kestirmeler'de “URL İçeriğini Al” adımına bunu yapıştır.</p>
     <textarea id="oLink" readonly style="width:100%;height:84px;border-radius:12px;background:rgba(255,255,255,.06);color:#e9eef5;border:1px solid rgba(255,255,255,.12);padding:10px;font-size:13px;word-break:break-all">${esc(j.link)}</textarea>
     <p style="color:#9aa6b8;font-size:13px">Son gönderim: <b style="color:#e9eef5">${son}</b> · ${j.adet || 0} dosya geldi${j.atlanan ? ` · ${j.atlanan} zaten vardı` : ""}</p>${j.hata ? `<p style="color:#ff9b8f;font-size:13px">Son hata (${new Date(j.hata[0] * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}): ${esc(j.hata[1])}</p>` : ""}
+    <button class="sb" id="oTam"><i>🔎</i>${j.tam ? "Tam kontrol açık (24 saat) · kapat" : "Tam kontrol: bir kez hepsini gönder"}</button>
     <button class="sb" id="oKop"><i>📋</i>Linki kopyala</button>
     <button class="sb" id="oSil"><i>🗑</i>Linki iptal et</button>`);
+  // Mert 2026-12-22: on-kontrol ayni boyutta baska bir fotoyu "var" sanabilir; bir kez hepsini gonderip icerikten ayiklatmak icin
+  $("oTam").onclick = async () => { await fetch("/api/dosyalar/oto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol, islem: "tam", ac: !j.tam }) }); toast(j.tam ? "Tam kontrol kapatıldı" : "24 saat boyunca iPhone her şeyi gönderecek, Evim kopyaları ayıklar"); otoAc(); };
   $("oKop").onclick = async () => { try { await navigator.clipboard.writeText(j.link); toast("Link kopyalandı"); } catch (e) { $("oLink").select(); document.execCommand("copy"); toast("Link kopyalandı"); } };
   $("oSil").onclick = async () => { if (!confirm("Link iptal edilsin mi? iPhone'daki otomasyon çalışmaz olur.")) return; await fetch("/api/dosyalar/oto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol, islem: "sil" }) }); kapatOrt(); toast("Link iptal edildi"); };
 }
