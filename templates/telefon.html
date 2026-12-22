@@ -260,6 +260,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .tvok { color:#8f9bb3; transition:transform .2s; display:flex; } .tvkart.acik .tvok { transform:rotate(180deg); }
   #tvBas { cursor:pointer; }
   .toast { bottom:96px; border-radius:14px; background:#2a3247; border:1px solid rgba(255,255,255,.1); }
+  .srvk { padding:14px 16px; }
+  .srvk .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .srvk .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#dfe6f0; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:6px 10px; }
+  .srvk .chip b { font-weight:800; } .srvk .chip.uy { color:#ffb070; border-color:rgba(255,150,70,.4); } .srvk .chip.kr { color:#ff8f8f; border-color:rgba(255,90,90,.45); }
+  .srvk .kay { margin-top:10px; overflow:hidden; white-space:nowrap; font-size:13px; color:#9fd8ff; mask-image:linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image:linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .srvk .kay span { display:inline-block; padding-left:100%; animation:kayYazi 28s linear infinite; }
+  @keyframes kayYazi { from { transform:translateX(0); } to { transform:translateX(-100%); } }
 </style>
 </head>
 <body>
@@ -272,6 +279,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   </div>
   <div id="main">
     <div class="pg" id="pg-ana">
+    <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
+    <div class="card srvk" id="srvKart" style="display:none">
+      <div class="chips" id="srvChips"></div>
+      <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
+    </div>
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
     <div class="card">
       <div class="row">
@@ -1155,6 +1167,38 @@ async function disKapi() {
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
 
+</script>
+<script>
+// Mert 2026-12-21: sunucu laptop bilgisi (internet, pil, gunluk yukleme kayan yazi, diskler)
+(function () {
+  const GB = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
+  const gunAd = (k, i, n) => i === n - 1 ? "Bugün" : i === n - 2 ? "Dün" : new Date(k + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  let sonKay = "";
+  async function yukle() {
+    try {
+      const r = await fetch("/api/telefon/sunucu", { cache: "no-store" });
+      if (!r.ok) return;
+      const j = await r.json(), c = [];
+      if (j.net) c.push('<span class="chip">İnternet <b>↓' + Math.round(j.net[1]) + "</b> <b>↑" + Math.round(j.net[2]) + "</b> Mbit</span>");
+      if (j.pil != null) {
+        const d = j.pil_durum === "pilde" ? "pilde" : j.pil_durum === "dolu" ? "dolu · prizde" : "şarj oluyor";
+        c.push('<span class="chip' + (j.pil_durum === "pilde" ? (j.pil <= 20 ? " kr" : " uy") : "") + '">' + (j.pil_durum === "pilde" ? "🔋" : "⚡") + " Pil <b>%" + j.pil + "</b> " + d + "</span>");
+      } else if (j.fis !== false) c.push('<span class="chip">⚡ Pil yok · prizde</span>');
+      const dk = j.diskler || {};
+      if (dk.usb && dk.usb.yok) c.push('<span class="chip kr">USB disk takılı değil</span>');
+      else if (dk.usb) c.push('<span class="chip">USB <b>' + GB(dk.usb.bos) + "</b> boş</span>");
+      if (dk.pc) c.push('<span class="chip">Laptop <b>' + GB(dk.pc.bos) + "</b> boş</span>");
+      $("srvChips").innerHTML = c.join("");
+      const y = j.yukleme || [], n = y.length;
+      const parca = y.map((g, i) => [g, i]).reverse().filter(([g, i]) => g[2] > 0 || i === n - 1)
+        .map(([g, i]) => gunAd(g[0], i, n) + ": " + (g[2] ? GB(g[1]) + " · " + g[2] + " dosya yüklendi" : "yükleme yok"));
+      const t = parca.length ? "📤 " + parca.join("   ·   ") : "";
+      if (t !== sonKay) { sonKay = t; $("srvKayT").textContent = t; $("srvKay").style.display = t ? "" : "none"; }
+      $("srvKart").style.display = "";
+    } catch (e) { /* baglanti yoksa kart oldugu gibi kalir */ }
+  }
+  yukle(); setInterval(yukle, 60000);
+})();
 </script>
 </body>
 </html>

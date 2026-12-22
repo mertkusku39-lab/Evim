@@ -2951,13 +2951,21 @@ _VIDEO_UZ = (".mp4", ".mov", ".m4v", ".3gp", ".mkv", ".webm", ".avi")
 def _dosya_boyut_toplam(kok):
     """Mert 2026-12-19: Dosyalarim toplam kac GB; 2026-12-20: her klasorde (alt klasorler dahil) kac foto/video (30 sn onbellek)."""
     if time.time() - _dosya_boyut["t"] > 30:
-        top, say = 0, {}
+        top, say, gun = 0, {}, {}
+        sinir = time.time() - 31 * 86400
+        gun_ad = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t + 3 * 3600))   # Turkiye gunu
         for dp, dns, fns in os.walk(kok):
             dns[:] = [x for x in dns if not x.startswith(".")]
             f_, v_, b_ = 0, 0, 0
             for f in fns:
                 try:
-                    b_ += os.path.getsize(os.path.join(dp, f))
+                    st = os.stat(os.path.join(dp, f))
+                    b_ += st.st_size
+                    if not f.startswith(".") and st.st_ctime >= sinir:
+                        g = gun_ad(st.st_ctime)
+                        c = gun.setdefault(g, [0, 0])
+                        c[0] += st.st_size
+                        c[1] += 1
                 except OSError:
                     pass
                 u = os.path.splitext(f)[1].lower()
@@ -2975,8 +2983,71 @@ def _dosya_boyut_toplam(kok):
                     c[0] += f_
                     c[1] += v_
                     c[2] += b_
-        _dosya_boyut.update(t=time.time(), v=top, say=say)
+        _dosya_boyut.update(t=time.time(), v=top, say=say, gun=gun)
     return _dosya_boyut["v"]
+
+
+def _yukleme_gunluk(gun_sayisi=14):
+    """Mert 2026-12-21: Dosyalarim'a gun gun eklenen dosya (GB + adet), dosyanin sunucuya gelis zamanina (ctime) gore.
+    [[YYYY-MM-DD, bayt, adet], ...] eskiden yeniye, bos gunler 0."""
+    try:
+        _dosya_boyut_toplam(os.path.realpath(DOSYA_DIR))
+    except OSError:
+        pass
+    g = _dosya_boyut.get("gun") or {}
+    bugun = time.time() + 3 * 3600
+    out = []
+    for i in range(gun_sayisi - 1, -1, -1):
+        k = time.strftime("%Y-%m-%d", time.gmtime(bugun - i * 86400))
+        b, a = g.get(k, [0, 0])
+        out.append([k, b, a])
+    return out
+
+
+def _disk_bilgi():
+    """Laptop diski + (varsa) harici USB disk (harici-disk.sh -> /mnt/evim-disk)."""
+    out = {}
+    try:
+        du = shutil.disk_usage(HERE)
+        out["pc"] = {"top": du.total, "bos": du.free}
+    except OSError:
+        pass
+    if os.path.ismount("/mnt/evim-disk"):
+        try:
+            hd = shutil.disk_usage("/mnt/evim-disk")
+            out["usb"] = {"top": hd.total, "bos": hd.free}
+        except OSError:
+            pass
+    elif os.path.isdir("/mnt/evim-disk"):
+        out["usb"] = {"yok": True}
+    return out
+
+
+def _pil_oku():
+    """(fis_takili, pil_yuzde, durum) -- pil yoksa pil None. durum: sarj / pilde / dolu."""
+    fis, pil, durum = None, None, None
+    try:
+        import glob
+        for ps in glob.glob("/sys/class/power_supply/*"):
+            with open(os.path.join(ps, "type")) as f:
+                tip = f.read().strip()
+            if tip == "Mains":
+                with open(os.path.join(ps, "online")) as f:
+                    fis = f.read().strip() == "1"
+            elif tip == "Battery" and os.path.exists(os.path.join(ps, "capacity")):
+                with open(os.path.join(ps, "capacity")) as f:
+                    pil = int(f.read().strip())
+                try:
+                    with open(os.path.join(ps, "status")) as f:
+                        st = f.read().strip().lower()
+                    durum = {"charging": "sarj", "discharging": "pilde", "full": "dolu", "not charging": "dolu"}.get(st)
+                except OSError:
+                    pass
+    except (OSError, ValueError):
+        pass
+    if durum is None and pil is not None and fis is not None:
+        durum = "sarj" if fis else "pilde"
+    return fis, pil, durum
 
 
 def _dosya_cop_temizle():
@@ -6518,20 +6589,24 @@ def api_sunucu():
         out["cekirdek"] = os.cpu_count()
     except (OSError, ValueError):
         pass
-    try:
-        import glob
-        for ps in glob.glob("/sys/class/power_supply/*"):
-            with open(os.path.join(ps, "type")) as f:
-                tip = f.read().strip()
-            if tip == "Mains":
-                with open(os.path.join(ps, "online")) as f:
-                    out["fis"] = f.read().strip() == "1"
-            elif tip == "Battery" and os.path.exists(os.path.join(ps, "capacity")):
-                with open(os.path.join(ps, "capacity")) as f:
-                    out["pil"] = int(f.read().strip())
-    except (OSError, ValueError):
-        pass
+    fis, pil, durum = _pil_oku()
+    if fis is not None:
+        out["fis"] = fis
+    if pil is not None:
+        out.update(pil=pil, pil_durum=durum)
+    out["diskler"] = _disk_bilgi()
+    out["yukleme"] = _yukleme_gunluk(14)
     return jsonify(out)
+
+
+@app.route("/api/telefon/sunucu")
+@login_required
+def api_telefon_sunucu():
+    """Telefon Evim (Mert 2026-12-21): laptopun internet hizi, pil/sarj, gunluk yukleme (kayan yazi), diskler."""
+    fis, pil, durum = _pil_oku()
+    t = _net_tests()
+    return jsonify(net=t[-1] if t else None, fis=fis, pil=pil, pil_durum=durum,
+                   yukleme=_yukleme_gunluk(7), diskler=_disk_bilgi())
 
 
 def _net_loop():
@@ -7789,7 +7864,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
