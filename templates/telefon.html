@@ -350,16 +350,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="rrow"><button class="rk w" data-t="geri">Geri</button><button class="rk w" data-t="ana">Ana menü</button><button class="rk w" data-t="kaynak">Kaynak</button><button class="rk w" data-t="sessiz">Sessiz</button></div>
       </div>
     </div>
-    <!-- Mert 2026-12-22: kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
-    <div class="card" id="kolKart" style="display:none">
-      <div class="row">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="M17 10l4-2v8l-4-2"/></svg></span>
-        <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Kameraların gördükleri · dokun, o anı izle</div></div>
-      </div>
-      <div class="kfil" id="kolFil"></div>
-      <div id="kolList"></div>
-      <button class="kolda" id="kolDaha" onclick="kolN += 20; kolCiz()" style="display:none">Daha fazla göster</button>
-    </div>
     </div>
     <!-- Mert 2026-12-19: Klima sekmesi yeni gorunum: once Koy / Burgaz secimi, sonra kadranli klima ekrani -->
     <div class="pg" id="pg-klima">
@@ -467,6 +457,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="pg" id="pg-kam">
       <div class="ptl">Kameralar</div>
       <div id="kamList"></div>
+    <!-- Mert 2026-12-22 (Kameralar sekmesinde, Mert): kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
+    <div class="card" id="kolKart" style="display:none">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="M17 10l4-2v8l-4-2"/></svg></span>
+        <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Kameraların gördükleri · dokun, o anı izle</div></div>
+      </div>
+      <div class="kfil" id="kolFil"></div>
+      <div id="kolList"></div>
+      <button class="kolda" id="kolDaha" onclick="kolN += 20; kolCiz()" style="display:none">Daha fazla göster</button>
+    </div>
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
     <div class="card">
       <div class="row">
