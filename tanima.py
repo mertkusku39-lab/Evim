@@ -614,12 +614,16 @@ class KameraIzci:
 
     def _degerlendir(self, cid, ad, listeler, kaydet=True):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
-        bulunan, araclar = {}, []
+        bulunan, araclar, sessiz = {}, [], {}
         for liste in listeler:
             for x in liste:
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
                     if x["s"] == "bird" and any(w in _ascii(ad) for w in ("kumes", "kanarya")):
-                        continue   # kumeste/kanarya kafesinde kus hep var: oralarda kus bildirilmez (Mert 2026-12-18)
+                        # kumeste/kanarya kafesinde kus hep var: oralarda kus bildirilmez (Mert 2026-12-18).
+                        # Mert 2026-12-22: kumesteki kuslar telefondaki "Kamera olaylari" listesinde gorunsun (bildirim yok).
+                        if "kumes" in _ascii(ad):
+                            sessiz["bird"] = max(sessiz.get("bird", 0), x["p"])
+                        continue
                     if x["s"] in ARAC:
                         araclar.append(x)
                         continue
@@ -636,9 +640,9 @@ class KameraIzci:
         self.park[cid] = eski[-20:]
         if kaydet or bulunan:
             self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
-        if bulunan and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
+        if (bulunan or sessiz) and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
             try:
-                self.olay_cb(cid, ad, bulunan)
+                self.olay_cb(cid, ad, dict(sessiz, **bulunan))
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
