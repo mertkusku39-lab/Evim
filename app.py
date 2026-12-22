@@ -7007,6 +7007,8 @@ TV_KANALLAR = [
     {"id": "tv8", "ad": "TV8", "renk": "#00a2e8", "url": "https://tv8.daioncdn.net/tv8/tv8.m3u8?app=7ddc255a-ef47-4e81-ab14-c0e5f2949788&ce=3", "site": "https://www.tv8.com.tr/canli-yayin"},
     {"id": "kanal7", "ad": "Kanal 7", "renk": "#c8102e", "url": "https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8", "site": "https://www.kanal7.com/canli-izle"},
     {"id": "beyaz", "ad": "Beyaz TV", "renk": "#5a6b7d", "url": "https://beyaztv-live.daioncdn.net/beyaztv/beyaztv.m3u8", "site": "https://beyaztv.com.tr/canli-yayin"},
+    # Mert 2026-12-22: 360 (Turkuvaz grubu). Adres tahmini; acilmazsa tv_tazele kanal sitesinden yenisini bulur.
+    {"id": "tv360", "ad": "360", "renk": "#00a19a", "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/tv360/tv360.m3u8", "site": "https://www.tv360.com.tr/canli-yayin"},
     {"id": "trthaber", "ad": "TRT Haber", "renk": "#b0182a", "url": "https://tv-trthaber.medya.trt.com.tr/master.m3u8", "site": "https://www.trthaber.com/canli-yayin/"},
     {"id": "ntv", "ad": "NTV", "renk": "#0a3d8f", "url": "https://dogus.daioncdn.net/ntv/ntv.m3u8?app=ntv_web", "site": "https://www.ntv.com.tr/canli-yayin/ntv"},
     {"id": "ahaber", "ad": "A Haber", "renk": "#d0021b", "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8", "site": "https://www.ahaber.com.tr/canli-yayin"},
