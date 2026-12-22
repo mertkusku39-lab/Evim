@@ -1203,7 +1203,7 @@ async function disKapi() {
 <script>
 // Mert 2026-12-21: sunucu laptop bilgisi (internet, pil, gunluk yukleme kayan yazi, diskler)
 (function () {
-  const GB = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
+  const GB = b => b >= 1073741824 ? (b / 1073741824).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1048576) + " MB";   // Mert 2026-12-22: Dosyalarim ile ayni hesap (1024)
   const gunAd = (k, i, n) => i === n - 1 ? "Bugün" : i === n - 2 ? "Dün" : new Date(k + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   let sonKay = "";
   async function yukle() {

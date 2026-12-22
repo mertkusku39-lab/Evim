@@ -553,7 +553,7 @@ async function laptop() {
     else if (j.wifi != null) h.push(`<span>Wi-Fi <b>${n(j.wifi)}</b> Mbit</span>`);
     if (j.net && j.net[1] != null) h.push(`<span>Net <b>↓${n(j.net[1])} ↑${n(j.net[2])}</b> Mbit</span>`);
     // Mert 2026-12-22: veri alisverisi (anlik) + bugun yuklenen GB
-    const GBy = b => b >= 1e9 ? (b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1e6) + " MB";
+    const GBy = b => b >= 1073741824 ? (b / 1073741824).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " GB" : Math.round(b / 1048576) + " MB";   // Mert 2026-12-22: Dosyalarim ile ayni hesap (1024)
     if (j.canli) { const akt = j.canli[0] >= 0.5 || j.canli[1] >= 0.5 || (j.son_yukleme_sn != null && j.son_yukleme_sn < 60);
       h.push(`<span class="${akt ? "akt" : ""}"><i class="dot"></i>${akt ? "Aktarım" : "Sessiz"} <b>↓${j.canli[0].toLocaleString("tr-TR", { maximumFractionDigits: 1 })} ↑${j.canli[1].toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</b> Mbit</span>`); }
     if (j.bugun) { const b = j.bugun, pn = b[1] - (b[3] || 0);
