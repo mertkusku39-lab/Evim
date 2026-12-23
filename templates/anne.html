@@ -320,7 +320,7 @@ loadIsik(); setInterval(loadIsik, 10000);
 const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
 // --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
 let gor = null, gDurum = null, gMesgul = 0;
-const G_LAMBA = { yol: ["bahce yol ayd", "switch_1", "Yol ışıkları"], agac: ["bahce yol ayd", "switch_2", "Ağaç lambası"], bahce: ["köy bahçe", "switch_2", "Bahçe ışıkları"], projektor: ["köy bahçe", "switch_3", "Projektör"] };
+const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör" };
 const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
 const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
 const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],
@@ -329,7 +329,7 @@ function gCiz() {
   const d = gDurum; if (!d || !gor) return;
   const gece = koy3dGece(); gor.ciz(Object.assign({ gece }, d));
   $("gDur").innerHTML = gMetin().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("");
-  $("gTus").innerHTML = Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k][2]}<small>${acikMi(d.lamba[k])}</small></button>`).join("")
+  $("gTus").innerHTML = Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k]}<small>${acikMi(d.lamba[k])}</small></button>`).join("")
     + `<button onclick="gKapi('garaj')">Garaj kapısı<small id="gEv-kapi">${gor.evre("kapi") || "Açmak için dokun"}</small></button><button onclick="gKapi('tekli')">Tekli kapı<small id="gEv-yaya">${gor.evre("yaya") || "Açmak için dokun"}</small></button>`;
 }
 async function gYukle() {
@@ -350,12 +350,11 @@ async function gLamba(ad) {
   if (!gDurum) return;
   const l = G_LAMBA[ad], v0 = gDurum.lamba[ad];
   if (!l) { toast(G_AD[ad] + ": " + acikMi(v0)); return; }
-  if (!isik.length) await loadIsik();
-  const d = isik.find(x => x.ad.toLocaleLowerCase("tr").startsWith(l[0]) && x.tuslar.some(t => t.code === l[1]));
-  if (!d || v0 == null) { toast(l[2] + (d ? ": çevrim dışı" : " bulunamadı")); return; }
+  const d = (gDurum.kim || {})[ad];
+  if (!d || v0 == null) { toast(l + (d ? ": çevrim dışı" : " bulunamadı")); return; }
   gMesgul = Date.now() + 5000; gDurum.lamba[ad] = !v0; gCiz();
   try {
-    const j = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: l[1], on: !v0 }) })).json();
+    const j = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: d.code, on: !v0 }) })).json();
     if (j.error) throw new Error(j.error);
   } catch (e) { gDurum.lamba[ad] = v0; gCiz(); toast("Olmadı: " + e.message); }
   setTimeout(loadIsik, 3000);

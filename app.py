@@ -2188,12 +2188,16 @@ def api_anne_koy3d():
             return any(g) if g else None
         return bool(d.get("on"))
 
-    lamba = {}
+    lamba, kim = {}, {}
     for k, (ad, code) in KOY3D_LAMBA.items():
         a = _tr_ascii(ad).strip()
         isik = [d for d in devs if d.get("switch_code") or d.get("gangs")]
         bul = [d for d in isik if _tr_ascii(d["name"]).strip() == a] or [d for d in isik if a in _tr_ascii(d["name"])]
-        lamba[k] = tus(bul[0] if bul else None, code)
+        # cok esleme varsa cevrim ici olan; kim = tusun gonderecegi cihaz (isim esleme sadece burada yapilir)
+        d = next((x for x in bul if x.get("online") is not False), bul[0] if bul else None)
+        lamba[k] = tus(d, code)
+        if d and code and any(g["code"] == code for g in d.get("gangs") or []):
+            kim[k] = {"id": d["id"], "code": code}
     su = {}
     for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
         k = next((k for k, w in KOY3D_SU.items() if w in _tr_ascii(z.get("name") or "")), None)
@@ -2202,7 +2206,7 @@ def api_anne_koy3d():
 
     def al(alan):   # ayni ise bakan eski, cevrim disi cihaz varsa cevrim ici olani sec
         return next((d[alan] for d in devs if d.get(alan) and d.get("online") is not False and not (alan == "pump" and d.get("well"))), {})
-    return jsonify(v=koy3d_surum(), lamba=lamba, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    return jsonify(v=koy3d_surum(), lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
