@@ -89,13 +89,16 @@
   .gtus button { font:inherit; font-size:15px; font-weight:600; text-align:left; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:12px 14px; background:rgba(255,255,255,.06); color:#dfe6f0; cursor:pointer; }
   .gtus button small { display:block; font-size:12px; font-weight:400; color:#9aa6b6; margin-top:2px; }
   .gtus button.on { background:rgba(255,210,90,.18); border-color:rgba(255,210,90,.55); color:#ffe08a; }
+  /* kapilar isiklardan ayrilsin: garaj mavi, tekli kapi yesil (Mert 2026-12-23); ana sayfadaki tuslar da ayni renk */
+  .gtus button.kp { display:flex; align-items:center; gap:10px; color:#fff; border:0; } .gtus button.kp small { color:rgba(255,255,255,.85); } .gtus button.kp svg { flex:0 0 24px; }
+  .gtus .garaj, #btn-garaj:not(.sent) { background:linear-gradient(135deg, #3b8bff, #2a5bd7); } .gtus .tekli, #btn-tekli:not(.sent) { background:linear-gradient(135deg, #19b38a, #0c7f68); }
   .toast { bottom:96px; }
   /* iPad (Mert 2026-12-23): gorsel ekrani kaplasin, altta tuslar da gorunsun */
   @media (min-width:700px) and (min-height:521px) {
     body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
     body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
     #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 350px) * 1.279); border-radius:22px; }
-    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(6, 1fr); }
+    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(5, 1fr); }
     .tabbar button { font-size:14px; }
   }
   /* telefon yan cevrilince gorsel ekrana sigsin */
@@ -334,8 +337,8 @@ function gCiz() {
   const d = gDurum; if (!d || !gor) return;
   const gece = koy3dGece(); gor.ciz(Object.assign({ gece }, d));
   $("gDur").innerHTML = gMetin().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("");
-  $("gTus").innerHTML = Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k]}<small>${acikMi(d.lamba[k])}</small></button>`).join("")
-    + `<button onclick="gKapi('garaj')">Garaj kapısı<small id="gEv-kapi">${gor.evre("kapi") || "Açmak için dokun"}</small></button><button onclick="gKapi('tekli')">Tekli kapı<small id="gEv-yaya">${gor.evre("yaya") || "Açmak için dokun"}</small></button>`;
+  $("gTus").innerHTML = `<button class="kp garaj" onclick="gKapi('garaj')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg><span>Garaj kapısı<small id="gEv-kapi">${gor.evre("kapi") || "Açmak için dokun"}</small></span></button><button class="kp tekli" onclick="gKapi('tekli')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><span>Tekli kapı<small id="gEv-yaya">${gor.evre("yaya") || "Açmak için dokun"}</small></span></button>`
+    + Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k]}<small>${acikMi(d.lamba[k])}</small></button>`).join("");
 }
 async function gYukle() {
   if (location.hash !== "#gorsel" || document.hidden || Date.now() < gMesgul) return;
