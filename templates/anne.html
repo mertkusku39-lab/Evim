@@ -321,7 +321,7 @@ const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
 // --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
 let gor = null, gDurum = null, gMesgul = 0;
 const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör" };
-const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
+const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
 const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
 const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],
   ["Hidrofor", d.calisiyor || d.hazir, d.calisiyor ? "çalışıyor" : "hazır", "kapalı", d.calisiyor ? "#2ed573" : "#ffa726", "#7d8791"]]; };

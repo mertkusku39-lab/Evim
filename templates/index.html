@@ -159,7 +159,7 @@
   .sview { position:relative; border-radius:20px; overflow:hidden; border:1px solid var(--line);
            background:radial-gradient(120% 90% at 50% 0%, #1d2a3a 0%, #0f1620 70%); }
   #esvg { display:block; width:100%; height:auto; height:calc(100vh - 215px); touch-action:manipulation; }   /* Mert: tuslar ekrana sigsin */
-  #ek3 { margin:0 auto; max-width:calc((100vh - 215px) * 1.279); }   /* fotografli gorunum: ekrana sigsin */
+  #ek3 { margin:0 auto; max-width:calc((100vh - 253px) * 1.279); }   /* fotografli gorunum: ekrana sigsin */
   .sview.k3g { background:#e0dbd8; } .sview.k3n { background:#2a3344; }
   #esvg .lbl { display:none; }
   #esvg .lhit { cursor:pointer; }
@@ -1847,6 +1847,9 @@ const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan 
   { name: "spot ışıklar", code: null, label: "Spot ışıklar", type: "win", wins: [0, 1, 5], pts: [[15, 16, 1.6]] },   // alt kat camlari
   { name: "kanaryalar ampulü", code: null, label: "Kanarya lambası", type: "win", wins: [2], pts: [[12.3, 16, 4.8]] },   // ust kat en soldaki cam
   { name: "köy bahçe ışıkları", code: "switch_3", label: "Projektör", type: "flood", pts: [[15.6, 16, 3.2]] },
+  // Mert 2026-12-23: kumes duvarindaki iki projektor (sadece fotografli gorunumde yeri var)
+  { name: "kümes tarafı lambalar", code: "switch_2", label: "Kümes projektörü 1", type: "flood", pts: [] },
+  { name: "kümes tarafı lambalar", code: "switch_3", label: "Kümes projektörü 2", type: "flood", pts: [] },
 ];
 const EV3D_WINS = [[1.5, 1, 1.6, 1.6], [4.2, 1, 1.6, 1.6], [1.5, 4, 1.6, 1.6], [4.2, 4, 1.6, 1.6], [6.8, 4, 1.6, 1.6], [6.5, .8, 2.7, 2]];   // on cephe camlari: x, z, en, boy (ev x=10, y=16)
 function ev3dCtl(g) {
@@ -1927,7 +1930,7 @@ function ev3dLamp(g, p, st, night) {
 }
 /* ---- fotografli gorunum (Mert 2026-12-23, static/koy3d.js): gorseller sunucuda varsa cizimin yerine gelir ---- */
 let k3 = null, k3v = "", k3Bak = 0;
-const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor"];   // EV3D ile ayni sira
+const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor", "pkumes1", "pkumes2"];   // EV3D ile ayni sira
 const K3_SU = { cim1: /cim 1/, cim2: /cim 2/, cit: /cit/, sebze: /sebze/, musluk: /musl/ };
 const k3Zone = ad => sZones.find(z => K3_SU[ad].test(lowTr(z.name || "")));
 const k3Cihaz = alan => {   // eski, cevrim disi modul one gecmesin; "Kuyu Pompası" hidrofor sayilmasin

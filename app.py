@@ -2169,7 +2169,8 @@ def api_koy3d():
 # gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)
 KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce yol aydınlatması", "switch_2"),
                "bahce": ("köy bahçe ışıkları", "switch_2"), "projektor": ("köy bahçe ışıkları", "switch_3"),
-               "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None)}
+               "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None),
+               "pkumes1": ("kümes tarafı lambalar", "switch_2"), "pkumes2": ("kümes tarafı lambalar", "switch_3")}
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
 
