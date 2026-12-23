@@ -159,6 +159,8 @@
   .sview { position:relative; border-radius:20px; overflow:hidden; border:1px solid var(--line);
            background:radial-gradient(120% 90% at 50% 0%, #1d2a3a 0%, #0f1620 70%); }
   #esvg { display:block; width:100%; height:auto; height:calc(100vh - 215px); touch-action:manipulation; }   /* Mert: tuslar ekrana sigsin */
+  #ek3 { margin:0 auto; max-width:calc((100vh - 215px) * 1.279); }   /* fotografli gorunum: ekrana sigsin */
+  .sview.k3g { background:#e0dbd8; } .sview.k3n { background:#2a3344; }
   #esvg .lbl { display:none; }
   #esvg .lhit { cursor:pointer; }
   .ev3dbar { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
@@ -512,7 +514,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <div class="shint" id="shint"></div>
 </div>
 <div class="smap" id="emap" style="display:none">
-  <div class="sview"><svg id="esvg"></svg></div>
+  <div class="sview" id="eview"><svg id="esvg"></svg><div id="ek3" style="display:none"></div></div>
   <div class="ev3dbar" id="ebar"></div>
   <div class="shint" id="ehint"></div>
 </div>
@@ -571,6 +573,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="box"><div class="q" id="askQ"></div><div class="s">Emin misin?</div>
   <div class="row"><button id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 
+<script src="/static/koy3d.js"></script>
 <script>
 const ICONS = {
   light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
@@ -883,6 +886,7 @@ function renderGarages() {
         try { const r = await (await fetch(dev.url || (dev.rf ? `/api/garaj-rf/${dev.id}` : `/api/garaj/${dev.id}`), { method:"POST" })).json();
           if (r.error) throw new Error(r.error);
           el.classList.add("sent"); el.querySelector(".ghint").textContent = "Sinyal gönderildi ✓";
+          if (dev.id === "tekli") yayaBasla(); else if ((koyGarage() || {}).id === dev.id) gateBasla();
           setTimeout(() => { el.classList.remove("sent"); setHint(el, el._dev); }, 4000);
         } catch (err) { toast(err.message); setHint(el, el._dev); }
       });
@@ -1699,7 +1703,7 @@ function faucet(x, y) {   // bahce muslugu: dik boru, kivrik agiz, kirmizi volan
 }
 // Koy garaj = bahcedeki surgulu kapi (Mert 2026-12-16): basinca acilir, bir sure acik kalir, kendi kapanir
 const GATE_OPEN = 8000, GATE_HOLD = 14000, GATE_CLOSE = 8000;   // Mert: 30 sn sonra kapali gorunsun
-let gateT0 = 0, gateTimer = null;
+let gateT0 = 0, gateTimer = null, yayaT0 = 0;
 function gateSlide() {
   const t = Date.now() - gateT0;
   if (!gateT0 || t > GATE_OPEN + GATE_HOLD + GATE_CLOSE) return 0;
@@ -1723,7 +1727,10 @@ async function gateTap() {
     if (r.error) throw new Error(r.error);
   } catch (err) { toast(err.message); return; }
   toast("Sinyal gönderildi ✓", true);
-  gateT0 = Date.now(); clearInterval(gateTimer);
+  gateBasla();
+}
+function gateBasla() {   // cizimdeki kapi hareketi (ana ekrandaki garaj tusuna basinca da)
+  gateT0 = Date.now(); if (k3) k3.oynat("kapi"); clearInterval(gateTimer);
   gateTimer = setInterval(() => {   // sadece kapi grubunu kaydir (tum cizimi yeniden cizmeden)
     const k = gateSlide() * (11.4 - 4.6 + .3);
     document.querySelectorAll("#esvg .gate, #ssvg .gate").forEach(el => el.setAttribute("transform", `translate(${(k * ISO_A).toFixed(1)} ${(k * ISO_B).toFixed(1)})`));
@@ -1918,10 +1925,61 @@ function ev3dLamp(g, p, st, night) {
   s += `<rect x="${fx - 7}" y="${fy - 5}" width="14" height="9" rx="2" fill="${on ? "#ffffff" : off ? "#7a3434" : "#596470"}" stroke="#1d2127" stroke-width="1.2"/>`;
   return { s, hit: [fx, fy] };
 }
+/* ---- fotografli gorunum (Mert 2026-12-23, static/koy3d.js): gorseller sunucuda varsa cizimin yerine gelir ---- */
+let k3 = null, k3v = "", k3Bak = 0;
+const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor"];   // EV3D ile ayni sira
+const K3_SU = { cim1: /cim 1/, cim2: /cim 2/, cit: /cit/, sebze: /sebze/, musluk: /musl/ };
+const k3Zone = ad => sZones.find(z => K3_SU[ad].test(lowTr(z.name || "")));
+const k3Cihaz = alan => {   // eski, cevrim disi modul one gecmesin; "Kuyu Pompası" hidrofor sayilmasin
+  const l = devices.filter(d => d[alan] && !(alan === "pump" && d.well)); return l.find(d => d.online) || l[0];
+};
+async function k3Yukle() {
+  if (k3v || Date.now() - k3Bak < 60000 || !window.Koy3D) return;
+  k3Bak = Date.now();
+  try { k3v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
+  if (!k3v) return;
+  k3 = Koy3D($("ek3"), k3v, { lamba: ad => ev3dTap(EV3D[K3_LAMBA.indexOf(ad)]), kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
+  k3.oynat("kapi", gateT0); k3.oynat("yaya", yayaT0);
+  renderEv3d();
+}
+async function k3Su(ad) {
+  const z = k3Zone(ad), c = z && zoneCtl(z);
+  if (!c) { toast("Bu fıskiyeye vana atanmadı"); return; }
+  if (c.d.online && !c.on && !(await askConfirm(`${z.name}: su açılsın mı?`))) return;
+  sEdit = false; zoneTap(z);
+}
+function k3Metin(ne) {
+  const d = k3Cihaz({ kuyu: "well", depo: "tank", hidrofor: "pump" }[ne]), ad = { kuyu: "Kuyu", depo: "Su deposu", hidrofor: "Hidrofor" }[ne];
+  return ad + ": " + (!d ? "bulunamadı" : !d.online ? "çevrim dışı" : ne === "kuyu" ? (d.well.running ? "çalışıyor" : "duruyor")
+    : ne === "depo" ? (d.tank.full === true ? "dolu" : d.tank.full === false ? "dolu değil" : "bilinmiyor") + (d.tank.pct != null ? " · %" + d.tank.pct : "")
+    : d.pump.running ? "çalışıyor" : d.pump.on ? "hazır" : "kapalı");
+}
+const k3Bilgi = ne => toast(k3Metin(ne), true);
+async function yayaTap() {   // koy tekli kapi (Mert: onay sormasin)
+  const g = rfGarages.find(d => d.id === "tekli"); if (!g) { toast("Tekli kapı senaryosu bulunamadı"); return; }
+  try { const r = await (await fetch(g.url, { method: "POST" })).json(); if (r.error) throw new Error(r.error); } catch (err) { toast(err.message); return; }
+  toast("Tekli kapı: sinyal gönderildi ✓", true); yayaBasla();
+}
+function yayaBasla() { yayaT0 = Date.now(); if (k3) k3.oynat("yaya"); }
+function k3Ciz(night) {
+  const v = (d, f) => d && d.online ? f(d) : null, lamba = {}, su = {};
+  EV3D.forEach((g, i) => { const c = ev3dCtl(g); lamba[K3_LAMBA[i]] = c && c.d.online ? !!c.on : null; });
+  for (const ad in K3_SU) { const z = k3Zone(ad), c = z && zoneCtl(z); su[ad] = !!(c && c.d.online && c.on); }
+  k3.ciz({ gece: night, lamba, su, kuyu: v(k3Cihaz("well"), d => !!d.well.running), depo: v(k3Cihaz("tank"), d => d.tank.full),
+    hazir: v(k3Cihaz("pump"), d => !!d.pump.on), calisiyor: v(k3Cihaz("pump"), d => d.pump.running) });
+}
 function renderEv3d() {
   const show = section === "ev3d";
   $("emap").style.display = show ? "" : "none";
   if (!show) return;
+  if (!sLoaded) loadSulama();
+  k3Yukle();
+  $("ek3").style.display = k3 ? "" : "none"; $("esvg").style.display = k3 ? "none" : "";
+  $("eview").className = "sview" + (k3 ? isNight() ? " k3n" : " k3g" : "");
+  if (k3) k3Ciz(isNight()); else ev3dCizim();
+  ev3dAlt();
+}
+function ev3dCizim() {   // gorsel yoksa eski cizim
   const night = isNight(), svg = $("esvg"), V = ISO_VIEW;
   svg.setAttribute("viewBox", V.join(" "));
   let s = `<defs>
@@ -1946,24 +2004,33 @@ function renderEv3d() {
     s += `<circle cx="${mx}" cy="${my}" r="14" fill="#f4f1dc"/><circle cx="${mx + 6}" cy="${my - 4}" r="12" fill="#14213d"/>`;
     // on cephe camlari artik spot isiklara bagli (Mert 2026-12-17), gece kendiliginden sarermiyor
   }
-  let hits = "", bar = "";
+  let hits = "";
   EV3D.forEach((g, i) => {
     const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
     for (const p of g.pts) { const l = ev3dLamp(g, p, st, night); s += l.s; hits += `<circle class="lhit" data-g="${i}" cx="${l.hit[0]}" cy="${l.hit[1]}" r="${g.type === "win" ? (g.wins && g.wins.length === 1 ? 26 : 55) : 20}" fill="transparent"/>`; }
+  });
+  if (koyGarage()) {   // surgulu kapiya dokunma alani
+    const [gx, gy] = P(8, 50, .8);
+    hits += `<rect class="lhit" data-gate="1" x="${gx - 45}" y="${gy - 30}" width="90" height="55" fill="transparent"/>`;
+  }
+  svg.innerHTML = s + hits;
+}
+function ev3dAlt() {   // alttaki tuslar + aciklama
+  let bar = "";
+  EV3D.forEach((g, i) => {
+    const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
     bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
   });
   const kg = koyGarage();
-  if (kg) {   // surgulu kapiya dokunma alani + alttaki dugme
-    const [gx, gy] = P(8, 50, .8);
-    hits += `<rect class="lhit" data-gate="1" x="${gx - 45}" y="${gy - 30}" width="90" height="55" fill="transparent"/>`;
+  if (kg)
     bar += `<button class="${gatePhase() ? "on" : ""}" data-gate="1">Köy garaj kapısı · ${gatePhase() || (kg.online ? "Kapalı" : "çevrim dışı")}</button>`;
-  }
-  svg.innerHTML = s + hits;
+  if (k3 && rfGarages.some(d => d.id === "tekli")) bar += '<button data-yaya="1">Tekli kapı</button>';
   $("ebar").innerHTML = bar;
+  document.querySelectorAll("#ebar [data-yaya]").forEach(el => el.onclick = yayaTap);
   document.querySelectorAll("#esvg [data-gate], #ebar [data-gate]").forEach(el => el.onclick = e => { e.stopPropagation(); gateTap(); });
   document.querySelectorAll("#esvg [data-g], #ebar [data-g]").forEach(el => el.onclick = e => { e.stopPropagation(); ev3dTap(EV3D[+el.dataset.g]); });
-  const t = sunTimes(new Date());
-  $("ehint").textContent = `Bir ışığa dokun: açar ya da kapatır. ${night ? "Gece" : "Gündüz"} · gün doğumu ${evHm(t.rise)}, gün batımı ${evHm(t.set)}`;
+  const t = sunTimes(new Date()), night = isNight();
+  $("ehint").textContent = (k3 ? `${k3Metin("kuyu")} · ${k3Metin("depo")} · ${k3Metin("hidrofor")}. Işığa, fıskiyeye ya da kapıya dokun. ` : "Bir ışığa dokun: açar ya da kapatır. ") + `${night ? "Gece" : "Gündüz"} · gün doğumu ${evHm(t.rise)}, gün batımı ${evHm(t.set)}`;
 }
 async function ev3dTap(g) {
   const c = ev3dCtl(g);

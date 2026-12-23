@@ -81,6 +81,18 @@
   .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
+  #pgGorsel .cer { margin:0 -16px 12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .gdur { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+  .gdur span { display:flex; align-items:center; gap:7px; font-size:14px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); }
+  .gdur i { width:10px; height:10px; border-radius:50%; background:#7d8791; }
+  .gtus { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .gtus button { font:inherit; font-size:15px; font-weight:600; text-align:left; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:12px 14px; background:rgba(255,255,255,.06); color:#dfe6f0; cursor:pointer; }
+  .gtus button small { display:block; font-size:12px; font-weight:400; color:#9aa6b6; margin-top:2px; }
+  .gtus button.on { background:rgba(255,210,90,.18); border-color:rgba(255,210,90,.55); color:#ffe08a; }
+  .toast { bottom:96px; }
+  /* telefon yan cevrilince gorsel ekrana sigsin */
+  @media (orientation:landscape) and (max-height:520px) { body.gor .hdr, body.gor .tabbar { display:none; } body.gor .wrap { max-width:none; padding:0 0 20px; }
+    #pgGorsel .cer { margin:0 auto 12px; max-width:calc(100vh * 1.279); } #pgGorsel .gdur, #pgGorsel .gtus { max-width:520px; margin-left:auto; margin-right:auto; } }
 </style>
 </head>
 <body>
@@ -134,9 +146,21 @@
     <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıklar</b></div>
     <div class="card" id="kIs"><div class="note">Yükleniyor…</div></div>
   </div>
+  <!-- Mert 2026-12-23: "Ev görsel": koy evinin fotografli gorunumu (static/koy3d.js, koy ekraniyla ayni) -->
+  <div id="pgGorsel" class="sayfa" style="display:none">
+    <div class="cer"><div id="gKutu"></div></div>
+    <div class="note" id="gNot" style="text-align:center;margin:0 0 12px">Yükleniyor…</div>
+    <div class="gdur" id="gDur"></div>
+    <div class="gtus" id="gTus"></div>
+  </div>
+</div>
+<div class="tabbar">
+  <button id="tb-main" onclick="sekme('')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Ana sayfa</button>
+  <button id="tb-gorsel" onclick="sekme('gorsel')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>Ev görsel</button>
 </div>
 <div class="ask" id="ask"><div class="askb"><b>Mertin ev dış kapısı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <div class="toast" id="toast"></div>
+<script src="/static/koy3d.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -176,7 +200,9 @@ async function koyKapi(ne, ad) {
     const j = await (await fetch("/api/anne/koy-kapi/" + ne, { method: "POST" })).json();
     if (j.error) throw new Error(j.error);
     b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
-  } catch (e) { b.textContent = "Aç"; n.textContent = "Açılamadı: " + e.message; }
+    if (gor) gor.oynat(ne === "garaj" ? "kapi" : "yaya");
+    if (location.hash === "#gorsel") toast(ad + ": sinyal gönderildi ✓");
+  } catch (e) { b.textContent = "Aç"; n.textContent = "Açılamadı: " + e.message; if (location.hash === "#gorsel") toast("Açılamadı: " + e.message); }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
 async function koyKlima(ne) {
@@ -283,11 +309,59 @@ let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
 loadIsik(); setInterval(loadIsik, 10000);
 // menu: Koy isiklar ayri sayfa gibi acilir; telefonun geri tusu ana sayfaya doner
-const SAYFALAR = { isik: "pgIsik", klima: "pgKlima" };
+const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
+// --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
+let gor = null, gDurum = null, gMesgul = 0;
+const G_LAMBA = { yol: ["bahce yol ayd", "switch_1", "Yol ışıkları"], agac: ["bahce yol ayd", "switch_2", "Ağaç lambası"], bahce: ["köy bahçe", "switch_2", "Bahçe ışıkları"], projektor: ["köy bahçe", "switch_3", "Projektör"] };
+const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
+const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
+const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],
+  ["Hidrofor", d.calisiyor || d.hazir, d.calisiyor ? "çalışıyor" : "hazır", "kapalı", d.calisiyor ? "#2ed573" : "#ffa726", "#7d8791"]]; };
+function gCiz() {
+  const d = gDurum; if (!d || !gor) return;
+  const gece = koy3dGece(); gor.ciz(Object.assign({ gece }, d));
+  $("gDur").innerHTML = gMetin().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("");
+  $("gTus").innerHTML = Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k][2]}<small>${acikMi(d.lamba[k])}</small></button>`).join("")
+    + `<button onclick="gKapi('garaj')">Garaj kapısı<small id="gEv-kapi">${gor.evre("kapi") || "Açmak için dokun"}</small></button><button onclick="gKapi('tekli')">Tekli kapı<small id="gEv-yaya">${gor.evre("yaya") || "Açmak için dokun"}</small></button>`;
+}
+async function gYukle() {
+  if (location.hash !== "#gorsel" || document.hidden || Date.now() < gMesgul) return;
+  try {
+    const r = await fetch("/api/anne/koy3d", { cache: "no-store" }); if (!r.ok) throw 0; const d = await r.json();
+    if (Date.now() < gMesgul) return;
+    if (!d.v) { $("gNot").textContent = "Görsel henüz yüklenmedi."; return; }
+    gDurum = d;
+    if (!gor) gor = Koy3D($("gKutu"), d.v, { lamba: gLamba, kapi: () => gKapi("garaj"), yaya: () => gKapi("tekli"),
+      su: ad => toast(G_AD[ad] + ": " + acikMi(d.su[ad] === undefined ? null : gDurum.su[ad])),
+      bilgi: ne => { const m = gMetin()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
+      evre: (k, y) => { if ($("gEv-kapi")) { $("gEv-kapi").textContent = k || "Açmak için dokun"; $("gEv-yaya").textContent = y || "Açmak için dokun"; } } });
+    $("gNot").textContent = "Işığa ya da kapıya dokun. Telefonu yan çevirince büyür."; gCiz();
+  } catch (e) { if (!gor) $("gNot").textContent = "Görsel alınamadı, tekrar deneniyor…"; }
+}
+async function gLamba(ad) {
+  if (!gDurum) return;
+  const l = G_LAMBA[ad], v0 = gDurum.lamba[ad];
+  if (!l) { toast(G_AD[ad] + ": " + acikMi(v0)); return; }
+  if (!isik.length) await loadIsik();
+  const d = isik.find(x => x.ad.toLocaleLowerCase("tr").startsWith(l[0]) && x.tuslar.some(t => t.code === l[1]));
+  if (!d || v0 == null) { toast(l[2] + (d ? ": çevrim dışı" : " bulunamadı")); return; }
+  gMesgul = Date.now() + 5000; gDurum.lamba[ad] = !v0; gCiz();
+  try {
+    const j = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: l[1], on: !v0 }) })).json();
+    if (j.error) throw new Error(j.error);
+  } catch (e) { gDurum.lamba[ad] = v0; gCiz(); toast("Olmadı: " + e.message); }
+  setTimeout(loadIsik, 3000);
+}
+const gKapi = ne => koyKapi(ne, ne === "garaj" ? "Köy garaj kapısı" : "Köy tekli kapı");
+setInterval(gYukle, 5000);
+function sekme(p) { if (p) git(p); else if (location.hash) git(""); window.scrollTo(0, 0); }
 function goster() {
   const p = SAYFALAR[location.hash.slice(1)];
   $("main").style.display = p ? "none" : "";
   Object.values(SAYFALAR).forEach(id => { $(id).style.display = id === p ? "" : "none"; });
+  $("tb-gorsel").className = p === "pgGorsel" ? "on" : ""; $("tb-main").className = p === "pgGorsel" ? "" : "on";
+  document.body.classList.toggle("gor", p === "pgGorsel");
+  if (p === "pgGorsel") gYukle();
   window.scrollTo(0, 0);
 }
 function git(p) { location.hash = p; }

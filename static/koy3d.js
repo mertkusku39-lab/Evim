@@ -1,0 +1,159 @@
+/* Fotografli koy gorunumu (Mert 2026-12-23): ana ekrandaki "3D ev görünümü" ve annemlerin "Ev görsel" sekmesi ayni dosyayi kullanir.
+   Ev gorseli depoda DEGIL (depo herkese acik): sadece sunucuda veri/koy3d/ icinde, /koy3d/resim?ad=... giris yapana verir.
+   Her lamba grubu taban resmin ustune "screen" katmani olarak biner. Koordinatlar 2200x1720 gorsel pikseli. */
+(function () {
+  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [376, 408, 560, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230]};
+  const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46 };
+  const SIG = {"kuyu": [898, 559], "depo": [1100, 497], "hazir": [1015, 550], "calisiyor": [1033, 547]};
+  // kamera: dunya metresi (X sag, Y izleyiciye, Z yukari) -> gorsel pikseli
+  const f = 2500, cx = 701, cy = 561, ph = 26.6 * Math.PI / 180, th = 19.6 * Math.PI / 180;
+  const c1 = Math.cos(ph), s1 = Math.sin(ph), c2 = Math.cos(-th), s2 = Math.sin(-th), T = [(700 - cx) / f * 36, (800 - cy) / f * 36, 36];
+  const pr = (x, y, z) => { const X = c2 * x - s2 * y, Y = s2 * x + c2 * y, qz = -c1 * Y - s1 * z + T[2];
+    return [(X + T[0]) / qz * f + cx + 20, (s1 * Y - c1 * z + T[1]) / qz * f + cy + 10, f / qz]; };
+  const rnd = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  // sulama bolgeleri: donen fiskiyeler. a = agiz sayisi, d = damla sayisi
+  const SU = {
+    cim1: [{ x: 1.9, y: -.55, h: .38, r: 2.15 }], cim2: [{ x: 1.5, y: 5, h: .38, r: 2.6 }],
+    sebze: [2.3, 4.45, 6.6].map(x => ({ x, y: 10.25, h: .5, r: 1.25 })),
+    cit: [.2, 2.6, 5, 7.4, 9.8].map(y => ({ x: -7.5, y, h: 1.12, r: .5, a: 2, d: 12 })),
+    musluk: [{ x: 5.05, y: -4.45, h: .45, r: .4, a: 3, d: 10 }],
+  };
+  function suCiz(c, F, t, g, gece) {
+    const w = 1.25, G = 9.8, el = .6, v = Math.sqrt(F.r * g * G / Math.sin(2 * el)), vh = v * Math.cos(el), vz = v * Math.sin(el),
+      tf = (vz + Math.sqrt(vz * vz + 2 * G * F.h)) / G, K = gece ? .62 : 1, A = F.a || 3, DN = F.d || 44, R = F.r * g;
+    const [bx, by, bs] = pr(F.x, F.y, 0);
+    if (!F.d) {   // islak zemin + ince sis
+      c.save(); c.translate(bx, by); c.scale(1, .47); const q = c.createRadialGradient(0, 0, 0, 0, 0, R * bs * 1.08);
+      q.addColorStop(0, "rgba(8,30,40,.10)"); q.addColorStop(.8, "rgba(8,30,40,.20)"); q.addColorStop(1, "rgba(8,30,40,0)");
+      c.fillStyle = q; c.beginPath(); c.arc(0, 0, R * bs * 1.08, 0, 7); c.fill(); c.restore();
+      for (let i = 0; i < 12; i++) {
+        const a = rnd(i) * 6.283 + t * w * .4, r = R * (.35 + .65 * rnd(i + 50)), [px, py, ps] = pr(F.x + Math.cos(a) * r, F.y + Math.sin(a) * r, .3), m = .5 * ps;
+        const s = c.createRadialGradient(px, py, 0, px, py, m); s.addColorStop(0, `rgba(225,242,255,${.10 * K * g})`); s.addColorStop(1, "rgba(225,242,255,0)");
+        c.fillStyle = s; c.fillRect(px - m, py - m, 2 * m, 2 * m);
+      }
+    }
+    for (let k = 0; k < A; k++) {
+      const a0 = t * w + k * 6.2832 / A + F.y, N = F.d ? 8 : 18;
+      const at = (u, da = 0, dz = 0) => { const s = u * tf, a = a0 - w * s + da; return pr(F.x + Math.cos(a) * (.1 + vh * s), F.y + Math.sin(a) * (.1 + vh * s), Math.max(0, F.h + vz * s - G * s * s / 2 + dz)); };
+      let p = at(0);
+      for (let i = 1; i <= N; i++) {
+        const u = i / N, n = at(u), al = (1 - u * .72) * K;
+        c.strokeStyle = `rgba(190,222,245,${al * .3})`; c.lineWidth = p[2] * (.03 + .13 * u) * (F.d ? .5 : 1); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(n[0], n[1]); c.stroke();
+        c.strokeStyle = `rgba(248,253,255,${al * .92})`; c.lineWidth = p[2] * (.034 - .012 * u); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(n[0], n[1]); c.stroke(); p = n;
+      }
+      c.fillStyle = `rgba(250,254,255,${.8 * K})`;
+      for (let i = 0; i < DN; i++) {
+        const sd = i + k * 200 + F.x * 31, u = (rnd(sd) + t / tf) % 1, j = u * u, [px, py, ps] = at(u, (rnd(sd + 7) - .5) * .42 * j, (rnd(sd + 3) - .55) * .42 * j), r = ps * (.012 + .013 * rnd(sd + 5));
+        c.fillRect(px - r, py - r, 2 * r, 2 * r);
+      }
+    }
+  }
+  // duz bir levhayi (kapi resmi) ince seritlerle yeni yerine tasir: dogru perspektif
+  function levha(c, img, M, a, b, n, y0, yer, h) {
+    for (let i = 0; i < n; i++) {
+      const x0 = a + (b - a) * i / n, x1 = a + (b - a) * (i + 1) / n, m = (x, z) => pr(x, y0(x), z), h2 = (x, z) => { const q = yer(x); return pr(q[0], q[1], z); };
+      const P = m(x0, 0), Q = m(x1, 0), U = m(x0, h), p = h2(x0, 0), q = h2(x1, 0), u = h2(x0, h), d = (Q[0] - P[0]) * (U[1] - P[1]) - (U[0] - P[0]) * (Q[1] - P[1]);
+      const A = ((q[0] - p[0]) * (U[1] - P[1]) - (u[0] - p[0]) * (Q[1] - P[1])) / d, C = ((u[0] - p[0]) * (Q[0] - P[0]) - (q[0] - p[0]) * (U[0] - P[0])) / d,
+        B = ((q[1] - p[1]) * (U[1] - P[1]) - (u[1] - p[1]) * (Q[1] - P[1])) / d, E = ((u[1] - p[1]) * (Q[0] - P[0]) - (q[1] - p[1]) * (U[0] - P[0])) / d;
+      const V = m(x1, h + .05), Z = m(x1, -.06), Y = m(x0, -.06), X = m(x0, h + .05), o = .6;
+      c.save(); c.transform(A, B, C, E, p[0] - A * P[0] - C * P[1], p[1] - B * P[0] - E * P[1]);
+      c.beginPath(); c.moveTo(X[0] - o, X[1]); c.lineTo(V[0] + o, V[1]); c.lineTo(Z[0] + o, Z[1]); c.lineTo(Y[0] - o, Y[1]); c.clip();
+      c.drawImage(img, M[0], M[1], M[2], M[3]); c.restore();
+    }
+  }
+  const duvar = x => 12 + (x + 7.6) * .0975, yum = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  // hareket: acilis / acik kalma / kapanis sureleri (ms)
+  const HAREKET = { kapi: [8000, 14000, 8000], yaya: [1400, 9000, 1400] };
+
+  const CSS = `.k3{position:relative;line-height:0;overflow:hidden;isolation:isolate;cursor:pointer;background:#e0dbd8}.k3.gece{background:#2a3344}.k3 .k3t{display:block;width:100%;height:auto}
+  .k3 img.k3l,.k3 canvas,.k3 svg{position:absolute;pointer-events:none}.k3 svg{left:0;top:0;width:100%;height:100%;pointer-events:auto;touch-action:manipulation}
+  .k3 .k3s{mix-blend-mode:screen;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}.k3 .k3s.on{opacity:1;visibility:visible;transition:opacity .5s}
+  .k3 .yan{animation:k3yan 1.2s ease-in-out infinite}@keyframes k3yan{0%,100%{opacity:1}50%{opacity:.3}}`;
+  const pct = (el, m) => { el.style.left = m[0] / W * 100 + "%"; el.style.top = m[1] / H * 100 + "%"; el.style.width = m[2] / W * 100 + "%"; el.style.height = m[3] / H * 100 + "%"; };
+  const RENK = { yesil: ["#d9ffe6", "#2ed573", "#0f7a34"], kirmizi: ["#ffd9d2", "#f0392b", "#8e120d"], turuncu: ["#fff0d0", "#ffa726", "#a85c05"], sonuk: ["#c9ced4", "#7d8791", "#3c444d"] };
+
+  // olay: {lamba(ad), kapi(), yaya(), su(ad), bilgi(ad)} - verilmeyen alan dokunulmaz olur
+  window.Koy3D = function (kutu, surum, olay) {
+    if (!document.getElementById("k3css")) { const s = document.createElement("style"); s.id = "k3css"; s.textContent = CSS; document.head.appendChild(s); }
+    const url = ad => `/koy3d/resim?ad=${ad}&v=${surum}`, UZ = ad => ad + (/_(on|kapi|yaya)$/.test(ad) ? ".webp" : ".jpg");
+    kutu.classList.add("k3"); kutu.innerHTML = "";
+    const ekle = (tag, cls, m) => { const e = document.createElement(tag); e.className = cls; if (m) pct(e, m); kutu.appendChild(e); return e; };
+    const taban = ekle("img", "k3t"); taban.width = 1650; taban.height = 1290; taban.alt = "Köy evi";
+    const SB = [130, 440, 1640, 1130], KB = [330, 1350, 860, 320], SO = .5, KO = .75;
+    const su = ekle("canvas", "", SB), isik = {};
+    for (const ad in HIT) isik[ad] = ekle("img", "k3l k3s");
+    const kap = ekle("canvas", "", KB);   // kapilar isigin ustunde: gece aydinlik yolun onunde secilsin
+    su.width = SB[2] * SO; su.height = SB[3] * SO; kap.width = KB[2] * KO; kap.height = KB[3] * KO;
+    const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
+    let h = `<svg viewBox="0 0 ${W} ${H}"><defs>` + Object.keys(RENK).map(r => `<radialGradient id="k3${r}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${RENK[r][0]}"/><stop offset=".45" stop-color="${RENK[r][1]}"/><stop offset="1" stop-color="${RENK[r][2]}"/></radialGradient>`
+      + `<radialGradient id="k3h${r}"><stop offset="0" stop-color="${RENK[r][1]}" stop-opacity=".75"/><stop offset=".4" stop-color="${RENK[r][1]}" stop-opacity=".25"/><stop offset="1" stop-color="${RENK[r][1]}" stop-opacity="0"/></radialGradient>`).join("") + "</defs>";
+    for (const ad in SIG) h += `<g data-s="${ad}"><circle class="k3hale" cx="${SIG[ad][0]}" cy="${SIG[ad][1]}" r="34"/><circle class="k3top" cx="${SIG[ad][0]}" cy="${SIG[ad][1]}" r="9.5"/></g>`;
+    kutuSvg.innerHTML = h + "</svg>";
+    // dokunma: parmagin altindaki en yakin hedef (kucuk ekranda en az 24 px)
+    const hedef = [], ek = (o, ad, x, y, r) => { if (olay[o]) hedef.push([o, ad, x, y, r]); };
+    [[460, 1490], [580, 1470], [700, 1445]].forEach(p => ek("kapi", "", p[0], p[1], 85)); ek("yaya", "", 840, 1420, 85);
+    for (const z in SU) for (const F of SU[z]) { const p = pr(F.x, F.y, F.h * .7); ek("su", z, p[0], p[1], z === "musluk" ? 30 : 55); }
+    ek("bilgi", "kuyu", 868, 625, 48); ek("bilgi", "depo", 1083, 525, 46); ek("bilgi", "hidrofor", 1023, 572, 34);
+    for (const ad in HIT) for (const p of HIT[ad]) ek("lamba", ad, p[0], p[1], HR[ad]);
+    kutuSvg.firstChild.onclick = v => {
+      const b = kutu.getBoundingClientRect(), k = W / b.width, x = (v.clientX - b.left) * k, y = (v.clientY - b.top) * k; let en = null, ep = 1e9;
+      for (const q of hedef) { const d = Math.hypot(q[2] - x, q[3] - y), l = Math.max(q[4], 24 * k); if (d < l && d / l < ep) { ep = d / l; en = q; } }
+      if (en) { v.stopPropagation(); olay[en[0]](en[1]); }
+    };
+
+    const res = {}, getir = ad => { if (!res[ad]) { const i = res[ad] = new Image(); i.onload = () => { i.hazir = true; kapiCiz(); }; i.src = url(UZ(ad)); } return res[ad]; };
+    let D = { lamba: {}, su: {} }, mod = "", guc = {}, t0 = { kapi: 0, yaya: 0 }, zaman = null;
+    const evre = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !t0[ne] || t > a + b + k ? "" : t < a ? "Açılıyor…" : t < a + b ? "Açık" : "Kapanıyor…"; };
+    const oran = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !evre(ne) ? 0 : t < a ? yum(t / a) : t < a + b ? 1 : yum(1 - (t - a - b) / k); };
+    function kapiCiz() {
+      if (!mod) return;
+      const c = kap.getContext("2d"), a = getir(mod + "_kapi"), b = getir(mod + "_yaya"), d = getir(mod + "_on");
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, kap.width, kap.height); c.setTransform(KO, 0, 0, KO, -KB[0] * KO, -KB[1] * KO);
+      const k = oran("kapi"), dx = 3.4 * k, g = dx * .0975 - .1 * Math.min(1, k * 8), y = oran("yaya") * 1.35, m = -3.46;
+      if (a.hazir) levha(c, a, META[mod + "_kapi"], -7.45, -3.85, k ? 24 : 12, x => duvar(x) - .12, x => [x + dx, duvar(x) - .12 + g], 1.7);
+      if (b.hazir) levha(c, b, META[mod + "_yaya"], -3.5, -2.57, 8, duvar, x => [m + (x - m) * Math.cos(y), duvar(m) + (x - m) * (.0975 * Math.cos(y) - Math.sin(y))], 1.55);
+      if (d.hazir) { const q = META[mod + "_on"]; c.globalCompositeOperation = "destination-out"; c.drawImage(d, q[0], q[1], q[2], q[3]); c.globalCompositeOperation = "source-over"; }   // direk ve duvar kapinin onunde
+    }
+    // tek zamanlayici: sadece su akarken ya da kapi oynarken calisir (eski tablet yorulmasin)
+    function adim() {
+      if (!kutu.isConnected || !kutu.offsetParent || document.hidden) { zaman = setTimeout(adim, 1000); return; }
+      const t = performance.now() / 1000, c = su.getContext("2d"); let is = false, akan = false;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, su.width, su.height); c.setTransform(SO, 0, 0, SO, -SB[0] * SO, -SB[1] * SO); c.lineCap = "round";
+      for (const z in SU) {
+        guc[z] = Math.max(0, Math.min(1, (guc[z] || 0) + (D.su[z] ? .09 : -.12)));
+        if (guc[z] > .02) { akan = true; for (const F of SU[z]) suCiz(c, F, t, guc[z], mod === "n"); }
+      }
+      if (evre("kapi") || evre("yaya") || adim.son) { adim.son = !!(evre("kapi") || evre("yaya")); kapiCiz(); is = true; if (olay.evre) olay.evre(evre("kapi"), evre("yaya")); }
+      zaman = akan || is ? setTimeout(adim, 80) : null;
+    }
+    const baslat = () => { if (!zaman) zaman = setTimeout(adim, 0); };
+    return {
+      evre,
+      oynat(ne, t) { t0[ne] = t === undefined ? Date.now() : t; if (evre(ne)) baslat(); },
+      // d: {gece, lamba:{ad:true|false|null}, su:{ad:bool}, kuyu, depo, hazir, calisiyor: true|false|null}
+      ciz(d) {
+        D = d; const m = d.gece ? "n" : "d";
+        if (m !== mod) {
+          mod = m; kutu.classList.toggle("gece", d.gece); taban.src = url(m + ".jpg");
+          for (const ad in isik) { isik[ad].removeAttribute("src"); isik[ad].classList.remove("on"); pct(isik[ad], META[m + "_" + ad]); }
+          kapiCiz();
+        }
+        for (const ad in isik) { const a = d.lamba[ad] === true; if (a && !isik[ad].getAttribute("src")) isik[ad].src = url(m + "_" + ad + ".jpg"); isik[ad].classList.toggle("on", a); }
+        const S = { kuyu: [d.kuyu, "yesil", "kirmizi", 1], depo: [d.depo, "yesil", "kirmizi", 0], hazir: [d.hazir, "turuncu", "sonuk", 0], calisiyor: [d.calisiyor, "yesil", "sonuk", 1] };
+        for (const ad in S) {
+          const [v, a, b, y] = S[ad], r = v === true ? a : v === false ? b : "sonuk", g = kutuSvg.querySelector(`[data-s="${ad}"]`);
+          g.lastChild.setAttribute("fill", `url(#k3${r})`); g.firstChild.setAttribute("fill", r === "sonuk" ? "none" : `url(#k3h${r})`); g.setAttribute("class", v === true && y ? "yan" : "");
+        }
+        if (Object.keys(SU).some(z => D.su[z] || guc[z] > .02)) baslat();
+      },
+    };
+  };
+  window.koy3dGece = function () {
+    const g = new URLSearchParams(location.search).get("gece"); if (g === "1" || g === "0") return g === "1";   // Luleburgaz gun dogumu / batimi, +-5 dk
+    const n = new Date(), r = Math.PI / 180, day = Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(n.getFullYear(), 0, 0)) / 864e5);
+    const dec = 23.44 * r * Math.sin(2 * Math.PI * (284 + day) / 365), ha = Math.acos((Math.sin(-.833 * r) - Math.sin(41.4 * r) * Math.sin(dec)) / (Math.cos(41.4 * r) * Math.cos(dec))) / r;
+    const B = 2 * Math.PI * (day - 81) / 364, oglen = 720 - 4 * 27.36 - (9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B)) - n.getTimezoneOffset(), m = n.getHours() * 60 + n.getMinutes();
+    return m < oglen - 4 * ha || m > oglen + 4 * ha;
+  };
+})();

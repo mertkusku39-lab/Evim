@@ -7,6 +7,7 @@ import base64
 import collections
 import hashlib
 import hmac
+import io
 import json
 import random
 import re
@@ -17,6 +18,7 @@ import sys
 import shutil
 import threading
 import time
+import zipfile
 from functools import wraps
 
 import requests
@@ -2108,6 +2110,100 @@ def api_anne_isiklar():
         return jsonify(error=d["ad"] + " çevrim dışı"), 409
     send_command(d["id"], b["code"], bool(b.get("on")))
     return jsonify(ok=True)
+
+
+# --- fotografli koy gorunumu (Mert 2026-12-23) ------------------------------------------------------------
+# Ev gorseli depoya konmaz (depo herkese acik): sadece veri/koy3d/ icinde durur, giris yapana verilir.
+# Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
+# birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
+KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
+KOY3D_SHA = "4bc55029c1dd19b9f732bf47755ec7c8b89badc36b51b37c6b59f084e344f268"
+KOY3D_MAX = 4 * 1024 * 1024
+KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
+                                                   "_projektor.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
+
+
+def koy3d_surum():
+    """Gorseller sunucudaysa kisa surum adi, yoksa bos (o zaman eski cizim gosterilir)."""
+    try:
+        with open(os.path.join(KOY3D_DIR, "surum"), encoding="utf-8") as f:
+            return f.read(12)
+    except OSError:
+        return ""
+
+
+@app.route("/api/koy3d/paket", methods=["POST"])
+def api_koy3d_paket():
+    if koy3d_surum() == KOY3D_SHA[:8]:
+        return jsonify(ok=True, zaten=True)
+    if not 0 < (request.content_length or 0) <= KOY3D_MAX:
+        return jsonify(error="Boyut uygun değil"), 413
+    raw = request.get_data(cache=False)
+    if hashlib.sha256(raw).hexdigest() != KOY3D_SHA:
+        return jsonify(error="Paket tanınmadı"), 403
+    os.makedirs(KOY3D_DIR, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        for ad in KOY3D_DOSYA:
+            with open(os.path.join(KOY3D_DIR, ad), "wb") as f:
+                f.write(z.read(ad))
+    with open(os.path.join(KOY3D_DIR, "surum"), "w", encoding="utf-8") as f:
+        f.write(KOY3D_SHA[:8])
+    return jsonify(ok=True)
+
+
+@app.route("/koy3d/resim")
+@login_required
+def koy3d_resim():
+    ad = request.args.get("ad", "")
+    if ad not in KOY3D_DOSYA or not os.path.exists(os.path.join(KOY3D_DIR, ad)):
+        return "", 404
+    return send_file(os.path.join(KOY3D_DIR, ad), max_age=30 * 86400)   # adreste surum var
+
+
+@app.route("/api/koy3d")
+@login_required
+def api_koy3d():
+    return jsonify(v=koy3d_surum())
+
+
+# gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)
+KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce yol aydınlatması", "switch_2"),
+               "bahce": ("köy bahçe ışıkları", "switch_2"), "projektor": ("köy bahçe ışıkları", "switch_3"),
+               "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None)}
+KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
+
+
+@app.route("/api/anne/koy3d")
+@login_required
+def api_anne_koy3d():
+    """Annemlerin "Ev görsel" sekmesi (Mert 2026-12-23): gorseldeki lamba, su ve sinyal durumlari. None = bilinmiyor / cevrim disi."""
+    devs = get_devices()
+    by_id = {d["id"]: d for d in devs}
+
+    def tus(d, code):
+        if not d or d.get("online") is False:
+            return None
+        if d.get("gangs"):
+            g = [x["on"] for x in d["gangs"] if code is None or x["code"] == code]
+            return any(g) if g else None
+        return bool(d.get("on"))
+
+    lamba = {}
+    for k, (ad, code) in KOY3D_LAMBA.items():
+        a = _tr_ascii(ad).strip()
+        isik = [d for d in devs if d.get("switch_code") or d.get("gangs")]
+        bul = [d for d in isik if _tr_ascii(d["name"]).strip() == a] or [d for d in isik if a in _tr_ascii(d["name"])]
+        lamba[k] = tus(bul[0] if bul else None, code)
+    su = {}
+    for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
+        k = next((k for k, w in KOY3D_SU.items() if w in _tr_ascii(z.get("name") or "")), None)
+        if k:
+            su[k] = tus(by_id.get(z.get("device_id")), z.get("code") or None)
+
+    def al(alan):   # ayni ise bakan eski, cevrim disi cihaz varsa cevrim ici olani sec
+        return next((d[alan] for d in devs if d.get(alan) and d.get("online") is not False and not (alan == "pump" and d.get("well"))), {})
+    return jsonify(v=koy3d_surum(), lamba=lamba, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+                   hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
 # Koy ekranindaki Isiklar listesi (index.html FAVORITES ile ayni; Mert 2026-12-17 "koydeki tum isiklari kapat")
@@ -8321,14 +8417,14 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/api/anne/koy3d", "/koy3d/resim", "/static/koy3d.js", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
