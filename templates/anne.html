@@ -94,8 +94,8 @@
   @media (min-width:700px) and (min-height:521px) {
     body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
     body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
-    #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 290px) * 1.279); border-radius:22px; }
-    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(7, 1fr); }
+    #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 350px) * 1.279); border-radius:22px; }
+    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(6, 1fr); }
     .tabbar button { font-size:14px; }
   }
   /* telefon yan cevrilince gorsel ekrana sigsin */
@@ -174,12 +174,16 @@ const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
 tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
+let surum0 = null;
 async function ping() {
   const n = $("net"), uzak = /^100\./.test(location.hostname), web = /\.ts\.net$/.test(location.hostname);
   try {
     const r = await fetch("/api/surum", { cache: "no-store" });
     if (r.status === 401) { location.href = "/giris?next=/anne"; return; }
     n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+    const c = (await r.json()).running;   // Mert 2026-12-23: Evim guncellenince acik sayfa kendini yenilesin
+    if (surum0 && c && c !== surum0 && !$("ask").classList.contains("show")) { location.reload(); return; }
+    surum0 = surum0 || c;
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
@@ -319,9 +323,10 @@ loadIsik(); setInterval(loadIsik, 10000);
 // menu: Koy isiklar ayri sayfa gibi acilir; telefonun geri tusu ana sayfaya doner
 const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
 // --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
-let gor = null, gDurum = null, gMesgul = 0;
-const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü" };
-const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı ışıkları", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
+let gor = null, gSurum = "", gDurum = null, gMesgul = 0;
+const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü",
+  pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
+const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
 const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
 const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],
   ["Hidrofor", d.calisiyor || d.hazir, d.calisiyor ? "çalışıyor" : "hazır", "kapalı", d.calisiyor ? "#2ed573" : "#ffa726", "#7d8791"]]; };
@@ -339,6 +344,7 @@ async function gYukle() {
     if (Date.now() < gMesgul) return;
     if (!d.v) { $("gNot").textContent = "Görsel henüz yüklenmedi."; return; }
     gDurum = d;
+    if (gSurum !== d.v) { gor = null; gSurum = d.v; }   // yeni resim gelmis
     if (!gor) gor = Koy3D($("gKutu"), d.v, { lamba: gLamba, kapi: () => gKapi("garaj"), yaya: () => gKapi("tekli"),
       su: ad => toast(G_AD[ad] + ": " + acikMi(d.su[ad] === undefined ? null : gDurum.su[ad])),
       bilgi: ne => { const m = gMetin()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
@@ -374,7 +380,7 @@ function goster() {
 }
 function git(p) { location.hash = p; }
 window.addEventListener("hashchange", goster);
-if (SAYFALAR[location.hash.slice(1)]) history.replaceState(null, "", location.pathname);
+if (SAYFALAR[location.hash.slice(1)] && location.hash !== "#gorsel") history.replaceState(null, "", location.pathname);
 goster();
 </script>
 </body>

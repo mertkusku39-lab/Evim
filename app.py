@@ -2073,10 +2073,13 @@ def anne():
 
 
 # Annemlerin sayfasi "Koy isiklar" (Mert 2026-12-17: 2, 7, 9, 6 numarali isiklar). Sadece bunlar acilip kapanabilir.
-ANNE_KOY_ISIKLAR = ("bahce yol aydınlatması", "kamelya ışıkları", "köy bahçe ışıkları", "müşteminat 2")
+ANNE_KOY_ISIKLAR = ("bahce yol aydınlatması", "kamelya ışıkları", "köy bahçe ışıkları", "müşteminat 2",
+                    "kümes tarafı lambalar")   # sonuncu: Mert 2026-12-23
 # Cok tuslu olanlarda bildigimiz tuslarin adi (3D ev gorunumunden); digerleri "Tuş N"
 ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahce yol aydinlatmasi", "switch_2"): "Ağaç lambası",
-                ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör"}
+                ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör",
+                ("kamelya isiklari", "switch_1"): "Veranda projektörü", ("kumes tarafi lambalar", "switch_1"): "Projektör 1",
+                ("kumes tarafi lambalar", "switch_2"): "Saçak altı", ("kumes tarafi lambalar", "switch_3"): "Projektör 2"}
 
 
 def _anne_isiklar():

@@ -1939,10 +1939,11 @@ const k3Cihaz = alan => {   // eski, cevrim disi modul one gecmesin; "Kuyu Pompa
   const l = devices.filter(d => d[alan] && !(alan === "pump" && d.well)); return l.find(d => d.online) || l[0];
 };
 async function k3Yukle() {
-  if (k3v || Date.now() - k3Bak < 60000 || !window.Koy3D) return;
-  k3Bak = Date.now();
-  try { k3v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
-  if (!k3v) return;
+  if (Date.now() - k3Bak < 60000 || !window.Koy3D) return;
+  k3Bak = Date.now(); let v = "";
+  try { v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
+  if (!v || v === k3v) return;   // yeni resim gelince ekran kendi degistirsin
+  k3v = v;
   k3 = Koy3D($("ek3"), k3v, { lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
   k3.oynat("kapi", gateT0); k3.oynat("yaya", yayaT0);
   renderEv3d();
