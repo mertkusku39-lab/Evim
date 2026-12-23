@@ -2170,8 +2170,8 @@ def api_koy3d():
 KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce yol aydınlatması", "switch_2"),
                "bahce": ("köy bahçe ışıkları", "switch_2"), "projektor": ("köy bahçe ışıkları", "switch_3"),
                "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None),
-               "pkumes1": ("kümes tarafı lambalar", "switch_2"), "pkumes2": ("kümes tarafı lambalar", "switch_3"),
-               "psacak": ("kümes tarafı lambalar", "switch_1"),
+               "pkumes1": ("kümes tarafı lambalar", "switch_1"), "pkumes2": ("kümes tarafı lambalar", "switch_3"),
+               "psacak": ("kümes tarafı lambalar", "switch_2"),
                "pveranda": ("kamelya ışıkları", "switch_1")}
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
