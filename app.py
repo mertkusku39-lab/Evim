@@ -2924,7 +2924,75 @@ DOSYA_KUCUK = os.path.join(HERE, "veri", "dosyalar_kucuk")
 _dosya_lock = threading.Lock()
 
 
-def _dosya_yol(rel, olmali=True):
+# Mert 2026-12-23: ana klasorde sifreyle acilan klasor. Sifre kodda/depoda yok: ilk giriste Mert'in yazdigi sifre olur
+# (veri/dosyalar_kilit.json, ozetli). Acilan kilit sadece o telefonun oturumunda, KILIT_SURE hareketsizlikte kapanir.
+KILIT_KLASOR = "Programlar ve yedekler"
+KILIT_PATH = os.path.join(HERE, "veri", "dosyalar_kilit.json")
+KILIT_SURE = 900
+_kilit_acik = {}   # oturum anahtari -> son kullanim
+_kilit_hata = {"n": 0, "kilit": 0}
+_kilit_lock = threading.Lock()
+
+
+class KlasorKilitli(ValueError):
+    pass
+
+
+def _kilit_icinde(tam):
+    k = os.path.join(os.path.realpath(DOSYA_DIR), KILIT_KLASOR)
+    return tam == k or tam.startswith(k + os.sep)
+
+
+def _kilit_acik_mi():
+    a, now = session.get("dkilit"), time.time()
+    with _kilit_lock:
+        for x in [x for x, t in _kilit_acik.items() if now - t > KILIT_SURE]:
+            _kilit_acik.pop(x)
+        if not a or a not in _kilit_acik:
+            return False
+        _kilit_acik[a] = now
+        return True
+
+
+def _kilit_kapat():
+    with _kilit_lock:
+        _kilit_acik.pop(session.get("dkilit"), None)
+
+
+@app.route("/api/dosyalar/kilit", methods=["POST"])
+@login_required
+def api_dosya_kilit():
+    """{sifre} acar (sifre hic yoksa belirler); {kapat: true} kilitler."""
+    b = request.get_json(silent=True) or {}
+    if b.get("kapat"):
+        _kilit_kapat()
+        return jsonify(ok=True)
+    sifre = str(b.get("sifre") or "").strip()
+    with _kilit_lock:
+        if time.time() < _kilit_hata["kilit"]:
+            return jsonify(error=f"Çok fazla yanlış deneme. {int((_kilit_hata['kilit'] - time.time()) // 60) + 1} dk sonra tekrar dene."), 403
+        d = _load_json(KILIT_PATH) or {}
+        if not d.get("ozet"):
+            if os.path.exists(KILIT_PATH):   # dosya bozuksa yeni sifre belirletme
+                return jsonify(error="Şifre dosyası okunamadı"), 500
+            if not re.fullmatch(r"\d{4,8}", sifre):
+                return jsonify(error="Şifre 4-8 rakam olmalı"), 400
+            tuz = os.urandom(16).hex()
+            _save_json(KILIT_PATH, {"tuz": tuz, "ozet": _ks_ozet(sifre, tuz)})
+        elif not hmac.compare_digest(_ks_ozet(sifre, d["tuz"]), d["ozet"]):
+            _kilit_hata["n"] += 1
+            if _kilit_hata["n"] >= 5:
+                _kilit_hata.update(n=0, kilit=time.time() + 900)
+                return jsonify(error="5 kez yanlış girildi. 15 dakika kilitlendi."), 403
+            return jsonify(error="Şifre yanlış"), 403
+        _kilit_hata["n"] = 0
+        a = os.urandom(18).hex()
+        _kilit_acik[a] = time.time()
+        session["dkilit"] = a
+    return jsonify(ok=True)
+
+
+def _dosya_yol(rel, olmali=True, kilit=True):
     """Kullanicinin verdigi goreli yolu guvenli mutlak yola cevir (DOSYA_DIR disina cikamaz)."""
     rel = str(rel or "").replace("\\", "/").strip("/")
     parca = [p for p in rel.split("/") if p not in ("", ".")]
@@ -2934,6 +3002,8 @@ def _dosya_yol(rel, olmali=True):
     kok = os.path.realpath(DOSYA_DIR)
     if tam != kok and not tam.startswith(kok + os.sep):
         raise ValueError("Geçersiz yol")
+    if kilit and _kilit_icinde(tam) and not _kilit_acik_mi():
+        raise KlasorKilitli("Bu klasör şifreli. Önce klasöre girip şifreyi yaz.")
     if olmali and not os.path.exists(tam):
         raise FileNotFoundError("Bulunamadı")
     return tam
@@ -3243,25 +3313,35 @@ def dosyalar_sayfa():
 @login_required
 def api_dosyalar():
     """GET ?yol=klasor -> klasordeki dosyalar; ?ara=kelime -> tum dosyalarda ad aramasi."""
-    os.makedirs(DOSYA_DIR, exist_ok=True)
+    os.makedirs(os.path.join(DOSYA_DIR, KILIT_KLASOR), exist_ok=True)
     kok = os.path.realpath(DOSYA_DIR)
+    if request.args.get("ilk"):      # sayfa yeni acildi: sifreli klasor yine sorsun
+        _kilit_kapat()
+
+    def gez():                       # sifreli klasorun ici ancak kilit aciksa taranir
+        acik = _kilit_acik_mi()
+        for dp, dns, fns in os.walk(kok):
+            if not acik and _kilit_icinde(dp):
+                dns[:] = []
+                continue
+            yield dp, dns, fns
 
     def kayit(tam):
         st = os.stat(tam)
         rel = os.path.relpath(tam, kok).replace(os.sep, "/")
         return {"ad": os.path.basename(tam), "yol": rel, "klasor": os.path.isdir(tam),
-                "boyut": 0 if os.path.isdir(tam) else st.st_size, "zaman": int(st.st_mtime)}
+                "boyut": 0 if os.path.isdir(tam) else st.st_size, "zaman": int(st.st_mtime), "kilitli": rel == KILIT_KLASOR}
     try:
         ara = str(request.args.get("ara") or "").strip()
         liste = []
         if request.args.get("klasorler"):     # tasima penceresi icin butun klasorler
-            for dp, dns, _ in os.walk(kok):
+            for dp, dns, _ in gez():
                 dns[:] = sorted(x for x in dns if not x.startswith("."))
                 liste += [os.path.relpath(os.path.join(dp, x), kok).replace(os.sep, "/") for x in dns]
-            return jsonify(klasorler=liste[:2000])
+            return jsonify(klasorler=liste[:2000], kilit=KILIT_KLASOR)
         if ara:
             a = lower_tr(ara)
-            for dp, dns, fns in os.walk(kok):
+            for dp, dns, fns in gez():
                 for ad in dns + fns:
                     if a in lower_tr(ad):
                         liste.append(kayit(os.path.join(dp, ad)))
@@ -3293,7 +3373,9 @@ def api_dosyalar():
             except OSError:
                 pass
         return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, sira=sira, sayim=say.get("", [0, 0, 0]),
-                       sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")))
+                       sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
+    except KlasorKilitli:
+        return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 400
 
@@ -3318,7 +3400,11 @@ def _dosya_kaydet(dosyalar, yer):
 def api_dosya_yukle():
     _son_yukleme[0] = time.time()
     try:
-        yer = _dosya_yol(request.form.get("yol"), olmali=False)
+        acik = _kilit_acik_mi()     # govde okunmadan once: 15 dk'dan uzun suren buyuk yukleme sonunda reddedilmesin
+        yer = _dosya_yol(request.form.get("yol"), olmali=False, kilit=not acik)
+        if acik:
+            with _kilit_lock:
+                _kilit_acik[session["dkilit"]] = time.time()
         kay = _dosya_kaydet(request.files.getlist("dosya"), yer)
         _yukleme_kaydet(yer, kay)
         _dosya_boyut["t"] = 0
@@ -3470,7 +3556,7 @@ def api_dosya_oto_var():
     if not v:
         return "ANAHTAR", 403
     try:
-        yer = _dosya_yol(v["yol"], olmali=False)
+        yer = _dosya_yol(v["yol"], olmali=False, kilit=False)
     except (ValueError, OSError):
         return "YOK"
     if v.get("tam_kontrol", 0) > time.time():
@@ -3503,7 +3589,7 @@ def api_dosya_oto_yukle():
     if not v:
         return jsonify(error="Anahtar geçersiz"), 403
     try:
-        yer = _dosya_yol(v["yol"], olmali=False)
+        yer = _dosya_yol(v["yol"], olmali=False, kilit=False)
         os.makedirs(yer, exist_ok=True)
         kay, atla = [], 0
         for f in request.files.values():
@@ -3589,7 +3675,7 @@ def api_dosya_indir():
             raise FileNotFoundError("Klasör")
         mt = "video/mp4" if tam.lower().endswith(".lrf") else None     # DJI dusuk cozunurluklu video (mp4)
         return send_file(tam, as_attachment=bool(request.args.get("indir")), download_name=os.path.basename(tam),
-                         conditional=True, max_age=3600, mimetype=mt)
+                         conditional=True, max_age=0 if _kilit_icinde(tam) else 3600, mimetype=mt)
     except (ValueError, OSError) as e:
         return jsonify(error=str(e)), 404
 
@@ -3630,6 +3716,9 @@ def api_dosya_zip():
             ust = os.path.dirname(tam)
             if os.path.isdir(tam):
                 for d, ks, fs in os.walk(tam):
+                    if _kilit_icinde(d) and not _kilit_acik_mi():
+                        ks[:] = []
+                        continue
                     ks[:] = sorted(k for k in ks if not k.startswith("."))
                     for f in sorted(fs):
                         if f.startswith("."):
@@ -3704,7 +3793,7 @@ def api_dosya_kucuk():
                 r = jsonify(error="önizleme yok")
                 r.headers["Cache-Control"] = "no-store"
                 return r, 404
-        return send_file(cik, mimetype="image/jpeg", max_age=86400)
+        return send_file(cik, mimetype="image/jpeg", max_age=0 if _kilit_icinde(tam) else 86400)
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         return jsonify(error=str(e)), 404
 
@@ -3764,6 +3853,8 @@ def api_dosya_islem():
                 raise ValueError("Ana klasör")
             if islem in ("ad", "tasi", "sil") and os.path.ismount(tam):
                 raise ValueError("Bu klasör harici diskte, adı değiştirilemez / taşınamaz / silinemez")
+            if tam == os.path.join(os.path.realpath(DOSYA_DIR), KILIT_KLASOR):
+                raise ValueError("Şifreli klasörün adı değiştirilemez, taşınamaz, silinemez")
             eski_rel = os.path.relpath(tam, os.path.realpath(DOSYA_DIR)).replace(os.sep, "/")
             if islem == "ad":
                 ad = _dosya_ad(b.get("ad"))
@@ -6582,7 +6673,10 @@ def page_backup():
             if os.path.exists(os.path.join(HERE, name)):
                 z.write(os.path.join(HERE, name), name)
         if os.path.isdir(DATA_DIR):
-            for root, _, files in os.walk(DATA_DIR):
+            for root, dirs, files in os.walk(DATA_DIR):
+                if _kilit_icinde(os.path.realpath(root)):   # sifreli klasorun ici yedekle disari cikmasin
+                    dirs[:] = []
+                    continue
                 for f in files:
                     full = os.path.join(root, f)
                     z.write(full, os.path.relpath(full, HERE).replace(os.sep, "/"))
@@ -8256,7 +8350,7 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/kilit", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
