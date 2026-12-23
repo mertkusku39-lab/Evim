@@ -2117,10 +2117,10 @@ def api_anne_isiklar():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "fc4b0cc677f22f6bfc25f3ae0635080ee8d44d4545d9679a350ed64f5d97ea7d"
+KOY3D_SHA = "52befd836b35408d7670e35902924603960cfa5d3ae9a23daf98c60f910133fc"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
 
 
 def koy3d_surum():
@@ -2170,7 +2170,9 @@ def api_koy3d():
 KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce yol aydınlatması", "switch_2"),
                "bahce": ("köy bahçe ışıkları", "switch_2"), "projektor": ("köy bahçe ışıkları", "switch_3"),
                "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None),
-               "pkumes1": ("kümes tarafı lambalar", "switch_2"), "pkumes2": ("kümes tarafı lambalar", "switch_3")}
+               "pkumes1": ("kümes tarafı lambalar", "switch_2"), "pkumes2": ("kümes tarafı lambalar", "switch_3"),
+               "psacak": ("kümes tarafı lambalar", "switch_1"),
+               "pveranda": ("kamelya ışıkları", "switch_1")}
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
 
@@ -2197,7 +2199,9 @@ def api_anne_koy3d():
         # cok esleme varsa cevrim ici olan; kim = tusun gonderecegi cihaz (isim esleme sadece burada yapilir)
         d = next((x for x in bul if x.get("online") is not False), bul[0] if bul else None)
         lamba[k] = tus(d, code)
-        if d and code and any(g["code"] == code for g in d.get("gangs") or []):
+        if d and code and not d.get("gangs"):
+            kim[k] = {"id": d["id"], "code": d["switch_code"]}
+        elif d and code and any(g["code"] == code for g in d["gangs"]):
             kim[k] = {"id": d["id"], "code": code}
     su = {}
     for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
