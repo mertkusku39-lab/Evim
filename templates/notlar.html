@@ -79,6 +79,9 @@
   .hit .hm small { display:block; margin-top:4px; font-size:12px; color:#8e99a8; }
   .hit.bekl { border-color:#5a4e25; background:#2a2719; } .hit.bitti p { color:#9aa6b8; }
   .hit .ib { width:36px; height:36px; color:#8e99a8; }
+  .hit .tik { flex:0 0 auto; width:30px; height:30px; margin:-2px 0 0 -4px; border-radius:50%; border:2.2px solid #ffc04d; background:none; color:#1b1404; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+  .hit .tik svg { opacity:0; } .hit.bitti .tik { background:#7bd88f; border-color:#7bd88f; } .hit.bitti .tik svg { opacity:1; }
+  .hit.bitti p { text-decoration:line-through; } .hit small.tek { color:#ffb38a; }
 </style>
 </head>
 <body>
@@ -284,19 +287,35 @@ function sekme(k) {
 }
 const gunAd = g => { const d = new Date(g + "T12:00:00"); return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()]; };
 function hCiz() {
-  const L = HAT.liste.slice(), b = HAT.bugun;
-  const bekl = L.filter(x => !x.gonderildi).sort((a, c) => a.olus - c.olus), bit = L.filter(x => x.gonderildi).sort((a, c) => c.gonderildi - a.gonderildi);
-  const ne = x => { if (x.gun > b) return (x.gun === yarin(b) ? "Yarın" : gunAd(x.gun)) + " " + HAT.saat + "'da hatırlatılacak"; return "Bugün " + HAT.saat + "'da hatırlatılacak"; };
-  const it = (x, son) => `<div class="hit ${son ? "bitti" : "bekl"}"><div class="hm"><p>${esc(x.metin)}</p><small>${son ? "Hatırlatıldı · " + tarih(x.gonderildi) : ne(x)}</small></div>
+  // Mert 2026-12-23: tik atilmayanlar her gun ayni saatte tekrar hatirlatilir
+  const L = HAT.liste.slice(), b = HAT.bugun, S = HAT.saat;
+  const bekl = L.filter(x => !x.tamam).sort((a, c) => a.olus - c.olus), bit = L.filter(x => x.tamam).sort((a, c) => c.tamam - a.tamam);
+  const ne = x => {
+    if (x.gun > b) return (x.gun === yarin(b) ? "Yarın" : gunAd(x.gun)) + " " + S + "'da hatırlatılacak";
+    if (x.son_gun === b) return "Bugün hatırlatıldı" + (x.kac > 1 ? " (" + x.kac + ". kez)" : "") + " · tik atana kadar her gün " + S + "'da";
+    return "Bugün " + S + "'da hatırlatılacak";
+  };
+  const it = (x, son) => `<div class="hit ${son ? "bitti" : "bekl"}"><button class="tik" onclick="hTik('${x.id}', ${!son})" title="${son ? "Tiki kaldır" : "Tamamlandı"}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <div class="hm"><p>${esc(x.metin)}</p><small class="${!son && x.son_gun === b ? "tek" : ""}">${son ? "Tamamlandı · " + tarih(x.tamam) : ne(x)}</small></div>
     <button class="ib" onclick="hSil('${x.id}')" title="Sil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   let h = "";
-  if (bekl.length) h += '<div class="bas">Hatırlatılacak</div>' + bekl.map(x => it(x, false)).join("");
-  if (bit.length) h += '<div class="bas">Hatırlatılanlar</div>' + bit.map(x => it(x, true)).join("");
-  if (!h) h = '<div class="bos"><b>Hatırlatma yok</b>Buraya yazdığın her şey ertesi gün saat ' + HAT.saat + "'da telefonuna bildirim olarak gelir. Bir şey yazmazsan bildirim gelmez.</div>";
+  if (bekl.length) h += '<div class="bas">Bekleyenler</div>' + bekl.map(x => it(x, false)).join("");
+  if (bit.length) h += '<div class="bas">Tamamlananlar</div>' + bit.map(x => it(x, true)).join("");
+  if (!h) h = '<div class="bos"><b>Hatırlatma yok</b>Buraya yazdığın her şey ertesi gün saat ' + S + "'da telefonuna bildirim olarak gelir. Tik atana kadar her gün aynı saatte tekrar gelir. Bir şey yazmazsan bildirim gelmez.</div>";
   $("hListe").innerHTML = h;
   $("hNot").className = "hnot" + (HAT.abone ? "" : " uy");
-  $("hNot").textContent = HAT.abone ? "Ertesi gün saat " + HAT.saat + "'da telefonuna bildirim gelir." : "Bildirim gelmesi için Evim telefon uygulamasında sağ üstteki zil tuşuna basıp bildirimleri aç.";
+  $("hNot").textContent = HAT.abone ? "Ertesi gün saat " + S + "'da bildirim gelir. Tik atmadıkların her gün " + S + "'da tekrar gelir." : "Bildirim gelmesi için Evim telefon uygulamasında sağ üstteki zil tuşuna basıp bildirimleri aç.";
   const n = bekl.length; $("hRoz").textContent = n; $("hRoz").style.display = n ? "" : "none";
+}
+async function hTik(id, tamam) {
+  const x = HAT.liste.find(y => y.id === id); if (!x) return;
+  x.tamam = tamam ? Date.now() : null; hCiz();
+  try {
+    const r = await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, tamam }) });
+    if (!r.ok) throw 0;
+    if (tamam) toastGoster("Tamamlandı, artık hatırlatılmayacak", "Geri al", () => hTik(id, false));
+  } catch (e) { toastGoster("Kaydedilemedi, Evim'e ulaşılamıyor"); }
+  hYukle();
 }
 function yarin(g) { const d = new Date(g + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
 async function hYukle() {

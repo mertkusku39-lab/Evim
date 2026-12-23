@@ -2820,6 +2820,7 @@ def api_notlar():
 
 # --- Hatirlatmalarim (Mert 2026-12-22): Notlar icinde ayri bolum. Bugun yazilan ertesi gun HATIRLATMA_SAAT'te telefona
 # bildirim olarak gelir. Hic yazilmadiysa hicbir sey gonderilmez. Sadece sunucuda veri/hatirlatmalar.json.
+# Mert 2026-12-23: tik atilmayanlar (tamam yok) her gun ayni saatte tekrar hatirlatilir; "son_gun" o gun gonderildi demek.
 HAT_PATH = os.path.join(HERE, "veri", "hatirlatmalar.json")
 HATIRLATMA_SAAT = (9, 0)
 _hat = {"son": None, "host": None}
@@ -2848,16 +2849,22 @@ def _hatirlatma_kontrol():
     bugun = now.date().isoformat()
     with _not_lock:
         lst = _hat_oku()
-        gelen = [h for h in lst if not h.get("gonderildi") and h.get("gun", "9") <= bugun and (h.get("metin") or "").strip()]
-        # 30 gunden eski hatirlatilmislari temizle
-        sinir = (now.date() - datetime.timedelta(days=30)).isoformat()
-        temiz = [h for h in lst if not (h.get("gonderildi") and h.get("gun", "") < sinir)]
+        for h in lst:   # eski kayitlar: son_gun yoksa gonderildigi gun (TR)
+            if h.get("gonderildi") and not h.get("son_gun"):
+                h["son_gun"] = datetime.datetime.utcfromtimestamp(h["gonderildi"] / 1000 + 3 * 3600).date().isoformat()
+        gelen = [h for h in lst if not h.get("tamam") and h.get("gun", "9") <= bugun and h.get("son_gun") != bugun
+                 and (h.get("metin") or "").strip()]
+        # tik atilali 30 gunu gecenleri temizle
+        sinir = (time.time() - 30 * 86400) * 1000
+        temiz = [h for h in lst if not (h.get("tamam") and h["tamam"] < sinir)]
         if not gelen:
             if len(temiz) != len(lst):
                 _hat_yaz(temiz)
             return
         for h in gelen:
             h["gonderildi"] = int(time.time() * 1000)
+            h["son_gun"] = bugun
+            h["kac"] = int(h.get("kac") or 0) + 1
         _hat_yaz(temiz)
     satirlar = [(h["metin"] or "").strip().split("\n")[0][:120] for h in gelen]
     baslik = "Hatırlatma" if len(gelen) == 1 else f"{len(gelen)} hatırlatma"
@@ -2869,7 +2876,8 @@ def _hatirlatma_kontrol():
 @app.route("/api/hatirlatma", methods=["GET", "POST"])
 @login_required
 def api_hatirlatma():
-    """GET: liste + bildirim durumu. POST {metin} ekler (ertesi gun hatirlatilir); {id, metin} duzenler; {id, sil: true} siler."""
+    """GET: liste + bildirim durumu. POST {metin} ekler (ertesi gun hatirlatilir); {id, metin} duzenler; {id, sil: true} siler;
+    {id, tamam: true/false} tik atar/kaldirir (tik yoksa her gun tekrar hatirlatilir)."""
     import datetime
     if request.method == "GET":
         abone = sum(1 for x in PUSH.subs() if x.get("grup", "mert") == "mert")
@@ -2882,6 +2890,13 @@ def api_hatirlatma():
         if b.get("sil"):
             _hat_yaz([h for h in lst if h.get("id") != hid])
             return jsonify(ok=True)
+        if "tamam" in b:   # tik at / kaldir
+            h = next((x for x in lst if x.get("id") == hid), None)
+            if not h:
+                return jsonify(error="Bulunamadı"), 404
+            h["tamam"] = int(time.time() * 1000) if b.get("tamam") else None
+            _hat_yaz(lst)
+            return jsonify(ok=True, h=h)
         metin = str(b.get("metin") or "").strip()[:2000]
         if not metin:
             return jsonify(error="Boş hatırlatma kaydedilmez"), 400
