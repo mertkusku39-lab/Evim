@@ -863,34 +863,47 @@ def outage_sites(devs):
     return out
 
 
+OUTAGE_ALIVE = 3   # evde prize bagli bu kadar cihaz cevrimiciyse kesinti yoktur
+
+
 def track_outages(devs, now):
+    """Ev bazinda takip (dis IP bazinda degil): modemin dis IP'si degisince cihazlar yeni IP'ye gecer, eski IP'de
+    yalnizca zaten kapali olanlar kalir; IP'ye bakinca kesinti hic bitmiyordu (Mert 2026-12-23)."""
     log = _load_json(_outage_path())
-    open_, events = log.get("open", {}), log.get("log", [])
+    open_, events = {}, log.get("log", [])
     changed = False
-    for key, (name, ds) in outage_sites(devs).items():
+    for key, ev in log.get("open", {}).items():   # eski kayitlar dis IP ile aciliyordu
+        name = ev.get("site", key)
+        changed = changed or key != name
+        if name not in open_ or ev["start"] < open_[name]["start"]:
+            open_[name] = ev
+    sites = collections.defaultdict(list)
+    for name, ds in outage_sites(devs).values():
+        sites[name] += ds
+    for name, ds in sites.items():
         mains = [d for d in ds if "battery" not in d]          # prize bagli cihazlar
         batt = [d for d in ds if "battery" in d]               # pilli sensorler (elektrik gitse de internet varsa cevrimici)
         if len(mains) < 2:
             continue
-        off = sum(1 for d in mains if not d["online"]) / len(mains)
-        if key in open_:
-            if off < 0.5:   # geri geldi
-                ev = open_.pop(key)
-                events.append({**ev, "end": int(now)})
+        alive = sum(1 for d in mains if d["online"])
+        off = 1 - alive / len(mains)
+        if name in open_:
+            if off < 0.5 or alive >= OUTAGE_ALIVE:   # geri geldi
+                events.append({**open_.pop(name), "end": int(now)})
                 changed = True
-            elif open_[key]["kind"] == "power" and not any(d["online"] for d in batt):
-                open_[key]["kind"] = "unknown"   # pilliler de dustu: internet de gitti
+            elif open_[name]["kind"] == "power" and not any(d["online"] for d in batt):
+                open_[name]["kind"] = "unknown"   # pilliler de dustu: internet de gitti
                 changed = True
             continue
-        if off >= 0.8:
-            first = _outage_pending.setdefault(key, now)
+        if off >= 0.8 and alive < OUTAGE_ALIVE:
+            first = _outage_pending.setdefault(name, now)
             if now - first >= OUTAGE_CONFIRM:
                 kind = "power" if any(d["online"] for d in batt) else "unknown"
-                open_[key] = {"site": name, "start": int(first), "kind": kind}
-                _outage_pending.pop(key, None)
+                open_[name] = {"site": name, "start": int(first), "kind": kind}
+                _outage_pending.pop(name, None)
                 changed = True
         else:
-            _outage_pending.pop(key, None)
+            _outage_pending.pop(name, None)
     if changed:
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_outage_path(), {"open": open_, "log": events[-50:]})
