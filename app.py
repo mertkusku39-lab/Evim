@@ -2844,22 +2844,24 @@ def _hatirlatma_kontrol():
     """_banyo_loop'tan 20 sn'de bir: zamani gelen (gun <= bugun, saat >= HATIRLATMA_SAAT) ve gonderilmemisleri tek bildirimde yolla."""
     import datetime
     now = simdi_tr()
+    bugun = now.date().isoformat()
+    _tr_gun = lambda ms: datetime.datetime.utcfromtimestamp(ms / 1000 + 3 * 3600).date().isoformat()
+    with _not_lock:   # Mert 2026-12-23: tik atilanlar ertesi gun silinsin
+        lst = _hat_oku()
+        kalan = [h for h in lst if not (h.get("tamam") and _tr_gun(h["tamam"]) < bugun)]
+        if len(kalan) != len(lst):
+            _hat_yaz(kalan)
     if (now.hour, now.minute) < HATIRLATMA_SAAT:
         return
-    bugun = now.date().isoformat()
     with _not_lock:
         lst = _hat_oku()
         for h in lst:   # eski kayitlar: son_gun yoksa gonderildigi gun (TR)
             if h.get("gonderildi") and not h.get("son_gun"):
-                h["son_gun"] = datetime.datetime.utcfromtimestamp(h["gonderildi"] / 1000 + 3 * 3600).date().isoformat()
+                h["son_gun"] = _tr_gun(h["gonderildi"])
         gelen = [h for h in lst if not h.get("tamam") and h.get("gun", "9") <= bugun and h.get("son_gun") != bugun
                  and (h.get("metin") or "").strip()]
-        # tik atilali 30 gunu gecenleri temizle
-        sinir = (time.time() - 30 * 86400) * 1000
-        temiz = [h for h in lst if not (h.get("tamam") and h["tamam"] < sinir)]
+        temiz = lst
         if not gelen:
-            if len(temiz) != len(lst):
-                _hat_yaz(temiz)
             return
         for h in gelen:
             h["gonderildi"] = int(time.time() * 1000)
