@@ -1258,7 +1258,7 @@ function kolCiz() {
     .concat(kams.map(k => '<button class="' + (kolF === k ? "on" : "") + '" data-k="' + k.replace(/"/g, "&quot;") + '"></button>')).join("") : "";
   [...$("kolFil").querySelectorAll("button")].forEach(b => { if (b.dataset.k) b.textContent = b.dataset.k; b.onclick = () => { kolF = b.dataset.k; kolN = 15; kolCiz(); }; });
   const l = KOL.filter(o => !kolF || o.kamera === kolF), el = $("kolList");
-  el.innerHTML = l.length ? "" : '<div class="note" style="padding:8px 4px">Bugün ve dün bir şey görülmedi.</div>';
+  el.innerHTML = l.length ? "" : '<div class="note" style="padding:8px 4px">Henüz bir şey görülmedi.</div>';
   l.slice(0, kolN).forEach(o => {
     const r = document.createElement("div"); r.className = "kol" + (o.klip ? "" : " yok");
     const sure = o.son - o.t;

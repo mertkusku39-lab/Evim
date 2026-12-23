@@ -7663,7 +7663,7 @@ def _tanima_olay_kaydet(cid, ad, bulunan):
                 son["s"][k] = round(max(son["s"].get(k, 0), v), 2)
         else:
             lst.append({"t": now, "son": now, "cid": cid, "ad": ad, "s": {k: round(v, 2) for k, v in bulunan.items()}})
-        lst = [o for o in lst if now - o["t"] < 3 * 86400][-3000:]   # ekranda bugun+dun
+        lst = [o for o in lst if now - o["t"] < 7 * 86400][-3000:]
         _save_json(TANIMA_OLAY_PATH, {"olaylar": lst})
 
 
@@ -7691,11 +7691,7 @@ def _tolay_klip(o):
 def api_telefon_kamera_olaylar():
     from tanima import ADLAR
     lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
-    # Mert 2026-12-23: sadece bugun ve dun (TR) gosterilir
-    import datetime
-    dun_bas = datetime.datetime.combine(simdi_tr().date() - datetime.timedelta(days=1), datetime.time())
-    sinir = time.time() - (simdi_tr() - dun_bas).total_seconds()
-    lst = sorted((o for o in lst if o["t"] >= sinir), key=lambda o: -o["t"])[:int(request.args.get("n", 40) or 40)]
+    lst = sorted(lst, key=lambda o: -o["t"])[:int(request.args.get("n", 40) or 40)]
     out = []
     for o in lst:
         klip, neden = _tolay_klip(o)
