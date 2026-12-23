@@ -81,6 +81,8 @@
   .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
+  /* gece gorseli telefonda cok karanlikti (Mert 2026-12-23) */
+  @media (max-width:699px), (max-height:520px) { #pgGorsel .k3.gece { filter:brightness(1.25); } }
   #pgGorsel .cer { margin:0 -16px 12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35); }
   .gdur { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
   .gdur span { display:flex; align-items:center; gap:7px; font-size:14px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); }
