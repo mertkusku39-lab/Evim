@@ -90,6 +90,14 @@
   .gtus button small { display:block; font-size:12px; font-weight:400; color:#9aa6b6; margin-top:2px; }
   .gtus button.on { background:rgba(255,210,90,.18); border-color:rgba(255,210,90,.55); color:#ffe08a; }
   .toast { bottom:96px; }
+  /* iPad (Mert 2026-12-23): gorsel ekrani kaplasin, altta tuslar da gorunsun */
+  @media (min-width:700px) and (min-height:521px) {
+    body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
+    body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
+    #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 290px) * 1.279); border-radius:22px; }
+    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(6, 1fr); }
+    .tabbar button { font-size:14px; }
+  }
   /* telefon yan cevrilince gorsel ekrana sigsin */
   @media (orientation:landscape) and (max-height:520px) { body.gor .hdr, body.gor .tabbar { display:none; } body.gor .wrap { max-width:none; padding:0 0 20px; }
     #pgGorsel .cer { margin:0 auto 12px; max-width:calc(100vh * 1.279); } #pgGorsel .gdur, #pgGorsel .gtus { max-width:520px; margin-left:auto; margin-right:auto; } }
