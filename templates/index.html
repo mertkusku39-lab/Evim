@@ -1938,7 +1938,7 @@ async function k3Yukle() {
   k3Bak = Date.now();
   try { k3v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
   if (!k3v) return;
-  k3 = Koy3D($("ek3"), k3v, { lamba: ad => ev3dTap(EV3D[K3_LAMBA.indexOf(ad)]), kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
+  k3 = Koy3D($("ek3"), k3v, { lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
   k3.oynat("kapi", gateT0); k3.oynat("yaya", yayaT0);
   renderEv3d();
 }

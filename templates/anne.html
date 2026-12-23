@@ -348,6 +348,7 @@ async function gYukle() {
 }
 async function gLamba(ad) {
   if (!gDurum) return;
+  if (!(ad in gDurum.lamba)) { toast("Bu projektöre henüz tuş bağlanmadı"); return; }
   const l = G_LAMBA[ad], v0 = gDurum.lamba[ad];
   if (!l) { toast(G_AD[ad] + ": " + acikMi(v0)); return; }
   const d = (gDurum.kim || {})[ad];
