@@ -3366,28 +3366,49 @@ def _disk_bilgi():
     return out
 
 
-def _pil_oku():
+def _pil_yuzde(oku, st):
+    """Pil yuzdesi. Yan sanayi piller tam kapasiteyi 0 bildirir (Mert 2026-12-23, PA3533U: "Tumuyle dolu 0,0 Wh"); o zaman
+    cekirdek 'capacity' vermez: dolu ise 100, degilse kalan/tasarim kapasitesi, o da yoksa hucre geriliminden yaklasik."""
+    v = oku("capacity")
+    if v is not None:
+        return max(0, min(100, v))
+    if st == "full":
+        return 100
+    for k in ("energy", "charge"):
+        simdi, tam = oku(k + "_now"), oku(k + "_full") or oku(k + "_full_design")
+        if simdi is not None and tam:
+            return max(0, min(100, round(simdi * 100 / tam)))
+    volt, taban = oku("voltage_now"), oku("voltage_min_design")
+    if volt and taban:
+        hucre = volt / 1e6 / max(1, round(taban / 1e6 / 3.6))
+        return max(1, min(99, round((hucre - 3.3) / (4.15 - 3.3) * 100)))
+    return None
+
+
+def _pil_oku(kok="/sys/class/power_supply"):
     """(fis_takili, pil_yuzde, durum) -- pil yoksa pil None. durum: sarj / pilde / dolu."""
+    import glob
     fis, pil, durum = None, None, None
-    try:
-        import glob
-        for ps in glob.glob("/sys/class/power_supply/*"):
-            with open(os.path.join(ps, "type")) as f:
-                tip = f.read().strip()
-            if tip == "Mains":
-                with open(os.path.join(ps, "online")) as f:
-                    fis = f.read().strip() == "1"
-            elif tip == "Battery" and os.path.exists(os.path.join(ps, "capacity")):
-                with open(os.path.join(ps, "capacity")) as f:
-                    pil = int(f.read().strip())
-                try:
-                    with open(os.path.join(ps, "status")) as f:
-                        st = f.read().strip().lower()
-                    durum = {"charging": "sarj", "discharging": "pilde", "full": "dolu", "not charging": "dolu"}.get(st)
-                except OSError:
-                    pass
-    except (OSError, ValueError):
-        pass
+    for ps in sorted(glob.glob(kok + "/*")):
+        def metin(ad):
+            try:
+                with open(os.path.join(ps, ad)) as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+
+        def sayi(ad):
+            try:
+                return int(metin(ad))
+            except ValueError:
+                return None
+        tip = metin("type")
+        if tip == "Mains":
+            fis = metin("online") == "1"
+        elif tip == "Battery" and metin("present") != "0" and metin("scope") != "Device":
+            st = metin("status").lower()
+            pil = _pil_yuzde(sayi, st)
+            durum = {"charging": "sarj", "discharging": "pilde", "full": "dolu", "not charging": "dolu"}.get(st)
     if durum is None and pil is not None and fis is not None:
         durum = "sarj" if fis else "pilde"
     return fis, pil, durum
