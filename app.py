@@ -3385,6 +3385,30 @@ def _pil_yuzde(oku, st):
     return None
 
 
+_upower = {"t": 0.0, "v": (None, None)}
+
+
+def _pil_upower():
+    """Xubuntu'nun Guc Yoneticisi'nin kullandigi servis: (yuzde, durum). 30 sn onbellek; yoksa (None, None)."""
+    if time.time() - _upower["t"] > 30:
+        v = (None, None)
+        try:
+            env = {**os.environ, "LC_ALL": "C"}
+            yol = subprocess.run(["upower", "-e"], capture_output=True, text=True, timeout=5, env=env).stdout.split()
+            bat = next((y for y in yol if "/battery_" in y), None)
+            if bat:
+                t = subprocess.run(["upower", "-i", bat], capture_output=True, text=True, timeout=5, env=env).stdout
+                y = re.search(r"percentage:\s*([\d.,]+)%", t)
+                d = re.search(r"state:\s*([\w-]+)", t)
+                if y and not re.search(r"present:\s*no", t):
+                    v = (round(float(y.group(1).replace(",", "."))),
+                         {"charging": "sarj", "pending-charge": "dolu", "discharging": "pilde", "fully-charged": "dolu"}.get(d.group(1) if d else ""))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        _upower.update(t=time.time(), v=v)
+    return _upower["v"]
+
+
 def _pil_oku(kok="/sys/class/power_supply"):
     """(fis_takili, pil_yuzde, durum) -- pil yoksa pil None. durum: sarj / pilde / dolu."""
     import glob
@@ -3409,8 +3433,11 @@ def _pil_oku(kok="/sys/class/power_supply"):
             st = metin("status").lower()
             pil = _pil_yuzde(sayi, st)
             durum = {"charging": "sarj", "discharging": "pilde", "full": "dolu", "not charging": "dolu"}.get(st)
+    if pil is None:
+        pil, d = _pil_upower()
+        durum = d or durum
     if durum is None and pil is not None and fis is not None:
-        durum = "sarj" if fis else "pilde"
+        durum = ("dolu" if pil >= 99 else "sarj") if fis else "pilde"
     return fis, pil, durum
 
 
