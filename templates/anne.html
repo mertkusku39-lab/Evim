@@ -98,7 +98,7 @@
     body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
     body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
     #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 350px) * 1.279); border-radius:22px; }
-    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(5, 1fr); }
+    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(6, 1fr); }
     .tabbar button { font-size:14px; }
   }
   /* telefon yan cevrilince gorsel ekrana sigsin */
@@ -328,7 +328,7 @@ const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
 // --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
 let gor = null, gSurum = "", gDurum = null, gMesgul = 0;
 const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü",
-  pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
+  pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı", vsacak: "Veranda saçak altı" };
 const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
 const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
 const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],

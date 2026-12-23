@@ -2078,7 +2078,8 @@ ANNE_KOY_ISIKLAR = ("bahce yol aydınlatması", "kamelya ışıkları", "köy ba
 # Cok tuslu olanlarda bildigimiz tuslarin adi (3D ev gorunumunden); digerleri "Tuş N"
 ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahce yol aydinlatmasi", "switch_2"): "Ağaç lambası",
                 ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör",
-                ("kamelya isiklari", "switch_1"): "Veranda projektörü", ("kumes tarafi lambalar", "switch_1"): "Projektör 1",
+                ("kamelya isiklari", "switch_1"): "Veranda projektörü", ("kamelya isiklari", "switch_3"): "Veranda saçak altı",
+                ("kumes tarafi lambalar", "switch_1"): "Projektör 1",
                 ("kumes tarafi lambalar", "switch_2"): "Saçak altı", ("kumes tarafi lambalar", "switch_3"): "Projektör 2"}
 
 
@@ -2120,10 +2121,10 @@ def api_anne_isiklar():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "52befd836b35408d7670e35902924603960cfa5d3ae9a23daf98c60f910133fc"
+KOY3D_SHA = "aa57365d4b83ba936a9c0ff6222276626c787f7619ad50138a380e19fe4388f8"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
 
 
 def koy3d_surum():
@@ -2175,7 +2176,8 @@ KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce 
                "spot": ("spot ışıklar", None), "kanarya": ("kanaryalar ampulü", None),
                "pkumes1": ("kümes tarafı lambalar", "switch_1"), "pkumes2": ("kümes tarafı lambalar", "switch_3"),
                "psacak": ("kümes tarafı lambalar", "switch_2"),
-               "pveranda": ("kamelya ışıkları", "switch_1")}
+               "pveranda": ("kamelya ışıkları", "switch_1"),
+               "vsacak": ("kamelya ışıkları", "switch_3")}
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
 
