@@ -1,0 +1,164 @@
+"""Aksam kamera raporu (Mert 2026-12-25).
+
+Laptop tanima olaylarinin fotografini ve gunde birkac kez her kameradan bir kare saklar (veri/rapor_kare, 2 gun).
+Claude ajani her aksam bunlari ozetle birlikte tek zip olarak alir, yorumlar ve raporu geri yazar (veri/raporlar.json).
+Sadece bahce, kumes ve kanarya kameralari; salon kamerasi hicbir zaman girmez.
+"""
+import io
+import json
+import os
+import re
+import threading
+import time
+import zipfile
+
+KAMERALAR = ("bahce", "kumes", "kanarya")
+YASAK = ("salon", "bebek")
+KARE_SAATLERI = (8, 11, 14, 17, 20)     # TR; her kameradan duzenli kare
+SAKLA_SN = 2 * 86400
+OLAY_ARA_SN = 300                       # ayni kamerada olay karesi en fazla 5 dk'da bir (insan 1 dk)
+EN_COK_OLAY = 24                        # zip'e giren olay karesi
+RAPOR_SAKLA = 14
+_AD = re.compile(r"^(\d+)-(o|d)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
+
+
+def _ascii(s):
+    return (s or "").lower().translate(str.maketrans("çğıöşüâî", "cgiosuai")).replace("i̇", "i")
+
+
+def izinli_kamera(ad):
+    a = _ascii(ad)
+    return any(w in a for w in KAMERALAR) and not any(w in a for w in YASAK)
+
+
+class Rapor:
+    def __init__(self, veri_dir):
+        self.dizin = os.path.join(veri_dir, "rapor_kare")
+        self.dosya = os.path.join(veri_dir, "raporlar.json")
+        self.kilit = threading.Lock()
+        self.son = {}      # (cid, insan mi) -> son olay karesi zamani
+
+    @staticmethod
+    def saat(t):
+        return time.strftime("%d.%m %H:%M", time.gmtime(t + 3 * 3600))
+
+    def _kaydet(self, t, tur, cid, ne, kare):
+        os.makedirs(self.dizin, exist_ok=True)
+        ad = f"{int(t)}-{tur}-{re.sub(r'[^0-9a-zA-Z_]', '', cid)}-{ne}.jpg"
+        gec = os.path.join(self.dizin, "." + ad)
+        with open(gec, "wb") as f:
+            f.write(kare)
+        os.replace(gec, os.path.join(self.dizin, ad))
+        self._temizle()
+
+    def _temizle(self):
+        for ad in os.listdir(self.dizin):
+            p = os.path.join(self.dizin, ad)
+            try:
+                if time.time() - os.path.getmtime(p) > SAKLA_SN:
+                    os.remove(p)
+            except OSError:
+                pass
+
+    def olay_kare(self, cid, ad, bulunan, kare, t):
+        """Tanima olayi: fotografi sakla. Hata tanimayi durdurmasin."""
+        try:
+            if not kare or not bulunan or not izinli_kamera(ad):
+                return
+            insan = "person" in bulunan
+            if t - self.son.get((cid, insan), 0) < (60 if insan else OLAY_ARA_SN):
+                return
+            self.son[(cid, insan)] = t
+            self._kaydet(t, "o", cid, max(bulunan, key=lambda k: (k == "person", bulunan[k])), kare)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def kare_dongusu(self, kameralar, adres):
+        """Belirli saatlerde her kameradan bir kare (kapi acik mi, yem var mi). Olmazsa 5 dk sonra, en fazla 3 kez denenir."""
+        from tanima import kare_al
+        tamam, deneme = set(), {}
+        while True:
+            time.sleep(60)
+            try:
+                s = time.gmtime(time.time() + 3 * 3600)
+                if s.tm_hour not in KARE_SAATLERI:
+                    continue
+                for cid, ad, salon in kameralar():
+                    k = (s.tm_yday, s.tm_hour, cid)
+                    if salon or not izinli_kamera(ad) or k in tamam or deneme.get(k, 0) >= 3 or s.tm_min < deneme.get(k, 0) * 5:
+                        continue
+                    deneme[k] = deneme.get(k, 0) + 1
+                    try:
+                        self._kaydet(time.time(), "d", cid, "", kare_al(adres(cid), 1, sure=40)[-1])
+                        tamam.add(k)
+                    except Exception:  # noqa: BLE001
+                        pass
+                if len(tamam) > 200:
+                    tamam, deneme = set(), {}
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _sec(self, t0):
+        duzenli, olay = [], []
+        for ad in sorted(os.listdir(self.dizin)) if os.path.isdir(self.dizin) else []:
+            m = _AD.match(ad)
+            if m and int(m.group(1)) >= t0:
+                (duzenli if m.group(2) == "d" else olay).append((int(m.group(1)), m.group(3), m.group(4), ad))
+        # once insan, sonra arac/hayvan, en son kuslar; her grupta gune esit yayilarak
+        sec = []
+        for grup in ([o for o in olay if o[2] == "person"], [o for o in olay if o[2] not in ("person", "bird")],
+                     [o for o in olay if o[2] == "bird"]):
+            n = min(len(grup), EN_COK_OLAY - len(sec), 3 if grup and grup[0][2] == "bird" else EN_COK_OLAY)
+            sec += [grup[i * len(grup) // n] for i in range(n)]
+        return sorted(duzenli[-20:] + sec)
+
+    def paket(self, ozet, t0):
+        """ozet.json + secilen fotograflar -> BytesIO zip."""
+        buf = io.BytesIO()
+        adlar = {re.sub(r"[^0-9a-zA-Z_]", "", k["cid"]): k["ad"] for k in ozet["kameralar"] + [
+            {"cid": o["cid"], "ad": o["kamera"]} for o in ozet["olaylar"]]}
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            liste = []
+            for t, cid, ne, ad in self._sec(t0):
+                try:
+                    with open(os.path.join(self.dizin, ad), "rb") as f:
+                        z.writestr(ad, f.read())
+                except OSError:
+                    continue
+                liste.append({"dosya": ad, "t": t, "saat": self.saat(t), "cid": cid, "kamera": adlar.get(cid, "?"),
+                              "tur": ne or "duzenli kare"})
+            z.writestr("ozet.json", json.dumps(dict(ozet, fotograflar=liste), ensure_ascii=False, indent=1))
+        buf.seek(0)
+        return buf
+
+    def yaz(self, b):
+        """{ozet, maddeler: [{metin, t?, cid?, onem?}]} -> dogrulanmis rapor, kaydedilir."""
+        if not isinstance(b, dict) or not str(b.get("ozet") or "").strip():
+            raise ValueError("özet boş")
+        mad = []
+        for m in b.get("maddeler") or []:
+            if not isinstance(m, dict) or not str(m.get("metin") or "").strip():
+                raise ValueError("madde boş")
+            x = {"metin": str(m["metin"]).strip()[:500], "onem": bool(m.get("onem"))}
+            if m.get("t"):
+                x["t"] = int(m["t"])
+            if re.fullmatch(r"[0-9A-Za-z_]{1,64}", str(m.get("cid") or "")):
+                x["cid"] = str(m["cid"])
+            mad.append(x)
+        r = {"t": int(time.time()), "ozet": str(b["ozet"]).strip()[:600], "maddeler": mad[:30]}
+        with self.kilit:
+            lst = (self.liste()[::-1] + [r])[-RAPOR_SAKLA:]
+            gec = self.dosya + ".tmp"
+            os.makedirs(os.path.dirname(self.dosya), exist_ok=True)
+            with open(gec, "w", encoding="utf-8") as f:
+                json.dump({"raporlar": lst}, f, ensure_ascii=False)
+            os.replace(gec, self.dosya)
+        return r
+
+    def liste(self):
+        """En yeni basta."""
+        try:
+            with open(self.dosya, encoding="utf-8") as f:
+                return json.load(f)["raporlar"][::-1]
+        except (OSError, ValueError, KeyError):
+            return []

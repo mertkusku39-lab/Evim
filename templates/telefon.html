@@ -272,6 +272,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </style>
 <style>
 /* Mert 2026-12-22: kamera olaylari */
+.rapo{font-size:15px;line-height:1.5;color:#e9eef5;margin:12px 4px 8px}
+.rap{display:flex;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.06);font-size:14.5px;line-height:1.45}
+.rap b{flex:0 0 42px;font-size:13px;line-height:21px;color:#9aa6b8}.rap span{flex:1;min-width:0}
+.rap.onem span{color:#ffc27a}.rap.izle{cursor:pointer}.rap i{flex:0 0 auto;font-style:normal;font-size:12.5px;line-height:21px;color:#7fd3ff}
 .kfil{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
 .kfil button{font:inherit;font-size:12.5px;font-weight:600;color:#c3cad5;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 11px;cursor:pointer}
 .kfil button.on{color:#0d1a26;background:#7fd3ff;border-color:#7fd3ff}
@@ -459,6 +463,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="pg" id="pg-kam">
       <div class="ptl">Kameralar</div>
       <div id="kamList"></div>
+    <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
+    <div class="card" id="rapKart" style="display:none">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></span>
+        <div class="tx"><div class="nm">Akşam raporu</div><div class="sub" id="rapZaman"></div></div>
+      </div>
+      <div class="rapo" id="rapOzet"></div>
+      <div id="rapList"></div>
+      <div class="kfil" id="rapGun"></div>
+    </div>
     <!-- Mert 2026-12-22 (Kameralar sekmesinde, Mert): kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
     <div class="card" id="kolKart" style="display:none">
       <div class="row">
@@ -1182,7 +1196,10 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
+let rapGit = location.hash === "#rapor";   // rapor bildirimi: Kameralar sekmesinde rapora kaydir
+if (rapGit) history.replaceState(null, "", "#kam");
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
+window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
 function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on) || (tn && tn.bebek_on))); }
 setInterval(otoDot, 2000);
 function sor() {
@@ -1308,8 +1325,38 @@ function kolKapat(geri) {
   if (!geri && history.state && history.state.kov) history.back();
 }
 window.addEventListener("popstate", () => { if (kolAcik) kolKapat(true); });
+// Mert 2026-12-25: aksam raporu; saatli satira dokununca o anin kaydi acilir
+let RAP = [], rapI = 0;
+const rapSaat = t => new Date(t * 1000).toTimeString().slice(0, 5);
+function rapCiz() {
+  const r = RAP[rapI]; $("rapKart").style.display = r ? "" : "none"; if (!r) return;
+  $("rapZaman").textContent = kolZaman(r.t); $("rapOzet").textContent = r.ozet;
+  const el = $("rapList"); el.innerHTML = "";
+  r.maddeler.forEach(m => {
+    const d = document.createElement("div"); d.className = "rap" + (m.onem ? " onem" : "") + (m.klip ? " izle" : "");
+    d.innerHTML = "<b></b><span></span>" + (m.klip ? "<i>izle ›</i>" : "");
+    d.querySelector("b").textContent = m.t ? rapSaat(m.t) : "•"; d.querySelector("span").textContent = m.metin;
+    if (m.klip) d.onclick = () => kolOyna({ t: m.t, cid: m.cid, klip: m.klip, kamera: "Akşam raporu", ne: [m.metin] });
+    el.appendChild(d);
+  });
+  $("rapGun").innerHTML = "";
+  if (RAP.length > 1) RAP.slice(0, 7).forEach((x, i) => {
+    const b = document.createElement("button"); b.textContent = i ? kolZaman(x.t).replace(/ \d\d:\d\d$/, "") : "Son rapor";
+    b.className = i === rapI ? "on" : ""; b.onclick = () => { rapI = i; rapCiz(); }; $("rapGun").appendChild(b);
+  });
+}
+async function rapYukle() {
+  if (document.hidden || kolAcik) return;
+  try {
+    const r = await fetch("/api/telefon/rapor", { cache: "no-store" }); if (!r.ok) return;
+    const y = (await r.json()).raporlar || []; if (!RAP[0] || !y[0] || y[0].t !== RAP[0].t) rapI = 0;
+    RAP = y; rapCiz();
+    if (rapGit && RAP.length) { rapGit = false; setTimeout(() => $("rapKart").scrollIntoView({ block: "start" }), 300); }
+  } catch (e) { /* */ }
+}
+rapYukle(); setInterval(rapYukle, 120000);
 kolYukle(); setInterval(kolYukle, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) kolYukle(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { kolYukle(); rapYukle(); } });
 </script>
 </body>
 </html>

@@ -31,6 +31,7 @@ from kayit import Kayitci
 from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 from webpush import WebPush
+from rapor import Rapor, izinli_kamera
 from tanima import KameraIzci, Tanima
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2344,9 +2345,9 @@ def api_anne_koy_kapi(ne):
 PUSH = WebPush(os.path.join(HERE, "veri"))
 
 
-def bildirim(baslik, metin="", etiket=None, grup="mert"):
+def bildirim(baslik, metin="", etiket=None, grup="mert", sayfa=None):
     """Arka planda gruptaki abone telefonlara bildirim (mert: telefon sayfasi, anne: annemlerin sayfasi)."""
-    url = "/anne" if grup == "anne" else "/telefon"
+    url = ("/anne" if grup == "anne" else "/telefon") + (f"#{sayfa}" if sayfa else "")
     threading.Thread(target=lambda: PUSH.gonder(baslik, metin, url=url, etiket=etiket, grup=grup), daemon=True).start()
 
 
@@ -7912,13 +7913,15 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
 # --- Kamera olaylari (Mert 2026-12-22, sadece telefon): tanima ne zaman ne gordu (insan, kedi, arac...). Dokununca o aralik
 # kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun, kayitlar da 7 gun tutuluyor).
 TANIMA_OLAY_PATH = os.path.join(DATA_DIR, "tanima_olaylar.json")
+RAPOR = Rapor(DATA_DIR)
 _tolay_lock = threading.Lock()
 TOLAY_BIRLESTIR = 90     # ayni kamerada 90 sn icindeki gorulmeler tek olay (bahce kamerasi 5 sn'de bir bakiyor)
 TOLAY_ONCE, TOLAY_SONRA = 15, 20   # izlerken olaydan 15 sn once basla, son gorulmeden 20 sn sonra bitir
 
 
-def _tanima_olay_kaydet(cid, ad, bulunan):
+def _tanima_olay_kaydet(cid, ad, bulunan, kare=None):
     now = int(time.time())
+    RAPOR.olay_kare(cid, ad, bulunan, kare, now)
     with _tolay_lock:
         lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
         son = next((o for o in reversed(lst) if o.get("cid") == cid), None)
@@ -7968,6 +7971,99 @@ def api_telefon_kamera_olaylar():
                     "ne": [ADLAR.get(k, k) for k, _ in sorted(o["s"].items(), key=lambda x: -x[1])],
                     "siniflar": sorted(o["s"], key=lambda k: -o["s"][k]), "klip": klip, "neden": neden})
     return jsonify(olaylar=out, simdi=int(time.time()))
+
+
+# --- Aksam kamera raporu (Mert 2026-12-25): Claude ajani her aksam fotograflari + gun ozetini alir, yorumlar, raporu geri yazar.
+# Giris PIN ile degil uzun rastgele anahtarla: burada sadece SHA-256 ozeti var (repo herkese acik). Anahtar yalnizca bu iki
+# yolu acar: bahce/kumes/kanarya fotograflari (salon asla) ve rapor yazma. Cihaz kumandasi yok.
+RAPOR_ANAHTAR_SHA = "9e5c9a6acbd8e6be7008d1a2209402fd93d067f3b0e22d18fe2297bedd39619c"
+
+
+def _rapor_yetki():
+    k = request.headers.get("X-Rapor-Anahtar", "")
+    return hmac.compare_digest(hashlib.sha256(k.encode()).hexdigest(), RAPOR_ANAHTAR_SHA)
+
+
+def _rapor_ev(t0):
+    """Evin son 24 saati: elektrik, kesinti, kuyu, pil, cevrim disi, yuklemeler. Biri hata verirse digerleri yine gelir."""
+    out = {}
+
+    def ekle(ad, fn):
+        try:
+            out[ad] = fn()
+        except Exception as e:  # noqa: BLE001
+            out[ad] = {"hata": str(e)[:100]}
+
+    def enerji(d):
+        if not d:
+            return None
+        with _energy_lock:
+            gun = dict((_energy_log.get(d["id"]) or {}).get("days") or {})
+        bugun = time.strftime("%Y-%m-%d")
+        eski = [gun[k] for k in sorted(gun) if k < bugun][-7:]
+        return {"bugun_kwh": round(gun.get(bugun, 0), 1), "onceki_gunler_kwh": [round(x, 1) for x in eski],
+                "gunluk_ortalama_kwh": round(sum(eski) / len(eski), 1) if eski else None}
+
+    def kuyu():
+        gun = collections.defaultdict(lambda: [0, 0])
+        for x in _load_json(_well_path()).get("runs", []):
+            g = gun[time.strftime("%Y-%m-%d", time.localtime(x["start"]))]
+            g[0] += 1
+            g[1] += round((x["end"] - x["start"]) / 60, 1)
+        return {k: {"kac_kez": v[0], "dakika": round(v[1], 1)} for k, v in sorted(gun.items())}
+
+    devs = get_devices()
+    ekle("elektrik_koy", lambda: enerji(koy_analizor()))
+    ekle("elektrik_burgaz", lambda: enerji(burgaz_analizor()))
+    ekle("kesintiler", lambda: {"suren": outage_info()["open"], "biten": [x for x in outage_info()["log"] if x["end"] >= t0]})
+    ekle("kuyu", kuyu)
+    ekle("zayif_piller", lambda: [{"ad": d["name"], "yuzde": d["battery"]} for d in devs
+                                  if isinstance(d.get("battery"), (int, float)) and d["battery"] <= 20])
+    ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
+    ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
+    return out
+
+
+@app.route("/api/rapor/paket")
+def api_rapor_paket():
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    from tanima import ADLAR
+    t0 = int(time.time()) - 86400
+    olay = [o for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [] if o["t"] >= t0 and izinli_kamera(o["ad"])]
+    ozet = {"simdi": simdi_tr().strftime("%Y-%m-%d %H:%M"),
+            "kameralar": [{"cid": c, "ad": a} for c, a, _ in _tanima_kameralar() if izinli_kamera(a)],
+            "olaylar": [{"t": o["t"], "saat": RAPOR.saat(o["t"]), "sure_sn": o.get("son", o["t"]) - o["t"], "cid": o["cid"],
+                         "kamera": o["ad"], "ne": [ADLAR.get(k, k) for k in o["s"]]} for o in olay],
+            "ev": _rapor_ev(t0)}
+    return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
+
+
+@app.route("/api/rapor/yaz", methods=["POST"])
+def api_rapor_yaz():
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    if (request.content_length or 0) > 40000:
+        return jsonify(error="Rapor çok uzun"), 413
+    try:
+        r = RAPOR.yaz(request.get_json(silent=True))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    bildirim("Akşam raporu", r["ozet"][:180], "rapor", sayfa="rapor")
+    return jsonify(ok=True, abone=len([x for x in PUSH.subs() if x.get("grup", "mert") == "mert"]))
+
+
+@app.route("/api/telefon/rapor")
+@login_required
+def api_telefon_rapor():
+    out = []
+    for r in RAPOR.liste():
+        mad = []
+        for m in r["maddeler"]:
+            klip = _tolay_klip({"t": m["t"], "son": m["t"], "cid": m["cid"]})[0] if m.get("t") and m.get("cid") else None
+            mad.append(dict(m, klip=klip))
+        out.append(dict(r, maddeler=mad))
+    return jsonify(raporlar=out)
 
 
 @app.route("/api/telefon/kayit")
@@ -8493,7 +8589,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
@@ -8562,6 +8658,7 @@ if __name__ == "__main__":
     threading.Thread(target=_banyo_loop, daemon=True).start()
     if not DEMO:
         IZCI.baslat()
+        threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     threading.Thread(target=_disari_baslat, daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(NOT_PORT, _not_app), daemon=True).start()

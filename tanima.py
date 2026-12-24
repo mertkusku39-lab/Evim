@@ -486,7 +486,7 @@ class KameraIzci:
         self.surekli_durum = {}  # kamera adi -> {t, not, gordu}
         self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
-        self.olay_cb = None     # fn(cid, ad, {sinif: puan}): kalici olay kaydi (app.py)
+        self.olay_cb = None     # fn(cid, ad, {sinif: puan}, kare): kalici olay kaydi (app.py)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
         self.son_bebek = 0
@@ -610,9 +610,10 @@ class KameraIzci:
         for i, k in enumerate(kareler):
             liste = [x for x in self.t.tani(k) if x["s"] in ESIK]
             listeler.append(self._hareketli(kareler[0] if i else None, k, liste))
-        self._degerlendir(cid, ad, listeler)
+        en_iyi = max(range(len(kareler)), key=lambda i: max([x["p"] for x in listeler[i]] or [0]))
+        self._degerlendir(cid, ad, listeler, kare=kareler[en_iyi])
 
-    def _degerlendir(self, cid, ad, listeler, kaydet=True):
+    def _degerlendir(self, cid, ad, listeler, kaydet=True, kare=None):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
         bulunan, araclar, sessiz = {}, [], {}
         for liste in listeler:
@@ -642,7 +643,7 @@ class KameraIzci:
             self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
         if (bulunan or sessiz) and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
             try:
-                self.olay_cb(cid, ad, dict(sessiz, **bulunan))
+                self.olay_cb(cid, ad, dict(sessiz, **bulunan), kare)
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
@@ -699,7 +700,7 @@ class KameraIzci:
                                       "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
             self.son_analiz[cid] = now
             if onayli:
-                self._degerlendir(cid, ad, [onayli], kaydet=False)
+                self._degerlendir(cid, ad, [onayli], kaydet=False, kare=kare)
 
     def _bebek_tur(self, son, eski, now):
         b = self.bebek
