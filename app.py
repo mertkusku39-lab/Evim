@@ -8024,6 +8024,14 @@ def _rapor_ev(t0):
     return out
 
 
+def _rapor_olay_gun():
+    say = collections.Counter()
+    for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []:
+        if izinli_kamera(o["ad"]):
+            say[RAPOR.saat(o["t"])[:5] + " " + o["ad"]] += 1
+    return dict(say)
+
+
 @app.route("/api/rapor/paket")
 def api_rapor_paket():
     if not _rapor_yetki():
@@ -8039,7 +8047,13 @@ def api_rapor_paket():
                          "kamera": o["ad"], "ne": [ADLAR.get(k, k) for k in o["s"]]} for o in olay],
             # olay hic yoksa "gorulmedi" mi, "tanima calismiyor" mu anlasilsin
             "tanima": {"acik": ayar("kamera_tanima"), "hata": TANIMA.hata, "surekli": IZCI.surekli_durum, "kare_hata": RAPOR.hata,
-                       "son_bakislar": [dict(x, saat=RAPOR.saat(x["t"])) for x in IZCI.olaylar if izinli_kamera(x["kamera"])][:10]},
+                       "son_bakislar": [dict(x, saat=RAPOR.saat(x["t"])) for x in IZCI.olaylar if izinli_kamera(x["kamera"])][:10],
+                       # son 3 gunun olay sayisi ve kamera basina son hareket / son bakis: "0 olay" neden, buradan anlasilir
+                       "evim_acilis": RAPOR.saat(_EVIM_START), "olay_gun": _rapor_olay_gun(),
+                       "kameralar": {a: {"son_hareket": RAPOR.saat(_last_motion[c]) if _last_motion.get(c) else None,
+                                         "son_bakis": RAPOR.saat(IZCI.son_analiz[c]) if IZCI.son_analiz.get(c) else None,
+                                         "hata": IZCI.bakis_hata.get(a)}
+                                     for c, a, _ in _tanima_kameralar() if izinli_kamera(a)}},
             "ev": _rapor_ev(t0)}
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
 

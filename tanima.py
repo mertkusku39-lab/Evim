@@ -481,6 +481,7 @@ class KameraIzci:
         self.gorulen = {}       # cam id -> son bakilan hareket zamani
         self.son_analiz = {}    # cam id -> epoch
         self.son_bildirim = {}  # (cam, sinif) -> epoch
+        self.bakis_hata = {}     # kamera adi -> son hareket analizi hatasi
         self.surekli = {}        # cam id -> SurekliKare (hareket beklemeden izlenen kameralar)
         self.son_sk = {}         # cam id -> (son bakis, son kare, son 3 tanima)
         self.surekli_durum = {}  # kamera adi -> {t, not, gordu}
@@ -536,8 +537,10 @@ class KameraIzci:
                 self.son_analiz[cid] = now
                 try:
                     self._hareket_analiz(cid, ad)
+                    self.bakis_hata.pop(ad, None)
                 except Exception as e:  # noqa: BLE001
                     self.t.hata = f"{ad}: {e}"
+                    self.bakis_hata[ad] = f"{self.saat()} {e}"[:200]   # t.hata sonraki basarili tanimada siliniyor
 
     def _bebek_kontrol(self):
         now = time.time()
