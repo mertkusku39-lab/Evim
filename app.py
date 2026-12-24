@@ -8030,11 +8030,16 @@ def api_rapor_paket():
         return jsonify(error="Anahtar geçersiz"), 403
     from tanima import ADLAR
     t0 = int(time.time()) - 86400
+    if request.args.get("kare"):   # o anki kareler arka planda alinir, 1-2 dk sonraki pakette gelir
+        RAPOR.hemen(_tanima_kameralar, lambda cid: SL.stream_url(cid))
     olay = [o for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [] if o["t"] >= t0 and izinli_kamera(o["ad"])]
     ozet = {"simdi": simdi_tr().strftime("%Y-%m-%d %H:%M"),
             "kameralar": [{"cid": c, "ad": a} for c, a, _ in _tanima_kameralar() if izinli_kamera(a)],
             "olaylar": [{"t": o["t"], "saat": RAPOR.saat(o["t"]), "sure_sn": o.get("son", o["t"]) - o["t"], "cid": o["cid"],
                          "kamera": o["ad"], "ne": [ADLAR.get(k, k) for k in o["s"]]} for o in olay],
+            # olay hic yoksa "gorulmedi" mi, "tanima calismiyor" mu anlasilsin
+            "tanima": {"acik": ayar("kamera_tanima"), "hata": TANIMA.hata, "surekli": IZCI.surekli_durum, "kare_hata": RAPOR.hata,
+                       "son_bakislar": [dict(x, saat=RAPOR.saat(x["t"])) for x in IZCI.olaylar if izinli_kamera(x["kamera"])][:10]},
             "ev": _rapor_ev(t0)}
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
 

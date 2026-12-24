@@ -36,6 +36,8 @@ class Rapor:
         self.dizin = os.path.join(veri_dir, "rapor_kare")
         self.dosya = os.path.join(veri_dir, "raporlar.json")
         self.kilit = threading.Lock()
+        self.hata = {}     # kamera adi -> son kare hatasi
+        self.son_hemen = 0
         self.son = {}      # (cid, insan mi) -> son olay karesi zamani
 
     @staticmethod
@@ -73,9 +75,30 @@ class Rapor:
         except Exception:  # noqa: BLE001
             pass
 
+    def _duzenli(self, cid, ad, adres):
+        from tanima import kare_al
+        try:
+            self._kaydet(time.time(), "d", cid, "", kare_al(adres(cid), 1, sure=40)[-1])
+            self.hata.pop(ad, None)
+            return True
+        except Exception as e:  # noqa: BLE001
+            self.hata[ad] = f"{self.saat(time.time())} {e}"[:200]
+            return False
+
+    def hemen(self, kameralar, adres):
+        """Rapor oncesi taze kareler (en fazla 5 dk'da bir)."""
+        if time.time() - self.son_hemen < 300:
+            return
+        self.son_hemen = time.time()
+
+        def is_():
+            for cid, ad, salon in kameralar():
+                if not salon and izinli_kamera(ad):
+                    self._duzenli(cid, ad, adres)
+        threading.Thread(target=is_, daemon=True).start()
+
     def kare_dongusu(self, kameralar, adres):
         """Belirli saatlerde her kameradan bir kare (kapi acik mi, yem var mi). Olmazsa 5 dk sonra, en fazla 3 kez denenir."""
-        from tanima import kare_al
         tamam, deneme = set(), {}
         while True:
             time.sleep(60)
@@ -88,11 +111,8 @@ class Rapor:
                     if salon or not izinli_kamera(ad) or k in tamam or deneme.get(k, 0) >= 3 or s.tm_min < deneme.get(k, 0) * 5:
                         continue
                     deneme[k] = deneme.get(k, 0) + 1
-                    try:
-                        self._kaydet(time.time(), "d", cid, "", kare_al(adres(cid), 1, sure=40)[-1])
+                    if self._duzenli(cid, ad, adres):
                         tamam.add(k)
-                    except Exception:  # noqa: BLE001
-                        pass
                 if len(tamam) > 200:
                     tamam, deneme = set(), {}
             except Exception:  # noqa: BLE001
