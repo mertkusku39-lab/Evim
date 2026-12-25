@@ -8133,7 +8133,12 @@ def _suluk_cek():
                 actik = kapali
                 _suluk_lamba_yaz(kapali, True)
                 time.sleep(25)   # kamera renkliye gecsin, yayindaki gecikme dolsun
-        RAPOR._kaydet(time.time(), "s", cid, "", kare_al(SL.stream_url(cid), 3, sure=50, genislik=1920)[-1])
+        try:
+            kareler = kare_al(SL.stream_url(cid), 3, sure=50, genislik=1920)
+        except Exception:  # noqa: BLE001 - yayin bazen "yukleniyor"da kaliyor; yeni adresle bir kez daha dene
+            time.sleep(5)
+            kareler = kare_al(SL.stream_url(cid), 3, sure=50, genislik=1920)
+        RAPOR._kaydet(time.time(), "s", cid, "", kareler[-1])
         _suluk["hata"] = "" if d else f"kanarya lambası bulunamadı, ışıksız çekildi ({_suluk.get('lamba_yok')})"
     except Exception as e:  # noqa: BLE001
         _suluk["hata"] = str(e)[:200]
