@@ -8288,6 +8288,26 @@ def _is_parcacigi_yuk(sn=3):
     return [{"yuzde": y, "ad": ad, "yer": yer[i].most_common(3)} for y, i, ad in yuk if y > 0]
 
 
+def _rapor_kayit():
+    """Kamera kayitlarinin durumu (salon yok): son 24 saatte saat basina kac dk kayit var, son hata, yayin yolu."""
+    if KAYIT is None:
+        return {}
+    now, out = time.time(), {}
+    for cid, ad, _ in _tanima_kameralar():
+        if not izinli_kamera(ad):
+            continue
+        p = [x for x in KAYIT.parcalar(cid, now - 86400, now) if x.get("dosya")]
+        dk = collections.defaultdict(float)
+        for x in p:
+            dk[RAPOR.saat(x["t"])[:8]] += x["sure"] / 60
+        out[ad] = {"parca": len(p), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
+                   "hata": KAYIT.hatalar.get(cid), "son_parcalar": [[RAPOR.saat(x["t"])[-5:], x["sure"]] for x in p[-15:]],
+                   "yarim": sorted(f for f in os.listdir(os.path.join(KAYIT.kok, cid)) if f.startswith("."))[-6:]
+                   if os.path.isdir(os.path.join(KAYIT.kok, cid)) else []}
+    out["bos_gb"] = round(shutil.disk_usage(KAYIT.kok).free / 1e9)
+    return out
+
+
 def _rapor_yuk():
     """Laptop yuku: son 1 saatin 5 dk'lik islemci ortalamalari (%), sicaklik, bir tanimanin suresi (sn)."""
     kova = collections.defaultdict(list)
@@ -8327,6 +8347,7 @@ def api_rapor_paket():
                                          "son_bakis": RAPOR.saat(IZCI.son_analiz[c]) if IZCI.son_analiz.get(c) else None,
                                          "hata": IZCI.bakis_hata.get(a)}
                                      for c, a, _ in _tanima_kameralar() if izinli_kamera(a)}},
+            "kayit": _rapor_kayit(),
             "suluk": {"calisiyor": _suluk["calisiyor"], "hata": _suluk["hata"], "onceki": (_suluk_oku() or [None])[-1]},
             "ev": _rapor_ev(t0)}
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
