@@ -8086,6 +8086,11 @@ def _rapor_ev(t0):
     ekle("kuyu", kuyu)
     ekle("zayif_piller", lambda: [{"ad": d["name"], "yuzde": d["battery"]} for d in devs
                                   if isinstance(d.get("battery"), (int, float)) and d["battery"] <= 20])
+    ekle("sulama_cihazlari", lambda: [{"ad": d["name"], "online": d.get("online"), "tuslar": len(d.get("gangs") or [])} for d in devs
+                                      if (d.get("switch_code") or d.get("gangs")) and re.search("sula|vana|valf|valve|kümes", lower_tr(d["name"]))])
+    ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category")} for d in devs
+                               if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or "derece" in lower_tr(d["name"])])
+    ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
     return out

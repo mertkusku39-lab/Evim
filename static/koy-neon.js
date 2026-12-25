@@ -85,9 +85,9 @@
     if (w) { const h = HAVA(w.code); yaz("nHava", `${ik(!w.day && w.code <= 1 ? "ay" : h[0])}<b>${Math.round(w.temp)}°</b><div class="y">${esc(w.place)}<br>${h[1]}</div>`
       + (w.days && w.days.length > 1 ? `<div class="g">${w.days.slice(1, 4).map(x => `<span>${GUN[new Date(x.date + "T12:00").getDay()]}<i>${Math.round(x.max)}°</i></span>`).join("")}</div>` : "")); }
     else yaz("nHava", "");
-    // cevrim disi oda da satirda kalir (Mert 2026-12-25: kanarya sensorunun pili bitince satir kayboluyordu)
+    // cevrim disi oda da satirda kalir; ayni odanin calisan baska sensoru varsa o gosterilir (Mert 2026-12-25: kanaryada iki sensor var)
     const cevrimici = d => d.online && d.info.length && /°C/.test(d.info[0]), sensor = d => ["wsdcg", "wk", "hjjcy"].includes(d.category);
-    yaz("nOda", devices.filter(d => (cevrimici(d) || (!d.online && sensor(d))) && !burgaz(d)).map(d => {
+    yaz("nOda", devices.filter(d => !burgaz(d) && (cevrimici(d) || (!d.online && sensor(d) && !devices.some(x => cevrimici(x) && !burgaz(x) && odaAd(x) === odaAd(d))))).map(d => {
       if (!d.online) return `<div data-s="sensor"><em>${esc(odaAd(d))}</em><span style="margin-right:0;color:#ff9d6e">${d.battery !== undefined && bLevel(d.battery) === "low" ? "pili zayıf, " : ""}çevrim dışı</span></div>`;
       const t = d.temp != null ? d.temp : parseFloat(d.info[0].replace(",", ".")), r = isi(t);
       return `<div><em>${esc(odaAd(d))}</em>${d.humidity != null ? `<span>%${Math.round(d.humidity)} nem</span>` : ""}<b style="color:${r}">${nokta(t, 1)}°</b><i style="width:${Math.max(3, Math.min(100, (t - 10) / 18 * 100)).toFixed(0)}%;color:${r}"></i></div>`;
@@ -185,15 +185,25 @@
     return L;
   }
   const satir = (ad, d, on, i, ne) => `<button class="r ${d && d.online && on ? "on" : ""} ${d && d.online ? "" : "yok"}" data-${ne}="${i}">${esc(ad)}${d && d.online ? "" : `<small>${d ? "çevrim dışı" : "vana yok"}</small>`}<s></s></button>`;
-  let IS = [];
+  let IS = [], SUL = [];
+  // Mert 2026-12-25: ev muslugu ana ekranda oldugu icin listede yok; yerine kumes onu sulama (cizimde bolgesi yoksa cihaz adindan bulunur)
+  function sulama() {
+    const L = sZones.filter(z => !/musl/.test(lowTr(z.name || ""))).map(z => ({ ad: z.name, z, c: zoneCtl(z) }));
+    if (!L.some(x => /kumes/.test(lowTr(x.ad)))) {
+      const d = devices.find(x => { const n = lowTr(x.name); return (x.switch_code || x.gangs) && /kumes/.test(n) && /sula|onu|vana|valf|fiskiye/.test(n) && !/lamba|isik/.test(n); });
+      const g = d && { name: d.name, code: d.gangs ? null : d.switch_code, label: "Kümes önü sulama" };
+      L.push({ ad: "Kümes önü sulama", g: g || {}, c: g ? ev3dCtl(g) : null });
+    }
+    return L;
+  }
   function menuler() {
-    IS = isiklar(); const acik = IS.filter(x => x.c.d.online && x.c.on).length, su = sZones.map(z => [z, zoneCtl(z)]), suA = su.filter(x => x[1] && x[1].d.online && x[1].on).length;
+    IS = isiklar(); const acik = IS.filter(x => x.c.d.online && x.c.on).length, suA = (SUL = sulama()).filter(x => x.c && x.c.d.online && x.c.on).length;
     const pil = devices.filter(d => d.battery !== undefined && bLevel(d.battery) === "low").length, s = section;
     const T = [["fav", "amp", "Işıklar", "amb", acik ? acik + " açık" : ""], ["klima", "der", "İklimlendirme", "mer", klima && klima.ac_on ? "açık" : ""], ["sulama", "dam", "Sulama", "cya", suA ? suA + " açık" : ""], ["sensor", "sen", "Sensörler", "mor", pil ? pil + " pil" : ""], ["all", "kil", "Tüm cihazlar", "gri", ""]];
     yaz("nDok", T.map(t => `<button class="b ${t[3]} ${s === t[0] ? "sec" : ""}" data-s="${t[0]}">${ik(t[1])}${t[2]}<em>${t[4]}</em></button>`).join(""));
     $("nRapB").classList.toggle("sec", s === "rapor");
     yaz("nIsik", IS.map((x, i) => satir(x.ad, x.c.d, x.c.on, i, "l")).join("") || '<div class="bos">Işık bulunamadı.</div>');
-    yaz("nSu", su.map(([z, c], i) => satir(z.name, c && c.d, c && c.on, i, "z")).join(""));
+    yaz("nSu", SUL.map((x, i) => satir(x.ad, x.c && x.c.d, x.c && x.c.on, i, "z")).join(""));
     yaz("nKapL", kapilar().map(d => `<div class="kap ${d.online && d.door_open ? "ac" : ""}">${esc(kapiAd(d))}<b>${!d.online ? "Çevrim dışı" : d.door_open ? "Açık" : "Kapalı"}</b></div>`).join("") || '<div class="bos">Kapı sensörü yok.</div>');
     const B = { enerji: ["", "sim", "Elektrik", "amb"], rapor: ["", "rap", "Kamera raporu", "yes"], uyari: ["", "uya", "Uyarılar", "kir"] }[s] || T.find(t => t[0] === s);
     H.classList.toggle("panel", !!B); if (!s) H.classList.remove("harita");
@@ -259,7 +269,7 @@
     const v = b.dataset;
     if (v.kural) kuralTamam(v.kural).then(render); else if (v.kuyu) wellAck(v.kuyu);
     else if (v.y) YAP[v.y](); else if (v.s === "") { section = ""; render(); } else if (v.s) openSection(v.s);
-    else if (v.l) ev3dTap(IS[+v.l].g); else if (v.z) { sEdit = false; zoneTap(sZones[+v.z]); }
+    else if (v.l) ev3dTap(IS[+v.l].g); else if (v.z) { sEdit = false; const x = SUL[+v.z]; x.g ? x.c ? ev3dTap(x.g) : toast("Kümes önü sulama vanası Tuya'da bulunamadı") : zoneTap(x.z); }
     else if (v.r) { rapT = +v.r; rapor(); } else if (v.m) { const [t, i] = v.m.split("|"), m = RAP.find(x => x.t === +t).maddeler[+i]; if (m.klip) oynat(m); }
   });
   $("nHava").onclick = showWeek;
