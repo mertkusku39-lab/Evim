@@ -55,11 +55,12 @@
     if (!nEkran()) return;   // dik tutuldu: sayfa eski duzenle yeniden acilir
     const k = Math.min(innerWidth / 1180, innerHeight / 820), w = innerWidth / k, h = innerHeight / k;
     H.style.fontSize = k * 10 + "px";
-    const kam = Math.min((w - 526) / 3 * .62, 142 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk; sagda kayitlar ve rapor) + menu cubugu
+    const kam = Math.min((w - 510 - 8 * (olc.n = Math.max(3, camList().length))) / olc.n * (olc.n > 3 ? .78 : .62), 142 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk; sagda kayitlar ve rapor) + menu cubugu
     $("nKam").style.height = kam / 10 + "rem"; $("nDok").style.bottom = (kam + 36) / 10 + "rem"; $("nSon").style.bottom = (alt + 14) / 10 + "rem";
     const yer = h - 38 - alt - 8, gen = Math.min(w - 440, yer * 2200 / 1720), yuk = gen * 1720 / 2200;
     const s = $("nSahne").style; px = x => Math.round(x * k) + "px";   // tam piksel: koyulastirma katmaninin kenarinda ince cizgi kalmasin
     s.width = px(gen); s.height = px(yuk); s.left = px(356 + Math.max(0, (w - 440 - gen) / 3)); s.top = px(38 + (yer - yuk) / 2);
+    $("cams").style.setProperty("--dw", Math.floor(Math.min((innerWidth - 34) / 2, (innerHeight - 88) / 2 * 16 / 9)) + "px");   // kamera duvarinda bir karenin eni
     sigdir();
   }
   function sigdir() {   // oda ya da mac cok olunca sol sutun tasmasin
@@ -284,8 +285,22 @@
     });
   }
 
+  /* ---- Hepsi canli: dort esit kare; kamera sayisi tekse son karede saat, son hareketler ve tuslar (Mert 2026-12-25) ---- */
+  const duv = document.createElement("div"); duv.id = "nDuv"; $("cams").appendChild(duv);
+  duv.innerHTML = `<div id="nDuvU"></div><div id="nDuvH"></div><div class="tus"><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" data-d="rapor">${ik("rap")}Rapor</button><button class="b cya" data-d="">${ik("cik")}Kapat</button></div>`;
+  duv.addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; camWallClose(); if (b.dataset.d && section !== b.dataset.d) openSection(b.dataset.d); });
+  function duvar() {
+    duv.classList.toggle("var", camList().length % 2 === 1); if (olc.n !== Math.max(3, camList().length)) olc();   // cihazlar gelince kamera sayisina gore olc
+    if (!camWall) return;
+    const d = new Date(), i = n => String(n).padStart(2, "0"), bugun = new Date(d.getFullYear(), d.getMonth(), d.getDate()) / 1000, simdi = d / 1000;
+    yaz("nDuvU", `<b>${i(d.getHours())}:${i(d.getMinutes())}</b><span>${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}</span>`);
+    const L = lastSeen.filter(x => x.last && !x.error).sort((a, b) => b.last - a.last).slice(0, 3);
+    yaz("nDuvH", L.length ? "<h4>Son hareketler</h4>" + L.map(x => { const dk = Math.round((simdi - x.last) / 60);
+      return `<div><span>${esc(x.name)}</span><b>${dk < 1 ? "az önce" : dk < 60 ? dk + " dk önce" : x.last >= bugun ? hhmm(x.last) : x.last >= bugun - 86400 ? "dün " + hhmm(x.last) : Math.ceil((bugun - x.last) / 86400) + " gün önce"}</b></div>`; }).join("") : "");
+  }
+
   /* ---- dokunma ---- */
-  const YAP = { nHarita() { sEdit = true; H.classList.add("harita"); render(); }, nDepo() { k3Bilgi("depo"); }, showYear, showWell, showPump, allLightsOff, leaveStart, camWallOpen, heaterTap, frostOff, frostLater() { frostLater(); render(); }, showOutages };
+  const YAP = { nHarita() { sEdit = true; H.classList.add("harita"); render(); }, nDepo() { k3Bilgi("depo"); }, showYear, showWell, showPump, allLightsOff, leaveStart, camWallOpen() { camWallOpen(); duvar(); }, heaterTap, frostOff, frostLater() { frostLater(); render(); }, showOutages };
   kok.addEventListener("click", e => {
     const b = e.target.closest("[data-y],[data-s],[data-l],[data-z],[data-r],[data-m],[data-kural],[data-kuyu]"); if (!b || !kok.contains(b)) return;
     const v = b.dataset;
@@ -302,7 +317,7 @@
   renderMusluk = function () { _mus(); const t = $("musName"), h = t.parentNode.querySelector(".ghint"), b = $("musBtn"); if (eski.mus !== b.className + t.textContent) { eski.mus = b.className + t.textContent; const on = b.classList.contains("on"), off = b.classList.contains("off"); t.textContent = "Ev musluğu"; h.textContent = off ? "Çevrim dışı" : on ? "Açık" : "Kapalı"; eski.mus = b.className + "Ev musluğu"; } };
   renderEv3d = sahne;   // hareket ve kapi kodlari da bunu cagirir
   renderMatches = function () { _macY(); ciz(); };
-  function ciz() { for (const f of [sol, sahne, uyarilar, menuler, rapor, kameralar]) try { f(); } catch (e) { console.error("neon", e); } }
+  function ciz() { for (const f of [sol, sahne, uyarilar, menuler, rapor, kameralar, duvar]) try { f(); } catch (e) { console.error("neon", e); } }
   render = function () { _render(); [...$("energy").children].forEach(e => { if (/Lüleburgaz/.test(e.querySelector(".ename").textContent)) e.remove(); }); ciz(); };   // Mert: Burgaz ev elektrigi bu ekranda yok
   const puan = async () => { try { puanlar = (await (await fetch("/api/puan")).json()).takimlar || []; sol(); } catch (e) { /* */ } };
   olc(); saat(); setInterval(saat, 5000); puan(); setInterval(puan, 2 * 60000); rapYukle(); setInterval(rapYukle, 2 * 60000);
