@@ -18,6 +18,7 @@ import time
 PARCA_SN = 300
 SAKLA_GUN = 7
 MIN_BOS_GB = 20
+KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 _DOSYA_RE = re.compile(r"^\d{8}-\d{6}\.mp4$")
 
@@ -41,8 +42,15 @@ class Kayitci:
         self.kilit = threading.Lock()
         self._hareket_son = {}          # ayni hareketi tekrar tekrar yazmamak icin
         self._temizlik = 0
-        self._saglam = set()
+        # Saglam oldugu bilinen kayitlar ("kamera/dosya") diske de yazilir. 2026-12-25: sadece bellekteyken her yeniden
+        # baslamada binlerce kayit bastan aciliyor, laptop saatlerce %60 calisip 87 dereceye cikiyordu.
         os.makedirs(kok, exist_ok=True)
+        self._saglam_yolu = os.path.join(kok, "saglam.json")
+        try:
+            with open(self._saglam_yolu, encoding="utf-8") as f:
+                self._saglam = set(json.load(f))
+        except Exception:  # noqa: BLE001
+            self._saglam = set()
         self._ad_yolu = os.path.join(kok, "adlar.json")
         try:
             with open(self._ad_yolu, encoding="utf-8") as f:
@@ -173,9 +181,15 @@ class Kayitci:
             sure = float(p.stdout.strip())
             if 0 < sure < PARCA_SN + 60:
                 os.utime(son, (basla + sure, basla + sure))
+            if sure > 0:
+                self._saglam.add(self._kisa(son))   # az once acildi, tekrar kontrol gerekmez
         except Exception:  # noqa: BLE001
             pass
         return True
+
+    @staticmethod
+    def _kisa(yol):
+        return "/".join(os.path.normpath(yol).split(os.sep)[-2:])
 
     @staticmethod
     def bilgi_yol(yol):
@@ -284,9 +298,13 @@ class Kayitci:
                         os.remove(yol)
                     else:
                         dosyalar.append((m, yol))
-        for _, yol in dosyalar:   # acilamayan (yarim kapanmis) eski kayitlari bir kez kontrol et, bozuksa sil
-            if yol in self._saglam:
+        bakilan = 0
+        for _, yol in sorted(dosyalar, reverse=True):   # acilamayan (yarim kapanmis) kayitlari bir kez kontrol et, bozuksa sil
+            if self._kisa(yol) in self._saglam:
                 continue
+            if bakilan >= KONTROL_EN_COK:
+                break   # kalani sonraki turlarda
+            bakilan += 1
             b = self.bilgi_yol(yol)
             if b is not None and not b.get("video"):
                 try:
@@ -294,8 +312,13 @@ class Kayitci:
                 except OSError:
                     pass
             elif b is not None:
-                self._saglam.add(yol)
+                self._saglam.add(self._kisa(yol))
         dosyalar = [x for x in dosyalar if os.path.exists(x[1])]
+        self._saglam &= {self._kisa(y) for _, y in dosyalar}
+        gec = self._saglam_yolu + ".tmp"
+        with open(gec, "w", encoding="utf-8") as f:
+            json.dump(sorted(self._saglam), f)
+        os.replace(gec, self._saglam_yolu)
         dosyalar.sort()
         while dosyalar and shutil.disk_usage(self.kok).free < MIN_BOS_GB * 1024 ** 3:
             _, yol = dosyalar.pop(0)
