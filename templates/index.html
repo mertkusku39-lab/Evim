@@ -2265,7 +2265,7 @@ function render() {
   }
 }
 
-async function loadVersion(check) {
+async function loadVersion(check) {   // seen: bu sayfayi veren surum; bellekten acilan eski sayfa da yenilensin
   try {
     const d = await (await fetch("/api/surum" + (check ? "?kontrol=1" : ""))).json();
     $("ver").textContent = "Sürüm: " + d.version;
@@ -2302,6 +2302,7 @@ async function waitForServer() {
 }
 
 load();
+loadVersion.seen = "{{ calisan }}";
 loadVersion(true);
 setInterval(() => loadVersion(true), 30 * 60000);  // yarim saatte bir yeni surum var mi bak
 loadRfGarages();
@@ -2337,6 +2338,6 @@ loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  /
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/koy-neon.js?v=1225f"></script>
+<script src="/static/koy-neon.js?v=1225g"></script>
 </body>
 </html>

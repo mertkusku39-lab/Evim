@@ -147,8 +147,23 @@
     const kuyu = k3Cihaz("well"), depo = k3Cihaz("tank"), c = klima && klima.temp != null ? klima.temp : null; let h = "", s = "";
     const koy = (sl, l, t, sin, ic) => `<div class="etk ${sin}" style="left:${l}%;top:${t}%" ${sl}>${ic}</div>`;
     if (k3 && c != null) { h += koy('data-s="klima"', 1.1, 4.1, "", `Ev içi <b style="color:#ffcb57">${nokta(c, 1)}°</b>`); s += '<path d="M417 92V103H518V143"/><circle cx="518" cy="145" r="2.5"/>'; }
-    if (k3 && depo) { const f = depo.online ? depo.tank.full : null; h += koy('data-y="nDepo"', 47.3, 9.7, f ? "yes" : f === false ? "kir" : "gri", `<i></i>Depo <b>${f ? "dolu" : f === false ? "dolu değil" : "bilinmiyor"}</b>`); s += '<path d="M719 124V201"/><circle cx="719" cy="203" r="2.5"/>'; }
-    if (k3 && kuyu) { const r = kuyu.online && kuyu.well.running; h += koy('data-y="showWell"', 31.1, 40.8, !r ? "gri" : kuyu.well_alarm && ayar("kuyu_30dk") ? "kir" : "cya", `<i></i>Kuyu <b>${!kuyu.online ? "çevrim dışı" : r ? (kuyu.well_since ? fmtMin(Date.now() / 1000 - kuyu.well_since).trim() + "'dır çalışıyor" : "çalışıyor") : "duruyor"}</b>`); }
+    // Mert 2026-12-25: kuyu ve hidrofor da depo gibi okla sagda; cizgiler kesismesin diye sira soldaki hedeften baslar
+    const ok = (y, x, yol, cx, cy) => { s += `<path d="M738 ${y}H${x}${yol}"/><circle cx="${cx}" cy="${cy}" r="2.5"/>`; }, pompa = k3Cihaz("pump");
+    if (k3 && kuyu) {
+      const r = kuyu.online && kuyu.well.running, sn = r && kuyu.well_since ? Date.now() / 1000 - kuyu.well_since : 0;
+      h += koy('data-y="showWell"', 51.7, 3.8, !r ? "gri" : kuyu.well_alarm && ayar("kuyu_30dk") ? "kir" : "cya", `<i></i>Kuyu <b>${!kuyu.online ? "çevrim dışı" : !r ? "duruyor" : sn ? fmtMin(sn).trim() + "'dır" + (sn < 3600 ? " çalışıyor" : "") : "çalışıyor"}</b>`);
+      ok(74.5, 683.5, "V243H660", 658, 243);
+    }
+    if (k3 && pompa) {
+      const p = pompa.pump, c2 = pompa.online && p.running, a = pompa.online && p.on;
+      h += koy('data-y="showPump"', 51.7, 10, c2 ? "cya" : a ? "amb" : "gri", `<i></i>Hidrofor <b>${!pompa.online ? "çevrim dışı" : c2 ? "çalışıyor" : a ? "hazır" : "kapalı"}</b>`);
+      ok(110.5, 699.5, "V226", 699.5, 228);
+    }
+    if (k3 && depo) {
+      const f = depo.online ? depo.tank.full : null;
+      h += koy('data-y="nDepo"', 51.7, 16.2, f ? "yes" : f === false ? "kir" : "gri", `<i></i>Depo <b>${f ? "dolu" : f === false ? "dolu değil" : "bilinmiyor"}</b>`);
+      ok(146.5, 719, "V201", 719, 203);
+    }
     yaz("nEtk", h); yaz("nCiz", s);
     const m = k3 && devices.filter(d => d.motion_now && isCam(d) && !ALERT_HIDE(d)).map(d => HAL.find(x => x[0].test(lowTr(d.name)))).find(Boolean);
     $("nHal").className = m ? "acik" : ""; if (m) { $("nHal").style.left = m[1] + "%"; $("nHal").style.top = m[2] + "%"; }

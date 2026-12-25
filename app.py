@@ -2086,7 +2086,9 @@ def setup():
 @app.route("/")
 @login_required
 def index():
-    return render_template("index.html", demo=DEMO, local=is_local())
+    r = app.make_response(render_template("index.html", demo=DEMO, local=is_local(), calisan=RUNNING_HEAD or ""))
+    r.headers["Cache-Control"] = "no-store"   # guncellemeden sonra ekran bellekteki eski sayfayi gostermesin
+    return r
 
 
 @app.route("/secim")
