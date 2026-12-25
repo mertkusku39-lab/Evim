@@ -1118,7 +1118,11 @@ function showWeek() {
   m.classList.add("show");
 }
 async function loadWeather() {
-  try { weather = await (await fetch("/api/hava")).json(); render(); } catch (e) {}
+  let d = null;
+  try { d = await (await fetch("/api/hava")).json(); } catch (e) {}
+  if (d && !d.error) { weather = d; loadWeather.son = Date.now(); render(); return; }
+  if (Date.now() - (loadWeather.son || 0) > 3 * 3600000) { weather = d; render(); }   // kisa hatada son bilinen hava kalsin
+  clearTimeout(loadWeather.t); loadWeather.t = setTimeout(loadWeather, 30000);   // Evim yeni acilmis olabilir: 10 dk bekleme
 }
 /* ---- elektrik / internet kesintisi ---- */
 let outages = { open: [], log: [] }, failSince = 0;

@@ -4641,13 +4641,17 @@ def api_burgaz_klima():
 # --- dis hava: Luleburgaz anlik (Open-Meteo, anahtar gerekmez), 10 dk onbellek ----
 WEATHER_PLACE = ("Lüleburgaz", 41.4039, 27.3567)
 _weather = {"time": 0, "data": None}
+HAVA_PATH = os.path.join(DATA_DIR, "hava.json")
 
 
 @app.route("/api/hava")
 @login_required
 def api_weather():
     hata = hava_guncelle()
-    if _weather["data"] is None:
+    if _weather["data"] is None:   # yeni acildi: ilk cevap gelene kadar diskteki son hava (en cok 3 saatlik); ekranda bos kalmasin
+        e = _load_json(HAVA_PATH) or {}
+        if e.get("data") and time.time() - e.get("time", 0) < 3 * 3600:
+            return jsonify(e["data"])
         return jsonify(error=f"Hava durumu alınamadı: {hata}"), 502
     return jsonify(_weather["data"])
 
@@ -4682,6 +4686,7 @@ def hava_guncelle():
                                 "code": r.get("weather_code"), "day": r.get("is_day", 1), "days": days}
             _weather["time"] = time.time()
             _weather["hata"] = None
+            _save_json(HAVA_PATH, {"time": _weather["time"], "data": _weather["data"]})
         except Exception as e:  # noqa: BLE001
             _weather["hata"] = str(e)
         return _weather.get("hata")
