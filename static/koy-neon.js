@@ -25,10 +25,11 @@
   kok.innerHTML = `<section id="nSol"><div><div id="nSaat"></div><div id="nTarih"></div></div><div id="nHava"></div><div id="nOda"></div><div id="nMac"></div><div id="nDur"></div><div id="nEn"></div>
       <div id="nGec"><button class="b mor" data-y="showYear">Bu yıl</button><button class="b cya" data-y="showWell">Kuyu</button><button class="b amb" data-y="showPump">Hidrofor</button></div></section>
     <div id="nSahne"><div id="nKoyu"></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
-    <div id="nUst"></div><div id="nKapi"></div><div id="nUyari"></div>
+    <div id="nUst"></div><div id="nKapi"><button class="b cya canli" data-y="camWallOpen">${ik("kam")}Hepsini canlı izle</button></div><div id="nUyari"></div>
     <div id="nSon"><button class="b amb" data-y="allLightsOff">${ik("amp")}Tüm ışıkları kapat</button><button class="b pem" data-y="leaveStart">${ik("cik")}Evden ayrılıyorum</button></div>
     <nav id="nDok"></nav>
-    <section id="nKam"><div><button class="b cya" data-y="camWallOpen">${ik("kam")}Hepsini canlı izle</button><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button></div></section>
+    <section id="nKam"></section>
+    <div id="nIki"><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button></div>
     <aside id="nPan"><header><span id="nPanB" style="display:flex;align-items:center;gap:1rem"></span><button class="b" data-s="" aria-label="Kapat">✕</button></header>
       <div id="nPanG"><div data-p="fav"><div id="nIsik" style="display:flex;flex-direction:column;flex:1 0 auto"></div><button class="b amb alt" data-y="allLightsOff">Hepsini kapat</button></div>
         <div data-p="klima"></div><div data-p="sulama"><div id="nSu" style="display:flex;flex-direction:column"></div><button class="b alt" data-y="nHarita">Bölgeleri düzenle</button></div>
@@ -42,7 +43,7 @@
   ["gold", "tbat", "updBtn"].forEach(i => $("nUst").appendChild($(i)));
   $("nSaat").parentNode.insertBefore($("backSel"), $("nSaat"));   // Mert 2026-12-25: ekran secimi sol ustte, saatin ustunde
   $("nKapi").appendChild($("garages")); $("nKapi").appendChild($("musWrap"));
-  $("nKam").insertBefore($("cams"), $("nKam").firstChild);
+  $("nKam").appendChild($("cams"));
   $("nSahne").insertBefore($("ek3"), $("nSahne").firstChild);
   bol("fav").insertBefore($("spots"), bol("fav").lastChild); bol("klima").appendChild($("klima"));
   bol("sensor").appendChild($("batt")); bol("sensor").appendChild($("lastseen")); bol("enerji").appendChild($("energy"));
@@ -55,10 +56,11 @@
     if (!nEkran()) return;   // dik tutuldu: sayfa eski duzenle yeniden acilir
     const k = Math.min(innerWidth / 1180, innerHeight / 820), w = innerWidth / k, h = innerHeight / k;
     H.style.fontSize = k * 10 + "px";
-    const kam = 106 + Math.min(60, (h - 820) * .7), alt = kam + 90;   // kameralar + menu cubugu
-    $("nKam").style.height = kam / 10 + "rem"; $("nDok").style.bottom = (kam + 36) / 10 + "rem"; $("nSon").style.bottom = (alt + 18) / 10 + "rem";
+    const kam = Math.min((w - 396) / 3 * 9 / 16, 150 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk, butun alt satir) + menu cubugu
+    $("nKam").style.height = kam / 10 + "rem"; $("nDok").style.bottom = (kam + 36) / 10 + "rem"; $("nSon").style.bottom = (alt + 14) / 10 + "rem"; $("nIki").style.bottom = (alt + 66) / 10 + "rem";
     const yer = h - 38 - alt - 8, gen = Math.min(w - 440, yer * 2200 / 1720), yuk = gen * 1720 / 2200;
-    const s = $("nSahne").style; s.width = gen / 10 + "rem"; s.height = yuk / 10 + "rem"; s.left = (356 + Math.max(0, (w - 440 - gen) / 3)) / 10 + "rem"; s.top = (38 + (yer - yuk) / 2) / 10 + "rem";
+    const s = $("nSahne").style; px = x => Math.round(x * k) + "px";   // tam piksel: koyulastirma katmaninin kenarinda ince cizgi kalmasin
+    s.width = px(gen); s.height = px(yuk); s.left = px(356 + Math.max(0, (w - 440 - gen) / 3)); s.top = px(38 + (yer - yuk) / 2);
     sigdir();
   }
   function sigdir() {   // oda ya da mac cok olunca sol sutun tasmasin
@@ -152,17 +154,17 @@
     if (k3 && kuyu) {
       const r = kuyu.online && kuyu.well.running, sn = r && kuyu.well_since ? Date.now() / 1000 - kuyu.well_since : 0;
       h += koy('data-y="showWell"', 51.7, 3.8, !r ? "gri" : kuyu.well_alarm && ayar("kuyu_30dk") ? "kir" : "cya", `<i></i>Kuyu <b>${!kuyu.online ? "çevrim dışı" : !r ? "duruyor" : sn ? fmtMin(sn).trim() + "'dır" + (sn < 3600 ? " çalışıyor" : "") : "çalışıyor"}</b>`);
-      ok(74.5, 683.5, "V243H660", 658, 243);
+      ok(76, 683.5, "V243H660", 658, 243);
     }
     if (k3 && pompa) {
       const p = pompa.pump, c2 = pompa.online && p.running, a = pompa.online && p.on;
       h += koy('data-y="showPump"', 51.7, 10, c2 ? "cya" : a ? "amb" : "gri", `<i></i>Hidrofor <b>${!pompa.online ? "çevrim dışı" : c2 ? "çalışıyor" : a ? "hazır" : "kapalı"}</b>`);
-      ok(110.5, 699.5, "V226", 699.5, 228);
+      ok(112, 699.5, "V226", 699.5, 228);
     }
     if (k3 && depo) {
       const f = depo.online ? depo.tank.full : null;
       h += koy('data-y="nDepo"', 51.7, 16.2, f ? "yes" : f === false ? "kir" : "gri", `<i></i>Depo <b>${f ? "dolu" : f === false ? "dolu değil" : "bilinmiyor"}</b>`);
-      ok(146.5, 719, "V201", 719, 203);
+      ok(148, 719, "V201", 719, 203);
     }
     yaz("nEtk", h); yaz("nCiz", s);
     const m = k3 && devices.filter(d => d.motion_now && isCam(d) && !ALERT_HIDE(d)).map(d => HAL.find(x => x[0].test(lowTr(d.name)))).find(Boolean);
