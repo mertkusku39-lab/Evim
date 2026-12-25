@@ -479,7 +479,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="card kat" id="rapKart" data-k="rap" style="display:none">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></span>
-        <div class="tx"><div class="nm">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <div class="tx"><div class="nm" id="rapAd">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
       <div class="rapo" id="rapOzet"></div>
@@ -1412,21 +1412,23 @@ async function suYukle() {
 suYukle(); setInterval(suYukle, 300000); document.addEventListener("visibilitychange", suYukle);
 // Mert 2026-12-25: aksam raporu; saatli satira dokununca o anin kaydi acilir
 let RAP = [], rapI = 0;
+const rapAd = r => r.tur === "gece" ? "Gece raporu" : "Akşam raporu";   // Mert 2026-12-25: sabah 10'da gece raporu da gelir
 const rapSaat = t => new Date(t * 1000).toTimeString().slice(0, 5);
 function rapCiz() {
   const r = RAP[rapI]; $("rapKart").style.display = r ? "" : "none"; if (!r) return;
+  $("rapAd").textContent = rapAd(r);
   $("rapZaman").textContent = kolZaman(r.t) + " · " + r.ozet; katYeni("rap", RAP.map(x => x.t)); $("rapOzet").textContent = r.ozet;
   const el = $("rapList"); el.innerHTML = "";
   r.maddeler.forEach(m => {
     const d = document.createElement("div"); d.className = "rap" + (m.onem ? " onem" : "") + (m.klip ? " izle" : "");
     d.innerHTML = "<b></b><span></span>" + (m.klip ? "<i>izle ›</i>" : "");
     d.querySelector("b").textContent = m.t ? rapSaat(m.t) : "•"; d.querySelector("span").textContent = m.metin;
-    if (m.klip) d.onclick = () => kolOyna({ t: m.t, cid: m.cid, klip: m.klip, kamera: "Akşam raporu", ne: [m.metin] });
+    if (m.klip) d.onclick = () => kolOyna({ t: m.t, cid: m.cid, klip: m.klip, kamera: rapAd(r), ne: [m.metin] });
     el.appendChild(d);
   });
   $("rapGun").innerHTML = "";
   if (RAP.length > 1) RAP.slice(0, 7).forEach((x, i) => {
-    const b = document.createElement("button"); b.textContent = i ? kolZaman(x.t).replace(/ \d\d:\d\d$/, "") : "Son rapor";
+    const b = document.createElement("button"); b.textContent = i ? kolZaman(x.t).replace(/ \d\d:\d\d$/, "") + (x.tur === "gece" ? " sabah" : " akşam") : "Son rapor";
     b.className = i === rapI ? "on" : ""; b.onclick = () => { rapI = i; rapCiz(); }; $("rapGun").appendChild(b);
   });
 }

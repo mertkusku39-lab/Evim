@@ -8252,7 +8252,8 @@ def api_rapor_paket():
     if not _rapor_yetki():
         return jsonify(error="Anahtar geçersiz"), 403
     from tanima import ADLAR
-    t0 = int(time.time()) - 86400
+    saat = request.args.get("saat", "")   # kac saat geriye bakilsin (gece raporu 14)
+    t0 = int(time.time()) - 3600 * (min(48, max(1, int(saat))) if re.fullmatch(r"[0-9]{1,3}", saat) else 24)
     if request.args.get("kare"):   # o anki kareler arka planda alinir, 1-2 dk sonraki pakette gelir
         RAPOR.hemen(_tanima_kameralar, lambda cid: SL.stream_url(cid))
     if request.args.get("suluk"):
@@ -8286,7 +8287,7 @@ def api_rapor_yaz():
         r = RAPOR.yaz(request.get_json(silent=True))
     except ValueError as e:
         return jsonify(error=str(e)), 400
-    bildirim("Akşam raporu", r["ozet"][:180], "rapor", sayfa="rapor")
+    bildirim("Gece raporu" if r["tur"] == "gece" else "Akşam raporu", r["ozet"][:180], "rapor", sayfa="rapor")
     return jsonify(ok=True, abone=len([x for x in PUSH.subs() if x.get("grup", "mert") == "mert"]))
 
 

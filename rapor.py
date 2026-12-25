@@ -14,13 +14,13 @@ import zipfile
 
 KAMERALAR = ("bahce", "kumes", "kanarya")
 YASAK = ("salon", "bebek")
-KARE_SAATLERI = (8, 11, 14, 17, 20)     # TR; her kameradan duzenli kare
+KARE_SAATLERI = (2, 5, 8, 11, 14, 17, 20, 23)   # TR (gece olanlar sabah raporu icin); her kameradan duzenli kare
 SAKLA_SN = 2 * 86400
 OLAY_ARA_SN = 300                       # ayni kamerada olay karesi en fazla 5 dk'da bir (insan 1 dk)
 INSAN_ARA_SN = {"kumes": 15}            # Mert 2026-12-25: "insan ne yaptiysa onu da yaz" -> kumeste sik kare (yoksa 1 dk)
 EN_COK_OLAY = 36                        # zip'e giren olay karesi
 EN_COK_INSAN = 18                       # kamera basina insan karesi (bahce kumesi, kumes bahceyi disarida birakmasin)
-RAPOR_SAKLA = 14
+RAPOR_SAKLA = 28                        # gunde iki rapor: aksam + gece (sabah 10)
 _AD = re.compile(r"^(\d+)-(o|d|s)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
 
 
@@ -134,7 +134,7 @@ class Rapor:
                      [o for o in olay if o[2] == "bird"]):
             n = min(len(grup), EN_COK_OLAY - len(sec), 3 if grup and grup[0][2] == "bird" else EN_COK_OLAY)
             sec += [grup[i * len(grup) // n] for i in range(n)]
-        return sorted(duzenli[-20:] + sec + suluk[-3:])
+        return sorted(duzenli[-27:] + sec + suluk[-3:])
 
     def paket(self, ozet, t0):
         """ozet.json + secilen fotograflar -> BytesIO zip."""
@@ -169,7 +169,8 @@ class Rapor:
             if re.fullmatch(r"[0-9A-Za-z_]{1,64}", str(m.get("cid") or "")):
                 x["cid"] = str(m["cid"])
             mad.append(x)
-        r = {"t": int(time.time()), "ozet": str(b["ozet"]).strip()[:600], "maddeler": mad[:30]}
+        r = {"t": int(time.time()), "tur": "gece" if b.get("tur") == "gece" else "aksam",
+             "ozet": str(b["ozet"]).strip()[:600], "maddeler": mad[:30]}
         with self.kilit:
             lst = (self.liste()[::-1] + [r])[-RAPOR_SAKLA:]
             gec = self.dosya + ".tmp"
