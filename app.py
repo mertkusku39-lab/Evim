@@ -8084,9 +8084,15 @@ _suluk = {"son": 0, "calisiyor": False, "hata": ""}
 
 
 def _suluk_lamba():
-    ad = _tr_ascii(KOY3D_LAMBA["kanarya"][0])
-    return next((d for d in get_devices() if ad in _tr_ascii(d["name"]) and d.get("online") is not False
-                 and (d.get("switch_code") or d.get("gangs"))), None)
+    aday = [d for d in get_devices() if "kanarya" in _tr_ascii(d["name"]) and d.get("category") != "sp"
+            and (d.get("switch_code") or d.get("gangs"))]
+    acik = [d for d in aday if d.get("online") is not False]
+    if not acik:
+        ad = [f"{d['name']} ({'çevrim dışı' if d.get('online') is False else 'tuşu yok'})" for d in get_devices()
+              if "kanarya" in _tr_ascii(d["name"])]
+        _suluk["lamba_yok"] = "; ".join(ad)
+        return None
+    return next((d for d in acik if any(w in _tr_ascii(d["name"]) for w in ("ampul", "isi", "lamba"))), acik[0])
 
 
 def _suluk_lamba_yaz(lamba, ac):
@@ -8125,7 +8131,7 @@ def _suluk_cek():
                 _suluk_lamba_yaz(kapali, True)
                 time.sleep(25)   # kamera renkliye gecsin, yayindaki gecikme dolsun
         RAPOR._kaydet(time.time(), "s", cid, "", kare_al(SL.stream_url(cid), 3, sure=50, genislik=1920)[-1])
-        _suluk["hata"] = "" if d else "kanarya lambası bulunamadı, ışıksız çekildi"
+        _suluk["hata"] = "" if d else f"kanarya lambası bulunamadı, ışıksız çekildi ({_suluk.get('lamba_yok')})"
     except Exception as e:  # noqa: BLE001
         _suluk["hata"] = str(e)[:200]
     finally:

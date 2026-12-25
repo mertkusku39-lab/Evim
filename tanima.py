@@ -407,7 +407,7 @@ class SurekliKare:
                             self.parca += 1
                             son_sira = sira
                             jpg = self._coz(veri)
-                            if len(jpg) < 7000:
+                            if len(jpg) < (7000 if self.genislik <= 960 else 40000):
                                 continue   # siyah "yukleniyor" karesi
                             self.kare_say += 1
                             with self.kilit:
