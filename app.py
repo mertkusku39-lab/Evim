@@ -992,6 +992,10 @@ def _fill_empty_status(raw, max_age=300):
     return raw
 
 
+# Cevrim disiyken hicbir ekranda gorunmeyenler (Mert 2026-12-25: kanaryalardaki pili biten eski sensor); baglaninca geri gelir
+GIZLI_CEVRIMDISI = {"kanarya derece"}
+
+
 def get_devices(force=False):
     now = time.time()
     poll = CACHE_SECONDS if DEMO else (3 if SL is not None and SL.active
@@ -1010,6 +1014,7 @@ def get_devices(force=False):
             return _cache["devs"]
         raise
     devs = [simplify(d) for d in raw]
+    devs = [d for d in devs if d["online"] or lower_tr(d["name"]).strip() not in GIZLI_CEVRIMDISI]
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
         ev = d.pop("_events", {})
