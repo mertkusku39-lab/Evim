@@ -73,7 +73,7 @@
     yaz("nSaat", i(d.getHours()) + "<i>:</i>" + i(d.getMinutes())); yaz("nTarih", `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`);
   }
   // Mert 2026-12-25: solda sadece koydeki odalar, Burgaz dereceleri yok
-  const burgaz = d => { const n = lowTr(d.name); return !n.includes("koy") && (n.includes("burgaz") || n.includes("kombi") || d.site === "Lüleburgaz ev" || (!d.site && /salon|yatak odasi derece/.test(n))); };
+  const burgaz = d => { const n = lowTr(d.name); return !/koy|kanarya/.test(n) && (n.includes("burgaz") || n.includes("kombi") || d.site === "Lüleburgaz ev" || (!d.site && /salon|yatak odasi derece/.test(n))); };
   const isi = t => t < 17.5 ? "#58d6ff" : t < 19 ? "#7fe9d0" : t < 22 ? "#ffcb57" : "#ff9d6e";
   const odaAd = d => lowTr(d.name).includes("kanarya") ? "Kanarya odası" : d.name.replace(/\s+(sıcaklık|derece(si)?|sens[öo]r[üu]?|nem)\b.*$/i, "").trim() || d.name;
   const TAKIM = [["galatasaray", "gs", "GS"], ["fenerbahce", "fb", "FB"], ["trabzonspor", "ts", "TS"], ["besiktas", "bjk", "BJK"]], takim = a => TAKIM.find(t => lowTr(a).includes(t[0]));
@@ -85,7 +85,10 @@
     if (w) { const h = HAVA(w.code); yaz("nHava", `${ik(!w.day && w.code <= 1 ? "ay" : h[0])}<b>${Math.round(w.temp)}°</b><div class="y">${esc(w.place)}<br>${h[1]}</div>`
       + (w.days && w.days.length > 1 ? `<div class="g">${w.days.slice(1, 4).map(x => `<span>${GUN[new Date(x.date + "T12:00").getDay()]}<i>${Math.round(x.max)}°</i></span>`).join("")}</div>` : "")); }
     else yaz("nHava", "");
-    yaz("nOda", devices.filter(d => d.online && d.info.length && /°C/.test(d.info[0]) && !burgaz(d)).map(d => {
+    // cevrim disi oda da satirda kalir (Mert 2026-12-25: kanarya sensorunun pili bitince satir kayboluyordu)
+    const cevrimici = d => d.online && d.info.length && /°C/.test(d.info[0]), sensor = d => ["wsdcg", "wk", "hjjcy"].includes(d.category);
+    yaz("nOda", devices.filter(d => (cevrimici(d) || (!d.online && sensor(d))) && !burgaz(d)).map(d => {
+      if (!d.online) return `<div data-s="sensor"><em>${esc(odaAd(d))}</em><span style="margin-right:0;color:#ff9d6e">${d.battery !== undefined && bLevel(d.battery) === "low" ? "pili zayıf, " : ""}çevrim dışı</span></div>`;
       const t = d.temp != null ? d.temp : parseFloat(d.info[0].replace(",", ".")), r = isi(t);
       return `<div><em>${esc(odaAd(d))}</em>${d.humidity != null ? `<span>%${Math.round(d.humidity)} nem</span>` : ""}<b style="color:${r}">${nokta(t, 1)}°</b><i style="width:${Math.max(3, Math.min(100, (t - 10) / 18 * 100)).toFixed(0)}%;color:${r}"></i></div>`;
     }).join(""));
@@ -201,7 +204,8 @@
   /* ---- kamera raporu ---- */
   let RAP = [], rapT = 0;
   const gunF = t => { const a = new Date(t * 1000), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5); };
-  const rapAd = r => { const g = gunF(r.t), n = r.tur === "gece"; return g === 0 ? (n ? "Bu sabah" : "Bu akşam") : g === 1 ? (n ? "Dün sabah" : "Dün akşam") : new Date(r.t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
+  const rapAd = r => { const g = gunF(r.t - (r.tur === "gece" ? 0 : 6 * 3600)),   // gece yarisindan sonra yazilan aksam raporu onceki aksamin
+      n = r.tur === "gece"; return g === 0 ? (n ? "Bu sabah" : "Bu akşam") : g === 1 ? (n ? "Dün sabah" : "Dün akşam") : new Date(r.t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
   const kamAd = id => { const d = devices.find(x => x.id === id); return d ? d.name.replace(/\s*kamera(sı)?\s*$/i, "") : ""; };
   function rapor() {
     const L = RAP.slice(0, 3), r = L.find(x => x.t === rapT) || L[0];
