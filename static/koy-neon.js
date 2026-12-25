@@ -39,7 +39,8 @@
   oyn.innerHTML = '<p></p><video playsinline controls></video><div><span></span><button hidden>Tekrar izle</button><button>Kapat</button></div>'; document.body.appendChild(oyn);
   // hazir parcalar yeni yerlerine: tuslarin dokunma kodu ve durum yazilari index.html'den aynen gelir
   const bol = p => kok.querySelector(`[data-p="${p}"]`);
-  ["backSel", "gold", "tbat", "updBtn"].forEach(i => $("nUst").appendChild($(i)));
+  ["gold", "tbat", "updBtn"].forEach(i => $("nUst").appendChild($(i)));
+  $("nSaat").parentNode.insertBefore($("backSel"), $("nSaat"));   // Mert 2026-12-25: ekran secimi sol ustte, saatin ustunde
   $("nKapi").appendChild($("garages")); $("nKapi").appendChild($("musWrap"));
   $("nKam").insertBefore($("cams"), $("nKam").firstChild);
   $("nSahne").insertBefore($("ek3"), $("nSahne").firstChild);
