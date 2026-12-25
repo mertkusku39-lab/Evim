@@ -12,10 +12,12 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 
 PARCA_SN = 300
+DONUK_SN = 40             # dosya bu kadar sn buyumezse yayin donmus sayilir
 SAKLA_GUN = 7
 MIN_BOS_GB = 20
 KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
@@ -35,6 +37,7 @@ class Kayitci:
         self.log = log
         self.basarisiz = basarisiz      # fn(kamera_id): bu yoldan kayit olmadi (ornegin RTSP yerine HLS denensin)
         self.aktif = {}                 # kamera id -> {"basla": t (bu parca), "dosya": yol}
+        self.surec = {}                 # kamera id -> calisan ffmpeg
         self.isler = {}                 # kamera id -> Thread
         self.hatalar = {}               # kamera id -> son hata metni
         self.adlar = {}                 # kamera id -> ad
@@ -87,6 +90,7 @@ class Kayitci:
                 if degisti:
                     with open(self._ad_yolu, "w", encoding="utf-8") as f:
                         json.dump(self.adlar, f, ensure_ascii=False)
+                self._yarimlari_kurtar()
                 self.temizle()
             except Exception as e:  # noqa: BLE001
                 self.log(f"[kayit] yonetici: {e}")
@@ -99,8 +103,8 @@ class Kayitci:
             if ok:
                 bekle = 20
             else:
-                time.sleep(bekle)                 # kamera kapali / adres yok: giderek seyrek dene (en fazla 5 dk)
-                bekle = min(bekle * 2, 300)
+                time.sleep(bekle)                 # kamera kapali / adres yok: giderek seyrek dene (en fazla 2 dk)
+                bekle = min(bekle * 2, 120)
         self.aktif.pop(kid, None)
 
     def _bir_parca(self, kid):
@@ -128,19 +132,49 @@ class Kayitci:
         self.aktif[kid] = {"basla": basla, "dosya": son}
         err = []
         try:
-            p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-            try:
-                _, e = p.communicate(timeout=PARCA_SN + 60)
-            except subprocess.TimeoutExpired:   # takildiysa nazikce durdur (dosya kapanabilsin)
-                p.send_signal(2)
-                try:
-                    _, e = p.communicate(timeout=15)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-                    _, e = p.communicate()
-            err = (e or "").strip().splitlines()
+            with tempfile.TemporaryFile() as ef:
+                p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=ef)
+                self.surec[kid] = p
+                self._bekle(p, ham, basla)
+                ef.seek(0)
+                err = ef.read()[-4000:].decode(errors="replace").strip().splitlines()
         except Exception as ex:  # noqa: BLE001
             err = [str(ex)]
+        finally:
+            self.surec.pop(kid, None)
+        return self._bitir(kid, ham, basla, err)
+
+    @staticmethod
+    def _bekle(p, ham, basla):
+        """Parca bitene kadar bekle. Yayin donarsa (dosya DONUK_SN buyumezse) durdur ki hemen yeniden baglanilsin:
+        2026-12-25'e kadar donan yayinda 6 dk bekleniyor, geriye 8 sn'lik kayit kaliyordu."""
+        boy, degisti = -1, time.time()
+        while True:
+            try:
+                p.wait(timeout=2)
+                return
+            except subprocess.TimeoutExpired:
+                pass
+            now = time.time()
+            try:
+                b = os.path.getsize(ham)
+            except OSError:
+                b = -1
+            if b != boy:
+                boy, degisti = b, now
+            if now - degisti > DONUK_SN or now - basla > PARCA_SN + 60:
+                p.send_signal(2)   # nazikce: dosya kapanabilsin
+                try:
+                    p.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+                return
+
+    def _bitir(self, kid, ham, basla, err=(), kurtarma=False):
+        """Ham .ts -> .mp4; bos ise sil. Evim yeniden baslayinca yarim kalan .ts icin de kullanilir (kurtarma)."""
+        gecici = ham[:-3] + ".mp4"
+        son = os.path.join(os.path.dirname(ham), os.path.basename(gecici)[1:])
 
         def sil(*yollar):
             for y in yollar:
@@ -149,17 +183,21 @@ class Kayitci:
                 except OSError:
                     pass
 
+        def hata(metin):
+            if not kurtarma:
+                self.aktif.pop(kid, None)
+                self.hatalar[kid] = metin[:300]
+                self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
+            return False
+
         if not os.path.exists(ham) or os.path.getsize(ham) < 50000:
             sil(ham)
-            if self.basarisiz:
+            if self.basarisiz and not kurtarma:
                 try:
                     self.basarisiz(kid)
                 except Exception:  # noqa: BLE001
                     pass
-            self.aktif.pop(kid, None)
-            self.hatalar[kid] = (err[-1] if err else "kayıt boş çıktı")[:300]
-            self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
-            return False
+            return hata(err[-1] if err else "kayıt boş çıktı")
         # MP4'e cevir (kodlama yok, sadece kutu degisir): tarayicida ileri sarilabilsin; H.265 ise "hvc1" etiketi
         hevc = (self.bilgi_yol(ham) or {}).get("video") in ("hevc", "h265")
         r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-i", ham,
@@ -168,13 +206,11 @@ class Kayitci:
         sil(ham)
         if r.returncode != 0 or not os.path.exists(gecici) or os.path.getsize(gecici) < 50000:
             sil(gecici)
-            self.aktif.pop(kid, None)
-            self.hatalar[kid] = ("MP4'e çevrilemedi: " + (r.stderr or "").strip()[-200:])[:300]
-            self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
-            return False
+            return hata("MP4'e çevrilemedi: " + (r.stderr or "").strip()[-200:])
         os.replace(gecici, son)
-        self.aktif.pop(kid, None)
-        self.hatalar.pop(kid, None)
+        if not kurtarma:
+            self.aktif.pop(kid, None)
+            self.hatalar.pop(kid, None)
         try:   # dosya saati = kaydin bitis ani (zaman cubugunda dogru uzunluk icin)
             p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", son],
                                capture_output=True, text=True, timeout=30)
@@ -186,6 +222,39 @@ class Kayitci:
         except Exception:  # noqa: BLE001
             pass
         return True
+
+    def _yarimlari_kurtar(self):
+        """Evim yeniden baslayinca sahipsiz kalan .ts parcalarini izlenebilir kayda cevir (eskiden 5 dk'ya kadar kayit kayboluyordu)."""
+        for kid in os.listdir(self.kok):
+            klasor = os.path.join(self.kok, kid)
+            if not _ID_RE.match(kid) or not os.path.isdir(klasor):
+                continue
+            for f in sorted(os.listdir(klasor)):
+                if not (f.startswith(".") and f.endswith(".ts") and _DOSYA_RE.match(f[1:-3] + ".mp4")):
+                    continue
+                a, yol = self.aktif.get(kid), os.path.join(klasor, f)
+                try:
+                    if (a and os.path.basename(a["dosya"]) == f[1:-3] + ".mp4") or time.time() - os.path.getmtime(yol) < 60:
+                        continue
+                    self._bitir(kid, yol, _zaman(f[1:]), kurtarma=True)
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"[kayit] yarim parca {f}: {e}")
+
+    def durdur(self):
+        """Evim yeniden baslamadan once: ffmpeg'ler dosyayi kapatip ciksin (yoksa sahipsiz calisip yayini mesgul ediyorlar)."""
+        self.istenen = set()
+        ps = list(self.surec.values())
+        for p in ps:
+            try:
+                p.send_signal(2)
+            except Exception:  # noqa: BLE001
+                pass
+        son = time.time() + 5
+        for p in ps:
+            try:
+                p.wait(timeout=max(0.1, son - time.time()))
+            except Exception:  # noqa: BLE001
+                p.kill()
 
     @staticmethod
     def _kisa(yol):

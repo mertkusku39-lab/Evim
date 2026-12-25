@@ -6428,14 +6428,21 @@ def _kayit_eksik():
     return out
 
 
-_kayit_tur = {}   # kamera id -> "rtsp" ya da "hls" (calisan yol hatirlanir)
+_kayit_tur = {}    # kamera id -> son kullanilan yol: "rtsp" ya da "hls"
+_kayit_rtsp = {}   # kamera id -> son RTSP basarisizliklarinin zamanlari
 
 
 def _kayit_url(device_id):
-    """Kayit icin yayin adresi: once RTSP (surekli akar), olmazsa HLS (Tuya HLS ~30 sn'de kesiliyor)."""
+    """Kayit icin yayin adresi: once RTSP (surekli akar), olmazsa HLS (Tuya HLS birkac saniyede donuyor).
+    2026-12-25: RTSP bir kez aksayinca Evim yeniden baslayana kadar HLS'de kaliniyordu, 6 dk'da 8 sn kayit cikiyordu.
+    Artik 10 dk icinde 3 RTSP hatasindan sonra sadece BIR parca HLS ile denenir, sonra yine RTSP."""
     if SL is None or not SL.active or not SL.has(device_id):
         return None
-    turler = ["rtsp", "hls"] if _kayit_tur.get(device_id) != "hls" else ["hls"]
+    hatalar = [t for t in _kayit_rtsp.get(device_id, []) if time.time() - t < 600]
+    turler = ["rtsp", "hls"]
+    if len(hatalar) >= 3:
+        turler, hatalar = ["hls", "rtsp"], []
+    _kayit_rtsp[device_id] = hatalar
     hata = None
     for tur in turler:
         try:
@@ -6451,8 +6458,8 @@ def _kayit_url(device_id):
 
 
 def _kayit_basarisiz(device_id):
-    if _kayit_tur.get(device_id) == "rtsp":   # RTSP calismadi: bu kamerada HLS ile devam
-        _kayit_tur[device_id] = "hls"
+    if _kayit_tur.get(device_id) == "rtsp":
+        _kayit_rtsp.setdefault(device_id, []).append(time.time())
 
 
 KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
@@ -6784,6 +6791,11 @@ def restart_soon():
         if os.name == "nt" and os.environ.get("EVIM_LOOP"):
             os._exit(0)   # Windows: baslatma dongusu (evim-baslat.bat) yeni surumu acar
         env = dict(os.environ, EVIM_RESTART="1")
+        try:
+            if KAYIT is not None:
+                KAYIT.durdur()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             os.execve(sys.executable, [sys.executable, os.path.join(HERE, "app.py")], env)
         except OSError:
