@@ -8261,6 +8261,33 @@ def _surec_yuk(sn=4):
     return dict(x for x in say.most_common(8) if x[1] > 0)
 
 
+def _is_parcacigi_yuk(sn=3):
+    """Evim'in icinde islemciyi en cok yoran 4 is parcacigi: % ve o anki yerleri (dosya:satir islev; veri yok)."""
+    def oku():
+        out = {}
+        for t in threading.enumerate():
+            try:
+                with open(f"/proc/self/task/{t.native_id}/stat") as f:
+                    s = f.read()
+                r = s[s.rindex(")") + 2:].split()
+                out[t.ident] = (t.name, int(r[11]) + int(r[12]))
+            except (OSError, ValueError, IndexError, TypeError):
+                pass
+        return out
+    a, yer = oku(), collections.defaultdict(collections.Counter)
+    for _ in range(sn * 10):
+        time.sleep(0.1)
+        for i, f in sys._current_frames().items():
+            iz = []
+            while f and len(iz) < 6:
+                iz.append(f"{os.path.basename(f.f_code.co_filename)}:{f.f_lineno} {f.f_code.co_name}")
+                f = f.f_back
+            yer[i][" < ".join(iz)] += 1
+    b, hz = oku(), os.sysconf("SC_CLK_TCK")
+    yuk = sorted(((round(100 * (v[1] - a[i][1]) / hz / sn), i, v[0]) for i, v in b.items() if i in a), reverse=True)[:4]
+    return [{"yuzde": y, "ad": ad, "yer": yer[i].most_common(3)} for y, i, ad in yuk if y > 0]
+
+
 def _rapor_yuk():
     """Laptop yuku: son 1 saatin 5 dk'lik islemci ortalamalari (%), sicaklik, bir tanimanin suresi (sn)."""
     kova = collections.defaultdict(list)
@@ -8268,7 +8295,8 @@ def _rapor_yuk():
         kova[int(x[0]) // 300 * 300].append(x[1])
     return {"cpu_5dk": {RAPOR.saat(k)[-5:]: round(sum(v) / len(v)) for k, v in sorted(kova.items())},
             "isi_5dk": {RAPOR.saat(x[0])[-5:]: x[2] for x in list(_sunucu["gecmis"])[::30] if len(x) > 2},
-            "surecler": _surec_yuk() if request.args.get("surec") else None,
+            "surecler": dict(_surec_yuk(), evim_pid=os.getpid()) if request.args.get("surec") else None,
+            "parcaciklar": _is_parcacigi_yuk() if request.args.get("surec") else None,
             "akis": {str(c)[-6:]: dict(s.olcu, parca=s.parca, kare=s.kare_say) for c, s in list(IZCI.surekli.items())},
             "sicaklik": _sicaklik(), "yuk": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
             "tani_sn": TANIMA.son_sure}
