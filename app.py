@@ -8077,6 +8077,83 @@ def _rapor_ev(t0):
     return out
 
 
+# --- Kanarya suluklari (Mert 2026-12-25: "yuzde kac dolu, bir deneyelim"; "kanarya isigini acip da bakabilirsin") ------
+# Lamba kapaliysa acilir, tam boy (1080p) kare alinir, lamba eski haline doner. Dolulugu Claude resimden okur.
+SULUK_PATH = os.path.join(DATA_DIR, "suluk.json")
+_suluk = {"son": 0, "calisiyor": False, "hata": ""}
+
+
+def _suluk_lamba():
+    ad = _tr_ascii(KOY3D_LAMBA["kanarya"][0])
+    return next((d for d in get_devices() if ad in _tr_ascii(d["name"]) and d.get("online") is not False
+                 and (d.get("switch_code") or d.get("gangs"))), None)
+
+
+def _suluk_lamba_yaz(lamba, ac):
+    """lamba: [[cihaz id, tus], ...]. Acik kaldigi diske yazilir ki Evim yeniden baslarsa lamba acik unutulmasin."""
+    if ac:
+        _save_json(SULUK_PATH, dict(_load_json(SULUK_PATH), lamba=lamba))
+    hata = None
+    for did, code in lamba:
+        for _ in range(3):
+            try:
+                send_command(did, code, ac)
+                hata = None
+                break
+            except Exception as e:  # noqa: BLE001
+                hata = e
+                time.sleep(3)
+    if hata and not ac:
+        raise RuntimeError(f"lamba kapatılamadı: {hata}")
+    if not ac:
+        _save_json(SULUK_PATH, dict(_load_json(SULUK_PATH), lamba=None))
+
+
+def _suluk_cek():
+    from tanima import kare_al
+    actik = None
+    try:
+        cid = next((c for c, a, salon in _tanima_kameralar() if not salon and "kanarya" in _tr_ascii(a)), None)
+        if not cid:
+            raise RuntimeError("kanarya kamerası çevrim dışı")
+        d = _suluk_lamba()
+        if d:
+            kapali = [[d["id"], g["code"]] for g in d["gangs"] if not g["on"]] if d.get("gangs") else \
+                ([] if d.get("on") else [[d["id"], d["switch_code"]]])
+            if kapali:
+                actik = kapali
+                _suluk_lamba_yaz(kapali, True)
+                time.sleep(25)   # kamera renkliye gecsin, yayindaki gecikme dolsun
+        RAPOR._kaydet(time.time(), "s", cid, "", kare_al(SL.stream_url(cid), 3, sure=50, genislik=1920)[-1])
+        _suluk["hata"] = "" if d else "kanarya lambası bulunamadı, ışıksız çekildi"
+    except Exception as e:  # noqa: BLE001
+        _suluk["hata"] = str(e)[:200]
+    finally:
+        try:
+            if actik:
+                _suluk_lamba_yaz(actik, False)
+        except Exception as e:  # noqa: BLE001
+            _suluk["hata"] = str(e)[:200]
+        _suluk["calisiyor"] = False
+
+
+def suluk_cek():
+    """Arka planda bir cekim baslat (en fazla 3 dk'da bir)."""
+    if _suluk["calisiyor"] or time.time() - _suluk["son"] < 180:
+        return False
+    _suluk.update(son=time.time(), calisiyor=True)
+    threading.Thread(target=_suluk_cek, daemon=True).start()
+    return True
+
+
+def _suluk_acilis():
+    """Cekim sirasinda Evim kapandiysa acik kalan lambayi kapat."""
+    time.sleep(60)
+    lamba = (_load_json(SULUK_PATH) or {}).get("lamba")
+    if lamba and not _suluk["calisiyor"]:
+        _suluk_lamba_yaz(lamba, False)
+
+
 def _rapor_olay_gun():
     say = collections.Counter()
     for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []:
@@ -8093,6 +8170,8 @@ def api_rapor_paket():
     t0 = int(time.time()) - 86400
     if request.args.get("kare"):   # o anki kareler arka planda alinir, 1-2 dk sonraki pakette gelir
         RAPOR.hemen(_tanima_kameralar, lambda cid: SL.stream_url(cid))
+    if request.args.get("suluk"):
+        suluk_cek()
     olay = [o for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [] if o["t"] >= t0 and izinli_kamera(o["ad"])]
     ozet = {"simdi": simdi_tr().strftime("%Y-%m-%d %H:%M"),
             "kameralar": [{"cid": c, "ad": a} for c, a, _ in _tanima_kameralar() if izinli_kamera(a)],
@@ -8107,6 +8186,7 @@ def api_rapor_paket():
                                          "son_bakis": RAPOR.saat(IZCI.son_analiz[c]) if IZCI.son_analiz.get(c) else None,
                                          "hata": IZCI.bakis_hata.get(a)}
                                      for c, a, _ in _tanima_kameralar() if izinli_kamera(a)}},
+            "suluk": {"calisiyor": _suluk["calisiyor"], "hata": _suluk["hata"]},
             "ev": _rapor_ev(t0)}
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
 
@@ -8730,6 +8810,7 @@ if __name__ == "__main__":
     threading.Thread(target=_banyo_loop, daemon=True).start()
     if not DEMO:
         IZCI.baslat()
+        threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     threading.Thread(target=_disari_baslat, daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()

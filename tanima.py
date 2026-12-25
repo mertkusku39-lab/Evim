@@ -216,11 +216,11 @@ class Tanima:
                         raise
 
 
-def kare_al(url, adet=3, sure=30, atla=4):
+def kare_al(url, adet=3, sure=30, atla=4, genislik=960):
     """Once Python ile parca parca (SurekliKare yolu); olmazsa eski ffmpeg yolu.
     2026-12-18: ffmpeg Tuya HLS'de ilk parcadan sonrasini acamiyor ("Unable to open resource") ve ilk parca kameranin
     siyah 'yukleniyor' goruntusu -> hep siyah kare geliyordu."""
-    s = SurekliKare(lambda: url, tek_adres=True)
+    s = SurekliKare(lambda: url, tek_adres=True, genislik=genislik)
     s.baslat()
     bitis = time.time() + max(10, sure - 8)
     try:
@@ -280,8 +280,9 @@ class SurekliKare:
     ffmpeg'e sadece o parcanin ilk anahtar karesini cozdurur. Boylece her parcada (birkac saniyede bir) taze bir kare
     gelir, islemci az yorulur. Tuya adresi ~10 dk gecerli: 9 dk'da bir ya da hata gelince yeni adres alinir."""
 
-    def __init__(self, adres_al, tek_adres=False):
+    def __init__(self, adres_al, tek_adres=False, genislik=960):
         self.adres_al = adres_al
+        self.genislik = genislik
         self.tek_adres = tek_adres   # kare_al icin: adres bir kez denenir, bitince durur
         self.bitti = False
         self.kareler = []         # [(zaman, jpeg)]
@@ -349,8 +350,8 @@ class SurekliKare:
         """Parcanin ilk anahtar karesi -> JPEG (yoksa tum parca cozulur, son kare)."""
         for ek in (["-skip_frame", "nokey"], []):
             cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2"] + ek + [
-                "-i", "pipe:0", "-an", "-vf", "scale=960:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg",
-                "pipe:1"] + (["-frames:v", "1"] if ek else [])
+                "-i", "pipe:0", "-an", "-vf", f"scale={self.genislik}:-2", "-q:v", "4" if self.genislik <= 960 else "2", "-f", "image2pipe",
+                "-vcodec", "mjpeg", "pipe:1"] + (["-frames:v", "1"] if ek else [])
             self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
                 os.setpriority(os.PRIO_PROCESS, self.p.pid, 5)

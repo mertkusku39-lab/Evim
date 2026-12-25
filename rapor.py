@@ -19,7 +19,7 @@ SAKLA_SN = 2 * 86400
 OLAY_ARA_SN = 300                       # ayni kamerada olay karesi en fazla 5 dk'da bir (insan 1 dk)
 EN_COK_OLAY = 24                        # zip'e giren olay karesi
 RAPOR_SAKLA = 14
-_AD = re.compile(r"^(\d+)-(o|d)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
+_AD = re.compile(r"^(\d+)-(o|d|s)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
 
 
 def _ascii(s):
@@ -119,18 +119,18 @@ class Rapor:
                 pass
 
     def _sec(self, t0):
-        duzenli, olay = [], []
+        duzenli, olay, suluk = [], [], []
         for ad in sorted(os.listdir(self.dizin)) if os.path.isdir(self.dizin) else []:
             m = _AD.match(ad)
             if m and int(m.group(1)) >= t0:
-                (duzenli if m.group(2) == "d" else olay).append((int(m.group(1)), m.group(3), m.group(4), ad))
+                {"d": duzenli, "o": olay, "s": suluk}[m.group(2)].append((int(m.group(1)), m.group(3), m.group(4), ad))
         # once insan, sonra arac/hayvan, en son kuslar; her grupta gune esit yayilarak
         sec = []
         for grup in ([o for o in olay if o[2] == "person"], [o for o in olay if o[2] not in ("person", "bird")],
                      [o for o in olay if o[2] == "bird"]):
             n = min(len(grup), EN_COK_OLAY - len(sec), 3 if grup and grup[0][2] == "bird" else EN_COK_OLAY)
             sec += [grup[i * len(grup) // n] for i in range(n)]
-        return sorted(duzenli[-20:] + sec)
+        return sorted(duzenli[-20:] + sec + suluk[-3:])
 
     def paket(self, ozet, t0):
         """ozet.json + secilen fotograflar -> BytesIO zip."""
@@ -146,7 +146,7 @@ class Rapor:
                 except OSError:
                     continue
                 liste.append({"dosya": ad, "t": t, "saat": self.saat(t), "cid": cid, "kamera": adlar.get(cid, "?"),
-                              "tur": ne or "duzenli kare"})
+                              "tur": ne or ("suluk" if "-s-" in ad else "duzenli kare")})
             z.writestr("ozet.json", json.dumps(dict(ozet, fotograflar=liste), ensure_ascii=False, indent=1))
         buf.seek(0)
         return buf
