@@ -280,6 +280,8 @@ class SurekliKare:
     ffmpeg'e sadece o parcanin ilk anahtar karesini cozdurur. Boylece her parcada (birkac saniyede bir) taze bir kare
     gelir, islemci az yorulur. Tuya adresi ~10 dk gecerli: 9 dk'da bir ya da hata gelince yeni adres alinir."""
 
+    DONUK_SN = 25   # bu kadar sn yeni parca gelmezse yayin donmus sayilir
+
     def __init__(self, adres_al, tek_adres=False, genislik=960, ara=0):
         self.adres_al = adres_al
         self.ara = ara               # iki kare arasi en az kac sn (0 = her parca); aradaki parcalar indirilmez, cozulmez
@@ -293,7 +295,7 @@ class SurekliKare:
         self.bayt = 0
         self.parca = 0
         self.kare_say = 0
-        self.olcu = {"coz_sn": 0, "tam_coz": 0}   # toplam cozme suresi; anahtar karesi bulunamayip tumu cozulen parca sayisi
+        self.olcu = {"coz_sn": 0, "tam_coz": 0, "donuk": 0, "baglanti": 0}   # toplam cozme suresi; anahtar karesi bulunamayip tumu cozulen parca sayisi
         self.baglanti = time.time()
         self.p = None
 
@@ -381,10 +383,12 @@ class SurekliKare:
         while self.calis:
             t0 = time.time()
             self.baglanti = t0
+            self.olcu["baglanti"] += 1
             oturum = requests.Session()
             anahtarlar = {}
             son_sira = None
             son_kare = 0
+            son_yeni = time.time()   # listede en son yeni parca gorulen an
             hata_say = 0
             try:
                 url = self.adres_al()
@@ -404,6 +408,12 @@ class SurekliKare:
                         yeni = [p for p in parcalar if son_sira is None or p[0] > son_sira]
                         if son_sira is None or (yeni and yeni[0][0] > son_sira + 3):
                             yeni = yeni[-3:] if self.tek_adres else yeni[-1:]   # ilk acilista ya da cok geride kaldiysak: sadece en son parca
+                        if yeni:
+                            son_yeni = time.time()
+                        elif not self.tek_adres and time.time() - son_yeni > self.DONUK_SN:
+                            # 2026-12-25: Tuya listesi hata vermeden donabiliyor; 9 dk'yi beklemeden yeni adres al
+                            self.olcu["donuk"] += 1
+                            break
                         if self.ara and yeni:
                             if time.time() - son_kare < self.ara:
                                 time.sleep(max(1.0, min(hedef / 2, 4.0)))
@@ -438,7 +448,7 @@ class SurekliKare:
             if self.tek_adres:
                 self.bitti = True
                 return
-            if self.calis and time.time() - t0 < 30:
+            if self.calis and time.time() - t0 < 60:
                 time.sleep(10)
 
     def _sifre_coz(self, oturum, veri, anahtar, sira, onbellek):
