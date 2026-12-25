@@ -87,7 +87,7 @@
       + (w.days && w.days.length > 1 ? `<div class="g">${w.days.slice(1, 4).map(x => `<span>${GUN[new Date(x.date + "T12:00").getDay()]}<i>${Math.round(x.max)}°</i></span>`).join("")}</div>` : "")); }
     else yaz("nHava", "");
     // cevrim disi oda da satirda kalir; ayni odanin calisan baska sensoru varsa o gosterilir (Mert 2026-12-25: kanaryada iki sensor var)
-    const cevrimici = d => d.online && d.info.length && /°C/.test(d.info[0]), sensor = d => ["wsdcg", "wk", "hjjcy"].includes(d.category);
+    const cevrimici = d => !isEnergy(d) && !panoMu(d) && d.online && d.info.length && /°C/.test(d.info[0]), sensor = d => !panoMu(d) && ["wsdcg", "wk", "hjjcy"].includes(d.category);
     yaz("nOda", devices.filter(d => !burgaz(d) && (cevrimici(d) || (!d.online && sensor(d) && !devices.some(x => cevrimici(x) && !burgaz(x) && odaAd(x) === odaAd(d))))).map(d => {
       if (!d.online) return `<div data-s="sensor"><em>${esc(odaAd(d))}</em><span style="margin-right:0;color:#ff9d6e">${d.battery !== undefined && bLevel(d.battery) === "low" ? "pili zayıf, " : ""}çevrim dışı</span></div>`;
       const t = d.temp != null ? d.temp : parseFloat(d.info[0].replace(",", ".")), r = isi(t);
@@ -120,11 +120,16 @@
     L.forEach((h, i) => { p += (i && h[0] - son < 180 ? "L" : "M") + Math.max(0, (h[0] - t0) / 3600 * 139).toFixed(1) + " " + (31 - (h[1] - en) / a * 28).toFixed(1); son = h[0]; });
     return `<path d="${p}" fill="none" stroke="rgb(var(--n))" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
   }
+  const panoMu = d => /(^| )pano( |$)/.test(lowTr(d.name));
+  function pano(d) {   // Mert 2026-12-25: bahce sigortasinin icindeki sicaklik; ayri "pano" sensoru varsa o
+    const p = devices.find(x => panoMu(x) && x.online && x.temp != null) || (d.online && d.temp != null ? d : null);
+    return p ? `<br>Pano <b${p.temp >= 60 ? ' style="color:#ff8577"' : ""}>${nokta(p.temp, 1).replace(",0", "")}°</b>` : "";
+  }
   function enerji() {
     const L = devices.filter(isEnergy), koy = L.find(d => energyLabel(d.name) === "Köy enerji analizörü" && !/bah[cç]e/i.test(d.name)), bah = L.find(d => /bah[cç]e/i.test(d.name));
     yaz("nEn", [[koy, "Köy", "amb"], [bah, "Bahçe sigortası", "yes"]].filter(x => x[0]).map(([d, ad, r]) => `<div class="${r}" data-s="enerji"><h3>${ad}</h3><div class="a">${d.online && d.current !== undefined ? fmtA(d.current) : "–"}<small>A</small></div>`
       + `<svg viewBox="0 0 139 34" preserveAspectRatio="none">${cizgi(d.history)}</svg><div class="k">${!d.online ? "Çevrim dışı" : [d.power !== undefined ? nokta(d.power / 1000, 2) + " kW" : "", d.voltage !== undefined ? voltHTML({ ...d, voltage: Math.round(d.voltage) }).replace(",0 V", " V") : ""].filter(Boolean).join(" · ")}`
-      + (d.kwh_today !== undefined ? `<br>Bugün <b>${fmtK(d.kwh_today)} kWh</b>` + (d.price ? `<br>Tutarı <b>${fmtTL(d.kwh_today * d.price)}</b>` : "") : "") + "</div></div>").join(""));
+      + (d.kwh_today !== undefined ? `<br>Bugün <b>${fmtK(d.kwh_today)} kWh</b>` + (d.price ? `<br>Tutarı <b>${fmtTL(d.kwh_today * d.price)}</b>` : "") : "") + (d === bah ? pano(d) : "") + "</div></div>").join(""));
     const t = $("nGec").children; t[1].style.display = devices.some(d => d.well) ? "" : "none"; t[2].style.display = devices.some(d => d.pump) ? "" : "none";
   }
 

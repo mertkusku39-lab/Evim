@@ -20,7 +20,7 @@ html.neon #neon { display:block; position:absolute; top:0; left:0; right:0; bott
 #neon .yes { --n:var(--yes); } #neon .pem { --n:var(--pem); } #neon .kir { --n:var(--kir); } #neon .tur { --n:var(--tur); } #neon .buz { --n:var(--buz); } #neon .gri { --n:var(--gri); }
 
 /* sol sutun */
-#nSol { position:absolute; left:2.8rem; top:2.4rem; bottom:2.4rem; width:29.6rem; display:flex; flex-direction:column; justify-content:space-between; }
+#nSol { gap:.7rem; position:absolute; left:2.8rem; top:2.4rem; bottom:2.4rem; width:29.6rem; display:flex; flex-direction:column; justify-content:space-between; }
 html.panel #nSol { visibility:hidden; }
 #nSaat { font-size:8.8rem; font-weight:300; letter-spacing:-.5rem; line-height:.92; margin-left:-.5rem; } #nSaat i { font-style:normal; color:#58d6ff; }
 #nTarih { font-size:1.7rem; margin-top:1rem; color:#a9dcf5; }

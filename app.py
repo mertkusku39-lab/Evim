@@ -304,6 +304,14 @@ def simplify(dev):
                 out["temp"] = round(v / 10, 1) if abs(v) > 60 else float(v)
             out["info"].append(f"{out['temp']:.1f} °C")
             break
+    if out["category"] in ENERGY_CATS:   # sigorta/sayac: ic (pano) sicakligi baska adla da gelebilir (Mert 2026-12-25)
+        out["kodlar"] = sorted(st)
+        if "temp" not in out:
+            code = next((c for c in sorted(st) if "temp" in c and isinstance(st[c], (int, float)) and not isinstance(st[c], bool)
+                         and not any(w in c for w in ("set", "alarm", "max", "min", "limit", "unit", "threshold"))), None)
+            if code:
+                sc = _scale_of(dev.get("id"), code)
+                out["temp"] = round(st[code] / 10 ** (sc if sc is not None else (1 if abs(st[code]) > 100 else 0)), 1)
     for code in ("va_humidity", "humidity_value", "humidity_indoor", "humidity"):
         if isinstance(st.get(code), (int, float)):
             v = st[code]
@@ -8093,8 +8101,8 @@ def _rapor_ev(t0):
                                   if isinstance(d.get("battery"), (int, float)) and d["battery"] <= 20])
     ekle("sulama_cihazlari", lambda: [{"ad": d["name"], "online": d.get("online"), "tuslar": len(d.get("gangs") or [])} for d in devs
                                       if (d.get("switch_code") or d.get("gangs")) and re.search("sula|vana|valf|valve|kümes", lower_tr(d["name"]))])
-    ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category")} for d in devs
-                               if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or "derece" in lower_tr(d["name"])])
+    ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
+                               if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
