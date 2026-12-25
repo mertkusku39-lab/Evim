@@ -536,6 +536,8 @@ AYARLAR = [
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
     ("yeni_cihaz", "Burgaz ekranı", "WiFi'ye yeni cihaz bağlandı uyarısı",
      "Ağa ilk kez bir cihaz bağlanınca üstte uyarı."),
+    ("odeme_bildirim", "Telefon", "Ödeme hatırlatmaları",
+     "Notlar > Ödemelerim: vergi, sigorta, muayene, fatura son günü yaklaşınca sabah 09:00'da telefona bildirim."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
@@ -4885,9 +4887,11 @@ def api_gold():
     return jsonify(gold=_gold["data"])
 
 
-# --- Hatirlatmalar (Burgaz ekrani): arac muayene, vergi, sigorta... -----------------
+# --- Hatirlatmalar (Burgaz ekrani) ve Odemelerim (Notlar, Mert 2026-12-25) -----------
+# Ikisi ayni liste: veri/hatirlatma.json, kurallar odeme.py. Burgaz ekrani /api/burgaz/hatirlatma kullanir
+# (2026-12-22'den beri /api/hatirlatma Notlar'daki Hatirlatmalarim'in; ayni adres oldugu icin Burgaz listesi bos kaliyordu).
+import odeme  # noqa: E402
 _rem_lock = threading.Lock()
-REM_REPEATS = ("none", "month", "year")
 
 
 def _rem_path():
@@ -4904,29 +4908,25 @@ def _rem_save(items):
     _save_json(_rem_path(), items)
 
 
-def _add_months(day, n):
-    import datetime as _dt
-    y, m = divmod(day.month - 1 + n, 12)
-    y += day.year
-    m += 1
-    for dd in (day.day, 30, 29, 28):
-        try:
-            return _dt.date(y, m, dd)
-        except ValueError:
-            continue
+def _rem_sira(items):
+    return sorted(items, key=lambda x: (x.get("date", ""), x.get("time", "")))
 
 
-@app.route("/api/hatirlatma", methods=["GET", "POST"])
+def _rem_burgaz(items):
+    return jsonify(items=[dict(x, text=x["text"] + (f" · {x['ait']}" if x.get("ait") else ""), ad=x["text"])
+                          for x in _rem_sira(items) if not x.get("bitti")])
+
+
+@app.route("/api/burgaz/hatirlatma", methods=["GET", "POST"])
 @login_required
 def api_reminders():
-    import datetime as _dt
     with _rem_lock:
         items = _rem_load()
         if request.method == "POST":
             data = request.get_json(force=True) or {}
             text = str(data.get("text") or "").strip()[:200]
             try:
-                _dt.date.fromisoformat(str(data.get("date")))
+                gun = odeme.gun_oku(data.get("date"))
             except ValueError:
                 return jsonify(error="Tarih seçilmedi"), 400
             if not text:
@@ -4934,18 +4934,24 @@ def api_reminders():
             tm = str(data.get("time") or "")
             if not re.fullmatch(r"\d{2}:\d{2}", tm):
                 tm = ""
-            item = {"id": str(data.get("id") or f"{int(time.time() * 1000)}{random.randint(10, 99)}"),
-                    "text": text, "date": str(data["date"]), "time": tm,
-                    "cat": str(data.get("cat") or "diger")[:20],
-                    "repeat": data.get("repeat") if data.get("repeat") in REM_REPEATS else "none",
-                    "before": max(0, min(60, int(data.get("before") or 0)))}
-            items = [x for x in items if x.get("id") != item["id"]] + [item]
+            rid = data.get("id") if odeme.id_uygun(data.get("id")) else f"{int(time.time() * 1000)}{random.randint(10, 99)}"
+            item = next((x for x in items if x.get("id") == rid), None)
+            if item is None:
+                item = {"id": rid, "repeat": "none"}
+                items.append(item)
+            if item.get("date") != gun.isoformat():
+                item["gun0"] = gun.day
+                item.pop("snooze", None)
+            item.update(text=text, date=gun.isoformat(), time=tm, cat=str(data.get("cat") or "diger")[:20],
+                        before=max(0, min(60, int(data.get("before") or 0))))
+            if data.get("repeat") in odeme.TEKRAR:
+                item["repeat"] = data["repeat"]
+            item["asama"] = odeme.asama(item, simdi_tr().date())
             _rem_save(items)
-        items.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
-        return jsonify(items=items)
+        return _rem_burgaz(items)
 
 
-@app.route("/api/hatirlatma/<rid>/<action>", methods=["POST"])
+@app.route("/api/burgaz/hatirlatma/<rid>/<action>", methods=["POST"])
 @login_required
 def api_reminder_action(rid, action):
     import datetime as _dt
@@ -4957,25 +4963,68 @@ def api_reminder_action(rid, action):
         if action == "sil":
             items.remove(it)
         elif action == "yarin":   # yarin sabah 9'da tekrar hatirlat
-            it["snooze"] = (_dt.date.today() + _dt.timedelta(days=1)).isoformat() + "T09:00"
+            it["snooze"] = (simdi_tr().date() + _dt.timedelta(days=1)).isoformat() + "T09:00"
         elif action == "gordum":   # erken uyari goruldu: gunu gelince (sabah 9 ya da saatinde) tekrar
             it["snooze"] = it["date"] + "T" + (it.get("time") or "09:00")
         elif action == "tamam":
-            it.pop("snooze", None)
-            if it.get("repeat") in ("month", "year"):
-                day, today = _dt.date.fromisoformat(it["date"]), _dt.date.today()
-                step = 1 if it["repeat"] == "month" else 12
-                day = _add_months(day, step)
-                while day < today:
-                    day = _add_months(day, step)
-                it["date"] = day.isoformat()
-            else:
-                items.remove(it)
+            odeme.ode(it, it.get("tutar"), int(time.time() * 1000), simdi_tr().date())
         else:
             return jsonify(error="Bilinmeyen işlem"), 400
         _rem_save(items)
-        items.sort(key=lambda x: (x.get("date", ""), x.get("time", "")))
-        return jsonify(items=items)
+        return _rem_burgaz(items)
+
+
+@app.route("/api/odeme", methods=["GET", "POST"])
+@login_required
+def api_odeme():
+    """Notlar > Odemelerim. POST {islem: kaydet | ode | geri | sil, id, ...}; hepsi guncel listeyi doner."""
+    bugun = simdi_tr().date()
+    with _rem_lock:
+        items = _rem_load()
+        if request.method == "POST":
+            b = request.get_json(silent=True)
+            if not isinstance(b, dict):
+                return jsonify(error="Geçersiz istek"), 400
+            it = next((x for x in items if x.get("id") == b.get("id")), None) if b.get("id") else None
+            islem = b.get("islem")
+            if it is None and (islem != "kaydet" or b.get("id")):
+                return jsonify(error="Kayıt bulunamadı"), 404
+            try:
+                if islem == "kaydet":
+                    odeme.kaydet(items, b, bugun, base64.urlsafe_b64encode(os.urandom(9)).decode())
+                elif islem == "ode":
+                    if it.get("bitti"):
+                        raise ValueError("Zaten ödendi")
+                    odeme.ode(it, odeme.tutar_oku(b.get("tutar")), int(time.time() * 1000), bugun)
+                elif islem == "geri":
+                    odeme.geri(it, bugun)
+                elif islem == "sil":
+                    items.remove(it)
+                else:
+                    raise ValueError("Bilinmeyen işlem")
+            except (ValueError, TypeError) as e:
+                return jsonify(error=str(e)), 400
+            _rem_save(items)
+        abone = sum(1 for x in PUSH.subs() if x.get("grup", "mert") == "mert")
+        return jsonify(liste=[dict(x, taksit=odeme.taksit(x), son=odeme.son_gun(x).isoformat()) for x in _rem_sira(items)], bugun=bugun.isoformat(), abone=abone,
+                       acik=ayar("odeme_bildirim"), sabit=odeme.SABIT, saat="%02d:%02d" % HATIRLATMA_SAAT)
+
+
+def _odeme_kontrol():
+    """_banyo_loop'tan: her sabah HATIRLATMA_SAAT'ten sonra, zamani gelen odemeleri tek bildirimde yolla."""
+    now = simdi_tr()
+    if (now.hour, now.minute) < HATIRLATMA_SAAT or not ayar("odeme_bildirim"):
+        return
+    with _rem_lock:
+        items = _rem_load()
+        gelen = odeme.gelenler(items, now)
+        if not gelen:
+            return
+        _rem_save(items)
+    satirlar = [odeme.satir(x, now.date()) for x in gelen]
+    PUSH.gonder("Ödeme hatırlatması" if len(gelen) == 1 else f"{len(gelen)} ödeme hatırlatması",
+                satirlar[0] if len(gelen) == 1 else "\n".join("• " + x for x in satirlar[:8]),
+                url=_hat_url().replace("#hatirlatma", "#odeme"), etiket="odeme")
 
 
 # --- dolar, euro, gram altin (Burgaz ekrani) -----------------------------------------
@@ -7720,6 +7769,10 @@ def _banyo_loop():
             _hatirlatma_kontrol()
         except Exception as e:  # noqa: BLE001
             _hat["son"] = f"Hata: {e}"
+        try:
+            _odeme_kontrol()
+        except Exception as e:  # noqa: BLE001
+            print("odeme hatirlatma:", e)
         time.sleep(20)
 
 
@@ -8633,7 +8686,7 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
 # Notlar (Mert 2026-12-19: "ayri link yapalim", Evim'le baglantili gorunmesin): ayri port, sadece /notlar
 # (Funnel https 10000 -> 127.0.0.1:5003)
 NOT_PORT = int(CONFIG.get("not_port", 5003))
-NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
+NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/api/odeme", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
               "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/kilit", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")

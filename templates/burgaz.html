@@ -1857,7 +1857,7 @@ const REM_CATS = [{ k: "arac", i: "🚗", n: "Araç muayene" }, { k: "vergi", i:
 const remCat = k => REM_CATS.find(c => c.k === k) || REM_CATS[REM_CATS.length - 1];
 let rems = [], remCatSel = "arac", remEdit = null;
 async function loadRems() {
-  try { const r = await (await fetch("/api/hatirlatma")).json(); if (r.items) rems = r.items; } catch (e) {}
+  try { const r = await (await fetch("/api/burgaz/hatirlatma")).json(); if (r.items) rems = r.items; } catch (e) {}
   renderSections(); renderRemDue();
 }
 const remWhen = r => new Date(`${r.date}T${r.time || "09:00"}`);
@@ -1872,7 +1872,7 @@ function remLeft(r) {
   return n < 0 ? `${-n} gün geçti` : n === 0 ? (r.time ? `Bugün ${r.time}` : "Bugün") : n === 1 ? "Yarın" : `${n} gün kaldı`;
 }
 const fmtDay = r => new Date(r.date + "T00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "short" });
-const REP_TXT = { none: "", month: " · her ay", year: " · her yıl" };
+const REP_TXT = { none: "", month: " · her ay", "3ay": " · 3 ayda bir", "6ay": " · 6 ayda bir", year: " · her yıl", "2yil": " · 2 yılda bir", mtv: " · Ocak ve Temmuz", emlak: " · Mayıs ve Kasım", kira: " · Mart ve Temmuz" };
 const BEF_TXT = b => b ? ` · ${b >= 30 ? "1 ay" : b >= 7 ? b / 7 + " hafta" : b + " gün"} önce uyar` : "";
 function renderRemPill() {
   const due = remDueList(), next = rems[0];
@@ -1898,7 +1898,8 @@ function remFormHTML() {
       <label>Saat (isteğe bağlı)<input id="remTime" type="time"></label>
       <label>Ne zaman uyarsın?<select id="remBefore"><option value="0">Günü gelince</option><option value="1">1 gün önce</option>
         <option value="3">3 gün önce</option><option value="7">1 hafta önce</option><option value="30">1 ay önce</option></select></label>
-      <label>Tekrar<select id="remRepeat"><option value="none">Tekrar yok</option><option value="month">Her ay</option><option value="year">Her yıl</option></select></label>
+      <label>Tekrar<select id="remRepeat"><option value="none">Tekrar yok</option><option value="month">Her ay</option><option value="3ay">3 ayda bir</option><option value="6ay">6 ayda bir</option><option value="year">Her yıl</option><option value="2yil">2 yılda bir</option>
+        <option value="mtv">MTV (Ocak, Temmuz)</option><option value="emlak">Emlak vergisi (Mayıs, Kasım)</option><option value="kira">Kira vergisi (Mart, Temmuz)</option></select></label>
       <button class="add" id="remAddBtn" onclick="remSave()">+ Ekle</button>
     </div><div class="rlist" id="remList"></div>`;
 }
@@ -1922,7 +1923,7 @@ function renderRemList() {
 function remEditStart(id) {
   const r = rems.find(x => x.id === id); if (!r) return;
   remEdit = id; remPickCat(r.cat);
-  $("remText").value = r.text; $("remDate").value = r.date; $("remTime").value = r.time || "";
+  $("remText").value = r.ad || r.text; $("remDate").value = r.date; $("remTime").value = r.time || "";
   $("remBefore").value = String(r.before || 0); $("remRepeat").value = r.repeat || "none";
   $("remAddBtn").textContent = "Kaydet"; $("remText").focus();
 }
@@ -1932,7 +1933,7 @@ async function remSave() {
   if (!body.text) { toast("Ne hatırlatılacağını yaz."); return; }
   if (!body.date) { toast("Tarih seç."); return; }
   try {
-    const r = await (await fetch("/api/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    const r = await (await fetch("/api/burgaz/hatirlatma", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
     if (r.error) { toast(r.error); return; }
     rems = r.items; toast(remEdit ? "Hatırlatma güncellendi" : "Hatırlatma eklendi 🔔"); remEdit = null;
     $("panel").dataset.sec = ""; renderSections(); renderRemDue();
@@ -1941,7 +1942,7 @@ async function remSave() {
 async function remAct(id, action) {
   if (action === "sil") { const r = rems.find(x => x.id === id); if (!r || !confirmSil(r)) return; }
   try {
-    const r = await (await fetch(`/api/hatirlatma/${id}/${action}`, { method: "POST" })).json();
+    const r = await (await fetch(`/api/burgaz/hatirlatma/${id}/${action}`, { method: "POST" })).json();
     if (r.error) { toast(r.error); return; }
     rems = r.items; renderSections(); renderRemDue();
     toast(action === "sil" ? "Silindi" : action === "yarin" ? "Yarın sabah 9'da tekrar hatırlatılacak" : action === "gordum" ? "Günü gelince tekrar hatırlatılacak" : "Tamam 👍");

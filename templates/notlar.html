@@ -82,13 +82,52 @@
   .hit .tik { flex:0 0 auto; width:30px; height:30px; margin:-2px 0 0 -4px; border-radius:50%; border:2.2px solid #ffc04d; background:none; color:#1b1404; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
   .hit .tik svg { opacity:0; } .hit.bitti .tik { background:#7bd88f; border-color:#7bd88f; } .hit.bitti .tik svg { opacity:1; }
   .hit.bitti p { text-decoration:line-through; } .hit small.tek { color:#ffb38a; }
+  /* Mert 2026-12-25: Odemelerim bolumu (vergi, sigorta, muayene, fatura) */
+  .sek button { padding:10px 2px; font-size:clamp(12px, 3.75vw, 15px); white-space:nowrap; flex:1 1 auto; }
+  .oz { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .oz div { background:#1b212c; border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:11px 14px; font-size:12.5px; color:#9aa6b8; line-height:1.4; }
+  .oz b { display:block; font-size:20px; color:#e9eef5; letter-spacing:-.01em; }
+  .oz .gec { grid-column:1 / 3; background:#3b1f1f; border-color:#6b3230; color:#ffb9ae; } .oz .gec b { font-size:16px; color:#ffd9d2; }
+  .cip { display:flex; gap:7px; overflow-x:auto; margin:0 -14px 14px; padding:0 14px; scrollbar-width:none; } .cip::-webkit-scrollbar { display:none; }
+  .cip button { flex:0 0 auto; font:inherit; font-size:14px; font-weight:600; color:#c3cad5; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:999px; padding:8px 14px; cursor:pointer; }
+  .cip button.on { color:#1b1404; background:#ffc04d; border-color:#ffc04d; }
+  .od { display:flex; align-items:center; gap:11px; padding:12px 10px 12px 12px; border-radius:16px; background:#1b212c; border:1px solid rgba(255,255,255,.08); margin-bottom:8px; cursor:pointer; }
+  .od .oi { flex:0 0 40px; height:40px; border-radius:12px; background:rgba(255,255,255,.07); display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .od .om { flex:1; min-width:0; } .od .om b { display:block; font-size:15.5px; line-height:1.3; word-wrap:break-word; } .od .om small { display:block; margin-top:3px; font-size:12.5px; color:#9aa6b8; line-height:1.4; }
+  .od .kal { font-weight:700; color:#c3cad5; } .od.yak { background:#2a2719; border-color:#5a4e25; } .od.yak .kal { color:#ffc94d; }
+  .od.gec { background:#331d1d; border-color:#6b3230; } .od.gec .kal { color:#ff9b8f; }
+  .od .obt { flex:0 0 auto; font:inherit; font-size:13.5px; font-weight:700; color:#bff3d2; background:rgba(62,224,122,.12); border:1px solid rgba(62,224,122,.35); border-radius:12px; padding:10px 12px; cursor:pointer; }
+  .od.bit { opacity:.75; } .od.bit .obt { color:#c3cad5; background:none; border-color:rgba(255,255,255,.15); }
+  .oac { width:100%; text-align:left; font:inherit; font-size:14px; font-weight:600; color:#9aa6b8; background:none; border:0; padding:12px 6px; cursor:pointer; }
+  .of { position:fixed; top:0; left:0; right:0; bottom:0; z-index:21; display:none; flex-direction:column; background:#151a23; } .of.show { display:flex; }
+  .of .edb h2 { margin:0; font-size:18px; flex:1; } .ofi { flex:1; overflow-y:auto; padding:14px 16px 40px; width:100%; max-width:720px; margin:0 auto; }
+  .tgr { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .tgr button { display:flex; align-items:center; gap:9px; text-align:left; font:inherit; font-size:14.5px; font-weight:600; line-height:1.25; color:#e9eef5; background:#1b212c; border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:12px; min-height:52px; cursor:pointer; }
+  .tgr span { font-size:19px; }
+  .ofi label { display:block; font-size:13px; color:#9aa6b8; margin-bottom:14px; }
+  .ofi label input, .ofi label select, .ofi label textarea { display:block; width:100%; margin-top:6px; font:inherit; font-size:16px; color:#e9eef5; background:#1b212c; border:1px solid rgba(255,255,255,.12); border-radius:13px; padding:12px 13px; outline:0; color-scheme:dark; min-height:48px; }
+  .ofi label :focus { border-color:#ffc04d; } .ofi textarea { resize:none; }
+  .obil { font-size:13px; line-height:1.5; color:#cfd6e2; background:rgba(255,200,90,.09); border:1px solid rgba(255,200,90,.22); border-radius:13px; padding:10px 13px; margin-bottom:14px; }
+  .ofi .cip { margin:6px 0 14px; padding:0; flex-wrap:wrap; }
+  .obuy { width:100%; font:inherit; font-size:16px; font-weight:700; color:#1b1404; background:linear-gradient(145deg, #ffd36b, #ffa53d); border:0; border-radius:14px; padding:14px; cursor:pointer; }
+  .obuy:disabled { opacity:.5; } .osil { width:100%; font:inherit; font-size:15px; font-weight:600; color:#ff9b8f; background:none; border:0; padding:14px; margin-top:6px; cursor:pointer; }
+  .ogc { display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:9px 2px; border-bottom:1px solid rgba(255,255,255,.07); color:#c3cad5; }
+  .oal { position:fixed; top:0; left:0; right:0; bottom:0; z-index:22; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.55); } .oal.show { display:flex; }
+  .oal > div { width:100%; max-width:720px; background:#1b212c; border-radius:22px 22px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .oal h3 { margin:0 0 4px; font-size:18px; } .oal p { margin:0 0 14px; font-size:14px; color:#9aa6b8; line-height:1.45; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="lap" id="lap"></div>
   <div class="hdr"><h1 id="hdrB">Notlar</h1><small id="say"></small></div>
-  <div class="sek"><button id="sekN" class="on" onclick="sekme('not')">Notlar</button><button id="sekH" onclick="sekme('hat')">Hatırlatmalarım<span class="rozet" id="hRoz" style="display:none"></span></button></div>
+  <div class="sek"><button id="sekN" class="on" onclick="sekme('not')">Notlar</button><button id="sekH" onclick="sekme('hat')">Hatırlatmalarım<span class="rozet" id="hRoz" style="display:none"></span></button><button id="sekO" onclick="sekme('od')">Ödemelerim<span class="rozet" id="oRoz" style="display:none"></span></button></div>
+  <div id="odBol" style="display:none">
+    <div class="oz" id="oOz"></div>
+    <div class="cip" id="oCip"></div>
+    <div class="hnot uy" id="oNot" style="display:none"></div>
+    <div id="oListe"></div>
+  </div>
   <div id="hatBol" style="display:none">
     <div class="hy"><textarea id="hTxt" rows="1" placeholder="Yarın hatırlatılacak bir şey yaz…"></textarea><button id="hEkle" onclick="hEkle()" disabled>Ekle</button></div>
     <div class="hnot" id="hNot"></div>
@@ -101,7 +140,7 @@
   <div id="liste"></div>
   </div>
 </div>
-<button class="fab" id="fab" onclick="yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<button class="fab" id="fab" onclick="sekAcik === 'od' ? oYeni() : yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div class="ed" id="ed">
   <div class="edb">
@@ -115,6 +154,11 @@
   <textarea id="txt" placeholder="Başlık&#10;Notunu yaz…" spellcheck="true"></textarea>
   <div class="renkler" id="renkler"></div>
 </div>
+<div class="of" id="of">
+  <div class="edb"><button class="ib" onclick="oKapat()" title="Geri"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="ofB"></h2></div>
+  <div class="ofi" id="ofI"></div>
+</div>
+<div class="oal" id="oAl" onclick="if (event.target === this) oKapat()"><div id="oAlI"></div></div>
 <div class="toast" id="toast"><span id="toastY"></span><button id="toastB"></button></div>
 
 <script>
@@ -142,7 +186,7 @@ function isaretle(t, q) {
 function ciz() {
   const q = $("ara").value.trim(), ql = q.toLocaleLowerCase("tr");
   const lst = NOTLAR.filter(n => !q || (n.metin || "").toLocaleLowerCase("tr").includes(ql)).sort((a, b) => b.guncel - a.guncel);
-  if ($("hatBol").style.display === "none") $("say").textContent = NOTLAR.length ? NOTLAR.length + " not" : "";
+  if (typeof sekAcik === "undefined" || sekAcik === "not") $("say").textContent = NOTLAR.length ? NOTLAR.length + " not" : "";
   if (!NOTLAR.length) { $("liste").innerHTML = '<div class="bos"><b>Henüz not yok</b>Sağ alttaki + ile ilk notunu yaz.<br>İlk satır notun başlığı olur.</div>'; return; }
   if (!lst.length) { $("liste").innerHTML = '<div class="bos">"' + esc(q) + '" geçen not yok.</div>'; return; }
   const kart = n => {
@@ -275,15 +319,19 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 <script>
 // Mert 2026-12-22: Hatirlatmalarim. Bugun yazilan ertesi gun sabah telefona bildirim olarak gelir; yazilmadiysa bir sey gelmez.
 let HAT = { liste: [], saat: "09:00", abone: 1, bugun: "" };
+let sekAcik = "not";
 function sekme(k) {
-  const h = k === "hat";
-  $("sekN").classList.toggle("on", !h); $("sekH").classList.toggle("on", h);
-  $("notBol").style.display = h ? "none" : ""; $("hatBol").style.display = h ? "" : "none";
-  $("fab").style.display = h ? "none" : ""; $("say").textContent = h ? "" : (NOTLAR.length ? NOTLAR.length + " not" : "");
-  $("hdrB").textContent = h ? "Hatırlatmalarım" : "Notlar";
+  sekAcik = k;
+  const h = k === "hat", o = k === "od", hash = h ? "#hatirlatma" : o ? "#odeme" : "";
+  $("sekN").classList.toggle("on", !h && !o); $("sekH").classList.toggle("on", h); $("sekO").classList.toggle("on", o);
+  $("notBol").style.display = h || o ? "none" : ""; $("hatBol").style.display = h ? "" : "none"; $("odBol").style.display = o ? "" : "none";
+  $("fab").style.display = h ? "none" : ""; $("fab").title = o ? "Yeni ödeme" : "Yeni not";
+  $("say").textContent = h || o ? "" : (NOTLAR.length ? NOTLAR.length + " not" : "");
+  $("hdrB").textContent = h ? "Hatırlatmalarım" : o ? "Ödemelerim" : "Notlar";
   try { localStorage.notSekme = k; } catch (e) { /* */ }
-  if (location.hash !== (h ? "#hatirlatma" : "") && location.hash !== "#not") history.replaceState(null, "", h ? "#hatirlatma" : location.pathname);
+  if (location.hash !== hash && location.hash !== "#not") history.replaceState(null, "", hash || location.pathname);
   if (h) hYukle();
+  if (o) oYukle();
 }
 const gunAd = g => { const d = new Date(g + "T12:00:00"); return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()]; };
 function hCiz() {
@@ -342,9 +390,178 @@ async function hSil(id) {
   });
 }
 $("hTxt").addEventListener("input", () => { const t = $("hTxt"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; $("hEkle").disabled = !t.value.trim(); });
-sekme(location.hash === "#hatirlatma" ? "hat" : "not");
 hYukle(); setInterval(() => { if (!document.hidden) hYukle(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) hYukle(); });
+</script>
+<script>
+// Mert 2026-12-25: Odemelerim. Vergi, sigorta, muayene, fatura... son gunu yaklasinca bildirim; "Odendi" denince sonraki tarihe gecer.
+// Burgaz ekranindaki Hatirlatmalar ile ayni liste.
+const OG = { araba: ["🚗", "Araba"], ev: ["🏠", "Ev"], fatura: ["🧾", "Fatura ve banka"], kisisel: ["👤", "Kişisel"], diger: ["📌", "Diğer"] };
+// tur: [grup, simge, ad, tekrar, uyarilar, Burgaz kategorisi, bitirme sozu, not]
+const V = "Tarih kanundaki son gündür. Hafta sonuna gelirse ilk iş gününe uzar.";
+const OT = {
+  mtv: ["araba", "💰", "Motorlu taşıtlar vergisi", "mtv", [30, 7, 1], "vergi", "Ödendi", "Yılda iki taksit: Ocak ve Temmuz sonu. " + V],
+  trafik: ["araba", "📄", "Trafik sigortası", "year", [30, 7, 1], "sigorta", "Yenilendi", "Poliçendeki bitiş tarihini yaz."],
+  kasko: ["araba", "🛡️", "Kasko", "year", [30, 7, 1], "sigorta", "Yenilendi", "Poliçendeki bitiş tarihini yaz."],
+  muayene: ["araba", "🔧", "Araç muayenesi", "2yil", [30, 7, 1], "arac", "Yapıldı", "Ruhsattaki muayene geçerlilik tarihini yaz. Binek araçta genelde 2 yılda birdir, seninki farklıysa Tekrar'dan değiştir."],
+  bakim: ["araba", "🛢️", "Araba bakımı", "year", [14, 3], "arac", "Yapıldı", ""],
+  lastik: ["araba", "🛞", "Lastik değişimi", "6ay", [14, 3], "arac", "Yapıldı", ""],
+  emlak: ["ev", "💰", "Emlak vergisi", "emlak", [30, 7, 1], "vergi", "Ödendi", "Belediyeye yılda iki taksit: Mayıs ve Kasım sonu. " + V],
+  dask: ["ev", "📄", "DASK (deprem sigortası)", "year", [30, 7, 1], "sigorta", "Yenilendi", "Poliçendeki bitiş tarihini yaz."],
+  konut: ["ev", "🛡️", "Konut sigortası", "year", [30, 7, 1], "sigorta", "Yenilendi", "Poliçendeki bitiş tarihini yaz."],
+  kiravergi: ["ev", "💰", "Kira geliri vergisi", "kira", [30, 7, 1], "vergi", "Ödendi", "Kira gelirin varsa. Beyan ve ilk taksit Mart sonu, ikinci taksit Temmuz sonu. " + V],
+  aidat: ["ev", "🏢", "Aidat", "month", [3], "fatura", "Ödendi", ""],
+  kira: ["ev", "🔑", "Kira", "month", [3], "fatura", "Ödendi", ""],
+  kombi: ["ev", "🔥", "Kombi bakımı", "year", [14], "diger", "Yapıldı", ""],
+  elektrik: ["fatura", "⚡", "Elektrik faturası", "month", [3], "fatura", "Ödendi", ""],
+  su: ["fatura", "💧", "Su faturası", "month", [3], "fatura", "Ödendi", ""],
+  dogalgaz: ["fatura", "🔥", "Doğalgaz faturası", "month", [3], "fatura", "Ödendi", ""],
+  internet: ["fatura", "🌐", "İnternet, telefon", "month", [3], "fatura", "Ödendi", ""],
+  taahhut: ["fatura", "✍️", "Taahhüt bitişi", "none", [30, 7], "fatura", "Tamam", "İnternet ya da telefon taahhüdünün bittiği gün. Bitmeden yeni teklif istersin."],
+  kart: ["fatura", "💳", "Kredi kartı", "month", [3, 1], "fatura", "Ödendi", ""],
+  kredi: ["fatura", "🏦", "Kredi taksiti", "month", [3, 1], "fatura", "Ödendi", ""],
+  ehliyet: ["kisisel", "🪪", "Ehliyet yenileme", "none", [60, 14], "diger", "Yenilendi", "Ehliyetin üstündeki geçerlilik tarihini yaz."],
+  pasaport: ["kisisel", "🛂", "Pasaport bitişi", "none", [60, 14], "diger", "Yenilendi", ""],
+  saglik: ["kisisel", "🩺", "Sağlık kontrolü", "year", [14, 1], "saglik", "Yapıldı", ""],
+  diger: ["diger", "📌", "Başka bir şey", "none", [7, 1], "diger", "Tamam", ""]
+};
+const OTEK = [["none", "Tekrar yok"], ["month", "Her ay"], ["3ay", "3 ayda bir"], ["6ay", "6 ayda bir"], ["year", "Her yıl"], ["2yil", "2 yılda bir"],
+              ["mtv", "Ocak ve Temmuz sonu (MTV)"], ["emlak", "Mayıs ve Kasım sonu (emlak vergisi)"], ["kira", "Mart ve Temmuz sonu (kira vergisi)"]];
+const OUY = [[60, "2 ay önce"], [30, "1 ay önce"], [14, "2 hafta önce"], [7, "1 hafta önce"], [3, "3 gün önce"], [1, "1 gün önce"]];
+let OD = { liste: [], bugun: "", sabit: {}, abone: 1, acik: true, saat: "09:00" }, oSuz = "", oBitAc = false, oF = null, oMesgul = false;
+const OSOR = { araba: "Hangi araba?", ev: "Hangi ev?" }, OORN = { araba: "Örn. Benim araba", ev: "Örn. Köy evi" };
+const oGrup = x => OG[x.g] ? x.g : ({ arac: "araba", fatura: "fatura", saglik: "kisisel" }[x.cat] || "diger");
+const oTur = x => OT[x.tur] || [oGrup(x), { arac: "🚗", vergi: "💰", sigorta: "📄", fatura: "🧾", saglik: "🩺" }[x.cat] || "📌", "", "", [], "", "Tamam", ""];
+const oKalan = g => Math.round((new Date(g + "T12:00:00") - new Date(OD.bugun + "T12:00:00")) / 86400000);
+const oTL = v => Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + "\u00a0TL";
+const oGun = g => gunAd(g) + (g.slice(0, 4) !== OD.bugun.slice(0, 4) ? " " + g.slice(0, 4) : "");
+const oKalY = n => n < 0 ? -n + " gün geçti" : n === 0 ? "Bugün son gün" : n === 1 ? "Yarın son gün" : n + " gün kaldı";
+const oIso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const oUzar = x => x.son !== x.date ? gunAd(x.date) + " hafta sonuna geldiği için uzadı" : "";   // kanuni son gun hafta sonu
+function oCiz() {
+  const A = OD.liste.filter(x => !x.bitti), B = OD.liste.filter(x => x.bitti).sort((a, c) => c.bitti - a.bitti);
+  const suz = x => !oSuz || oGrup(x) === oSuz, top = L => L.reduce((t, x) => t + (x.tutar || 0), 0);
+  const gec = A.filter(x => oKalan(x.son) < 0), ay = A.filter(x => { const n = oKalan(x.son); return n >= 0 && n <= 30; });
+  let od = 0, odn = 0; const yil = OD.bugun.slice(0, 4);
+  OD.liste.forEach(x => (x.gecmis || []).forEach(g => { if (oIso(new Date(g.t)).slice(0, 4) === yil) { odn++; od += g.tutar || 0; } }));
+  $("oOz").innerHTML = (gec.length ? `<div class="gec"><b>${gec.length} tanesinin günü geçti</b>${gec.map(x => esc(x.text)).slice(0, 3).join(", ")}${gec.length > 3 ? "…" : ""}</div>` : "")
+    + `<div><b>${top(ay) ? oTL(top(ay)) : ay.length + " kayıt"}</b>Önümüzdeki 30 gün${top(ay) ? " · " + ay.length + " kayıt" : ""}</div><div><b>${od ? oTL(od) : odn + " kayıt"}</b>${yil}'da ödenen</div>`;
+  $("oOz").style.display = OD.liste.length ? "" : "none";
+  const var_ = Object.keys(OG).filter(g => OD.liste.some(x => oGrup(x) === g));
+  if (oSuz && !var_.includes(oSuz)) oSuz = "";
+  $("oCip").style.display = var_.length > 1 ? "" : "none";
+  $("oCip").innerHTML = [["", "Hepsi"]].concat(var_.map(g => [g, OG[g][0] + " " + OG[g][1]])).map(([g, a]) => `<button class="${oSuz === g ? "on" : ""}" onclick="oSuz='${g}';oCiz()">${a}</button>`).join("");
+  const kart = x => {
+    const n = oKalan(x.son), t = oTur(x), uz = oUzar(x);
+    return `<div class="od ${n < 0 ? "gec" : n <= 30 ? "yak" : ""}" onclick="oDuzenle('${x.id}')"><span class="oi">${t[1]}</span>
+      <div class="om"><b>${esc(x.text)}</b>${x.ait || x.taksit ? `<small>${[esc(x.ait || ""), esc(x.taksit || "")].filter(Boolean).join(" · ")}</small>` : ""}
+      <small><span class="kal">${oKalY(n)}</span> · ${oGun(x.son)}${x.tutar ? " · " + oTL(x.tutar) : ""}</small>${uz ? `<small>${uz}</small>` : ""}</div>
+      <button class="obt" onclick="event.stopPropagation();oOde('${x.id}')">${t[6]}</button></div>`;
+  };
+  const bol = (ad, L) => L.length ? `<div class="bas">${ad}</div>` + L.map(kart).join("") : "";
+  const S = A.filter(suz), k = x => oKalan(x.son);
+  let h = bol("Günü geçenler", S.filter(x => k(x) < 0)) + bol("30 gün içinde", S.filter(x => k(x) >= 0 && k(x) <= 30)) + bol("Daha sonra", S.filter(x => k(x) > 30));
+  if (!OD.liste.length) h = '<div class="bos"><b>Henüz kayıt yok</b>Sağ alttaki + ile araba vergisi, ev vergisi, sigorta, muayene ya da fatura ekle. Günü yaklaşınca telefonuna bildirim gelir.</div>';
+  const BS = B.filter(suz);
+  if (BS.length) h += `<button class="oac" onclick="oBitAc=!oBitAc;oCiz()">${oBitAc ? "▾" : "▸"} Bitenler (${BS.length})</button>` + (oBitAc ? BS.map(x =>
+    `<div class="od bit" onclick="oDuzenle('${x.id}')"><span class="oi">${oTur(x)[1]}</span><div class="om"><b>${esc(x.text)}</b><small>${[esc(x.ait || ""), oGun(oIso(new Date(x.bitti))) + " tarihinde bitti"].filter(Boolean).join(" · ")}</small></div><button class="obt" onclick="event.stopPropagation();oIs({ islem:'geri', id:'${x.id}' })">Geri al</button></div>`).join("") : "");
+  $("oListe").innerHTML = h;
+  const uy = !OD.acik ? "Ödeme bildirimleri Evim'deki Ayarlar sayfasında kapalı." : !OD.abone ? "Bildirim gelmesi için Evim telefon uygulamasında sağ üstteki zil tuşuna basıp bildirimleri aç." : "";
+  $("oNot").textContent = uy; $("oNot").style.display = uy ? "" : "none";
+  const r = gec.length + A.filter(x => { const n = k(x); return n >= 0 && n <= 7; }).length;
+  $("oRoz").textContent = r; $("oRoz").style.display = r ? "" : "none";
+}
+async function oYukle() {
+  try { const r = await fetch("/api/odeme", { cache: "no-store" }); if (!r.ok) return; OD = await r.json(); oCiz(); } catch (e) { /* */ }
+}
+async function oIs(b, soz, geri) {
+  if (oMesgul) return false; oMesgul = true;
+  try {
+    const r = await fetch("/api/odeme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }), j = await r.json();
+    if (!r.ok) { toastGoster(j.error || "Kaydedilemedi"); return false; }
+    OD = j; oCiz(); if (soz) toastGoster(soz, geri ? "Geri al" : "", geri); return true;
+  } catch (e) { toastGoster("Kaydedilemedi, Evim'e ulaşılamıyor"); return false; } finally { oMesgul = false; }
+}
+/* acilan pencereler: telefonun geri tusu kapatir */
+function oAc(id) { if (!oAcikMi()) history.pushState({ od: 1 }, "", location.href); $(id).classList.add("show"); }
+const oAcikMi = () => $("of").classList.contains("show") || $("oAl").classList.contains("show");
+function oKapat(geri) { if (!oAcikMi()) return; $("of").classList.remove("show"); $("oAl").classList.remove("show"); if (!geri) history.back(); }
+window.addEventListener("popstate", () => oKapat(true));
+function oYeni() {
+  $("ofB").textContent = "Ne ekleyelim?"; $("ofI").scrollTop = 0;
+  $("ofI").innerHTML = Object.keys(OG).map(g => `<div class="bas">${OG[g][1]}</div><div class="tgr">` + Object.keys(OT).filter(t => OT[t][0] === g).map(t => `<button onclick="oSec('${t}')"><span>${OT[t][1]}</span>${OT[t][2]}</button>`).join("") + "</div>").join("");
+  oAc("of");
+}
+function oSabitGun(rep) {
+  const y = +OD.bugun.slice(0, 4), L = [];
+  [y, y + 1].forEach(Y => OD.sabit[rep].forEach(([a, g]) => L.push(Y + "-" + String(a).padStart(2, "0") + "-" + String(g).padStart(2, "0"))));
+  return L.filter(d => d >= OD.bugun).sort()[0];
+}
+function oSec(t) {
+  const T = OT[t];
+  oF = { tur: t, g: T[0], cat: T[5], text: t === "diger" ? "" : T[2], ait: "", repeat: T[3], uyar: T[4].slice(), date: OD.sabit[T[3]] ? oSabitGun(T[3]) : "", tutar: null, not: "" };
+  oForm();
+}
+function oDuzenle(id) {
+  const x = OD.liste.find(y => y.id === id); if (!x) return;
+  oF = Object.assign({}, x, { g: oGrup(x), uyar: (x.uyar || (x.before ? [x.before] : [])).slice() }); oForm(); oAc("of");
+}
+function oForm() {
+  const f = oF, T = oTur(f), ait = [...new Set(OD.liste.filter(x => x.ait && oGrup(x) === f.g).map(x => x.ait))];
+  $("ofB").textContent = f.id ? "Düzenle" : (f.tur === "diger" ? "Yeni kayıt" : T[2]); $("ofI").scrollTop = 0;
+  const G = (f.gecmis || []).slice().reverse(), uyG = [...new Set(OUY.map(u => u[0]).concat(f.uyar))].sort((a, b) => b - a);
+  $("ofI").innerHTML = (T[7] ? `<div class="obil">${T[7]}</div>` : "")
+    + `<label>Adı<input id="oAd" maxlength="200" value="${esc(f.text)}" placeholder="Örn. Okul taksiti"></label>
+    <label>${OSOR[f.g] || "Kime ya da neye ait?"} (isteğe bağlı)<input id="oAit" maxlength="80" value="${esc(f.ait || "")}" placeholder="${OORN[f.g] || "Örn. Ev interneti"}"></label>
+    ${ait.length ? `<div class="cip" style="margin-top:-6px">${ait.map((a, i) => `<button type="button" onclick="$('oAit').value=this.textContent">${esc(a)}</button>`).join("")}</div>` : ""}
+    <label>Son gün<input id="oTar" type="date" value="${esc(f.date || "")}"></label>
+    <label>Tutar, TL (isteğe bağlı)<input id="oTut" inputmode="decimal" value="${f.tutar == null ? "" : String(f.tutar).replace(".", ",")}" placeholder="Örn. 4.250"></label>
+    <label>Tekrar<select id="oTek">${OTEK.map(([k, a]) => `<option value="${k}"${k === f.repeat ? " selected" : ""}>${a}</option>`).join("")}</select></label>
+    <div class="bas" style="margin-left:0">Ne zaman hatırlatsın?</div>
+    <div class="cip" id="oUy">${uyG.map(g => `<button type="button" data-g="${g}" class="${f.uyar.includes(g) ? "on" : ""}" onclick="this.classList.toggle('on')">${(OUY.find(u => u[0] === g) || [0, g + " gün önce"])[1]}</button>`).join("")}</div>
+    <div class="hnot" style="margin:-4px 0 16px">Son gün de hatırlatır. Günü geçerse sen "${T[6]}" diyene kadar her sabah ${OD.saat}'da tekrar gelir.</div>
+    <label>Not (isteğe bağlı)<textarea id="oNt" rows="3" maxlength="1000" placeholder="Poliçe no, sicil no, telefon…">${esc(f.not || "")}</textarea></label>
+    <button class="obuy" id="oKay" onclick="oKaydet()">Kaydet</button>`
+    + (G.length ? `<div class="bas" style="margin:24px 0 4px">Geçmiş</div>` + G.map(g => `<div class="ogc"><span>${oGun(oIso(new Date(g.t)))}</span><span>${g.tutar ? oTL(g.tutar) : T[6]}</span></div>`).join("") : "")
+    + (f.id ? `<button class="osil" onclick="oSil(this)">Kaydı sil</button>` : "");
+  $("oTek").onchange = () => { const r = $("oTek").value; if (OD.sabit[r]) $("oTar").value = oSabitGun(r); };
+}
+// "4.250", "4.250,50", "4250.5" -> sayi; bos -> null; anlasilmazsa NaN
+function oSayi(s) {
+  s = s.replace(/\s|TL|₺/gi, ""); if (!s) return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+}
+async function oKaydet() {
+  const tutar = oSayi($("oTut").value), text = $("oAd").value.trim();
+  if (!text) { toastGoster("Adını yaz"); $("oAd").focus(); return; }
+  if (!$("oTar").value) { toastGoster("Son günü seç"); $("oTar").focus(); return; }
+  if (Number.isNaN(tutar)) { toastGoster("Tutarı sayı olarak yaz"); $("oTut").focus(); return; }
+  $("oKay").disabled = true;
+  const ok = await oIs({ islem: "kaydet", id: oF.id, tur: oF.tur, g: oF.g, cat: oF.cat, text, ait: $("oAit").value.trim(), date: $("oTar").value, tutar,
+    repeat: $("oTek").value, uyar: [...document.querySelectorAll("#oUy .on")].map(b => +b.dataset.g), not: $("oNt").value }, "Kaydedildi");
+  if (ok) oKapat(); else $("oKay").disabled = false;
+}
+async function oSil(b) {   // ikinci dokunusta siler
+  if (!b.dataset.emin) { b.dataset.emin = 1; b.textContent = "Emin misin? Silmek için tekrar dokun"; setTimeout(() => { delete b.dataset.emin; b.textContent = "Kaydı sil"; }, 4000); return; }
+  if (await oIs({ islem: "sil", id: oF.id }, "Silindi")) oKapat();
+}
+function oOde(id) {
+  const x = OD.liste.find(y => y.id === id); if (!x) return; const T = oTur(x);
+  $("oAlI").innerHTML = `<h3>${esc(x.text)}</h3><p>${[esc(x.ait || ""), esc(x.taksit || ""), "son gün " + oGun(x.son)].filter(Boolean).join(" · ")}<br>${x.repeat && x.repeat !== "none" ? "Onaylayınca bir sonraki tarihe geçer." : "Onaylayınca bitenlere gider."}</p>
+    <div class="ofi" style="padding:0;overflow:visible"><label>Ödenen tutar, TL (isteğe bağlı)<input id="oOT" inputmode="decimal" value="${x.tutar == null ? "" : String(x.tutar).replace(".", ",")}"></label>
+    <button class="obuy" onclick="oOdeTamam('${x.id}')">${T[6]}</button><button class="osil" style="color:#9aa6b8" onclick="oKapat()">Vazgeç</button></div>`;
+  oAc("oAl");
+}
+async function oOdeTamam(id) {
+  const tutar = oSayi($("oOT").value); if (Number.isNaN(tutar)) { toastGoster("Tutarı sayı olarak yaz"); return; }
+  if (!await oIs({ islem: "ode", id, tutar })) return;
+  oKapat(); const x = OD.liste.find(y => y.id === id);
+  toastGoster(x && !x.bitti ? "Tamam. Sonraki: " + oGun(x.son) : "Tamam, bitenlere taşındı", "Geri al", () => oIs({ islem: "geri", id }, "Geri alındı"));
+}
+sekme({ "#hatirlatma": "hat", "#odeme": "od" }[location.hash] || "not");
+oYukle(); setInterval(() => { if (!document.hidden && !oAcikMi()) oYukle(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !oAcikMi()) oYukle(); });
 </script>
 </body>
 </html>
