@@ -276,6 +276,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .rap{display:flex;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.06);font-size:14.5px;line-height:1.45}
 .rap b{flex:0 0 42px;font-size:13px;line-height:21px;color:#9aa6b8}.rap span{flex:1;min-width:0}
 .rap.onem span{color:#ffc27a}.rap.izle{cursor:pointer}.rap i{flex:0 0 auto;font-style:normal;font-size:12.5px;line-height:21px;color:#7fd3ff}
+/* Mert 2026-12-25: Kameralar sekmesinin altindaki kartlar kapali durur, dokununca acilir */
+.kat{padding:12px 14px}.kat>.row{cursor:pointer;gap:12px}.kat .ico{width:40px;height:40px;flex-basis:40px}.kat .kic{display:none}.kat.acik .kic{display:block}
+.kat .nm{font-size:16px}.kat>.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kat .ok{flex:0 0 auto;color:#8e99a8;transition:transform .2s}.kat.acik .ok{transform:rotate(180deg)}
+.kat .yeni{flex:0 0 auto;font-size:12px;font-weight:700;color:#fff;background:#ff6b5a;border-radius:10px;padding:2px 8px;white-space:nowrap}
 .kfil{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
 .kfil button{font:inherit;font-size:12.5px;font-weight:600;color:#c3cad5;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 11px;cursor:pointer}
 .kfil button.on{color:#0d1a26;background:#7fd3ff;border-color:#7fd3ff}
@@ -464,43 +469,53 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="ptl">Kameralar</div>
       <div id="kamList"></div>
     <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
-    <div class="card" id="rapKart" style="display:none">
-      <div class="row">
+    <div class="card kat" id="rapKart" data-k="rap" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></span>
-        <div class="tx"><div class="nm">Akşam raporu</div><div class="sub" id="rapZaman"></div></div>
+        <div class="tx"><div class="nm">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
+      <div class="kic">
       <div class="rapo" id="rapOzet"></div>
       <div id="rapList"></div>
       <div class="kfil" id="rapGun"></div>
+      </div>
     </div>
     <!-- Mert 2026-12-22 (Kameralar sekmesinde, Mert): kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
-    <div class="card" id="kolKart" style="display:none">
-      <div class="row">
+    <div class="card kat" id="kolKart" data-k="kol" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="M17 10l4-2v8l-4-2"/></svg></span>
-        <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Kameraların gördükleri · dokun, o anı izle</div></div>
+        <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Yükleniyor…</div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
+      <div class="kic">
       <div class="kfil" id="kolFil"></div>
       <div id="kolList"></div>
       <button class="kolda" id="kolDaha" onclick="kolN += 20; kolCiz()" style="display:none">Daha fazla göster</button>
+      </div>
     </div>
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
-    <div class="card">
-      <div class="row">
+    <div class="card kat" data-k="tn">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico" id="tnIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-        <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç)</div></div>
-        <div class="sw" id="tnSw" role="switch" onclick="tanimaTap('kamera_tanima')"></div>
+        <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub" id="tnKisa"></div></div>
+        <div class="sw" id="tnSw" role="switch" onclick="event.stopPropagation();tanimaTap('kamera_tanima')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
+      <div class="kic">
+      <div class="note">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç)</div>
       <div class="note" id="tnNote">Yükleniyor…</div>
       <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
-    </div>
-    <div class="card">
-      <div class="row">
-        <span class="ico" id="bbIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M3 18h18"/><path d="M8 14h3"/><circle cx="16" cy="13" r="2"/></svg></span>
-        <div class="tx"><div class="nm">Bebek izleme · salon kamerası</div><div class="sub">2 dk kıpırtı yoksa "Bebek uyudu", sakinken en ufak kıpırtıda "Bebek kıpırdadı / uyandı". Sadece kıpırtıya bakar, tüm görüntüde. Kayıt yok.</div></div>
-        <div class="sw" id="bbSw" role="switch" onclick="tanimaTap('bebek_izleme')"></div>
       </div>
+    </div>
+    <div class="card kat" data-k="bb">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico" id="bbIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M3 18h18"/><path d="M8 14h3"/><circle cx="16" cy="13" r="2"/></svg></span>
+        <div class="tx"><div class="nm">Bebek izleme</div><div class="sub" id="bbKisa"></div></div>
+        <div class="sw" id="bbSw" role="switch" onclick="event.stopPropagation();tanimaTap('bebek_izleme')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="note">2 dk kıpırtı yoksa "Bebek uyudu", sakinken en ufak kıpırtıda "Bebek kıpırdadı / uyandı". Sadece kıpırtıya bakar, tüm görüntüde. Kayıt yok.</div>
       <div class="note" id="bbNote">Yükleniyor…</div>
       <button class="alanBtn" onclick="alanAc()">Beşik alanını seç</button>
+      </div>
     </div>
     </div>
   </div>
@@ -693,11 +708,13 @@ function renderTanima() {
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
   const sur = Object.entries(t.surekli || {}).map(([ad, d]) => " · " + ad + " sürekli izleniyor (son bakış " + new Date(d.t * 1000).toTimeString().slice(0, 8)
     + ((d.gordu || []).length ? ", görülen: " + d.gordu.map(k => ADI[k] || k).join(", ") : "") + ((d.duran || []).length ? ", hareketsiz (sayılmadı): " + d.duran.map(k => ADI[k] || k).join(", ") : "") + (d.not ? ", " + d.not : "") + ")").join("");
+  $("tnKisa").textContent = t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı";
   $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + (t.tanima ? sur : "") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
   const b = t.bebek || {};
   const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Sakin (2 dk böyle kalırsa uyudu sayılır)", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
   const ol = b.olcum, kip = ol && ol.kisa != null ? " · kıpırtı %" + (Math.max(ol.kisa, ol.uzun || 0) * 100).toFixed(1) + (ol.esik ? " (sınır %" + (ol.esik * 100).toFixed(1) + ")" : "") : "";
+  $("bbKisa").textContent = !t.bebek_on ? "Kapalı" : DUR[b.durum] || b.durum || "Açık";
   $("bbNote").textContent = (!t.bebek_on ? "Kapalı" : (DUR[b.durum] || b.durum || "") + kip + (b.son ? " · Son: " + b.son : "") + (b.not ? " · Hata: " + b.not : "") + (b.yol && b.yol !== "sürekli" ? " · " + b.yol : ""))
     + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
@@ -1262,7 +1279,23 @@ async function disKapi() {
 <script>
 // Mert 2026-12-22: Kamera olaylari. Ornek: "Kumes kamerasi · insan · 14:32". Dokununca sadece o aralik kayittan oynar, Kapat ile kapanir.
 const KOL_IKON = { person: "🧍", cat: "🐈", dog: "🐕", car: "🚗", truck: "🚚", motorcycle: "🏍", bird: "🐦" };
-let KOL = [], kolN = 15, kolF = "", kolAcik = null, kolParca = 0;
+// Mert 2026-12-25: kartlar tek satir, dokununca acilir (ayni anda biri). "N yeni" = son acistan beri gelenler.
+const katGor = k => { try { return +localStorage["kat_" + k] || 0; } catch (e) { return 0; } };
+const katAcik = k => document.querySelector('.kat[data-k="' + k + '"]').classList.contains("acik");
+function katYeni(k, zamanlar) {
+  const el = document.querySelector('.kat[data-k="' + k + '"] .yeni'), son = Math.max(0, ...zamanlar);
+  if (katAcik(k) && son) { try { localStorage["kat_" + k] = son; } catch (e) { /* */ } }
+  const n = zamanlar.filter(t => t > katGor(k)).length;
+  el.textContent = k === "rap" ? "yeni" : n + " yeni"; el.style.display = n ? "" : "none";
+}
+function katAc(kart, ac) {
+  if (ac === undefined) ac = !kart.classList.contains("acik");
+  document.querySelectorAll(".kat").forEach(x => { x.classList.toggle("acik", x === kart && ac); x.querySelector(".row").setAttribute("aria-expanded", x === kart && ac); });
+  if (ac && kart.dataset.k === "kol") { kolN = 8; kolCiz(); }
+  if (ac && kart.dataset.k === "rap") rapCiz();
+  if (ac && kart.getBoundingClientRect().top < 0) kart.scrollIntoView({ block: "start" });
+}
+let KOL = [], kolN = 8, kolF = "", kolAcik = null, kolParca = 0;
 function kolZaman(t) {
   const d = new Date(t * 1000), b = new Date(), dn = new Date(Date.now() - 86400000);
   const hm = d.toTimeString().slice(0, 5);
@@ -1275,7 +1308,10 @@ function kolCiz() {
   const kams = [...new Set(KOL.map(o => o.kamera))];
   $("kolFil").innerHTML = kams.length > 1 ? ['<button class="' + (kolF ? "" : "on") + '" data-k="">Hepsi</button>']
     .concat(kams.map(k => '<button class="' + (kolF === k ? "on" : "") + '" data-k="' + k.replace(/"/g, "&quot;") + '"></button>')).join("") : "";
-  [...$("kolFil").querySelectorAll("button")].forEach(b => { if (b.dataset.k) b.textContent = b.dataset.k; b.onclick = () => { kolF = b.dataset.k; kolN = 15; kolCiz(); }; });
+  [...$("kolFil").querySelectorAll("button")].forEach(b => { if (b.dataset.k) b.textContent = b.dataset.k; b.onclick = () => { kolF = b.dataset.k; kolN = 8; kolCiz(); }; });
+  const s0 = KOL[0];
+  $("kolNot").textContent = s0 ? kolZaman(s0.t) + " · " + kolBas(s0.ne.join(", ")) + " · " + s0.kamera : "Bugün ve dün bir şey görülmedi";
+  katYeni("kol", KOL.map(o => o.t));
   const l = KOL.filter(o => !kolF || o.kamera === kolF), el = $("kolList");
   el.innerHTML = l.length ? "" : '<div class="note" style="padding:8px 4px">Bugün ve dün bir şey görülmedi.</div>';
   l.slice(0, kolN).forEach(o => {
@@ -1330,7 +1366,7 @@ let RAP = [], rapI = 0;
 const rapSaat = t => new Date(t * 1000).toTimeString().slice(0, 5);
 function rapCiz() {
   const r = RAP[rapI]; $("rapKart").style.display = r ? "" : "none"; if (!r) return;
-  $("rapZaman").textContent = kolZaman(r.t); $("rapOzet").textContent = r.ozet;
+  $("rapZaman").textContent = kolZaman(r.t) + " · " + r.ozet; katYeni("rap", RAP.map(x => x.t)); $("rapOzet").textContent = r.ozet;
   const el = $("rapList"); el.innerHTML = "";
   r.maddeler.forEach(m => {
     const d = document.createElement("div"); d.className = "rap" + (m.onem ? " onem" : "") + (m.klip ? " izle" : "");
@@ -1351,7 +1387,7 @@ async function rapYukle() {
     const r = await fetch("/api/telefon/rapor", { cache: "no-store" }); if (!r.ok) return;
     const y = (await r.json()).raporlar || []; if (!RAP[0] || !y[0] || y[0].t !== RAP[0].t) rapI = 0;
     RAP = y; rapCiz();
-    if (rapGit && RAP.length) { rapGit = false; setTimeout(() => $("rapKart").scrollIntoView({ block: "start" }), 300); }
+    if (rapGit && RAP.length) { rapGit = false; katAc($("rapKart"), true); setTimeout(() => $("rapKart").scrollIntoView({ block: "start" }), 300); }
   } catch (e) { /* */ }
 }
 rapYukle(); setInterval(rapYukle, 120000);
