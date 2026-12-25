@@ -293,6 +293,7 @@ class SurekliKare:
         self.bayt = 0
         self.parca = 0
         self.kare_say = 0
+        self.olcu = {"coz_sn": 0, "tam_coz": 0}   # toplam cozme suresi; anahtar karesi bulunamayip tumu cozulen parca sayisi
         self.baglanti = time.time()
         self.p = None
 
@@ -349,7 +350,10 @@ class SurekliKare:
 
     def _coz(self, veri):
         """Parcanin ilk anahtar karesi -> JPEG (yoksa tum parca cozulur, son kare)."""
+        t0 = time.time()
         for ek in (["-skip_frame", "nokey"], []):
+            if not ek:
+                self.olcu["tam_coz"] += 1
             cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2"] + ek + [
                 "-i", "pipe:0", "-an", "-vf", f"scale={self.genislik}:-2", "-q:v", "4" if self.genislik <= 960 else "2", "-f", "image2pipe",
                 "-vcodec", "mjpeg", "pipe:1"] + (["-frames:v", "1"] if ek else [])
@@ -363,6 +367,8 @@ class SurekliKare:
             except subprocess.TimeoutExpired:
                 self.p.kill()
                 out, err = self.p.communicate()
+            self.olcu["coz_sn"] = round(self.olcu["coz_sn"] + time.time() - t0, 1)
+            t0 = time.time()
             son = out.rfind(b"\xff\xd8")
             if son >= 0 and out.find(b"\xff\xd9", son) > 0:
                 return out[son:out.find(b"\xff\xd9", son) + 2]

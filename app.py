@@ -8237,12 +8237,39 @@ def _rapor_olay_gun():
     return dict(say)
 
 
+def _surec_yuk(sn=4):
+    """Islemciyi en cok kullanan 8 surec (% tek cekirdek). Komutun sadece adi yazilir (adres/anahtar icerebilir)."""
+    def oku():
+        out = {}
+        for p in os.listdir("/proc"):
+            if p.isdigit():
+                try:
+                    with open(f"/proc/{p}/stat") as f:
+                        s = f.read()
+                    ad, r = s[s.index("(") + 1:s.rindex(")")], s[s.rindex(")") + 2:].split()
+                    out[p] = (ad, int(r[1]), sum(int(x) for x in r[11:15]))   # kendi + biten cocuklari
+                except (OSError, ValueError, IndexError):
+                    pass
+        return out
+    a = oku()
+    time.sleep(sn)
+    b = oku()
+    hz = os.sysconf("SC_CLK_TCK")
+    say = collections.Counter()
+    for p, (ad, _, t) in b.items():
+        say[f"{ad}:{p}"] = round(100 * max(0, t - (a[p][2] if p in a else 0)) / hz / sn)
+    return dict(x for x in say.most_common(8) if x[1] > 0)
+
+
 def _rapor_yuk():
     """Laptop yuku: son 1 saatin 5 dk'lik islemci ortalamalari (%), sicaklik, bir tanimanin suresi (sn)."""
     kova = collections.defaultdict(list)
     for x in list(_sunucu["gecmis"]):
         kova[int(x[0]) // 300 * 300].append(x[1])
     return {"cpu_5dk": {RAPOR.saat(k)[-5:]: round(sum(v) / len(v)) for k, v in sorted(kova.items())},
+            "isi_5dk": {RAPOR.saat(x[0])[-5:]: x[2] for x in list(_sunucu["gecmis"])[::30] if len(x) > 2},
+            "surecler": _surec_yuk() if request.args.get("surec") else None,
+            "akis": {str(c)[-6:]: dict(s.olcu, parca=s.parca, kare=s.kare_say) for c, s in list(IZCI.surekli.items())},
             "sicaklik": _sicaklik(), "yuk": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
             "tani_sn": TANIMA.son_sure}
 
