@@ -8237,6 +8237,16 @@ def _rapor_olay_gun():
     return dict(say)
 
 
+def _rapor_yuk():
+    """Laptop yuku: son 1 saatin 5 dk'lik islemci ortalamalari (%), sicaklik, bir tanimanin suresi (sn)."""
+    kova = collections.defaultdict(list)
+    for x in list(_sunucu["gecmis"]):
+        kova[int(x[0]) // 300 * 300].append(x[1])
+    return {"cpu_5dk": {RAPOR.saat(k)[-5:]: round(sum(v) / len(v)) for k, v in sorted(kova.items())},
+            "sicaklik": _sicaklik(), "yuk": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None,
+            "tani_sn": TANIMA.son_sure}
+
+
 @app.route("/api/rapor/paket")
 def api_rapor_paket():
     if not _rapor_yetki():
@@ -8256,7 +8266,7 @@ def api_rapor_paket():
             "tanima": {"acik": ayar("kamera_tanima"), "hata": TANIMA.hata, "surekli": IZCI.surekli_durum, "kare_hata": RAPOR.hata,
                        "son_bakislar": [dict(x, saat=RAPOR.saat(x["t"])) for x in IZCI.olaylar if izinli_kamera(x["kamera"])][:10],
                        # son 3 gunun olay sayisi ve kamera basina son hareket / son bakis: "0 olay" neden, buradan anlasilir
-                       "evim_acilis": RAPOR.saat(_EVIM_START), "olay_gun": _rapor_olay_gun(),
+                       "yuk": _rapor_yuk(), "evim_acilis": RAPOR.saat(_EVIM_START), "olay_gun": _rapor_olay_gun(),
                        "kameralar": {a: {"son_hareket": RAPOR.saat(_last_motion[c]) if _last_motion.get(c) else None,
                                          "son_bakis": RAPOR.saat(IZCI.son_analiz[c]) if IZCI.son_analiz.get(c) else None,
                                          "hata": IZCI.bakis_hata.get(a)}

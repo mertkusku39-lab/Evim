@@ -17,7 +17,9 @@ YASAK = ("salon", "bebek")
 KARE_SAATLERI = (8, 11, 14, 17, 20)     # TR; her kameradan duzenli kare
 SAKLA_SN = 2 * 86400
 OLAY_ARA_SN = 300                       # ayni kamerada olay karesi en fazla 5 dk'da bir (insan 1 dk)
-EN_COK_OLAY = 24                        # zip'e giren olay karesi
+INSAN_ARA_SN = {"kumes": 15}            # Mert 2026-12-25: "insan ne yaptiysa onu da yaz" -> kumeste sik kare (yoksa 1 dk)
+EN_COK_OLAY = 36                        # zip'e giren olay karesi
+EN_COK_INSAN = 18                       # kamera basina insan karesi (bahce kumesi, kumes bahceyi disarida birakmasin)
 RAPOR_SAKLA = 14
 _AD = re.compile(r"^(\d+)-(o|d|s)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
 
@@ -68,7 +70,8 @@ class Rapor:
             if not kare or not bulunan or not izinli_kamera(ad):
                 return
             insan = "person" in bulunan
-            if t - self.son.get((cid, insan), 0) < (60 if insan else OLAY_ARA_SN):
+            if t - self.son.get((cid, insan), 0) < (next((v for w, v in INSAN_ARA_SN.items() if w in _ascii(ad)), 60)
+                                                        if insan else OLAY_ARA_SN):
                 return
             self.son[(cid, insan)] = t
             self._kaydet(t, "o", cid, max(bulunan, key=lambda k: (k == "person", bulunan[k])), kare)
@@ -126,7 +129,8 @@ class Rapor:
                 {"d": duzenli, "o": olay, "s": suluk}[m.group(2)].append((int(m.group(1)), m.group(3), m.group(4), ad))
         # once insan, sonra arac/hayvan, en son kuslar; her grupta gune esit yayilarak
         sec = []
-        for grup in ([o for o in olay if o[2] == "person"], [o for o in olay if o[2] not in ("person", "bird")],
+        insan = [[o for o in olay if o[2] == "person" and o[1] == c] for c in sorted({o[1] for o in olay})]
+        for grup in ([g[i * len(g) // n] for g in insan for n in [min(len(g), EN_COK_INSAN)] for i in range(n)], [o for o in olay if o[2] not in ("person", "bird")],
                      [o for o in olay if o[2] == "bird"]):
             n = min(len(grup), EN_COK_OLAY - len(sec), 3 if grup and grup[0][2] == "bird" else EN_COK_OLAY)
             sec += [grup[i * len(grup) // n] for i in range(n)]

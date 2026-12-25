@@ -280,8 +280,9 @@ class SurekliKare:
     ffmpeg'e sadece o parcanin ilk anahtar karesini cozdurur. Boylece her parcada (birkac saniyede bir) taze bir kare
     gelir, islemci az yorulur. Tuya adresi ~10 dk gecerli: 9 dk'da bir ya da hata gelince yeni adres alinir."""
 
-    def __init__(self, adres_al, tek_adres=False, genislik=960):
+    def __init__(self, adres_al, tek_adres=False, genislik=960, ara=0):
         self.adres_al = adres_al
+        self.ara = ara               # iki kare arasi en az kac sn (0 = her parca); aradaki parcalar indirilmez, cozulmez
         self.genislik = genislik
         self.tek_adres = tek_adres   # kare_al icin: adres bir kez denenir, bitince durur
         self.bitti = False
@@ -377,6 +378,7 @@ class SurekliKare:
             oturum = requests.Session()
             anahtarlar = {}
             son_sira = None
+            son_kare = 0
             hata_say = 0
             try:
                 url = self.adres_al()
@@ -396,6 +398,11 @@ class SurekliKare:
                         yeni = [p for p in parcalar if son_sira is None or p[0] > son_sira]
                         if son_sira is None or (yeni and yeni[0][0] > son_sira + 3):
                             yeni = yeni[-3:] if self.tek_adres else yeni[-1:]   # ilk acilista ya da cok geride kaldiysak: sadece en son parca
+                        if self.ara and yeni:
+                            if time.time() - son_kare < self.ara:
+                                time.sleep(max(1.0, min(hedef / 2, 4.0)))
+                                continue
+                            yeni = yeni[-1:]
                         for sira, purl, anahtar, harita in yeni:
                             veri = self._indir(oturum, purl)
                             if anahtar and anahtar.get("METHOD", "NONE") != "NONE":
@@ -410,6 +417,7 @@ class SurekliKare:
                             if len(jpg) < (7000 if self.genislik <= 960 else 40000):
                                 continue   # siyah "yukleniyor" karesi
                             self.kare_say += 1
+                            son_kare = time.time()
                             with self.kilit:
                                 self.kareler = (self.kareler + [(time.time(), jpg)])[-15:]
                             self.hata = ""
@@ -466,8 +474,10 @@ def _ozellik(satir, taban):
 class KameraIzci:
     """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
-    SUREKLI = ("bahce",)   # Mert 2026-12-18: simdilik sadece bahce kamerasi surekli izlenir
-    SUREKLI_ARALIK = 5
+    # hareket bildirimi beklemeden surekli izlenen kameralar: ad -> kac sn'de bir bakilir.
+    # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali); laptop yorulmasin diye seyrek.
+    SUREKLI = {"bahce": 5, "kumes": 10}
+    KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
@@ -619,15 +629,14 @@ class KameraIzci:
 
     def _degerlendir(self, cid, ad, listeler, kaydet=True, kare=None):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
-        bulunan, araclar, sessiz = {}, [], {}
+        bulunan, araclar = {}, []
+        kumes = "kumes" in _ascii(ad)
         for liste in listeler:
             for x in liste:
                 if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
-                    if x["s"] == "bird" and any(w in _ascii(ad) for w in ("kumes", "kanarya")):
-                        # kumeste/kanarya kafesinde kus hep var: oralarda kus bildirilmez (Mert 2026-12-18).
-                        # Mert 2026-12-22: kumesteki kuslar telefondaki "Kamera olaylari" listesinde gorunsun (bildirim yok).
-                        if "kumes" in _ascii(ad):
-                            sessiz["bird"] = max(sessiz.get("bird", 0), x["p"])
+                    if kumes and x["s"] not in self.KUMES_SINIF:
+                        continue
+                    if x["s"] == "bird" and "kanarya" in _ascii(ad):   # kafeste kus hep var (Mert 2026-12-18)
                         continue
                     if x["s"] in ARAC:
                         araclar.append(x)
@@ -645,9 +654,9 @@ class KameraIzci:
         self.park[cid] = eski[-20:]
         if kaydet or bulunan:
             self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
-        if (bulunan or sessiz) and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
+        if bulunan and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
             try:
-                self.olay_cb(cid, ad, dict(sessiz, **bulunan), kare)
+                self.olay_cb(cid, ad, dict(bulunan), kare)
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
@@ -668,29 +677,35 @@ class KameraIzci:
             time.sleep(1)
 
     def _surekli_tur(self):
-        """Mert 2026-12-18: bahce kamerasi hareket bildirimi beklenmeden surekli izlenir (5 sn'de bir kare).
+        """SUREKLI'deki kameralar (bahce, kumes) hareket bildirimi beklenmeden izlenir.
         Tek karede yanlis tanima olmasin diye: ayni sey son 3 bakista 2 kez ya da tek seferde cok emin (+%20) gorulmeli."""
-        kams = [(c, a) for c, a, salon in self.kameralar()
-                if not salon and any(w in _ascii(a) for w in self.SUREKLI)] if self.acik("kamera_tanima") else []
+        kams = []
+        if self.acik("kamera_tanima"):
+            for c, a, salon in self.kameralar():
+                sn = next((v for w, v in self.SUREKLI.items() if w in _ascii(a)), None)
+                if sn and not salon:
+                    kams.append((c, a, sn))
         for cid in list(self.surekli):
-            if cid not in [c for c, _ in kams]:
+            if cid not in [k[0] for k in kams]:
                 self.surekli.pop(cid).durdur()
         now = time.time()
-        for cid, ad in kams:
+        for cid, ad, aralik in kams:
+            kumes = "kumes" in _ascii(ad)
             if cid not in self.surekli:
-                sk = SurekliKare(lambda c=cid: self.adres(c))
+                sk = SurekliKare(lambda c=cid: self.adres(c), ara=aralik - 2 if aralik > 5 else 0)
                 sk.baslat()
                 self.surekli[cid] = sk
                 self.son_sk[cid] = (0, None, [])
             sk = self.surekli[cid]
             t_son, k_son, gecmis = self.son_sk[cid]
-            if now - t_son < self.SUREKLI_ARALIK:
+            if now - t_son < aralik:
                 continue
             kare, _ = sk.al(0)
             if kare is None or kare is k_son:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
-            liste = [x for x in self.t.tani(kare) if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]]
+            liste = [x for x in self.t.tani(kare) if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
+                     and (not kumes or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})
             liste = self._hareketli(k_son, kare, liste)
             gecmis = (gecmis + [liste])[-3:]
