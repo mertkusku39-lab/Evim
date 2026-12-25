@@ -2139,10 +2139,10 @@ def api_anne_isiklar():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "aa57365d4b83ba936a9c0ff6222276626c787f7619ad50138a380e19fe4388f8"
+KOY3D_SHA = "5ba6d171c091f0ec1be023af3d797edc6fafa135ddf36af59b786d351a533160"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")}
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
 def koy3d_surum():
@@ -8402,6 +8402,41 @@ def api_telefon_kayit():
         return "Kayıt yok.", 404
     KAYIT.hvc1_duzelt(yol)
     return send_file(yol, mimetype="video/mp4", conditional=True, max_age=0)
+
+
+_koy_kare, _koy_kare_kilit = {}, threading.Lock()   # kamera -> (kayit dosyasi, zaman, jpeg)
+
+
+@app.route("/api/koy/kamera-kare")
+@login_required
+def api_koy_kamera_kare():
+    """Koy ana ekraninda kapali duran kameranin son goruntusu (Mert 2026-12-25): surekli izlenen kameranin son karesi,
+    yoksa son kayit parcasinin son karesi. Salon gibi kaydi olmayan kameralar verilmez."""
+    kid = request.args.get("id", "")
+    ad = KAYIT.adlar.get(kid, "") if KAYIT is not None else ""
+    if not ad or _kayit_haric(ad):
+        return "", 404
+    sk = IZCI.surekli.get(kid)
+    kare = sk.kareler[-1:] if sk else []
+    if kare and time.time() - kare[0][0] < 600:
+        t, jpg = kare[0]
+    else:
+        p = next((p for p in reversed(KAYIT.parcalar(kid, time.time() - 86400, time.time())) if p.get("dosya")), None)
+        yol = KAYIT.yol(kid, p["dosya"]) if p else None
+        if not yol:
+            return "", 404
+        with _koy_kare_kilit:   # ayni anda tek ffmpeg: laptop yorulmasin
+            if _koy_kare.get(kid, ("",))[0] != p["dosya"]:
+                try:
+                    r = subprocess.run(["ffmpeg", "-v", "error", "-sseof", "-6", "-skip_frame", "nokey", "-i", yol, "-frames:v", "1", "-vf", "scale=640:-2",
+                                        "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"], capture_output=True, timeout=20).stdout
+                except (OSError, subprocess.SubprocessError):
+                    r = b""
+                _koy_kare[kid] = (p["dosya"], p["t"] + p["sure"], r)
+            _, t, jpg = _koy_kare[kid]
+    if not jpg:
+        return "", 404
+    return app.response_class(jpg, mimetype="image/jpeg", headers={"Cache-Control": "no-store", "X-Zaman": str(int(t))})
 
 
 @app.route("/api/bebek/kare")

@@ -462,6 +462,18 @@ document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preven
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <link rel="stylesheet" href="/static/ajanda.css?v=1219b">
+<link rel="stylesheet" href="/static/koy-neon.css?v=1225a">
+<script>
+// Mert 2026-12-25: yatay iPad'de yeni koy ekrani (static/koy-neon.js). Dar, dik ya da eski ekranda alttaki eski duzen; ?eski=1 her zaman eskisini acar
+function nEkran() {
+  return innerWidth >= 1000 && innerHeight >= 560 && innerWidth / innerHeight >= 1.2 && !/[?&]eski=1/.test(location.search)
+    && !!window.CSS && CSS.supports("inset", "0") && (CSS.supports("mask-size", "100%") || CSS.supports("-webkit-mask-size", "100%"));
+}
+if (nEkran()) document.documentElement.classList.add("neon");
+addEventListener("resize", () => { clearTimeout(nEkran.t); nEkran.t = setTimeout(() => {   // iPad dondurulunce uygun duzene gec (klavye acilinca degil)
+  if (!/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || "") && document.documentElement.classList.contains("neon") !== nEkran()) location.reload();
+}, 400); });
+</script>
 </head>
 <body>
 <div class="top">
@@ -2325,5 +2337,6 @@ loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  /
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
+<script src="/static/koy-neon.js?v=1225a"></script>
 </body>
 </html>
