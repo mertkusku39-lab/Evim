@@ -276,6 +276,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .rap{display:flex;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.06);font-size:14.5px;line-height:1.45}
 .rap b{flex:0 0 42px;font-size:13px;line-height:21px;color:#9aa6b8}.rap span{flex:1;min-width:0}
 .rap.onem span{color:#ffc27a}.rap.izle{cursor:pointer}.rap i{flex:0 0 auto;font-style:normal;font-size:12.5px;line-height:21px;color:#7fd3ff}
+.sul1{display:flex;align-items:center;gap:12px;padding:9px 2px;border-top:1px solid rgba(255,255,255,.06)}.sul1:first-child{border-top:0}
+.sul1 .sr{position:relative;flex:0 0 58px;height:84px;border-radius:10px;overflow:hidden;background:#000}.sul1 .sr img{position:absolute;max-width:none}
+.sul1 .sr i{position:absolute;height:2px;background:#35d0ff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.sul1 .st{flex:1;min-width:0}.sul1 .st b{display:block;font-size:14.5px}.sul1 .st small{display:block;font-size:12px;color:#8e99a8;margin-top:4px}
+.sul1 .sb{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:7px;overflow:hidden}.sul1 .sb i{display:block;height:100%;border-radius:4px;background:#35b8f0}
+.sul1 .sy{flex:0 0 auto;min-width:46px;text-align:right;font-size:18px;font-weight:700}.sul1.az .sb i{background:#ff6b5a}.sul1.az .sy{color:#ff9b8f}
+#suFoto{display:block;width:100%;border-radius:12px;margin-top:10px}
 /* Mert 2026-12-25: Kameralar sekmesinin altindaki kartlar kapali durur, dokununca acilir */
 .kat{padding:12px 14px}.kat>.row{cursor:pointer;gap:12px}.kat .ico{width:40px;height:40px;flex-basis:40px}.kat .kic{display:none}.kat.acik .kic{display:block}
 .kat .nm{font-size:16px}.kat>.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -478,6 +485,19 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="rapo" id="rapOzet"></div>
       <div id="rapList"></div>
       <div class="kfil" id="rapGun"></div>
+      </div>
+    </div>
+    <!-- Mert 2026-12-25: kanarya suluklarinin dolulugu (gunde bir, isik acilip cekilen resimden Claude okur) -->
+    <div class="card kat" id="suKart" data-k="su" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span>
+        <div class="tx"><div class="nm">Kanarya sulukları</div><div class="sub" id="suKisa"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+        <div id="suList"></div>
+        <div class="note" id="suYok"></div>
+        <img id="suFoto" alt="Kanarya odası" loading="lazy" onclick="window.open(this.src)">
+        <div class="note">Yüzdeler fotoğraftan okunur, yaklaşıktır. Mavi çizgi okunan su seviyesi.</div>
       </div>
     </div>
     <!-- Mert 2026-12-22 (Kameralar sekmesinde, Mert): kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
@@ -1361,6 +1381,35 @@ function kolKapat(geri) {
   if (!geri && history.state && history.state.kov) history.back();
 }
 window.addEventListener("popstate", () => { if (kolAcik) kolKapat(true); });
+// Mert 2026-12-25: kanarya suluklari
+let SU = null, suAz = 25;
+function suCiz() {
+  $("suKart").style.display = SU ? "" : "none"; if (!SU) return;
+  const L = SU.suluklar, ok = L.filter(s => s.yuzde != null).sort((a, b) => a.yuzde - b.yuzde), src = "/api/telefon/suluk-foto?t=" + SU.t;
+  $("suKisa").textContent = (ok[0] ? "En az: " + ok[0].ad + " %" + ok[0].yuzde : "Okunamadı") + " · " + kolZaman(SU.t);
+  const el = $("suList"); el.innerHTML = "";
+  const yok = L.filter(s => s.yuzde == null);
+  $("suYok").textContent = yok.length ? "Su çizgisi seçilemeyen " + yok.length + " suluk: " + yok.map(s => s.ad).join("; ") + "." : "";
+  ok.forEach(s => {
+    const d = document.createElement("div"); d.className = "sul1" + (s.yuzde <= suAz ? " az" : "");
+    // kucuk resim: kutunun cevresi; resim 16:9, kutu 0-1 oraninda
+    const [x, y, w, h] = s.kutu, W = 58, H = 84, RH = H / (h * 1.45), RW = RH * 16 / 9, L0 = W / 2 - (x + w / 2) * RW, T0 = H / 2 - (y + h / 2) * RH;
+    d.innerHTML = '<span class="sr"><img alt="">' + '<i></i></span><div class="st"><b></b><div class="sb"><i></i></div><small></small></div><span class="sy"></span>';
+    const im = d.querySelector(".sr img"); im.src = src; im.style.cssText = "width:" + RW + "px;height:" + RH + "px;left:" + L0 + "px;top:" + T0 + "px";
+    d.querySelector(".sr i").style.cssText = "left:" + (L0 + x * RW - 3) + "px;width:" + (w * RW + 6) + "px;top:" + (T0 + (y + h * (1 - s.yuzde / 100)) * RH - 1) + "px";
+    d.querySelector(".sb i").style.width = s.yuzde + "%";
+    d.querySelector("b").textContent = s.ad;
+    d.querySelector("small").textContent = [!s.emin ? "Emin değilim" : "", s.onceki ? kolZaman(s.onceki.t).replace(/ \d\d:\d\d$/, "") + " %" + s.onceki.yuzde + " idi" : ""].filter(Boolean).join(" · ");
+    d.querySelector(".sy").textContent = "%" + s.yuzde;
+    el.appendChild(d);
+  });
+  if ($("suFoto").getAttribute("src") !== src) $("suFoto").src = src;
+}
+async function suYukle() {
+  if (document.hidden) return;
+  try { const r = await fetch("/api/telefon/suluk", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); SU = j.okuma; suAz = j.az || 25; suCiz(); } catch (e) { /* */ }
+}
+suYukle(); setInterval(suYukle, 300000); document.addEventListener("visibilitychange", suYukle);
 // Mert 2026-12-25: aksam raporu; saatli satira dokununca o anin kaydi acilir
 let RAP = [], rapI = 0;
 const rapSaat = t => new Date(t * 1000).toTimeString().slice(0, 5);

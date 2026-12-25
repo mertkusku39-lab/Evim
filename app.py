@@ -536,6 +536,8 @@ AYARLAR = [
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
     ("yeni_cihaz", "Burgaz ekranı", "WiFi'ye yeni cihaz bağlandı uyarısı",
      "Ağa ilk kez bir cihaz bağlanınca üstte uyarı."),
+    ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
+     "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
     ("odeme_bildirim", "Telefon", "Ödeme hatırlatmaları",
      "Notlar > Ödemelerim: vergi, sigorta, muayene, fatura son günü yaklaşınca sabah 09:00'da telefona bildirim."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
@@ -8080,6 +8082,7 @@ def _rapor_ev(t0):
 # --- Kanarya suluklari (Mert 2026-12-25: "yuzde kac dolu, bir deneyelim"; "kanarya isigini acip da bakabilirsin") ------
 # Lamba kapaliysa acilir, tam boy (1080p) kare alinir, lamba eski haline doner. Dolulugu Claude resimden okur.
 SULUK_PATH = os.path.join(DATA_DIR, "suluk.json")
+SULUK_AZ = 25   # yuzde; bu ve altina ilk inisinde telefona bildirim
 _suluk = {"son": 0, "calisiyor": False, "hata": ""}
 
 
@@ -8160,6 +8163,67 @@ def _suluk_acilis():
         _suluk_lamba_yaz(lamba, False)
 
 
+def _suluk_oku():
+    """Kayitli okumalar, en yeni sonda: [{t, suluklar: [{id, ad, kutu, yuzde, emin}]}]"""
+    return (_load_json(SULUK_PATH) or {}).get("okumalar") or []
+
+
+@app.route("/api/rapor/suluk", methods=["POST"])
+def api_rapor_suluk():
+    """Claude'un okudugu doluluklar: {dosya, suluklar: [{id, ad, kutu: [x, y, w, h] (0-1), yuzde: 0-100 ya da null, emin}]}."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    b = request.get_json(silent=True) or {}
+    m = re.fullmatch(r"(\d+)-s-[0-9A-Za-z_]+-\.jpg", str(b.get("dosya") or ""))
+    foto = m and os.path.join(RAPOR.dizin, m.group(0))
+    if not m or not os.path.exists(foto):
+        return jsonify(error="Fotoğraf bulunamadı"), 400
+    try:
+        lst = []
+        for s in b["suluklar"][:20]:
+            kutu = [round(float(v), 4) for v in s["kutu"]]
+            yuzde = None if s.get("yuzde") is None else int(round(float(s["yuzde"])))
+            if len(kutu) != 4 or not all(0 <= v <= 1 for v in kutu) or not kutu[2] or not kutu[3] or not 0 <= (yuzde or 0) <= 100:
+                raise ValueError
+            if not re.fullmatch(r"[a-z0-9_]{1,20}", str(s["id"])) or not str(s["ad"]).strip():
+                raise ValueError
+            lst.append({"id": s["id"], "ad": str(s["ad"]).strip()[:40], "kutu": kutu, "yuzde": yuzde, "emin": bool(s.get("emin"))})
+        if not lst:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return jsonify(error="Suluk listesi hatalı"), 400
+    eski = _suluk_oku()
+    onceki = {s["id"]: s["yuzde"] for o in eski for s in o["suluklar"] if s["yuzde"] is not None and s["emin"]}
+    shutil.copyfile(foto, os.path.join(DATA_DIR, "suluk.jpg"))
+    okuma = {"t": int(m.group(1)), "suluklar": lst}
+    _save_json(SULUK_PATH, dict(_load_json(SULUK_PATH), okumalar=([o for o in eski if o["t"] != okuma["t"]] + [okuma])[-60:]))
+    az = [s for s in lst if s["emin"] and s["yuzde"] is not None and s["yuzde"] <= SULUK_AZ and onceki.get(s["id"], 100) > SULUK_AZ]
+    if az and ayar("suluk_uyari"):
+        bildirim("Kanarya suyu azalıyor", ", ".join(f"{s['ad']} yaklaşık %{s['yuzde']}" for s in az), "suluk", sayfa="kam")
+    return jsonify(ok=True, uyari=len(az))
+
+
+@app.route("/api/telefon/suluk")
+@login_required
+def api_telefon_suluk():
+    ok = _suluk_oku()
+    if not ok:
+        return jsonify(okuma=None)
+    son, gecmis = ok[-1], {}
+    for o in ok[:-1]:
+        for s in o["suluklar"]:
+            if s["yuzde"] is not None:
+                gecmis[s["id"]] = {"t": o["t"], "yuzde": s["yuzde"]}
+    return jsonify(okuma=dict(son, suluklar=[dict(s, onceki=gecmis.get(s["id"])) for s in son["suluklar"]]), az=SULUK_AZ)
+
+
+@app.route("/api/telefon/suluk-foto")
+@login_required
+def api_telefon_suluk_foto():
+    p = os.path.join(DATA_DIR, "suluk.jpg")
+    return send_file(p, mimetype="image/jpeg", max_age=86400) if os.path.exists(p) else ("", 404)   # adreste ?t= var
+
+
 def _rapor_olay_gun():
     say = collections.Counter()
     for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []:
@@ -8192,7 +8256,7 @@ def api_rapor_paket():
                                          "son_bakis": RAPOR.saat(IZCI.son_analiz[c]) if IZCI.son_analiz.get(c) else None,
                                          "hata": IZCI.bakis_hata.get(a)}
                                      for c, a, _ in _tanima_kameralar() if izinli_kamera(a)}},
-            "suluk": {"calisiyor": _suluk["calisiyor"], "hata": _suluk["hata"]},
+            "suluk": {"calisiyor": _suluk["calisiyor"], "hata": _suluk["hata"], "onceki": (_suluk_oku() or [None])[-1]},
             "ev": _rapor_ev(t0)}
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
 
@@ -8746,7 +8810,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
