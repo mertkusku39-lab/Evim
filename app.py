@@ -3416,6 +3416,32 @@ def _usb_diskler():
     return [d for d in json.loads(r.stdout or "{}").get("blockdevices", []) if d.get("type") == "disk"]
 
 
+def _usb_ozet(kok="/mnt/evim-disk", sure=40):
+    """USB diskteki klasorlerde kac foto / video var ve kac GB (rapor paketinde ?usb=1). Ad ve icerik yok, sadece sayilar."""
+    if not os.path.ismount(kok):
+        return None
+    out, bas, tam = {}, time.time(), True
+    for dp, dns, fns in os.walk(kok):
+        dns[:] = [x for x in dns if not x.startswith((".", "$")) and x != "System Volume Information"]
+        if time.time() - bas > sure:
+            tam = False
+            break
+        ad = "/".join(os.path.relpath(dp, kok).split(os.sep)[:2])
+        o = out.setdefault(ad, {"foto": [0, 0], "video": [0, 0], "video_100mb": [0, 0], "diger": [0, 0]})
+        for f in fns:
+            try:
+                b = os.path.getsize(os.path.join(dp, f))
+            except OSError:
+                continue
+            uz = f.rsplit(".", 1)[-1].lower()
+            tur = "video" if uz in ("mov", "mp4", "m4v", "avi", "3gp", "mkv") else "foto" if uz in ("jpg", "jpeg", "heic", "heif", "png", "gif", "webp", "dng") else "diger"
+            for t in [tur] + (["video_100mb"] if tur == "video" and b > 100e6 else []):
+                o[t][0] += 1
+                o[t][1] += b
+    st = shutil.disk_usage(kok)
+    return {"tam": tam, "bos_gb": round(st.free / 1e9), "klasorler": {k: {t: [n, round(b / 1e9, 2)] for t, (n, b) in v.items() if n} for k, v in out.items()}}
+
+
 def _pil_yuzde(oku, st):
     """Pil yuzdesi. Yan sanayi piller tam kapasiteyi 0 bildirir (Mert 2026-12-23, PA3533U: "Tumuyle dolu 0,0 Wh"); o zaman
     cekirdek 'capacity' vermez: dolu ise 100, degilse kalan/tasarim kapasitesi, o da yoksa hucre geriliminden yaklasik."""
@@ -8188,6 +8214,8 @@ def _rapor_ev(t0):
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
     ekle("diskler", _usb_diskler)
+    if request.args.get("usb"):
+        ekle("usb_ozet", _usb_ozet)
     ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
