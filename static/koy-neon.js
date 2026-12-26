@@ -24,7 +24,7 @@
   const kok = document.createElement("div"); kok.id = "neon";
   kok.innerHTML = `<section id="nSol"><div><div id="nSaat"></div><div id="nTarih"></div></div><div id="nHava"></div><div id="nOda"></div><div id="nMac"></div><div id="nDur"></div><div id="nEn"></div>
       <div id="nGec"><button class="b mor" data-y="showYear">Bu yıl</button><button class="b cya" data-y="showWell">Kuyu</button><button class="b amb" data-y="showPump">Hidrofor</button></div></section>
-    <div id="nSahne"><div id="nKoyu"></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
+    <div id="nSahne"><div id="nKoyu"></div><div id="nYolK"><img id="nYol" alt=""></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
     <div id="nUst"></div><div id="nKapi"></div><div id="nUyari"></div>
     <div id="nSon"><button class="b amb" data-y="allLightsOff">${ik("amp")}Tüm ışıkları kapat</button><button class="b pem" data-y="leaveStart">${ik("cik")}Evden ayrılıyorum</button></div>
     <nav id="nDok"></nav>
@@ -60,6 +60,8 @@
     const yer = h - 38 - alt - 8, gen = Math.min(w - 440, yer * 2200 / 1720), yuk = gen * 1720 / 2200;
     const s = $("nSahne").style; px = x => Math.round(x * k) + "px";   // tam piksel: koyulastirma katmaninin kenarinda ince cizgi kalmasin
     s.width = px(gen); s.height = px(yuk); s.left = px(356 + Math.max(0, (w - 440 - gen) / 3)); s.top = px(38 + (yer - yuk) / 2);
+    const L = parseInt(s.left), G = parseInt(s.width), yl = Math.round(L - G * .254545), y = $("nYol").style, m = `linear-gradient(90deg,transparent ${Math.round(327 * k) - yl}px,#000 ${Math.round(350 * k) - yl}px)`;   // yol sol sutundaki yazilara girmez
+    y.left = yl + "px"; y.top = Math.round(parseInt(s.top) + G * 1720 / 2200 * .087209) + "px"; y.width = Math.round(G * 1.572727) + "px"; y.webkitMaskImage = y.maskImage = m;
     $("cams").style.setProperty("--dw", Math.floor(Math.min((innerWidth - 34) / 2, (innerHeight - 88) / 2 * 16 / 9)) + "px");   // kamera duvarinda bir karenin eni
     sigdir();
   }
@@ -145,6 +147,11 @@
       const v = maske = k3v, u = "/koy3d/resim?ad=maske.png&v=" + v, i = new Image();
       i.onload = () => { const s = $("nKoyu").style; s.webkitMaskImage = s.maskImage = `url("${u}")`; s.display = "block"; };
       i.onerror = () => { setTimeout(() => { if (maske === v) maske = ""; }, 60000); }; i.src = u;
+    }
+    const yol = k3v ? `/koy3d/resim?ad=${isNight() ? "n" : "d"}_cadde.webp&v=${k3v}` : "", yr = $("nYol");   // Mert 2026-12-26: evin solundan ve onunden gecen yol
+    if (yol && yr.dataset.u !== yol) {
+      yr.dataset.u = yol; const i = new Image(); i.onload = () => { if (yr.dataset.u === yol) { yr.src = yol; yr.style.opacity = 1; } };
+      i.onerror = () => setTimeout(() => { if (yr.dataset.u === yol) yr.dataset.u = ""; }, 60000); i.src = yol;
     }
     const kuyu = k3Cihaz("well"), depo = k3Cihaz("tank"), c = klima && klima.temp != null ? klima.temp : null; let h = "", s = "";
     const koy = (sl, l, t, sin, ic) => `<div class="etk ${sin}" style="left:${l}%;top:${t}%" ${sl}>${ic}</div>`;

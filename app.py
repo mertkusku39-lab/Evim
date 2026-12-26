@@ -2155,10 +2155,10 @@ def api_anne_isiklar():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "5ba6d171c091f0ec1be023af3d797edc6fafa135ddf36af59b786d351a533160"
+KOY3D_SHA = "d5be47767dee8573a712469a6a18186d22e0985197b2ceadee97fd4af25059d1"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
 def koy3d_surum():

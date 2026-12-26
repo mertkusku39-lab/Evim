@@ -54,6 +54,7 @@ html.panel #nSol { visibility:hidden; }
 /* 3D koy */
 #nSahne { position:absolute; left:35.6rem; top:3.8rem; } #nSahne .k3 { background:none; } html.neon #nSahne #ek3 { display:block !important; width:100%; max-width:none; margin:0; border:0; border-radius:0; }
 #nKoyu { position:absolute; top:0; left:0; right:0; bottom:0; display:none; mix-blend-mode:multiply; pointer-events:none; background:rgb(23,32,49); -webkit-mask-size:100% 100%; mask-size:100% 100%; } html.gece #nKoyu { background:rgb(121,135,154); }
+#nYolK { position:fixed; top:0; left:0; right:0; bottom:0; overflow:hidden; pointer-events:none; } #nYol { position:absolute; max-width:none; height:auto; opacity:0; transition:opacity .6s; }
 #nCiz { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; } #nCiz path { stroke:#f3f6fb; stroke-width:1.2; fill:none; opacity:.6; } #nCiz circle { fill:#f3f6fb; }
 #nSahne .etk { position:absolute; display:flex; align-items:center; gap:.7rem; height:3rem; padding:0 1.1rem; border-radius:.9rem; background:rgba(22,31,48,.92); box-shadow:inset 0 0 0 1px rgba(150,185,235,.3); font-size:1.3rem; white-space:nowrap; cursor:pointer; }
 #nSahne .etk b { font-weight:600; } #nSahne .etk > i { width:.8rem; height:.8rem; border-radius:50%; background:rgb(var(--n)); box-shadow:0 0 .7rem rgb(var(--n)); }
