@@ -86,7 +86,7 @@
       if (b) {
         D = b;
         if (b.v && surum !== b.v) {
-          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946"><g class="o1" style="display:none"><path d="M960 60V128H458"/><circle cx="456" cy="128" r="6"/></g><g class="o2" style="display:none"><path d="M860 190H575V338"/><circle cx="575" cy="340" r="6"/></g></svg><span class="ev" style="display:none"></span><span class="ev bah" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
+          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946"><g class="o1" style="display:none"><path d="M960 60V128H458"/><circle cx="456" cy="128" r="6"/></g><g class="o2" style="display:none"><path d="M860 190H524V216"/><circle cx="524" cy="218" r="6"/></g></svg><span class="ev" style="display:none"></span><span class="ev bah" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
           sahne.lastChild.onload = e => e.target.classList.add("var");
           sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
           zemin(sahne, b.v, 0);
