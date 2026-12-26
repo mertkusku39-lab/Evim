@@ -3,7 +3,13 @@
    EvGorsel(kutu, { acik, toast, sor, say, kapiOldu }) -> { yenile, kapi }
    Sulama, kuyu, depo ve hidrofor sadece gösterilir. Kapı tuşu yok (Mert 2026-12-26), kapılar görselde dokununca sorup açılır. */
 (function () {
+  // Mert 2026-12-26: köy ekranındaki yol ve sokak lambaları burada da var; gece resminde lambalar yanık. Ölçüler ev görselinin enine (G) göre:
+  // yol resmi G*1.5727 eninde, soldan -G*.2545, üstten G*.0682. Çerçeve: solda G*.066, sağda G*.004 pay, boy G*.955.
   const CSS = `.evg .cer{overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .evg .sahne{position:relative;overflow:hidden;background:#e0dbd8}.evg .sahne.gece{background:#2a3344}.evg .sahne::before{content:"";display:block;padding-top:89.25%}
+  .evg .sahne>.k3{position:absolute;left:6.17%;top:0;width:93.46%}.evg .sahne>.yol{position:absolute;left:-17.62%;top:7.15%;width:146.98%;max-width:none;height:auto;pointer-events:none;opacity:0;transition:opacity .5s}.evg .sahne>.yol.var{opacity:1}
+  .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
+  .evg .sahne>.ev{position:absolute;left:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
   .evg .dur{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.evg .dur span{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.06);color:#c9d1dc}
   .evg .dur i{width:8px;height:8px;border-radius:50%;background:#7d8791}
@@ -13,8 +19,8 @@
   .evg .tus button.on{background:rgba(255,210,90,.18);border-color:rgba(255,210,90,.55);color:#ffe08a}.evg .tus button.on::before{background:#ffd75a;box-shadow:0 0 8px #ffd75a}
   .evg .tus button.yok{opacity:.45}
   .evg .kapat{width:100%;margin-top:8px;font:inherit;font-size:13.5px;font-weight:700;border:1px solid rgba(255,110,110,.4);border-radius:11px;padding:10px;background:rgba(255,90,90,.12);color:#ffb3b3;cursor:pointer}.evg .kapat:disabled{opacity:.6}
-  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .kapat{font-size:15.5px;padding:14px}}
-  @media (max-width:699px),(max-height:520px){.evg .k3.gece{filter:brightness(1.25)}}`;
+  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .sahne>.ev{font-size:16px;padding:9px 12px}.evg .kapat{font-size:15.5px;padding:14px}}
+  @media (max-width:699px),(max-height:520px){.evg .sahne.gece{filter:brightness(1.25)}}`;
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
     pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
@@ -29,7 +35,7 @@
     kutu.classList.add("evg");
     kutu.innerHTML = `<div class="cer"></div><div class="not">Yükleniyor…</div><div class="dur"></div><div class="tus"></div><button class="kapat" style="display:none">Köydeki tüm ışıkları kapat</button>`;
     const cer = kutu.children[0], not = kutu.children[1], dur = kutu.children[2], tus = kutu.children[3], kapat = kutu.children[4];
-    let gor = null, surum = "", D = null, L = [], bekle = 0, sonHtml = "";
+    let gor = null, sahne = null, surum = "", D = null, L = [], bekle = 0, sonHtml = "";
 
     // tek liste: önce görseldeki lambalar (kısa adla), sonra kalan tuşlar
     function tuslar() {
@@ -46,7 +52,13 @@
       const T = tuslar(), acik = T.filter(x => x.t.on && x.d.online !== false).length;
       if (o.say) o.say(acik, T.length);
       if (!o.acik()) return;
-      if (D && gor) gor.ciz(Object.assign({ gece: koy3dGece() }, D));
+      if (D && gor) {
+        const gece = koy3dGece(), y = sahne.lastChild, u = `/koy3d/resim?ad=${gece ? "n" : "d"}_cadde.webp&v=${surum}`;
+        gor.ciz(Object.assign({ gece }, D)); sahne.classList.toggle("gece", gece);
+        const v = typeof D.ev_ici === "number", e = sahne.querySelector(".ev");   // Mert 2026-12-26: ev içi derecesi okla görselin üstünde
+        e.style.display = sahne.querySelector(".ok").style.display = v ? "" : "none"; if (v) e.innerHTML = `Ev içi <b>${D.ev_ici.toFixed(1).replace(".", ",")}°</b>`;
+        if (y.dataset.u !== u) { y.dataset.u = u; y.className = "yol"; y.src = u; }
+      }
       dur.innerHTML = D ? sinyal().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("") : "";
       const h = T.map((x, i) => { const y = x.d.online === false, on = x.t.on && !y; return `<button class="${y ? "yok" : on ? "on" : ""}" data-i="${i}" aria-pressed="${!!on}" title="${y ? "Çevrim dışı" : on ? "Açık" : "Kapalı"}">${esc(x.ad)}</button>`; }).join("");
       if (h !== sonHtml) tus.innerHTML = sonHtml = h;
@@ -60,7 +72,11 @@
       if (a) L = a.isiklar || [];
       if (b) {
         D = b;
-        if (b.v && surum !== b.v) { cer.innerHTML = ""; surum = b.v; gor = Koy3D(cer, b.v, { lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
+        if (b.v && surum !== b.v) {
+          cer.innerHTML = '<div class="sahne"><div></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M70 60V112H285V145"/><circle cx="285" cy="147" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
+          sahne.lastChild.onload = e => e.target.classList.add("var");
+          sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
+          gor = Koy3D(sahne.firstChild, b.v, { lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
           su: ad => o.toast(AD[ad] + ": " + acikMi(D.su[ad])),
           bilgi: ne => { const m = sinyal()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; o.toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
           evre: () => {} }); }

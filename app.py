@@ -2251,7 +2251,8 @@ def api_anne_koy3d():
 
     def al(alan):   # ayni ise bakan eski, cevrim disi cihaz varsa cevrim ici olani sec
         return next((d[alan] for d in devs if d.get(alan) and d.get("online") is not False and not (alan == "pump" and d.get("well"))), {})
-    return jsonify(v=koy3d_surum(), lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    ic = klima_sensor_temp(klima_settings(), devs)   # koy ekranindaki "Ev içi" ile ayni sensor
+    return jsonify(v=koy3d_surum(), ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
