@@ -571,6 +571,8 @@ AYARLAR = [
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
+    ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
+     "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
      "Açıkken laptop salon kamerasını sürekli açık tutar ve 5 saniyede bir bakar (kayıt yok, kareler sadece bellekte). Bebek 2 dakika kıpırdamazsa \"Bebek uyudu\", sakinken en ufak kıpırtıda \"Bebek kıpırdadı\" (uyuyorsa \"Bebek uyandı\") bildirimi. Varsayılan kapalı."),
     ("ev_soguk", "Arka plan", "Burgaz ev soğuk uyarısı",
@@ -3604,6 +3606,89 @@ def _usb_diskler():
     """Takili diskler, salt okunur (rapor paketinde: hangi diskin silinecegini gorebilmek icin, Mert 2026-12-26)."""
     r = subprocess.run(["lsblk", "-bJo", "NAME,SIZE,TRAN,TYPE,MODEL,FSTYPE,LABEL,MOUNTPOINT"], capture_output=True, text=True, timeout=10)
     return [d for d in json.loads(r.stdout or "{}").get("blockdevices", []) if d.get("type") == "disk"]
+
+
+# --- Mert 2026-12-26: "fotograf gelmis ama acilmiyor". FolderSync (Samba) kopunca dosya 0 bayt ya da 1 MB'in kati kadar kaliyor
+# ve hedefte "var" sayildigi icin bir daha gonderilmiyor -> klasorden ayrilir, telefon yeniden gonderir.
+YARIM_DIR = os.path.join(HERE, "veri", "dosyalar_yarim")
+YARIM_KISI = "mert"          # sadece FolderSync ile esitlenen klasorler; iPhone yuklemeleri Evim'de zaten dogrulaniyor
+YARIM_BEKLE = 1800           # sn: hala yaziliyor olabilir
+_yarim = {"t": 0, "ayrilan": 0, "bekleyen": 0, "tamamlanan": 0, "hata": ""}
+
+
+def _yarim_mi(yol, boyut):
+    """Kesin yarim olanlar: 0 bayt; ya da boyutu tam 64 KB'in kati VE icerigi sonuna kadar okunamayan fotograf / video."""
+    if boyut == 0:
+        return True
+    if boyut % 65536:
+        return False
+    uz = os.path.splitext(yol)[1].lower()
+    if uz in (".jpg", ".jpeg", ".png", ".webp"):
+        from PIL import Image
+        try:
+            with Image.open(yol) as im:
+                im.load()
+            return False
+        except (OSError, SyntaxError):
+            return True
+    if uz in (".mp4", ".mov", ".m4v", ".heic", ".heif"):   # kutu boylari dosyanin sonuna denk gelmeli
+        with open(yol, "rb") as f:
+            yer = 0
+            while yer < boyut:
+                f.seek(yer)
+                b = f.read(16)
+                n = int.from_bytes(b[:4], "big")
+                if n == 1 and len(b) == 16:
+                    n = int.from_bytes(b[8:16], "big")
+                elif n == 0:
+                    return False
+                if n < 8 or yer + n > boyut:
+                    return True
+                yer += n
+    return False
+
+
+def _yarim_tara():
+    kok, simdi, ayrilan, tamam, bekleyen = os.path.realpath(DOSYA_DIR), time.time(), 0, 0, 0
+    for dp, _, fns in os.walk(YARIM_DIR):   # saglami gelenlerin yarim kopyasi atilir
+        for f in fns:
+            y = os.path.join(dp, f)
+            asil = os.path.join(kok, os.path.relpath(y, YARIM_DIR))
+            if os.path.exists(asil) and os.path.getsize(asil) > os.path.getsize(y) and not _yarim_mi(asil, os.path.getsize(asil)):
+                os.remove(y)
+                tamam += 1
+            else:
+                bekleyen += 1
+    for d in os.listdir(kok):
+        if not d.lower().startswith(YARIM_KISI) or d == KILIT_KLASOR:
+            continue
+        for dp, dns, fns in os.walk(os.path.join(kok, d)):
+            dns[:] = [x for x in dns if not os.path.ismount(os.path.join(dp, x))]
+            for f in fns:
+                y = os.path.join(dp, f)
+                try:
+                    st = os.stat(y)
+                    if simdi - max(st.st_mtime, st.st_ctime) < YARIM_BEKLE or not _yarim_mi(y, st.st_size):
+                        continue
+                    hedef = os.path.join(YARIM_DIR, os.path.relpath(y, kok))
+                    os.makedirs(os.path.dirname(hedef), exist_ok=True)
+                    bekleyen += not os.path.exists(hedef)
+                    os.replace(y, hedef)
+                    ayrilan += 1
+                except OSError as e:
+                    _yarim["hata"] = str(e.strerror)[:80]
+    _yarim.update(t=int(simdi), ayrilan=_yarim["ayrilan"] + ayrilan, tamamlanan=_yarim["tamamlanan"] + tamam, bekleyen=bekleyen)
+
+
+def _yarim_loop():
+    time.sleep(120)
+    while True:
+        if ayar("yarim_foto"):
+            try:
+                _yarim_tara()
+            except Exception as e:  # noqa: BLE001
+                _yarim["hata"] = str(e)[:80]
+        time.sleep(3600)
 
 
 def _foto_kontrol(kisi="mert", kac=12):
@@ -8555,6 +8640,7 @@ def _rapor_ev(t0):
         ekle("usb_ozet", _usb_ozet)
     if request.args.get("foto"):
         ekle("foto_kontrol", _foto_kontrol)
+    ekle("yarim", lambda: dict(_yarim))
     ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
@@ -9535,6 +9621,7 @@ if __name__ == "__main__":
     if not DEMO:
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
+        threading.Thread(target=_yarim_loop, daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     if not DEMO:
