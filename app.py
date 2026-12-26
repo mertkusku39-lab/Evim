@@ -2828,7 +2828,8 @@ def api_telefon_fatura():
     """Mert 2026-12-17: telefonda kosede Burgaz evin bu donem faturasi (son sayac okumasindan beri), sadece TL."""
     d = burgaz_analizor()
     b = (d or {}).get("bill") or {}
-    return jsonify(tl=b.get("tl"), start=b.get("start"), end=b.get("end"), kwh=b.get("kwh"), est_tl=b.get("est_tl"))
+    return jsonify(tl=b.get("tl"), start=b.get("start"), end=b.get("end"), kwh=b.get("kwh"), est_tl=b.get("est_tl"),
+                   gaz=(GAZ.durum().get("okuma") or {}).get("tl"))   # Mert 2026-12-27: yaninda dogalgaz (son sayac fotografina kadar)
 
 
 # ---- Fonlar (Mert 2026-12-19): telefon sayfasinda yatirim fonlari bolumu + grafik ----

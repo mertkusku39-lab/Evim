@@ -212,6 +212,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .ttl { font-size:30px; font-weight:800; letter-spacing:-.02em; background:linear-gradient(90deg, #8fc7ff, #b99bff 60%, #ff9fd0); -webkit-background-clip:text; background-clip:text; }
   .fat:empty { display:none !important; }
   .fat { display:inline-block; font-size:12px; padding:3px 9px; margin-top:5px; border-radius:20px; background:rgba(243,211,139,.12); border:1px solid rgba(243,211,139,.28); }
+  .fats { display:flex; gap:6px; width:max-content; } .fat.gaz { color:#ffb48a; background:rgba(255,150,100,.12); border-color:rgba(255,150,100,.28); }
   .clk { color:#c9d2e0; font-weight:600; }
   .upd, .bell { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.12); box-shadow:0 4px 14px rgba(0,0,0,.25); }
   .ptl { font-size:22px; font-weight:800; color:#f1f4fa; text-transform:none; letter-spacing:-.01em; margin:4px 4px 14px; display:flex; align-items:center; gap:10px; }
@@ -333,7 +334,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <body>
 <div class="wrap">
   <div class="hdr">
-    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (son sayaç okumasından beri)"></div></div>
+    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fats"><div class="fat" id="fat" title="Burgaz elektrik (son sayaç okumasından beri)"></div><div class="fat gaz" id="fatGaz" title="Burgaz doğalgaz (son gönderilen sayaç değerine göre)"></div></div></div>
     <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
       <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
@@ -1092,7 +1093,8 @@ pushDurum();
 async function loadFatura() {
   try {
     const j = await (await fetch("/api/telefon/fatura", { cache: "no-store" })).json();
-    if (typeof j.tl === "number") { const e = $("fat"); e.textContent = "Fatura " + Math.round(j.tl).toLocaleString("tr-TR") + " TL"; e.style.display = "block"; }
+    if (typeof j.tl === "number") { const e = $("fat"); e.textContent = "Elektrik " + Math.round(j.tl).toLocaleString("tr-TR") + " TL"; e.style.display = "block"; }
+    $("fatGaz").textContent = typeof j.gaz === "number" ? "Doğalgaz " + Math.round(j.gaz).toLocaleString("tr-TR") + " TL" : "";
   } catch (e) { /* */ }
 }
 loadFatura(); setInterval(loadFatura, 300000);
