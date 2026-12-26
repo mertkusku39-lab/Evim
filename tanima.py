@@ -515,6 +515,8 @@ class KameraIzci:
         self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.olay_cb = None     # fn(cid, ad, {sinif: puan}, kare): kalici olay kaydi (app.py)
+        self.gorus_cb = None    # fn(cid, ad, insan, belki): surekli izlenen kameranin her bakisi (kumes gece isigi)
+        self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
         self.son_bebek = 0
@@ -699,6 +701,8 @@ class KameraIzci:
         if self.acik("kamera_tanima"):
             for c, a, salon in self.kameralar():
                 sn = next((v for w, v in self.SUREKLI.items() if w in _ascii(a)), None)
+                if sn and self.ara_cb:
+                    sn = self.ara_cb(a, sn)
                 if sn and not salon:
                     kams.append((c, a, sn))
         for cid in list(self.surekli):
@@ -713,6 +717,7 @@ class KameraIzci:
                 self.surekli[cid] = sk
                 self.son_sk[cid] = (0, None, [])
             sk = self.surekli[cid]
+            sk.ara = aralik - 2 if aralik > 5 else 0
             t_son, k_son, gecmis = self.son_sk[cid]
             if now - t_son < aralik:
                 continue
@@ -720,7 +725,8 @@ class KameraIzci:
             if kare is None or kare is k_son:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
-            liste = [x for x in self.t.tani(kare) if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
+            hepsi = self.t.tani(kare)
+            liste = [x for x in hepsi if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
                      and (not kumes or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})
             liste = self._hareketli(k_son, kare, liste)
@@ -734,6 +740,12 @@ class KameraIzci:
             self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste}),
                                       "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
             self.son_analiz[cid] = now
+            if self.gorus_cb:
+                try:
+                    self.gorus_cb(cid, ad, any(x["s"] == "person" for x in onayli),
+                                  any(x["s"] == "person" and x["p"] >= 0.45 for x in hepsi))
+                except Exception as e:  # noqa: BLE001
+                    self.t.hata = f"kümes ışığı: {e}"[:160]
             if onayli:
                 self._degerlendir(cid, ad, [onayli], kaydet=False, kare=kare)
 

@@ -569,6 +569,8 @@ AYARLAR = [
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kamera_tanima", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
+    ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
+     "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
      "Açıkken laptop salon kamerasını sürekli açık tutar ve 5 saniyede bir bakar (kayıt yok, kareler sadece bellekte). Bebek 2 dakika kıpırdamazsa \"Bebek uyudu\", sakinken en ufak kıpırtıda \"Bebek kıpırdadı\" (uyuyorsa \"Bebek uyandı\") bildirimi. Varsayılan kapalı."),
     ("ev_soguk", "Arka plan", "Burgaz ev soğuk uyarısı",
@@ -8141,6 +8143,103 @@ def _tanima_olay_kaydet(cid, ad, bulunan, kare=None):
 IZCI.olay_cb = _tanima_olay_kaydet
 
 
+# --- Kumes gece isigi (Mert 2026-12-26: "kumes kamerasi insan gorurse, insan gidene kadar kumes tarafi projektor 1 ve 2'yi
+# yaksin, 23.00'dan sabah 6'ya kadar"; "canli izlemeden bak, kameranin kendi algilamasindan degil"). Sadece kendi yaktigini
+# sondurur; yaktiklari diske yazilir ki Evim yeniden baslarsa isik acik kalmasin.
+KUMES_ISIK_PATH = os.path.join(DATA_DIR, "kumes_isik.json")
+KUMES_ISIK_BAS, KUMES_ISIK_BIT = 23, 6
+KUMES_ISIK_YOK = 120      # insan bu kadar sn gorunmezse gitmis sayilir (kamera arada kacirabilir, kumesin icine girebilir)
+KUMES_ISIK_DURAN = 600    # kipirdamayan "insan" isigi en cok bu kadar sn tutar (sabit bir seyi insan sanirsa sabaha kadar yanmasin)
+_kisik = {"lamba": [], "son": 0, "son_hareket": 0, "dene": 0, "not": "", "hata": ""}
+_kisik_lock = threading.Lock()
+
+
+def _kumes_kam(ad):
+    return "kumes" in _tr_ascii(ad)
+
+
+def _kumes_isik_saati():
+    s = simdi_tr().hour
+    return ayar("kumes_isik") and (s >= KUMES_ISIK_BAS or s < KUMES_ISIK_BIT)
+
+
+def _kumes_isik_yaz():
+    _save_json(KUMES_ISIK_PATH, {k: _kisik[k] for k in ("lamba", "not", "hata")})
+
+
+def _kumes_gorus(cid, ad, insan, belki):
+    """Kumes kamerasina her bakista cagrilir. insan: hareket eden, onayli insan; belki: karede insan var (duruyor olabilir)."""
+    if not _kumes_kam(ad) or not (insan or belki):
+        return
+    now = time.time()
+    with _kisik_lock:
+        if insan:
+            _kisik["son"] = _kisik["son_hareket"] = now
+        elif now - _kisik["son_hareket"] < KUMES_ISIK_DURAN:
+            _kisik["son"] = now
+        if not insan or _kisik["lamba"] or not _kumes_isik_saati() or now < _kisik["dene"]:
+            return
+        _kisik["dene"] = now + 30     # hata olursa ya da ikisi de zaten aciksa her bakista yeniden denenmesin
+        acilan, hata = [], ""
+        devs = [d for d in get_devices() if d.get("switch_code") or d.get("gangs")]
+        for k in ("pkumes1", "pkumes2"):
+            isim, code = KOY3D_LAMBA[k]
+            d = next((d for d in _isik_bul(isim, devs) if d.get("online") is not False), None)
+            g = next((g for g in (d or {}).get("gangs") or [] if g["code"] == code), None)
+            if not g:
+                hata = "kümes projektörü bulunamadı ya da çevrim dışı"
+                continue
+            if g["on"]:
+                continue
+            _kisik["lamba"] = acilan + [[d["id"], code]]
+            _kumes_isik_yaz()          # once yaz, sonra yak: tam bu anda yeniden baslarsa acik unutulmasin
+            try:
+                send_command(d["id"], code, True)
+                acilan.append([d["id"], code])
+            except Exception as e:  # noqa: BLE001
+                hata = str(e)[:120]
+        _kisik.update(lamba=acilan, hata=hata)
+        if acilan:
+            _kisik["not"] = f"{simdi_tr():%d.%m %H:%M} yandı"
+        _kumes_isik_yaz()
+
+
+def _kumes_isik_kontrol():
+    """Insan gittiyse yaktiklarini sondurur; sondurulemeyen lamba listede kalir, yeniden denenir."""
+    with _kisik_lock:
+        if not _kisik["lamba"] or (time.time() - _kisik["son"] < KUMES_ISIK_YOK and ayar("kumes_isik")):
+            return True
+        kalan, hata = [], ""
+        for did, code in _kisik["lamba"]:
+            try:
+                send_command(did, code, False)
+            except Exception as e:  # noqa: BLE001
+                kalan.append([did, code])
+                hata = "söndürülemedi: " + str(e)[:100]
+        _kisik.update(lamba=kalan, hata=hata)
+        if not kalan:
+            _kisik["not"] = _kisik["not"].split(",")[0] + f", {simdi_tr():%H:%M} söndü"
+        _kumes_isik_yaz()
+        return not kalan
+
+
+def _kumes_isik_loop():
+    k = _load_json(KUMES_ISIK_PATH) or {}
+    with _kisik_lock:
+        _kisik.update({x: k[x] for x in ("lamba", "not", "hata") if k.get(x)}, son=time.time())   # yeniden basladi: 2 dk daha bak
+    while True:
+        tamam = True
+        try:
+            tamam = _kumes_isik_kontrol()
+        except Exception as e:  # noqa: BLE001
+            _kisik["hata"] = str(e)[:120]
+        time.sleep(5 if tamam else 30)
+
+
+IZCI.gorus_cb = _kumes_gorus
+IZCI.ara_cb = lambda ad, sn: 5 if _kumes_kam(ad) and _kumes_isik_saati() else sn   # gece daha sik bak ki isik cabuk yansin
+
+
 def _tolay_klip(o):
     """Olayin kayittaki yeri: [{dosya, bas, bit}] (dosya icindeki saniyeler), ya da durum metni."""
     if KAYIT is None:
@@ -8237,7 +8336,7 @@ def _rapor_ev(t0):
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
-    ekle("ampuller", lambda: [[d["name"], d.get("category"), d.get("switch_code"), len(d.get("gangs") or []), bool(d.get("online"))] for d in devs if re.search("ampul|somine|kanarya", _tr_ascii(d["name"]))])
+    ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
     return out
@@ -8670,7 +8769,8 @@ def api_bebek_alan():
 @login_required
 def api_kamera_tanima():
     d = IZCI.durum()
-    d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"),
+    d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
+             kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
              kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()])
     return jsonify(d)
@@ -8715,7 +8815,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme", "kumes_isik")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])
@@ -9210,6 +9310,7 @@ if __name__ == "__main__":
     threading.Thread(target=_banyo_loop, daemon=True).start()
     if not DEMO:
         IZCI.baslat()
+        threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     if not DEMO:
