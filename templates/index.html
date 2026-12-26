@@ -462,7 +462,7 @@ document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preven
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <link rel="stylesheet" href="/static/ajanda.css?v=1219b">
-<link rel="stylesheet" href="/static/koy-neon.css?v=1226a">
+<link rel="stylesheet" href="/static/koy-neon.css?v=1226b">
 <script>
 // Mert 2026-12-25: yatay iPad'de yeni koy ekrani (static/koy-neon.js). Dar, dik ya da eski ekranda alttaki eski duzen; ?eski=1 her zaman eskisini acar
 function nEkran() {
@@ -702,14 +702,14 @@ async function playCam(id) {
       stopCam(id);
       if (!st.retried) { st.retried = true; st.el.querySelector(".cover .ctext").textContent = "Görüntü gelmedi, tekrar deneniyor…"; playCam(id); }
       else { st.retried = false; st.el.querySelector(".cover .ctext").textContent = "Görüntü gelmiyor";
-             if (!st.auto) toast(st.el.querySelector(".cname").textContent + ": görüntü gelmiyor. Kamera Smart Life'ta açılıyor mu?"); }
+             if (!st.auto && !st.always) toast(st.el.querySelector(".cname").textContent + ": görüntü gelmiyor. Kamera Smart Life'ta açılıyor mu?"); }
     }, 20000);
     // Tuya adresleri ~10 dk gecerli: surekli acik ise yenile, degilse 3 dk sonra kapat (tablet yorulmasin)
     clearTimeout(st.timer);
     st.timer = setTimeout(() => { stopCam(id); if (st.always || st.wall) playCam(id); }, (st.always || st.wall) ? 9 * 60000 : 3 * 60000);
   } catch (e) {
     st.el.querySelector(".cover .ctext").textContent = "Açılamadı";
-    if (st.auto) { st.auto = false; st.noAutoUntil = Math.max(st.noAutoUntil || 0, Date.now() + 120000); } else toast(e.message);
+    if (st.auto) { st.auto = false; st.noAutoUntil = Math.max(st.noAutoUntil || 0, Date.now() + 120000); } else if (!st.always) toast(e.message);
   } finally { st.busy = false; }
 }
 
@@ -789,6 +789,8 @@ function renderCams() {
   // hareket bitince kapanir. Tablet yorulmasin diye ayni anda tek kamera.
   for (const d of list) {
     const st = camState[d.id], playing = st.el.classList.contains("playing");
+    // surekli acik kamera baglanamadiysa ya da cevrim disi kalip donduyse dakikada bir yeniden dener (Mert 2026-12-26)
+    if (st.always && d.online && !camAcik(st) && !(st.tekrar > Date.now())) { st.tekrar = Date.now() + 60000; playCam(d.id); }
     if (!st.auto || camWall) continue;
     if (st.always) { st.auto = false; continue; }
     if (Date.now() - st.autoT > AUTO_CAM_SN * 1000 || !d.motion_now || !d.online || !ayar("kamera_oto_canli")) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
@@ -2352,6 +2354,6 @@ loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  /
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/koy-neon.js?v=1226a"></script>
+<script src="/static/koy-neon.js?v=1226b"></script>
 </body>
 </html>
