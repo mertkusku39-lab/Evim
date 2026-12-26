@@ -686,7 +686,8 @@ def track_energy(d, now):
                     + e.get("month_kwh", 0.0) - delta
             e["bill_start"] = bstart
         e["bill_kwh"] = e.get("bill_kwh", 0.0) + delta
-        d["bill"] = bill_info(d["id"], e, lt)
+        ev = burgaz_analizor_mu(d)
+        d["bill"] = ev_fatura(d["id"], e, lt) if ev else bill_info(d["id"], e, lt)
         d["kwh_today"] = round(e["today"], 2)
         d["kwh_month"] = round(e["month_kwh"], 2)
         if "yesterday" in e:
@@ -699,6 +700,8 @@ def track_energy(d, now):
             d["price"] = TARIFF["low"] if low else TARIFF["high"]
             d["tariff"] = {"limit": TARIFF["limit"], "left": round(max(TARIFF["limit"] - e["month_kwh"], 0), 1),
                            "low": low}
+            if ev:   # Burgaz ev: gercek faturadaki gibi, sadece siniri asan kisim yuksek fiyat
+                d["month_tl"] = round(ev_tutar(d["id"], e["month_kwh"], 30), 2)
         if now - _energy_saved[0] > 60:
             _energy_saved[0] = now
             try:
@@ -740,6 +743,98 @@ def bill_info(device_id, e, lt):
             "days_left": (end - today).days, "est_kwh": round(est, 1) if est else None,
             "est_tl": round(month_cost(device_id, est), 0) if est else None,
             "prev": {"start": prev[0][0], "kwh": prev[0][1], "tl": round(month_cost(device_id, prev[0][1]), 2)} if prev else None, "history": history}
+
+
+# --- Burgaz ev elektrik faturasi: gercek sayac okuma tarihleri (Mert 2026-12-26, faturasi 3 Aralik'ta kesildi) ---
+# Koy analizoru bu hesaba girmez, onun kendi "kesim tarihi" ayri (koy_since).
+# Yeni fatura gelince tarih Burgaz ekranindaki fatura penceresinden girilir (veri/fatura_okuma.json: {"tarih": kWh ya da null}).
+# Bilinen son okumadan sonrasi icin ayni gunle birer ay ilerlenir; gercek tarih girilince o tarih gecerli olur.
+EV_OKUMA = ("2026-11-05", "2026-12-03")
+EV_OKUMA_PATH = os.path.join(HERE, "veri", "fatura_okuma.json")
+EV_OKUMA_YAKIN = 12   # gun: bu kadar yakin iki tarih ayni fatura sayilir
+_ev_okuma = _load_json(EV_OKUMA_PATH)
+
+
+def burgaz_analizor_mu(d):
+    """burgaz_analizor() ile ayni ad kurali; cihaz listesi kurulurken de cagrilabilir."""
+    t = _tr_ascii(d.get("name") or "")
+    return (d.get("category") in ENERGY_CATS and "bahce" not in t and not is_koy(d.get("name") or "")
+            and ("evim" in t or "burgaz" in t or "ev" in re.split(r"[^a-z0-9]+", t)))
+
+
+def ev_tutar(device_id, kwh, gun):
+    """Faturadaki hesap: gun basina 8 kWh (ayda 240) dusuk fiyat, sadece ustu yuksek fiyat."""
+    if device_id in _prices:
+        return kwh * _prices[device_id]
+    dusuk = min(kwh, TARIFF["limit"] / 30 * gun)
+    return dusuk * TARIFF["low"] + (kwh - dusuk) * TARIFF["high"]
+
+
+def _gun_farki(a, b):
+    import datetime
+    return (datetime.date.fromisoformat(b) - datetime.date.fromisoformat(a)).days
+
+
+def _bir_ay_sonra(tarih):
+    import calendar
+    y, m, g = (int(x) for x in tarih.split("-"))
+    y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return f"{y:04d}-{m:02d}-{min(g, calendar.monthrange(y, m)[1]):02d}"
+
+
+def ev_okumalar(bugun):
+    """Okuma tarihleri (eskiden yeniye): girilenler + sonrasi icin aylik tahmin. Son eleman = suren donemin tahmini sonu."""
+    girilen = sorted(_ev_okuma)
+    t = sorted(girilen + [k for k in EV_OKUMA if all(abs(_gun_farki(k, g)) > EV_OKUMA_YAKIN for g in girilen)])
+    while t[-1] <= bugun:
+        t.append(_bir_ay_sonra(t[-1]))
+    return t
+
+
+def ev_fatura(device_id, e, lt):
+    """bill_info ile ayni alanlar, ama donemler gercek okuma tarihleri arasinda. Okuma gunu yeni doneme sayilir."""
+    import datetime
+    bugun = time.strftime("%Y-%m-%d", lt)
+    gunler = e.get("days") or {}
+    ilk = min(gunler, default="9999")
+    okuma = ev_okumalar(bugun)
+    # eski kayitlar ayin 5'inden 5'ine: Evim'in arsivi, yoksa Tuya istatistigi
+    eski = {k: (v, "tuya") for k, v in tuya_bill_periods(device_id).items() if v > 0}
+    eski.update({k: (v, (e.get("bill_src") or {}).get(k, "evim")) for k, v in (e.get("bills") or {}).items()})
+
+    def topla(a, b):
+        return sum(v for k, v in gunler.items() if a <= k < b)
+
+    gecmis = []
+    for a, b in zip(okuma[:-2], okuma[1:-1]):
+        yakin = min((k for k in eski if abs(_gun_farki(k, a)) <= EV_OKUMA_YAKIN), key=lambda k: abs(_gun_farki(k, a)), default=None)
+        if _ev_okuma.get(b):
+            kwh, src = _ev_okuma[b], "fatura"
+        elif ilk <= a:
+            kwh, src = topla(a, b), "evim"
+        elif yakin:   # gunluk kayit eksik: 5'inden 5'ine toplami okuma tarihlerine kaydir
+            kwh, src = eski[yakin]
+            son = _bir_ay_sonra(yakin)
+            kwh += topla(a, yakin) + topla(son, b) - topla(b, son)
+            kwh = max(kwh, 0.0)
+        else:
+            continue
+        gecmis.append((a, b, kwh, src))
+    for k, (v, src) in eski.items():
+        if k < okuma[0] and _gun_farki(k, okuma[0]) > EV_OKUMA_YAKIN:
+            gecmis.append((k, min(_bir_ay_sonra(k), okuma[0]), v, src))
+    history = [{"start": a, "end": b, "kwh": round(k, 2), "tl": round(ev_tutar(device_id, k, _gun_farki(a, b)), 2), "src": src}
+               for a, b, k, src in sorted(gecmis, reverse=True)[:12]]
+    bas, son = okuma[-2], okuma[-1]
+    gun = _gun_farki(bas, son)
+    gecen = _gun_farki(bas, bugun) + (lt.tm_hour * 60 + lt.tm_min) / 1440
+    kwh = topla(bas, "9999")
+    est = kwh / gecen * gun if gecen >= 2 else None
+    return {"start": bas, "end": son, "kwh": round(kwh, 2), "tl": round(ev_tutar(device_id, kwh, gun), 2),
+            "days_left": _gun_farki(bugun, son), "est_kwh": round(est, 1) if est else None,
+            "est_tl": round(ev_tutar(device_id, est, gun), 0) if est else None,
+            "tahmini_bas": bas not in EV_OKUMA and bas not in _ev_okuma,
+            "prev": {k: history[0][k] for k in ("start", "kwh", "tl")} if history else None, "history": history}
 
 
 _day_stats = {}   # cihaz id -> (zaman, {"2026-01-05": kWh}, hata)
@@ -1174,6 +1269,31 @@ def api_tariff():
         _save_json(TARIFF_PATH, TARIFF)
         _cache["devs"] = None
     return jsonify(TARIFF)
+
+
+@app.route("/api/ev-fatura-okuma", methods=["POST"])
+@login_required
+def api_ev_fatura_okuma():
+    """Yeni Burgaz faturasi: {tarih: "YYYY-MM-DD", kwh: faturadaki tuketim (istege bagli)}."""
+    j = request.get_json(silent=True) or {}
+    tarih, kwh = str(j.get("tarih", "")), str(j.get("kwh") or "").replace(",", ".").strip()
+    try:
+        fark = _gun_farki(tarih, time.strftime("%Y-%m-%d"))
+        kwh = float(kwh) if kwh else None
+    except ValueError:
+        return jsonify(error="Tarih ya da kWh anlaşılmadı"), 400
+    if not 0 <= fark <= 400 or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", tarih):
+        return jsonify(error="Tarih son bir yıl içinde olmalı"), 400
+    if kwh is not None and not 0 < kwh < 20000:
+        return jsonify(error="kWh anlaşılmadı"), 400
+    with _energy_lock:
+        for k in [k for k in _ev_okuma if abs(_gun_farki(k, tarih)) <= EV_OKUMA_YAKIN]:   # ayni faturanin duzeltmesi
+            _ev_okuma.pop(k)
+        _ev_okuma[tarih] = kwh
+        os.makedirs(os.path.dirname(EV_OKUMA_PATH), exist_ok=True)
+        _save_json(EV_OKUMA_PATH, _ev_okuma)
+    _cache["devs"] = None
+    return jsonify(ok=True)
 
 
 @app.route("/fatura-ekle", methods=["GET", "POST"])
@@ -1631,11 +1751,12 @@ def api_energy_year():
         if _koy_analizor([d]) is d:   # Mert'in Smart Life'tan gonderdigi gecmis aylar (koy analizoru)
             tuya = {**{k: v for k, v in KOY_GECMIS.items() if k.startswith(year)}, **tuya}
         months = []
+        ev = burgaz_analizor_mu(d)
         for m in range(1, 13):
             key = f"{year}-{m:02d}"
             kwh = max(tuya.get(key, 0.0), mine.get(key, 0.0)) if (key in tuya or key in mine) else None
             months.append({"month": m, "kwh": None if kwh is None else round(kwh, 2),
-                           "tl": None if kwh is None else round(month_cost(d["id"], kwh), 2)})
+                           "tl": None if kwh is None else round(ev_tutar(d["id"], kwh, 30) if ev else month_cost(d["id"], kwh), 2)})
         have = [x for x in months if x["kwh"] is not None]
         result.append({"id": d["id"], "name": d["name"], "months": months,
                        "kwh": round(sum(x["kwh"] for x in have), 2), "tl": round(sum(x["tl"] for x in have), 2),
@@ -2604,7 +2725,7 @@ def api_telefon_koy_akim():
 @app.route("/api/telefon/fatura")
 @login_required
 def api_telefon_fatura():
-    """Mert 2026-12-17: telefonda kosede Burgaz evin bu donem faturasi (ayin 5'inden 5'ine), sadece TL."""
+    """Mert 2026-12-17: telefonda kosede Burgaz evin bu donem faturasi (son sayac okumasindan beri), sadece TL."""
     d = burgaz_analizor()
     b = (d or {}).get("bill") or {}
     return jsonify(tl=b.get("tl"), start=b.get("start"), end=b.get("end"), kwh=b.get("kwh"), est_tl=b.get("est_tl"))
@@ -8321,6 +8442,15 @@ def _rapor_ev(t0):
     devs = get_devices()
     ekle("elektrik_koy", lambda: enerji(koy_analizor()))
     ekle("elektrik_burgaz", lambda: enerji(burgaz_analizor()))
+
+    def fatura():   # hesabi gercek faturayla karsilastirmak icin
+        d = burgaz_analizor()
+        with _energy_lock:
+            e = json.loads(json.dumps(_energy_log.get(d["id"]) or {}))
+        return {"fatura": d.get("bill"), "gunler": {k: round(v, 2) for k, v in sorted((e.get("days") or {}).items())[-70:]},
+                "eski": e.get("bills"), "kaynak": e.get("bill_src"), "tarife": TARIFF}
+
+    ekle("burgaz_fatura", fatura)
     ekle("kesintiler", lambda: {"suren": outage_info()["open"], "biten": [x for x in outage_info()["log"] if x["end"] >= t0]})
     ekle("kuyu", kuyu)
     ekle("zayif_piller", lambda: [{"ad": d["name"], "yuzde": d["battery"]} for d in devs

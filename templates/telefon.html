@@ -327,7 +327,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <body>
 <div class="wrap">
   <div class="hdr">
-    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (5'inden 5'ine)"></div></div>
+    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fat" id="fat" title="Ev faturası (son sayaç okumasından beri)"></div></div>
     <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
       <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
@@ -1068,7 +1068,7 @@ async function pushTus() {
   b.disabled = false; pushDurum();
 }
 pushDurum();
-// Mert 2026-12-17: Burgaz evin bu donem faturasi (ayin 5'inden 5'ine), sadece TL, sol ust kosede
+// Mert 2026-12-17: Burgaz evin bu donem faturasi (son sayac okumasindan beri), sadece TL, sol ust kosede
 async function loadFatura() {
   try {
     const j = await (await fetch("/api/telefon/fatura", { cache: "no-store" })).json();

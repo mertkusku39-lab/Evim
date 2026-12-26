@@ -682,8 +682,8 @@ function dchart(h, idx, color, dg, minSpan, lim) {
     <div class="mst"><span>en düşük <b>${num(Math.min(...vals), dg)}</b></span><span>ort <b>${num(avg, dg)}</b></span><span>en yüksek <b>${num(Math.max(...vals), dg)}</b></span></div>`;
 }
 
-// Elektrik faturasi donemi (her ayin 5'inden 5'ine; Mert 2026-12-07). Normal Bugun/Bu ay/Bu yil hesabindan ayri.
-// Donem ay adiyla gosterilir: 5 Kas - 5 Ara = "Kasım 2026" (Mert: tarih araligina gerek yok)
+// Elektrik faturasi donemi (son sayac okumasindan bir sonrakine; Mert 2026-12-26). Normal Bugun/Bu ay/Bu yil hesabindan ayri.
+// Donem basladigi ayin adiyla gosterilir: 5 Kas - 3 Ara = "Kasım 2026" (Mert: tarih araligina gerek yok)
 function billMonth(st) {
   const t = new Date(st + "T12:00:00").toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
   return t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1);
@@ -695,7 +695,7 @@ function billBox(b) {
   return `<div class="t1 bill" onclick="showBills()" title="Geçmiş faturalar"><span>Elektrik faturası · ${billMonth(b.start)}</span><b>${fmtK(b.kwh)} <small>kWh</small></b><em>${fmtTL(b.tl)}</em>
     <div class="bd">${b.days_left} gün kaldı${est}</div></div>`;
 }
-// Fatura kutusuna dokununca: son 12 donem ay ay (5'ten 5'e)
+// Fatura kutusuna dokununca: son 12 donem ay ay
 // Fatura donemleri dikey cubuk grafik (Mert 2026-12-11, ornek: koyu kart, yuvarlak cubuklar, bu donem mavi)
 function billChart(b, hist) {
   const list = hist.slice(0, 12).reverse().concat([{ ...b, _cur: true }]);
@@ -731,19 +731,34 @@ function showBills() {
   const e = bzAnalyzer(), b = e && e.bill;
   if (!b) return;
   const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "2-digit" });
-  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td><b>${billMonth(x.start)}</b>${cur ? `<div class="bn">devam ediyor · ${b.days_left} gün kaldı</div>` : x.src === "tuya" ? `<div class="bn">Tuya geçmişinden</div>` : ""}</td>
+  const row = (x, cur) => `<tr class="${cur ? "cur" : ""}"><td><b>${billMonth(x.start)}</b><div class="bn">${dm(x.start)} – ${dm(x.end)}${cur ? ` (tahmini) · ${b.days_left} gün kaldı` : x.src === "tuya" ? " · Tuya geçmişinden" : x.src === "fatura" ? " · faturadan" : ""}</div></td>
     <td class="r">${fmtK(x.kwh)} <small>kWh</small></td><td class="r"><b>${fmtTL(x.tl)}</b>${cur && b.est_tl != null ? `<div class="bn">tahmini ~${fmtTL(b.est_tl)}</div>` : ""}</td></tr>`;
   const hist = b.history || [];
   const tot = hist.reduce((a, x) => [a[0] + x.kwh, a[1] + x.tl], [0, 0]);
   $("bills").querySelector(".billsbox").classList.remove("ajwide");
-  $("billsBody").innerHTML = '<div class="ajsek"><button class="sel">Aylık faturalar</button><button onclick="billsGunluk()">Günlük faturalar</button></div>' + billChart(b, hist) + `<table class="btab"><tr><th>Ay <small>(5'inden 5'ine)</small></th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+  $("billsBody").innerHTML = '<div class="ajsek"><button class="sel">Aylık faturalar</button><button onclick="billsGunluk()">Günlük faturalar</button></div>' + billChart(b, hist) + `<table class="btab"><tr><th>Dönem</th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
     ${row(b, true)}${hist.map(x => row(x)).join("")}
     ${hist.length > 1 ? `<tr class="sum"><td>Geçmiş ${hist.length} dönem toplam</td><td class="r">${fmtK(tot[0])} <small>kWh</small></td><td class="r"><b>${fmtTL(tot[1])}</b></td></tr>` : ""}</table>
     ${hist.length ? "" : `<div class="bnote">Henüz kapanmış dönem yok. İlk dönem ${dm(b.end)} günü kapanınca burada listelenecek; her ay bir satır eklenir (en fazla 12).</div>`}
-    <div class="bnote">Vergi ve sabit ücretler hariç, tarifeye göre hesaplanan tutar.</div>
+    <div class="bnote">Vergiler dahil. Sadece sınırı aşan kısım yüksek fiyattan hesaplanır, faturadaki gibi.</div>
+    <div class="tarf" id="okum"><div>Son sayaç okuma: <b>${dm(b.start)}</b>${b.tahmini_bas ? " (tahmini, fatura gelince düzelt)" : ""}</div>
+      <button onclick="okumaForm()">Yeni fatura geldi</button></div>
     <div class="tarf" id="tarf"></div>`;
   $("bills").classList.add("show");
   loadTariff();
+}
+// Yeni fatura: ustundeki tarih yeni donemin baslangici olur, kWh yazilirsa gecmis donem faturadaki degerle gosterilir
+function okumaForm() {
+  const n = new Date(), iso = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("okum").innerHTML = `<label>Faturanın tarihi<input id="ok0" type="date" max="${iso}" value="${iso}" style="width:150px"></label>
+    <label>Tüketim kWh (istersen)<input id="ok1" inputmode="decimal"></label><button onclick="okumaKaydet()">Kaydet</button>`;
+}
+async function okumaKaydet() {
+  const r = await fetch("/api/ev-fatura-okuma", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tarih: $("ok0").value, kwh: $("ok1").value }) });
+  const j = await r.json();
+  if (!r.ok) { toast(j.error || "Kaydedilemedi"); return; }
+  toast("Fatura kaydedildi"); await load(); showBills();
 }
 // Mesken tarifesi: zam gelince buradan degistirilir (Mert'in faturasindaki birim fiyatlar)
 async function loadTariff(edit) {
@@ -822,7 +837,7 @@ function energyGauges(e, h, y, price) {
   const ym = y && y.months ? y.months.filter(x => x.kwh != null).length : 0;
   return `<div class="gz">${g1}${g2}${g3}<div class="d">${ring}<div class="lg">
       ${li("#7fd3ff", "Bugün" + (yd != null ? ` · dün ${fmtK(yd)}` : ""), td, tl(td))}
-      ${li("#f3d38b", "Bu ay" + (e.tariff ? (e.tariff.low ? ` · sınıra ${fmtK(e.tariff.left)} kWh` : " · ucuz kademe aşıldı") : ""), mo, tl(mo))}
+      ${li("#f3d38b", "Bu ay" + (e.tariff ? (e.tariff.low ? ` · sınıra ${fmtK(e.tariff.left)} kWh` : " · ucuz kademe aşıldı") : ""), mo, e.month_tl != null ? `<em>${fmtTL(e.month_tl)}</em>` : tl(mo))}
       ${b ? li("#c9b6e4", `Fatura · ${billMonth(b.start)}` + (b.est_tl ? ` · tahmini ~${fmtTL(b.est_tl)}` : ""), b.kwh, `<em>${fmtTL(b.tl)}</em>`, "showBills()") : ""}
       ${y ? `<div class="yr">Bu yıl <b>${fmtK(y.kwh)} kWh</b> · ${fmtTL(y.tl)}${ym ? ` · ${ym} ay` : ""}</div>` : ""}</div></div></div>`;
 }

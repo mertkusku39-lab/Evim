@@ -959,7 +959,7 @@ function useHTML(d) {
   const tl = v => d.price ? `<div class="tl">${fmtTL(v * d.price)}</div>` : "";
   return `<div class="use">
       <div><div class="l">Bugün</div><div class="k">${fmtK(d.kwh_today)} kWh</div>${tl(d.kwh_today)}</div>
-      <div><div class="l">Bu ay</div><div class="k">${fmtK(d.kwh_month)} kWh</div>${tl(d.kwh_month)}</div>
+      <div><div class="l">Bu ay</div><div class="k">${fmtK(d.kwh_month)} kWh</div>${d.month_tl != null ? `<div class="tl">${fmtTL(d.month_tl)}</div>` : tl(d.kwh_month)}</div>
     </div>
     <button class="price" onclick="setPrice('${d.id}')">${priceText(d)}</button>`;
 }
