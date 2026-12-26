@@ -462,7 +462,7 @@ document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preven
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <link rel="stylesheet" href="/static/ajanda.css?v=1219b">
-<link rel="stylesheet" href="/static/koy-neon.css?v=1226c">
+<link rel="stylesheet" href="/static/koy-neon.css?v=1226d">
 <script>
 // Mert 2026-12-25: yatay iPad'de yeni koy ekrani (static/koy-neon.js). Dar, dik ya da eski ekranda alttaki eski duzen; ?eski=1 her zaman eskisini acar
 function nEkran() {
@@ -670,6 +670,7 @@ function stopCam(id) {
   st.video.removeAttribute("src"); st.video.load();
   st.el.classList.remove("playing");
   st.el.querySelector(".play").textContent = "▶ Canlı izle";
+  st.el.querySelector(".cover .ctext").textContent = "Görüntü kapalı";   // "Bağlanıyor…" yazısı kalmasın
 }
 
 async function playCam(id) {
@@ -2354,6 +2355,6 @@ loadWeather(); setInterval(loadWeather, 10 * 60000);   // Luleburgaz dis hava  /
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/koy-neon.js?v=1226c"></script>
+<script src="/static/koy-neon.js?v=1226d"></script>
 </body>
 </html>
