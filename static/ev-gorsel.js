@@ -26,7 +26,7 @@
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
     pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
-  const GRUP = { spot: "Ev içi spot ışıklar", kanarya: "Kanarya lambası" };   // cihazın bütün tuşları birlikte
+  const GRUP = { spot: "Ev içi spot ışıklar", kanarya: "Kanaryalar ampulü" };   // cihazın bütün tuşları birlikte
   const AD = { cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
   const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

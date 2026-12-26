@@ -2117,13 +2117,20 @@ ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahc
                 ("kumes tarafi lambalar", "switch_2"): "Saçak altı", ("kumes tarafi lambalar", "switch_3"): "Projektör 2"}
 
 
+def _isik_bul(ad, devs):
+    """Isigi adindan bulur; koy ekranindaki matchNames ile ayni sira (tam ad, icinde gecen, kelime baslari).
+    Mert 2026-12-26: "Şömine önü ampul" gibi eki farkli yazilanlar menude yoktu."""
+    f, n = " ".join(_tr_ascii(ad).split()), lambda d: " ".join(_tr_ascii(d["name"]).split())
+    kok = [w[:4] for w in f.split()]
+    return ([d for d in devs if n(d) == f] or [d for d in devs if f in n(d)] or [d for d in devs if n(d) and n(d) in f]
+            or [d for d in devs if all(any(w.startswith(k) for w in n(d).split()) for k in kok)])
+
+
 def _anne_isiklar():
     devs = [d for d in get_devices() if d.get("switch_code") or d.get("gangs")]
     out = []
     for ad in KOY_TUM_ISIKLAR:
-        a = _tr_ascii(ad).strip()
-        bul = [d for d in devs if _tr_ascii(d["name"]).strip() == a] or [d for d in devs if a in _tr_ascii(d["name"])]
-        for d in bul:
+        for d in _isik_bul(ad, devs):
             if any(x["id"] == d["id"] for x in out):
                 continue
             n = _tr_ascii(d["name"]).strip()
@@ -2232,9 +2239,7 @@ def api_anne_koy3d():
 
     lamba, kim = {}, {}
     for k, (ad, code) in KOY3D_LAMBA.items():
-        a = _tr_ascii(ad).strip()
-        isik = [d for d in devs if d.get("switch_code") or d.get("gangs")]
-        bul = [d for d in isik if _tr_ascii(d["name"]).strip() == a] or [d for d in isik if a in _tr_ascii(d["name"])]
+        bul = _isik_bul(ad, [d for d in devs if d.get("switch_code") or d.get("gangs")])
         # cok esleme varsa cevrim ici olan; kim = tusun gonderecegi cihaz (isim esleme sadece burada yapilir)
         d = next((x for x in bul if x.get("online") is not False), bul[0] if bul else None)
         lamba[k] = tus(d, code)
@@ -2268,8 +2273,7 @@ def api_anne_koy_hepsi_kapat():
     devs = [d for d in get_devices(force=True) if d.get("switch_code") or d.get("gangs")]
     secili = {}
     for ad in KOY_TUM_ISIKLAR:
-        a = _tr_ascii(ad).strip()
-        for d in [d for d in devs if _tr_ascii(d["name"]).strip() == a] or [d for d in devs if a in _tr_ascii(d["name"])]:
+        for d in _isik_bul(ad, devs):
             secili[d["id"]] = d
     n, hata = 0, []
     for d in secili.values():
@@ -8232,6 +8236,8 @@ def _rapor_ev(t0):
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
+    ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
+    ekle("ampuller", lambda: [[d["name"], d.get("category"), d.get("switch_code"), len(d.get("gangs") or []), bool(d.get("online"))] for d in devs if re.search("ampul|somine|kanarya", _tr_ascii(d["name"]))])
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
     return out
