@@ -3410,6 +3410,12 @@ def _disk_bilgi():
     return out
 
 
+def _usb_diskler():
+    """Takili diskler, salt okunur (rapor paketinde: hangi diskin silinecegini gorebilmek icin, Mert 2026-12-26)."""
+    r = subprocess.run(["lsblk", "-bJo", "NAME,SIZE,TRAN,TYPE,MODEL,FSTYPE,LABEL,MOUNTPOINT"], capture_output=True, text=True, timeout=10)
+    return [d for d in json.loads(r.stdout or "{}").get("blockdevices", []) if d.get("type") == "disk"]
+
+
 def _pil_yuzde(oku, st):
     """Pil yuzdesi. Yan sanayi piller tam kapasiteyi 0 bildirir (Mert 2026-12-23, PA3533U: "Tumuyle dolu 0,0 Wh"); o zaman
     cekirdek 'capacity' vermez: dolu ise 100, degilse kalan/tasarim kapasitesi, o da yoksa hucre geriliminden yaklasik."""
@@ -3564,7 +3570,7 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, sira=sira, sayim=say.get("", [0, 0, 0]),
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek=YEDEK.bilgi(), sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
     except KlasorKilitli:
         return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))
@@ -4941,6 +4947,7 @@ def api_gold():
 # Ikisi ayni liste: veri/hatirlatma.json, kurallar odeme.py. Burgaz ekrani /api/burgaz/hatirlatma kullanir
 # (2026-12-22'den beri /api/hatirlatma Notlar'daki Hatirlatmalarim'in; ayni adres oldugu icin Burgaz listesi bos kaliyordu).
 import odeme  # noqa: E402
+import yedek as YEDEK  # noqa: E402
 _rem_lock = threading.Lock()
 
 
@@ -8139,6 +8146,8 @@ def _rapor_ev(t0):
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
+    ekle("yedek", YEDEK.bilgi)
+    ekle("diskler", _usb_diskler)
     ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
@@ -9078,6 +9087,8 @@ if __name__ == "__main__":
         IZCI.baslat()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
+    if not DEMO:
+        threading.Thread(target=YEDEK.dongu, args=(HERE, simdi_tr, lambda p: _kilit_icinde(os.path.realpath(p))), daemon=True).start()
     threading.Thread(target=_disari_baslat, daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(ANNE_PORT, _anne_app), daemon=True).start()
     threading.Thread(target=_disari_baslat, args=(NOT_PORT, _not_app), daemon=True).start()

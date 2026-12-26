@@ -1,0 +1,48 @@
+#!/bin/bash
+# Evim - 40-80 GB'lik USB diski SILIP gece yedegi diski yapar (Mert 2026-12-26). Baska hicbir diske dokunmaz:
+# sistem diski, /mnt/evim-disk (Burçin'in fotograflari) ve boyutu tutmayan diskler elenir; tek aday yoksa durur.
+set -euo pipefail
+YER=/mnt/evim-yedek; ENAZ=${ENAZ:-40000000000}; ENCOK=${ENCOK:-80000000000}
+[ "$(id -u)" = 0 ] || { echo "sudo ile çalıştır."; exit 1; }
+for k in lsblk wipefs sfdisk mkfs.ext4 blkid; do command -v $k >/dev/null || { echo "$k eksik, hiçbir şey silinmedi."; exit 1; }; done
+KUL=$(systemctl show -p User --value evim 2>/dev/null || true); [ -n "$KUL" ] || KUL="${SUDO_USER:-root}"
+
+korunan() {   # bu diskte kullanilan bir yer var mi? (/media altindaki kendiliginden baglanan yerler haric)
+  local d=$1 m u
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    case "$m" in /media/*|/run/media/*) ;; *) return 0 ;; esac
+  done < <(lsblk -rno MOUNTPOINT "$d")
+  while IFS= read -r u; do   # fstab'da kayitli disk (takili ama bagli olmasa bile)
+    [ -n "$u" ] && grep -v "^#" /etc/fstab | grep -v " $YER " | grep -qF "$u" && return 0
+  done < <(lsblk -rno UUID "$d")
+  return 1
+}
+ADAY=()
+while read -r ad boy tran tip; do
+  [ "$tip" = disk ] && [ "$tran" = usb ] || continue
+  [ "$boy" -ge "$ENAZ" ] && [ "$boy" -le "$ENCOK" ] || continue
+  korunan "$ad" && { echo "$ad kullanımda, atlandı."; continue; }
+  ADAY+=("$ad")
+done < <(lsblk -dbrpno NAME,SIZE,TRAN,TYPE)
+if [ ${#ADAY[@]} -ne 1 ]; then
+  echo "Silinecek tek bir 64 GB USB disk bulunamadı (${#ADAY[@]} aday). Hiçbir şey silinmedi."
+  lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,TRAN,MOUNTPOINT; exit 1
+fi
+D=${ADAY[0]}
+echo; echo "SİLİNECEK DİSK:"; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINT "$D"; echo
+read -r -p "İçindeki her şey silinecek, geri gelmez. Onaylıyorsan büyük harfle SIL yaz: " c </dev/tty
+[ "$c" = SIL ] || [ "$c" = SİL ] || { echo "İptal. Hiçbir şey silinmedi."; exit 0; }
+while IFS= read -r m; do [ -z "$m" ] || umount "$m"; done < <(lsblk -rno MOUNTPOINT "$D")
+for p in $(lsblk -rpno NAME "$D" | tac); do wipefs -aq "$p"; done
+echo 'label: gpt
+type=linux' | sfdisk -q "$D"; udevadm settle; sleep 1
+P=$(lsblk -rpno NAME,TYPE "$D" | awk '$2=="part"{print $1;exit}'); [ -n "$P" ] || { echo "Bölüm açılamadı."; exit 1; }
+mkfs.ext4 -q -F -m 0 -L EVIM-YEDEK "$P"; udevadm settle
+U=$(blkid -s UUID -o value "$P"); [ -n "$U" ] || { echo "Disk kimliği okunamadı."; exit 1; }
+cp /etc/fstab /etc/fstab.evim-yedek2
+grep -v " $YER " /etc/fstab.evim-yedek2 > /etc/fstab || true
+echo "UUID=$U $YER ext4 defaults,noatime,nofail,x-systemd.device-timeout=10s 0 2" >> /etc/fstab
+mkdir -p "$YER"; systemctl daemon-reload; mountpoint -q "$YER" || mount "$YER"
+mkdir -p "$YER/Evim yedek"; chown "$KUL:" "$YER" "$YER/Evim yedek"; chmod 700 "$YER/Evim yedek"
+echo; echo "TAMAM ✓ Yedek diski hazır: $(df -h --output=avail "$YER" | tail -1 | tr -d ' ') boş. İlk yedek 10-15 dakika içinde alınır."
