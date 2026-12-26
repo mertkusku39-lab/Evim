@@ -283,6 +283,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .sul1 .sb{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:7px;overflow:hidden}.sul1 .sb i{display:block;height:100%;border-radius:4px;background:#35b8f0}
 .sul1 .sy{flex:0 0 auto;min-width:46px;text-align:right;font-size:18px;font-weight:700}.sul1.az .sb i{background:#ff6b5a}.sul1.az .sy{color:#ff9b8f}
 /* Mert 2026-12-26: ana sayfa kartlari kucuk */
+/* Mert 2026-12-27: ana sayfada Burgaz salon + yatak odasi derecesi */
+#dcKart{display:flex}#dcKart>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}#dcKart>div+div{border-left:1px solid rgba(255,255,255,.09);padding-left:12px}
+#dcKart i{flex:0 0 5px;height:34px;border-radius:3px;background:#5b6778}#dcKart small{display:block;font-size:12px;color:#aeb9c8;white-space:nowrap}#dcKart b{font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums}#dcKart em{font-style:normal;font-size:12px;color:#8e99a8;margin-left:7px}
 #pg-ana>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}#pg-ana>.card>.row{gap:11px}
 #pg-ana>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}#pg-ana>.card .ico svg{width:19px;height:19px}
 #pg-ana>.card .nm{font-size:15px}#pg-ana>.card .sub{font-size:12px;margin-top:1px}#pg-ana>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
@@ -341,6 +344,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="card srvk" id="srvKart" style="display:none">
       <div class="chips" id="srvChips"></div>
       <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
+    </div>
+    <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
+    <div class="card" id="dcKart">
+      <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
+      <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
     </div>
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
     <div class="card">
@@ -1344,6 +1352,20 @@ async function bzHepsi() {
   try { await bzGonder({ hepsi: true }); } catch (e) { toast(e.message); }
   setTimeout(bzYukle, 4600);
 }
+// Mert 2026-12-27: ana sayfada oda dereceleri (renk sinirlari Burgaz ekranindaki gibi)
+async function dcYukle() {
+  if (document.hidden) return;
+  let j = null;
+  try { const r = await fetch("/api/widget/derece", { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { /* */ }
+  if (!j) return;   // baglanti yoksa son deger kalsin, "net" isigi zaten soyluyor
+  for (const k of ["salon", "yatak"]) {
+    const o = j[k], c = o && o.cevrimici ? o.derece : null;
+    $("dc-" + k).textContent = c == null ? "–" : c.toFixed(1).replace(".", ",") + "°";
+    $("dcN-" + k).textContent = o && !o.cevrimici ? "çevrimdışı" : o && o.nem != null ? "Nem %" + Math.round(o.nem) : "";
+    $("dcI-" + k).style.background = c == null ? "" : c < 19 ? "#6eb6ff" : c > 24.5 ? "#ff8a5c" : "#ffc45e";
+  }
+}
+dcYukle(); setInterval(dcYukle, 30000); document.addEventListener("visibilitychange", dcYukle);
 bzYukle(); setInterval(bzYukle, 10000); document.addEventListener("visibilitychange", bzYukle);
 async function disKapi() {
   if (!(await sor())) return;
