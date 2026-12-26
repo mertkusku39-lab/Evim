@@ -3407,6 +3407,14 @@ def _disk_bilgi():
             pass
     elif os.path.isdir("/mnt/evim-disk"):
         out["usb"] = {"yok": True}
+    if YEDEK.takili():      # yedek-diski.sh: 64 GB'lik ikinci USB disk (Mert 2026-12-26: "onun da dolulugunu goster")
+        try:
+            hd = shutil.disk_usage(YEDEK.YER)
+            out["yedek"] = {"top": hd.total, "bos": hd.free}
+        except OSError:
+            pass
+    elif os.path.isdir(YEDEK.YER):
+        out["yedek"] = {"yok": True}
     return out
 
 
@@ -3596,7 +3604,7 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek=YEDEK.bilgi(), sira=sira, sayim=say.get("", [0, 0, 0]),
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
     except KlasorKilitli:
         return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))

@@ -263,7 +263,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   #tvBas { cursor:pointer; }
   .toast { bottom:96px; border-radius:14px; background:#2a3247; border:1px solid rgba(255,255,255,.1); }
   .srvk { padding:7px 12px; border-radius:14px; margin-bottom:10px; }
-  .srvk .chips { display:flex; gap:9px; flex-wrap:nowrap; overflow:hidden; white-space:nowrap; font-size:11.5px; color:#aeb9c8; }
+  .srvk .chips { display:flex; gap:9px; flex-wrap:wrap; row-gap:2px; white-space:nowrap; font-size:11.5px; color:#aeb9c8; }
   .srvk .chip { display:inline; } .srvk .chip b { font-weight:700; color:#e3e9f2; }
   .srvk .chip.uy, .srvk .chip.uy b { color:#ffb070; } .srvk .chip.kr, .srvk .chip.kr b { color:#ff8f8f; }
   .srvk .kay { margin-top:3px; overflow:hidden; white-space:nowrap; font-size:11.5px; color:#9fd8ff; mask-image:linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); -webkit-mask-image:linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
@@ -1293,10 +1293,12 @@ async function disKapi() {
       const dk = j.diskler || {};
       if (dk.usb && dk.usb.yok) c.push('<span class="chip kr">USB yok!</span>');
       else if (dk.usb) c.push('<span class="chip">USB <b>' + GB(dk.usb.bos) + "</b></span>");
+      if (dk.yedek && dk.yedek.yok) c.push('<span class="chip kr">Yedek diski yok!</span>');
+      else if (dk.yedek) c.push('<span class="chip">SSD <b>' + GB(dk.yedek.bos) + "</b></span>");
       if (dk.pc) c.push('<span class="chip">PC <b>' + GB(dk.pc.bos) + "</b></span>");
       $("srvChips").innerHTML = c.join("");
       const y = j.yukleme || [], n = y.length;
-      const parca = y.map((g, i) => [g, i]).reverse().filter(([g, i]) => g[2] > 0 || i === n - 1)
+      const parca = y.map((g, i) => [g, i]).reverse().filter(([g, i]) => g[2] > 0 || n === 1).slice(0, 1)   // Mert 2026-12-26: sadece son yukleme olan gun
         .map(([g, i]) => gunAd(g[0], i, n) + ": " + (g[2] ? [g[2] - (g[4] || 0) ? "Laptop " + GB(g[1] - (g[3] || 0)) + " · " + (g[2] - (g[4] || 0)) + " dosya" : "",
           g[4] ? "USB " + GB(g[3]) + " · " + g[4] + " dosya" : ""].filter(Boolean).join(", ") : "yükleme yok"));
       const t = parca.length ? "📤 Yüklenen · " + parca.join("   ·   ") : "";

@@ -99,7 +99,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tile.sec.srvt{background:rgba(200,200,215,.16)}.tile.sec.srvt.warn{background:rgba(255,190,90,.45)}.tile.sec.srvt.bad{background:rgba(255,90,90,.5)}
 .srvp{background:linear-gradient(160deg,#1f2c38,#16202a);color:#dfe8ef;border-radius:20px;padding:12px 14px}
 .srvp .srvgz{grid-template-columns:repeat(4,1fr);margin-top:0}
-.srvp .srvgz.g5{grid-template-columns:repeat(5,1fr)}
+.srvp .srvgz.g5{grid-template-columns:repeat(5,1fr)}.srvp .srvgz.g6{grid-template-columns:repeat(6,1fr)}
 .srvp .ybar{display:flex;align-items:flex-end;gap:5px;height:92px;margin-top:8px}
 .srvp .ybar div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .srvp .ybar i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#7fd3ff,#2f86c9);min-height:2px}
@@ -1092,6 +1092,12 @@ function srvHTML() {
     gs.push(usb.yok ? ringGauge("su", "USB disk", null, "", 0, 0, 100, "#ff9a8a", "#c9473a", [], null, "takılı değil!", "#ff8a8a")
       : ringGauge("su", "USB disk", uP, "% dolu", 0, 0, 100, uP >= 93 ? "#ff9a8a" : "#ffd59a", uP >= 93 ? "#c9473a" : "#c98a3a", [], null, `${srvGB(usb.bos)} GB boş`, uP >= 85 ? "#ffd166" : ""));
   }
+  const yd = (d.diskler || {}).yedek;   // Mert 2026-12-26: 64 GB'lik yeni USB (yedekler, annem babam fotograflar)
+  if (yd) {
+    const yP = yd.top ? Math.round((yd.top - yd.bos) / yd.top * 100) : null;
+    gs.push(yd.yok ? ringGauge("sy", "Yeni USB (SSD)", null, "", 0, 0, 100, "#ff9a8a", "#c9473a", [], null, "takılı değil!", "#ff8a8a")
+      : ringGauge("sy", "Yeni USB (SSD)", yP, "% dolu", 0, 0, 100, yP >= 93 ? "#ff9a8a" : "#9fe3ff", yP >= 93 ? "#c9473a" : "#2f86c9", [], null, `${srvGB(yd.bos)} GB boş`, yP >= 85 ? "#ffd166" : ""));
+  }
   const yk = d.yukleme || [], ykMax = Math.max(1, ...yk.map(x => x[1]));
   const ykTop = yk.reduce((a, x) => a + x[1], 0), ykBug = yk.length ? yk[yk.length - 1] : null;
   const ykGB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : b ? "<1 MB" : "";
@@ -1107,7 +1113,7 @@ function srvHTML() {
     d.yuk != null ? `Yük: <b>${d.yuk.toFixed(1)}</b> / ${d.cekirdek || "?"} çekirdek` : ""].filter(Boolean).join(" · ");
   const ch = (label, idx, color, unit, dg, span, lim) => `<div class="m big"><div class="mhead"><span class="ml">${label} · son 1 saat</span>
       <span class="mv">${g.length && g[g.length - 1][idx] != null ? num(g[g.length - 1][idx], dg) + ` <small>${unit}</small>` : "–"}</span></div>${dchart(g, idx, color, dg, span, lim)}</div>`;
-  return `<div class="srvp"><div class="gz srvgz${gs.length > 4 ? " g5" : ""}">${gs.join("")}</div>
+  return `<div class="srvp"><div class="gz srvgz${gs.length > 5 ? " g5 g6" : gs.length > 4 ? " g5" : ""}">${gs.join("")}</div>
     <div class="em srvem">${ch("İşlemci", 1, "#7fd3ff", "%", 0, 10, [90])}${ch("Sıcaklık", 2, "#f3d38b", "°C", 0, 4, [85])}</div>
     ${ykHTML ? `<div class="em" style="grid-template-columns:1fr">${ykHTML}</div>` : ""}
     <div class="sinfo">${bilgi}</div></div>`;
