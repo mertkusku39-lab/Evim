@@ -2106,9 +2106,8 @@ def anne():
     return render_template("anne.html", demo=DEMO)
 
 
-# Annemlerin sayfasi "Koy isiklar" (Mert 2026-12-17: 2, 7, 9, 6 numarali isiklar). Sadece bunlar acilip kapanabilir.
-ANNE_KOY_ISIKLAR = ("bahce yol aydınlatması", "kamelya ışıkları", "köy bahçe ışıkları", "müşteminat 2",
-                    "kümes tarafı lambalar")   # sonuncu: Mert 2026-12-23
+# "Köy ışıkları" menüsü, annemlerin ve Mert'in telefonunda ayni. Mert 2026-12-26: "tüm köy ışıkları olacaklar bu menüde"
+# (once sadece 5 isik vardi). Liste asagidaki KOY_TUM_ISIKLAR; sadece bunlar acilip kapanabilir.
 # Cok tuslu olanlarda bildigimiz tuslarin adi (3D ev gorunumunden); digerleri "Tuş N"
 ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahce yol aydinlatmasi", "switch_2"): "Ağaç lambası",
                 ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör",
@@ -2120,7 +2119,7 @@ ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahc
 def _anne_isiklar():
     devs = [d for d in get_devices() if d.get("switch_code") or d.get("gangs")]
     out = []
-    for ad in ANNE_KOY_ISIKLAR:
+    for ad in KOY_TUM_ISIKLAR:
         a = _tr_ascii(ad).strip()
         bul = [d for d in devs if _tr_ascii(d["name"]).strip() == a] or [d for d in devs if a in _tr_ascii(d["name"])]
         for d in bul:
@@ -2242,6 +2241,8 @@ def api_anne_koy3d():
             kim[k] = {"id": d["id"], "code": d["switch_code"]}
         elif d and code and any(g["code"] == code for g in d["gangs"]):
             kim[k] = {"id": d["id"], "code": code}
+        elif d and not code:
+            kim[k] = {"id": d["id"], "code": None}   # tum tuslari birlikte (Mert 2026-12-26: gorselden bunlar da acilsin)
     su = {}
     for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
         k = next((k for k, w in KOY3D_SU.items() if w in _tr_ascii(z.get("name") or "")), None)
@@ -9131,14 +9132,14 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/api/anne/koy3d", "/koy3d/resim", "/static/koy3d.js", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/static/ev-gorsel.js", "/api/anne/koy3d", "/koy3d/resim", "/static/koy3d.js", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):

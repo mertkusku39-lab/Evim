@@ -59,8 +59,6 @@
   .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
   .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
   .tdot.show { display:block; }
-.hepsi { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:16px; font-weight:700; border:1px solid rgba(255,110,110,.4);
-         border-radius:18px; padding:15px; background:rgba(255,90,90,.12); color:#ffb3b3; cursor:pointer; } .hepsi:disabled { opacity:.6; }
 .kbig { width:100%; display:block; font:inherit; border:0; border-radius:20px; padding:26px 18px; margin-bottom:12px; color:#fff; cursor:pointer; text-align:center; }
 .kbig span { display:block; font-size:22px; font-weight:800; } .kbig small { display:block; font-size:13px; opacity:.85; margin-top:4px; }
 .kbig.sicak { background:linear-gradient(135deg, #ff9a3e, #ff5a3d); } .kbig.soguk { background:linear-gradient(135deg, #3ec3ff, #3d6bff); }
@@ -72,40 +70,23 @@
 .sbar { display:flex; align-items:center; gap:12px; margin:0 2px 12px; } .sbar b { font-size:19px; }
 .geri { display:flex; align-items:center; gap:4px; font:inherit; font-size:15px; font-weight:700; border:1px solid rgba(255,255,255,.16); border-radius:12px;
         padding:8px 12px 8px 8px; background:rgba(255,255,255,.07); color:#dfe6f0; cursor:pointer; }
-.lrow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.07); }
-.lrow:first-child { border-top:0; padding-top:0; } .lrow:last-child { padding-bottom:0; }
-.lico { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-        background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#8e99a8; }
-.lico.on { background:rgba(255,210,90,.2); border-color:rgba(255,210,90,.55); color:#ffd75a; box-shadow:0 0 14px rgba(255,210,90,.35); }
-.lrow .nm { font-size:16px; } .lrow.off .nm { color:#7d8796; }
   .bell { width:38px; height:36px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.16); border-radius:12px;
           background:rgba(255,255,255,.07); color:#8592a4; cursor:pointer; padding:0; flex:0 0 38px; }
   .bell.on { color:#ffb070; border-color:rgba(255,150,70,.45); background:rgba(255,150,70,.14); } .bell:disabled { opacity:.5; }
-  /* gece gorseli telefonda cok karanlikti (Mert 2026-12-23) */
-  @media (max-width:699px), (max-height:520px) { #pgGorsel .k3.gece { filter:brightness(1.25); } }
   #pgGorsel .cer { margin:0 -16px 12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35); }
-  .gdur { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
-  .gdur span { display:flex; align-items:center; gap:7px; font-size:14px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); }
-  .gdur i { width:10px; height:10px; border-radius:50%; background:#7d8791; }
-  .gtus { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .gtus button { font:inherit; font-size:15px; font-weight:600; text-align:left; border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:12px 14px; background:rgba(255,255,255,.06); color:#dfe6f0; cursor:pointer; }
-  .gtus button small { display:block; font-size:12px; font-weight:400; color:#9aa6b6; margin-top:2px; }
-  .gtus button.on { background:rgba(255,210,90,.18); border-color:rgba(255,210,90,.55); color:#ffe08a; }
-  /* kapilar isiklardan ayrilsin: garaj mavi, tekli kapi yesil (Mert 2026-12-23); ana sayfadaki tuslar da ayni renk */
-  .gtus button.kp { display:flex; align-items:center; gap:10px; color:#fff; border:0; } .gtus button.kp small { color:rgba(255,255,255,.85); } .gtus button.kp svg { flex:0 0 24px; }
-  .gtus .garaj, #btn-garaj:not(.sent) { background:linear-gradient(135deg, #3b8bff, #2a5bd7); } .gtus .tekli, #btn-tekli:not(.sent) { background:linear-gradient(135deg, #19b38a, #0c7f68); }
+  #btn-garaj:not(.sent) { background:linear-gradient(135deg, #3b8bff, #2a5bd7); } #btn-tekli:not(.sent) { background:linear-gradient(135deg, #19b38a, #0c7f68); }   /* garaj mavi, tekli kapi yesil (Mert 2026-12-23) */
   .toast { bottom:96px; }
   /* iPad (Mert 2026-12-23): gorsel ekrani kaplasin, altta tuslar da gorunsun */
   @media (min-width:700px) and (min-height:521px) {
     body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
     body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
     #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 350px) * 1.279); border-radius:22px; }
-    #pgGorsel #gNot { display:none; } #pgGorsel .gdur { justify-content:center; } #pgGorsel .gtus { grid-template-columns:repeat(6, 1fr); }
+    #pgGorsel .not { display:none; } #pgGorsel .dur { justify-content:center; } #pgGorsel .tus { grid-template-columns:repeat(12, 1fr); }
     .tabbar button { font-size:14px; }
   }
   /* telefon yan cevrilince gorsel ekrana sigsin */
   @media (orientation:landscape) and (max-height:520px) { body.gor .hdr, body.gor .tabbar { display:none; } body.gor .wrap { max-width:none; padding:0 0 20px; }
-    #pgGorsel .cer { margin:0 auto 12px; max-width:calc(100vh * 1.279); } #pgGorsel .gdur, #pgGorsel .gtus { max-width:520px; margin-left:auto; margin-right:auto; } }
+    #pgGorsel .cer { margin:0 auto 12px; max-width:calc(100vh * 1.279); } #pgGorsel .dur, #pgGorsel .tus { max-width:520px; margin-left:auto; margin-right:auto; } }
 </style>
 </head>
 <body>
@@ -128,10 +109,10 @@
     <!-- Mert 2026-12-17: koy garaj + koy tekli kapi -->
     <div class="card"><div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg></span>
       <div class="tx"><div class="nm">Köy garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
-      <button class="btn" id="btn-garaj" onclick="koyKapi('garaj', 'Köy garaj kapısı')">Aç</button></div></div>
+      <button class="btn" id="btn-garaj" onclick="koyIsik.kapi('garaj')">Aç</button></div></div>
     <div class="card"><div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
       <div class="tx"><div class="nm">Köy tekli kapı</div><div class="sub" id="note-tekli">Basınca açılır</div></div>
-      <button class="btn" id="btn-tekli" onclick="koyKapi('tekli', 'Köy tekli kapı')">Aç</button></div></div>
+      <button class="btn" id="btn-tekli" onclick="koyIsik.kapi('tekli')">Aç</button></div></div>
     <!-- Mert 2026-12-17: Koy klimasi menusu; icinde sicak / soguk ac -->
     <div class="card menu" onclick="git('klima')">
       <div class="row"><span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
@@ -139,15 +120,13 @@
         <span class="chev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
     </div>
     <!-- Mert 2026-12-17: Koy isiklar menusu; dokununca isiklar acilir -->
-    <div class="card menu" onclick="git('isik')">
+    <div class="card menu" onclick="git('gorsel')">
       <div class="row">
         <span class="ico lmenu" id="kIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
         <div class="tx"><div class="nm">Köy ışıklar</div><div class="sub" id="kSay">Yükleniyor…</div></div>
         <span class="chev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
       </div>
     </div>
-    <!-- Mert 2026-12-17: koydeki tum isiklari kapat -->
-    <button class="hepsi" id="hepsiBtn" onclick="hepsiKapat()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Köydeki tüm ışıkları kapat</button>
   </div>
   <div id="pgKlima" class="sayfa" style="display:none">
     <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kliması</b></div>
@@ -155,16 +134,9 @@
     <button class="kbig soguk" id="btn-cool" onclick="koyKlima('cool')"><span>Soğuk aç</span><small>Soğutma</small></button>
     <div class="note" id="note-klima" style="text-align:center"></div>
   </div>
-  <div id="pgIsik" class="sayfa" style="display:none">
-    <div class="sbar"><button class="geri" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıklar</b></div>
-    <div class="card" id="kIs"><div class="note">Yükleniyor…</div></div>
-  </div>
   <!-- Mert 2026-12-23: "Ev görsel": koy evinin fotografli gorunumu (static/koy3d.js, koy ekraniyla ayni) -->
   <div id="pgGorsel" class="sayfa" style="display:none">
-    <div class="cer"><div id="gKutu"></div></div>
-    <div class="note" id="gNot" style="text-align:center;margin:0 0 12px">Yükleniyor…</div>
-    <div class="gdur" id="gDur"></div>
-    <div class="gtus" id="gTus"></div>
+    <div id="gKutu"></div>
   </div>
 </div>
 <div class="tabbar">
@@ -174,6 +146,7 @@
 <div class="ask" id="ask"><div class="askb"><b>Mertin ev dış kapısı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <div class="toast" id="toast"></div>
 <script src="/static/koy3d.js"></script>
+<script src="/static/ev-gorsel.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
@@ -207,19 +180,12 @@ async function disKapi() {
   } catch (e) { b.textContent = "Aç"; $("dNote").textContent = "Açılamadı: " + e.message; }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
-async function koyKapi(ne, ad) {
-  $("ask").querySelector("b").textContent = ad + " açılsın mı?";
-  const ok = await sor();
-  $("ask").querySelector("b").textContent = "Mertin ev dış kapısı açılsın mı?";
-  if (!ok) return;
-  const b = $("btn-" + ne), n = $("note-" + ne); b.disabled = true; b.textContent = "Gönderiliyor…";
-  try {
-    const j = await (await fetch("/api/anne/koy-kapi/" + ne, { method: "POST" })).json();
-    if (j.error) throw new Error(j.error);
-    b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5);
-    if (gor) gor.oynat(ne === "garaj" ? "kapi" : "yaya");
-    if (location.hash === "#gorsel") toast(ad + ": sinyal gönderildi ✓");
-  } catch (e) { b.textContent = "Aç"; n.textContent = "Açılamadı: " + e.message; if (location.hash === "#gorsel") toast("Açılamadı: " + e.message); }
+// kapi, isik ve gorsel: static/ev-gorsel.js (Mert'in telefon sayfasiyla ayni menu)
+function kapiOldu(ne, durum, hata) {   // ana sayfadaki kapi tusu
+  const b = $("btn-" + ne), n = $("note-" + ne);
+  if (durum === "gidiyor") { b.disabled = true; b.textContent = "Gönderiliyor…"; return; }
+  if (durum === "oldu") { b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5); }
+  else { b.textContent = "Aç"; n.textContent = "Açılamadı: " + hata; }
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
 async function koyKlima(ne) {
@@ -236,49 +202,6 @@ async function koyKlima(ne) {
     $("klSub").textContent = "Son: " + n.textContent;
   } catch (e) { n.textContent = "Olmadı: " + e.message; }
   b.disabled = false;
-}
-async function hepsiKapat() {
-  $("ask").querySelector("b").textContent = "Köydeki tüm ışıklar kapansın mı?";
-  const ok = await sor();
-  $("ask").querySelector("b").textContent = "Mertin ev dış kapısı açılsın mı?";
-  if (!ok) return;
-  const b = $("hepsiBtn"); b.disabled = true;
-  try {
-    const j = await (await fetch("/api/anne/koy-hepsi-kapat", { method: "POST" })).json();
-    if (j.error) throw new Error(j.error);
-    toast(j.kapatilan ? j.kapatilan + " ışık kapatıldı" + (j.hata && j.hata.length ? " (bazıları olmadı)" : "") : "Açık ışık yoktu");
-  } catch (e) { toast("Olmadı: " + e.message); }
-  b.disabled = false; setTimeout(loadIsik, 2000);
-}
-let isik = [], isBusy = 0;
-const BULB = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>';
-const escH = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function renderIsik() {
-  if (Date.now() < isBusy) return;
-  const rows = [];
-  isik.forEach((d, i) => d.tuslar.forEach((t, j) => {
-    const ad = d.tuslar.length > 1 ? d.ad + " · " + t.ad : d.ad, off = d.online === false;
-    rows.push(`<div class="lrow${off ? " off" : ""}"><span class="lico${t.on && !off ? " on" : ""}">${BULB}</span>
-      <div class="tx"><div class="nm">${escH(ad)}</div><div class="sub">${off ? "Çevrim dışı" : t.on ? "Açık" : "Kapalı"}</div></div>
-      <div class="sw${t.on ? " on" : ""}" role="switch" onclick="isikTap(${i},${j})"></div></div>`);
-  }));
-  let acik = 0, top = 0; isik.forEach(d => d.tuslar.forEach(t => { top++; if (t.on && d.online !== false) acik++; }));
-  $("kSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı";
-  $("kIco").className = "ico lmenu" + (acik ? " on" : "");
-  $("kIs").innerHTML = rows.length ? rows.join("") : '<div class="note">Işıklar bulunamadı.</div>';
-}
-async function loadIsik() {
-  try { const r = await fetch("/api/anne/isiklar", { cache: "no-store" }); if (r.ok) { isik = (await r.json()).isiklar || []; renderIsik(); } } catch (e) { /* sonra */ }
-}
-async function isikTap(i, j) {
-  const d = isik[i], t = d && d.tuslar[j]; if (!t) return;
-  if (d.online === false) { toast(d.ad + " çevrim dışı"); return; }
-  const v = !t.on; t.on = v; isBusy = 0; renderIsik(); isBusy = Date.now() + 8000;
-  try {
-    const j2 = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: t.code, on: v }) })).json();
-    if (j2.error) throw new Error(j2.error);
-  } catch (e) { t.on = !v; isBusy = 0; renderIsik(); toast("Olmadı: " + e.message); }
-  setTimeout(() => { isBusy = 0; loadIsik(); }, 3000);
 }
 // --- bildirimler (Web Push): ustteki kucuk zil tusu ac/kapa (Mert 2026-12-17). Sadece https (internet linki) ---
 const pushVar = "serviceWorker" in navigator && "PushManager" in window && window.isSecureContext;
@@ -324,55 +247,12 @@ async function pushTus() {
 pushDurum();
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
-loadIsik(); setInterval(loadIsik, 10000);
 // menu: Koy isiklar ayri sayfa gibi acilir; telefonun geri tusu ana sayfaya doner
-const SAYFALAR = { isik: "pgIsik", klima: "pgKlima", gorsel: "pgGorsel" };
-// --- Ev görsel: lambalar, kapilar burada da acilir; sulama, kuyu, depo ve hidrofor sadece gosterilir ---
-let gor = null, gSurum = "", gDurum = null, gMesgul = 0;
-const G_LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü",
-  pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı", vsacak: "Veranda saçak altı" };
-const G_AD = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası", cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
-const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
-const gMetin = () => { const d = gDurum; return [["Kuyu", d.kuyu, "çalışıyor", "duruyor", "#2ed573", "#f0392b"], ["Su deposu", d.depo, "dolu", "dolu değil", "#2ed573", "#f0392b"],
-  ["Hidrofor", d.calisiyor || d.hazir, d.calisiyor ? "çalışıyor" : "hazır", "kapalı", d.calisiyor ? "#2ed573" : "#ffa726", "#7d8791"]]; };
-function gCiz() {
-  const d = gDurum; if (!d || !gor) return;
-  const gece = koy3dGece(); gor.ciz(Object.assign({ gece }, d));
-  $("gDur").innerHTML = gMetin().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("");
-  $("gTus").innerHTML = `<button class="kp garaj" onclick="gKapi('garaj')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 16h10"/></svg><span>Garaj kapısı<small id="gEv-kapi">${gor.evre("kapi") || "Açmak için dokun"}</small></span></button><button class="kp tekli" onclick="gKapi('tekli')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg><span>Tekli kapı<small id="gEv-yaya">${gor.evre("yaya") || "Açmak için dokun"}</small></span></button>`
-    + Object.keys(G_LAMBA).map(k => `<button class="${d.lamba[k] ? "on" : ""}" onclick="gLamba('${k}')">${G_LAMBA[k]}<small>${acikMi(d.lamba[k])}</small></button>`).join("");
-}
-async function gYukle() {
-  if (location.hash !== "#gorsel" || document.hidden || Date.now() < gMesgul) return;
-  try {
-    const r = await fetch("/api/anne/koy3d", { cache: "no-store" }); if (!r.ok) throw 0; const d = await r.json();
-    if (Date.now() < gMesgul) return;
-    if (!d.v) { $("gNot").textContent = "Görsel henüz yüklenmedi."; return; }
-    gDurum = d;
-    if (gSurum !== d.v) { gor = null; gSurum = d.v; }   // yeni resim gelmis
-    if (!gor) gor = Koy3D($("gKutu"), d.v, { lamba: gLamba, kapi: () => gKapi("garaj"), yaya: () => gKapi("tekli"),
-      su: ad => toast(G_AD[ad] + ": " + acikMi(d.su[ad] === undefined ? null : gDurum.su[ad])),
-      bilgi: ne => { const m = gMetin()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
-      evre: (k, y) => { if ($("gEv-kapi")) { $("gEv-kapi").textContent = k || "Açmak için dokun"; $("gEv-yaya").textContent = y || "Açmak için dokun"; } } });
-    $("gNot").textContent = "Işığa ya da kapıya dokun. Telefonu yan çevirince büyür."; gCiz();
-  } catch (e) { if (!gor) $("gNot").textContent = "Görsel alınamadı, tekrar deneniyor…"; }
-}
-async function gLamba(ad) {
-  if (!gDurum) return;
-  if (!(ad in gDurum.lamba)) { toast("Bu projektöre henüz tuş bağlanmadı"); return; }
-  const l = G_LAMBA[ad], v0 = gDurum.lamba[ad];
-  if (!l) { toast(G_AD[ad] + ": " + acikMi(v0)); return; }
-  const d = (gDurum.kim || {})[ad];
-  if (!d || v0 == null) { toast(l + (d ? ": çevrim dışı" : " bulunamadı")); return; }
-  gMesgul = Date.now() + 5000; gDurum.lamba[ad] = !v0; gCiz();
-  try {
-    const j = await (await fetch("/api/anne/isiklar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: d.id, code: d.code, on: !v0 }) })).json();
-    if (j.error) throw new Error(j.error);
-  } catch (e) { gDurum.lamba[ad] = v0; gCiz(); toast("Olmadı: " + e.message); }
-  setTimeout(loadIsik, 3000);
-}
-const gKapi = ne => koyKapi(ne, ne === "garaj" ? "Köy garaj kapısı" : "Köy tekli kapı");
-setInterval(gYukle, 5000);
+const SAYFALAR = { klima: "pgKlima", gorsel: "pgGorsel" };
+// --- Koy isiklari ve ev gorseli tek menude (Mert 2026-12-26) ---
+const sorMetin = async (q, evet) => { const e = $("ask").querySelector("b"), y = $("askY"), q0 = e.textContent, y0 = y.textContent; e.textContent = q; y.textContent = evet; const ok = await sor(); e.textContent = q0; y.textContent = y0; return ok; };
+const koyIsik = EvGorsel($("gKutu"), { acik: () => location.hash === "#gorsel", toast, sor: sorMetin, kapiOldu,
+  say: (acik, top) => { $("kSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("kIco").className = "ico lmenu" + (acik ? " on" : ""); } });
 function sekme(p) { if (p) git(p); else if (location.hash) git(""); window.scrollTo(0, 0); }
 function goster() {
   const p = SAYFALAR[location.hash.slice(1)];
@@ -380,7 +260,7 @@ function goster() {
   Object.values(SAYFALAR).forEach(id => { $(id).style.display = id === p ? "" : "none"; });
   $("tb-gorsel").className = p === "pgGorsel" ? "on" : ""; $("tb-main").className = p === "pgGorsel" ? "" : "on";
   document.body.classList.toggle("gor", p === "pgGorsel");
-  if (p === "pgGorsel") gYukle();
+  if (p === "pgGorsel") koyIsik.yenile();
   window.scrollTo(0, 0);
 }
 function git(p) { location.hash = p; }
