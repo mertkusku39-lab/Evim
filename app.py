@@ -775,6 +775,11 @@ def _gun_farki(a, b):
     return (datetime.date.fromisoformat(b) - datetime.date.fromisoformat(a)).days
 
 
+def _gun_var(tarih):
+    import calendar
+    return int(tarih[8:]) <= calendar.monthrange(int(tarih[:4]), int(tarih[5:7]))[1]
+
+
 def _bir_ay_sonra(tarih):
     import calendar
     y, m, g = (int(x) for x in tarih.split("-"))
@@ -802,8 +807,16 @@ def ev_fatura(device_id, e, lt):
     eski = {k: (v, "tuya") for k, v in tuya_bill_periods(device_id).items() if v > 0}
     eski.update({k: (v, (e.get("bill_src") or {}).get(k, "evim")) for k, v in (e.get("bills") or {}).items()})
 
+    # gunluk kaydi olmayan gunler (kayit 7 Aralik'ta basladi): o ayin toplamindan kalan, eksik gunlere esit bolunur
+    aylar, eksik = e.get("months") or {}, {}
+    for m in sorted(aylar)[1:]:   # ilk ay yarim sayildi, ondan cikarim yapilmaz
+        yok = [k for k in (f"{m}-{g:02d}" for g in range(1, 32)) if _gun_var(k) and k <= bugun and k not in gunler]
+        kalan = aylar[m] - sum(v for k, v in gunler.items() if k[:7] == m)
+        eksik.update({k: max(kalan, 0.0) / len(yok) for k in yok})
+    ilk = min([ilk, *eksik])
+
     def topla(a, b):
-        return sum(v for k, v in gunler.items() if a <= k < b)
+        return sum(v for k, v in {**eksik, **gunler}.items() if a <= k < b)
 
     gecmis = []
     for a, b in zip(okuma[:-2], okuma[1:-1]):
@@ -8481,7 +8494,7 @@ def _rapor_ev(t0):
         with _energy_lock:
             e = json.loads(json.dumps(_energy_log.get(d["id"]) or {}))
         return {"fatura": d.get("bill"), "gunler": {k: round(v, 2) for k, v in sorted((e.get("days") or {}).items())[-70:]},
-                "eski": e.get("bills"), "kaynak": e.get("bill_src"), "tarife": TARIFF}
+                "aylar": e.get("months"), "eski": e.get("bills"), "kaynak": e.get("bill_src"), "tarife": TARIFF}
 
     ekle("burgaz_fatura", fatura)
     ekle("kesintiler", lambda: {"suren": outage_info()["open"], "biten": [x for x in outage_info()["log"] if x["end"] >= t0]})
