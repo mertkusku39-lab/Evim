@@ -12,7 +12,7 @@
   .evg .sahne{isolation:isolate;pointer-events:none}.evg .sahne *{pointer-events:none!important}.evg .not:empty{display:none}.evg .not:empty+.dur{margin-top:10px}.evg .sahne>.zem{position:absolute;left:6.17%;top:0;width:93.46%;padding-top:73.07%;display:none;mix-blend-mode:multiply;pointer-events:none;background:rgb(23,32,49);-webkit-mask-size:100% 100%;mask-size:100% 100%}.evg .sahne.gece>.zem{background:rgb(121,135,154)}
   .evg .sahne.koyu{background:#141b29}.evg .sahne.koyu>.zem{display:block}.evg .sahne.koyu>.ok{stroke:#e6edf7}
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
-  .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
+  .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:#161f30;color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}.evg .sahne>.bah{top:16.4%;font-size:10px;line-height:1.4;padding:3px 7px}.evg .sahne>.bah b{color:#5ff0a8}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
   .evg .dur{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.evg .dur span{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.06);color:#c9d1dc}
   .evg .dur i{width:8px;height:8px;border-radius:50%;background:#7d8791}
@@ -22,7 +22,7 @@
   .evg .tus button.on{background:rgba(255,210,90,.18);border-color:rgba(255,210,90,.55);color:#ffe08a}.evg .tus button.on::before{background:#ffd75a;box-shadow:0 0 8px #ffd75a}
   .evg .tus button.yok{opacity:.45}
   .evg .kapat{width:100%;margin-top:8px;font:inherit;font-size:13.5px;font-weight:700;border:1px solid rgba(255,110,110,.4);border-radius:11px;padding:10px;background:rgba(255,90,90,.12);color:#ffb3b3;cursor:pointer}.evg .kapat:disabled{opacity:.6}
-  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .sahne>.ev{font-size:16px;padding:9px 12px}.evg .kapat{font-size:15.5px;padding:14px}}
+  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .sahne>.ev{font-size:16px;padding:9px 12px}.evg .sahne>.bah{font-size:13px;padding:5px 12px}.evg .kapat{font-size:15.5px;padding:14px}}
   @media (max-width:699px),(max-height:520px){.evg .sahne.gece{filter:brightness(1.25)}}`;
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
@@ -65,7 +65,11 @@
         const gece = koy3dGece(), y = sahne.lastChild, u = `/koy3d/resim?ad=${gece ? "n" : "d"}_cadde.webp&v=${surum}`;
         gor.ciz(Object.assign({ gece }, D)); sahne.classList.toggle("gece", gece);
         const v = typeof D.ev_ici === "number", e = sahne.querySelector(".ev");   // Mert 2026-12-26: ev içi derecesi okla görselin üstünde
-        e.style.display = sahne.querySelector(".ok").style.display = v ? "" : "none"; if (v) e.innerHTML = `Ev içi <b>${D.ev_ici.toFixed(1).replace(".", ",")}°</b>`;
+        e.style.display = sahne.querySelector(".o1").style.display = v ? "" : "none"; if (v) e.innerHTML = `Ev içi <b>${D.ev_ici.toFixed(1).replace(".", ",")}°</b>`;
+        // bahçe sigortası: anlık amper ve bugünkü tutar (Mert 2026-12-26)
+        const B = D.bahce, be = sahne.querySelector(".bah"), say = (x, n) => x.toLocaleString("tr-TR", { minimumFractionDigits: n, maximumFractionDigits: n });
+        be.style.display = sahne.querySelector(".o2").style.display = B ? "" : "none";
+        if (B) be.innerHTML = `Bahçe sigortası<br><b>${B.a == null ? "çevrim dışı" : say(B.a, 2) + " A"}</b>` + (B.tl == null ? "" : ` · bugün <b>${say(B.tl, 2)} ₺</b>`);
         if (y.dataset.u !== u) { y.dataset.u = u; y.className = "yol"; y.src = u; }
       }
       dur.innerHTML = D ? sinyal().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("") : "";
@@ -82,7 +86,7 @@
       if (b) {
         D = b;
         if (b.v && surum !== b.v) {
-          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M960 60V128H458"/><circle cx="456" cy="128" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
+          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946"><g class="o1" style="display:none"><path d="M960 60V128H458"/><circle cx="456" cy="128" r="6"/></g><g class="o2" style="display:none"><path d="M860 190H575V338"/><circle cx="575" cy="340" r="6"/></g></svg><span class="ev" style="display:none"></span><span class="ev bah" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
           sahne.lastChild.onload = e => e.target.classList.add("var");
           sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
           zemin(sahne, b.v, 0);
