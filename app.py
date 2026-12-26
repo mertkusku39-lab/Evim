@@ -3604,7 +3604,7 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), sira=sira, sayim=say.get("", [0, 0, 0]),
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
     except KlasorKilitli:
         return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))
@@ -8222,6 +8222,7 @@ def _rapor_ev(t0):
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
     ekle("diskler", _usb_diskler)
+    ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
     ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
