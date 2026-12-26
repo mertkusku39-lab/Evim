@@ -300,7 +300,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .sa1 div{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sa1 i{display:block;height:100%;border-radius:3px;background:#35b8f0}
 .sa1 em{flex:0 0 40px;text-align:right;font-style:normal;font-weight:700;color:#e9eef5}.sa1.bel i{opacity:.55}.sa1.bel em{color:#9aa6b6}.sa1.az i{background:#ff6b5a}.sa1.az em{color:#ff9b8f}
 /* Mert 2026-12-26: koy isiklari, annesinin uygulamasindaki gibi; karta basinca kendi sayfasi acilir */
-#isKart>.row{cursor:pointer}#isKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koy .cer{margin:0 -16px}
+#isKart>.row,#kpKart>.row{cursor:pointer}#isKart .ok,#kpKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koy .cer{margin:0 -16px}
 .koyb{display:flex;align-items:center;gap:12px;margin:0 2px 12px}.koyb b{font-size:19px}
 .koyb button{display:flex;align-items:center;gap:4px;font:inherit;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px 12px 8px 8px;background:rgba(255,255,255,.07);color:#dfe6f0;cursor:pointer}
 #isKart .ico.yan,#bzIco.yan{color:#fff;background:linear-gradient(140deg,#ffc94d,#ff9a3e);box-shadow:0 0 18px rgba(255,190,70,.4)}
@@ -375,6 +375,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
     </div>
+    <!-- Mert 2026-12-27: koy kapilari ayri menude (garaj + tekli) -->
+    <div class="card" id="kpKart">
+      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kapi'">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
+        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
     <!-- Mert 2026-12-26: koy isiklari (annesinin uygulamasindaki liste) -->
     <div class="card" id="isKart">
       <div class="row" onclick="koyGirdi=true;location.hash='#koy'">
@@ -420,6 +428,17 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="rrow"><button class="rk w" data-t="geri">Geri</button><button class="rk w" data-t="ana">Ana menü</button><button class="rk w" data-t="kaynak">Kaynak</button><button class="rk w" data-t="sessiz">Sessiz</button></div>
       </div>
     </div>
+    </div>
+    <div class="pg" id="pg-kapi">
+      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
+      <div class="card"><div class="row">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
+        <div class="tx"><div class="nm">Garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
+        <button class="btn" id="btn-garaj" onclick="koyIsik.kapi('garaj')">Aç</button></div></div>
+      <div class="card"><div class="row">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+        <div class="tx"><div class="nm">Tekli kapı</div><div class="sub" id="note-tekli">Basınca açılır</div></div>
+        <button class="btn" id="btn-tekli" onclick="koyIsik.kapi('tekli')">Aç</button></div></div>
     </div>
     <!-- Mert 2026-12-26: Köy ışıkları: karta basinca annesinin uygulamasindaki gibi ayri sayfa (static/ev-gorsel.js) -->
     <div class="pg" id="pg-koy">
@@ -1298,14 +1317,15 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koy"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam", "sul", "fon", "koy", "kapi"].includes(p) ? p : "ana";
+  const alt = p === "koy" || p === "kapi";   // ana sayfadan acilan menuler
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
-  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (p === "koy" ? "ana" : p)));
+  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (alt ? "ana" : p)));
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
-  try { localStorage.telSayfa = p === "koy" ? "ana" : p; } catch (e) { /* */ }
+  try { localStorage.telSayfa = alt ? "ana" : p; } catch (e) { /* */ }
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
   window.scrollTo(0, 0);
 }
@@ -1322,8 +1342,15 @@ function sor(q, evet) {
     const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
     $("askY").onclick = () => done(true); $("askN").onclick = () => done(false); });
 }
+function kapiOldu(ne, durum, hata) {   // "Köy kapıları" menusundeki tuslar
+  const b = $("btn-" + ne), n = $("note-" + ne);
+  if (durum === "gidiyor") { b.disabled = true; b.textContent = "Gönderiliyor…"; return; }
+  if (durum === "oldu") { b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5); }
+  else { b.textContent = "Aç"; n.textContent = "Açılamadı: " + hata; }
+  setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+}
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
-const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor,
+const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu,
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;
