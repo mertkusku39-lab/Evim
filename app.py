@@ -2431,7 +2431,9 @@ def api_anne_koy3d():
     b = next((d for d in devs if d.get("category") in ENERGY_CATS and "bahce" in _tr_ascii(d["name"])), None)
     bahce = None if not b else {"a": b.get("current") if b.get("online") else None,
                                 "tl": round(b["kwh_today"] * b["price"], 2) if b.get("kwh_today") is not None and b.get("price") else None}
-    return jsonify(v=koy3d_surum(), bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    g = koy_analizor()   # koyun genel anlik akimi (Mert 2026-12-26)
+    koy = None if not g else {"a": g.get("current") if g.get("online") else None}
+    return jsonify(v=koy3d_surum(), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
