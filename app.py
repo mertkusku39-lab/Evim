@@ -2109,6 +2109,7 @@ def anne():
 # "Köy ışıkları" menüsü, annemlerin ve Mert'in telefonunda ayni. Mert 2026-12-26: "tüm köy ışıkları olacaklar bu menüde"
 # (once sadece 5 isik vardi). Liste asagidaki KOY_TUM_ISIKLAR; sadece bunlar acilip kapanabilir.
 # Cok tuslu olanlarda bildigimiz tuslarin adi (3D ev gorunumunden); digerleri "Tuş N"
+ANNE_TUS_YOK = {("kamelya isiklari", "switch_2")}   # bozuk tus, menude gorunmez (Mert 2026-12-26)
 ANNE_TUS_ADI = {("bahce yol aydinlatmasi", "switch_1"): "Yol lambaları", ("bahce yol aydinlatmasi", "switch_2"): "Ağaç lambası",
                 ("koy bahce isiklari", "switch_2"): "Çim lambaları", ("koy bahce isiklari", "switch_3"): "Projektör",
                 ("kamelya isiklari", "switch_1"): "Veranda projektörü", ("kamelya isiklari", "switch_3"): "Veranda saçak altı",
@@ -2127,7 +2128,7 @@ def _anne_isiklar():
                 continue
             n = _tr_ascii(d["name"]).strip()
             if d.get("gangs"):
-                tus = [{"code": g["code"], "ad": ANNE_TUS_ADI.get((n, g["code"]), g.get("label") or g["code"]), "on": g["on"]} for g in d["gangs"]]
+                tus = [{"code": g["code"], "ad": ANNE_TUS_ADI.get((n, g["code"]), g.get("label") or g["code"]), "on": g["on"]} for g in d["gangs"] if (n, g["code"]) not in ANNE_TUS_YOK]
             else:
                 tus = [{"code": d["switch_code"], "ad": "", "on": d.get("on")}]
             out.append({"id": d["id"], "ad": d["name"], "online": d.get("online"), "tuslar": tus})
