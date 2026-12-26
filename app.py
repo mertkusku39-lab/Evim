@@ -3770,6 +3770,42 @@ def _oto_var_kume(yer):
     return o
 
 
+# 2026-12-26: iPhone kestirmesi boyut yerine cekim zamanini (saniye, 1.797.784.454 gibi) yolluyor; boyuttan hicbir foto taninmiyordu.
+# Sorulan sayi, hemen ardindan gelen dosyanin icerigiyle (sha1) eslenir; ayni foto sonraki calismada "VAR" olur.
+# Ayni saniyede cekilen fotolar (seri cekim) kacinci soruldugu sayilarak ayrilir, hicbiri yanlislikla atlanmaz.
+OTO_KIMLIK = os.path.join(DATA_DIR, "oto_kimlik.json")     # {klasor: {sayi: [sha1 basi, ...]}}
+_oto_soru = {}      # anahtar -> [sayi, kacinci, zaman]
+_oto_bekleyen = {}  # anahtar -> [(sayi, zaman)]: YOK denmis, dosyasi beklenenler
+
+
+def _oto_kimlik_sor(k, yol, sayi):
+    """True: bu sayiyla gelen foto zaten var."""
+    if not 1_000_000_000 < sayi < 2_200_000_000:
+        return False
+    t, o = time.time(), _oto_soru.get(k)
+    n = o[1] + 1 if o and o[0] == sayi and t - o[2] < 900 else 1
+    _oto_soru[k] = [sayi, n, t]
+    if n <= len(((_load_json(OTO_KIMLIK) or {}).get(yol) or {}).get(str(sayi)) or []):
+        return True
+    _oto_bekleyen[k] = [x for x in _oto_bekleyen.get(k, []) if t - x[1] < 120] + [(sayi, t)]
+    return False
+
+
+def _oto_kimlik_al(k):
+    """Baslayan gonderimin sayisi; iki kestirme ayni anda calisiyorsa (belirsiz) None."""
+    L = [x for x in _oto_bekleyen.pop(k, []) if time.time() - x[1] < 120]
+    return L[0][0] if len(L) == 1 else None
+
+
+def _oto_kimlik_yaz(yol, sayi, hx):
+    with _dosya_lock:
+        d = _load_json(OTO_KIMLIK) or {}
+        L = d.setdefault(yol, {}).setdefault(str(sayi), [])
+        if hx[:12] not in L:
+            L.append(hx[:12])
+            _save_json(OTO_KIMLIK, d)
+
+
 @app.route("/api/dosyalar/oto/var", methods=["GET", "POST"])
 def api_dosya_oto_var():
     _son_yukleme[0] = time.time()
@@ -3793,6 +3829,7 @@ def api_dosya_oto_var():
         # (IMG_<zaman>_<hash>) sadece boyuttan taninir.
         kokler = boy.get(int(rakam), set())
         var = bool(kokler) and (not ad or ad in kokler or any(_OTO_ESKI_AD.match(x) for x in kokler))
+        var = var or _oto_kimlik_sor(k, v["yol"], int(rakam))
     else:
         var = bool(ad and ad in adlar)
     if var:
@@ -3816,7 +3853,7 @@ def api_dosya_oto_yukle():
     try:
         yer = _dosya_yol(v["yol"], olmali=False, kilit=False)
         os.makedirs(yer, exist_ok=True)
-        kay, atla = [], 0
+        kay, atla, sayi = [], 0, _oto_kimlik_al(k)
         for f in request.files.values():
             if not f or not f.filename:
                 continue
@@ -3837,6 +3874,9 @@ def api_dosya_oto_yukle():
                 kay.append(ad)
             elif hash_yeni:
                 atla += 1
+            if sayi and hash_yeni:
+                _oto_kimlik_yaz(v["yol"], sayi, hash_yeni)
+            istek_g.oto_iz["yeni"] = bool(ad)
         d = _load_json(DOSYA_OTO) or {}
         for x in d.values():
             if x.get("yol") == v["yol"]:
