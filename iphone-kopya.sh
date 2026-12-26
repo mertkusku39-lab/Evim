@@ -10,7 +10,7 @@ YER=/mnt/iphone; DISK=/mnt/evim-disk; BIRIM=evim-iphone; DURUM="$EV/veri/iphone_
 mountpoint -q "$DISK" || { echo "USB disk ($DISK) takılı değil."; exit 1; }
 if systemctl is-active -q $BIRIM; then echo "Kopyalama zaten sürüyor."; else
   if ! command -v ifuse >/dev/null || ! command -v idevicepair >/dev/null; then
-    echo "Gerekli programlar kuruluyor (1-2 dakika)..."; apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ifuse libimobiledevice-utils usbmuxd >/dev/null
+    echo "Gerekli programlar kuruluyor (1-2 dakika)..."; apt-get update -qq </dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ifuse libimobiledevice-utils usbmuxd >/dev/null </dev/null
   fi
   systemctl start usbmuxd 2>/dev/null || true
   echo; echo "iPhone'u kabloyla laptopa tak ve kilidini aç."
@@ -19,7 +19,7 @@ if systemctl is-active -q $BIRIM; then echo "Kopyalama zaten sürüyor."; else
   echo "iPhone bulundu. Telefonda \"Bu Bilgisayara Güvenilsin mi?\" çıkarsa GÜVEN'e bas ve parolayı gir."
   TAMAM=""
   for i in $(seq 1 60); do
-    if idevicepair validate >/dev/null 2>&1 || idevicepair pair >/dev/null 2>&1; then TAMAM=1; break; fi
+    if idevicepair validate >/dev/null 2>&1 </dev/null || idevicepair pair >/dev/null 2>&1 </dev/null; then TAMAM=1; break; fi
     sleep 3
   done
   [ -n "$TAMAM" ] || { echo "Telefon izin vermedi:"; idevicepair pair || true; exit 1; }
