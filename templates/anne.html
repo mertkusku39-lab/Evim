@@ -81,7 +81,7 @@
     body:not(.gor) .wrap { zoom:1.4; }   /* diger sayfalar da buyuk */
     body.gor .wrap { max-width:none; } body.gor .hdr { margin-bottom:10px; }
     #pgGorsel .cer { margin:0 auto 12px; max-width:calc((100vh - 350px) * 1.279); border-radius:22px; }
-    #pgGorsel .not { display:none; } #pgGorsel .dur { justify-content:center; } #pgGorsel .tus { grid-template-columns:repeat(12, 1fr); }
+    #pgGorsel .not { display:none; } #pgGorsel .dur { justify-content:center; } #pgGorsel .tus { grid-template-columns:repeat(6, 1fr); }
     .tabbar button { font-size:14px; }
   }
   /* telefon yan cevrilince gorsel ekrana sigsin */
@@ -146,7 +146,7 @@
 <div class="ask" id="ask"><div class="askb"><b>Mertin ev dış kapısı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <div class="toast" id="toast"></div>
 <script src="/static/koy3d.js"></script>
-<script src="/static/ev-gorsel.js?v=1"></script>
+<script src="/static/ev-gorsel.js?v=2"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(); $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }

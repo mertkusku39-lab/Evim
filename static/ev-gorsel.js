@@ -1,21 +1,19 @@
 /* Köy ışıkları menüsü (Mert 2026-12-26: "ev görseliyle birleştirelim, görsel üstte, tuşlar altta ve küçük; annemde de bende de aynı").
    Annemlerin uygulaması (anne.html) ve Mert'in telefon sayfası (telefon.html) aynı kodu kullanır. Görseli static/koy3d.js çizer.
    EvGorsel(kutu, { acik, toast, sor, say, kapiOldu }) -> { yenile, kapi }
-   Sulama, kuyu, depo ve hidrofor sadece gösterilir. */
+   Sulama, kuyu, depo ve hidrofor sadece gösterilir. Kapı tuşu yok (Mert 2026-12-26), kapılar görselde dokununca sorup açılır. */
 (function () {
   const CSS = `.evg .cer{overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
   .evg .dur{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.evg .dur span{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.06);color:#c9d1dc}
   .evg .dur i{width:8px;height:8px;border-radius:50%;background:#7d8791}
-  .evg .tus{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-  .evg .tus button{grid-column:span 2;position:relative;min-height:46px;min-width:0;font:inherit;font-size:12.5px;line-height:1.2;font-weight:600;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:7px 8px 7px 20px;background:rgba(255,255,255,.06);color:#dfe6f0;cursor:pointer;overflow-wrap:anywhere}
+  .evg .tus{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .evg .tus button{position:relative;min-height:46px;min-width:0;font:inherit;font-size:12.5px;line-height:1.2;font-weight:600;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:7px 8px 7px 20px;background:rgba(255,255,255,.06);color:#dfe6f0;cursor:pointer;overflow-wrap:anywhere}
   .evg .tus button::before{content:"";position:absolute;left:8px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#5d6777}
   .evg .tus button.on{background:rgba(255,210,90,.18);border-color:rgba(255,210,90,.55);color:#ffe08a}.evg .tus button.on::before{background:#ffd75a;box-shadow:0 0 8px #ffd75a}
   .evg .tus button.yok{opacity:.45}
-  .evg .tus button.kp{grid-column:span 3;color:#fff;border:0;padding:7px 11px;font-size:13.5px}.evg .tus button.kp::before{display:none}.evg .tus .kp small{display:block;font-size:11px;font-weight:400;opacity:.85;margin-top:1px}
-  .evg .tus .garaj{background:linear-gradient(135deg,#3b8bff,#2a5bd7)}.evg .tus .tekli{background:linear-gradient(135deg,#19b38a,#0c7f68)}
   .evg .kapat{width:100%;margin-top:8px;font:inherit;font-size:13.5px;font-weight:700;border:1px solid rgba(255,110,110,.4);border-radius:11px;padding:10px;background:rgba(255,90,90,.12);color:#ffb3b3;cursor:pointer}.evg .kapat:disabled{opacity:.6}
-  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .tus button.kp{font-size:16px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .kapat{font-size:15.5px;padding:14px}}
+  @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .kapat{font-size:15.5px;padding:14px}}
   @media (max-width:699px),(max-height:520px){.evg .k3.gece{filter:brightness(1.25)}}`;
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
@@ -50,8 +48,7 @@
       if (!o.acik()) return;
       if (D && gor) gor.ciz(Object.assign({ gece: koy3dGece() }, D));
       dur.innerHTML = D ? sinyal().map(([ad, v, a, b, r1, r2]) => `<span><i style="background:${v === true ? r1 : v === false ? r2 : "#7d8791"}"></i>${ad}: ${v === true ? a : v === false ? b : "bilinmiyor"}</span>`).join("") : "";
-      const h = `<button class="kp garaj" data-kapi="garaj">Garaj kapısı<small>${gor && gor.evre("kapi") || "Açmak için dokun"}</small></button><button class="kp tekli" data-kapi="tekli">Tekli kapı<small>${gor && gor.evre("yaya") || "Açmak için dokun"}</small></button>`
-        + T.map((x, i) => { const y = x.d.online === false, on = x.t.on && !y; return `<button class="${y ? "yok" : on ? "on" : ""}" data-i="${i}" aria-pressed="${!!on}" title="${y ? "Çevrim dışı" : on ? "Açık" : "Kapalı"}">${esc(x.ad)}</button>`; }).join("");
+      const h = T.map((x, i) => { const y = x.d.online === false, on = x.t.on && !y; return `<button class="${y ? "yok" : on ? "on" : ""}" data-i="${i}" aria-pressed="${!!on}" title="${y ? "Çevrim dışı" : on ? "Açık" : "Kapalı"}">${esc(x.ad)}</button>`; }).join("");
       if (h !== sonHtml) tus.innerHTML = sonHtml = h;
       kapat.style.display = T.length ? "" : "none";
     }
@@ -66,7 +63,7 @@
         if (b.v && surum !== b.v) { cer.innerHTML = ""; surum = b.v; gor = Koy3D(cer, b.v, { lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
           su: ad => o.toast(AD[ad] + ": " + acikMi(D.su[ad])),
           bilgi: ne => { const m = sinyal()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; o.toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
-          evre: () => ciz() }); }
+          evre: () => {} }); }
         not.textContent = b.v ? "Resimdeki ışığa ya da alttaki tuşa dokun." : "Görsel henüz yüklenmedi.";
       } else if (o.acik() && !gor) not.textContent = "Görsel alınamadı, tekrar deneniyor…";
       ciz();
@@ -96,7 +93,7 @@
         if (o.acik()) o.toast(ad + ": sinyal gönderildi ✓");
       } catch (e) { if (o.kapiOldu) o.kapiOldu(ne, "hata", e.message); if (o.acik()) o.toast("Açılamadı: " + e.message); }
     }
-    tus.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.kapi) kapi(b.dataset.kapi); else { const x = tuslar()[+b.dataset.i]; if (x) bas([x], !x.t.on); } });
+    tus.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const x = tuslar()[+b.dataset.i]; if (x) bas([x], !x.t.on); });
     kapat.addEventListener("click", async () => {
       if (!(await o.sor("Köydeki tüm ışıklar kapansın mı?", "Evet, kapat"))) return;
       kapat.disabled = true;
