@@ -8,7 +8,8 @@
   const CSS = `.evg .cer{overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
   .evg .sahne{position:relative;overflow:hidden;background:#e0dbd8}.evg .sahne.gece{background:#2a3344}.evg .sahne::before{content:"";display:block;padding-top:89.25%}
   .evg .sahne>.k3{position:absolute;left:6.17%;top:0;width:93.46%}.evg .sahne>.yol{position:absolute;left:-17.62%;top:7.15%;width:146.98%;max-width:none;height:auto;pointer-events:none;opacity:0;transition:opacity .5s}.evg .sahne>.yol.var{opacity:1}
-  .evg .sahne{isolation:isolate}.evg .sahne>.zem{position:absolute;left:6.17%;top:0;width:93.46%;padding-top:73.07%;display:none;mix-blend-mode:multiply;pointer-events:none;background:rgb(23,32,49);-webkit-mask-size:100% 100%;mask-size:100% 100%}.evg .sahne.gece>.zem{background:rgb(121,135,154)}
+  /* Mert 2026-12-26: fotografa dokununca hicbir sey olmasin, sadece alttaki tuslar */
+  .evg .sahne{isolation:isolate;pointer-events:none}.evg .sahne *{pointer-events:none!important}.evg .not:empty{display:none}.evg .not:empty+.dur{margin-top:10px}.evg .sahne>.zem{position:absolute;left:6.17%;top:0;width:93.46%;padding-top:73.07%;display:none;mix-blend-mode:multiply;pointer-events:none;background:rgb(23,32,49);-webkit-mask-size:100% 100%;mask-size:100% 100%}.evg .sahne.gece>.zem{background:rgb(121,135,154)}
   .evg .sahne.koyu{background:#141b29}.evg .sahne.koyu>.zem{display:block}.evg .sahne.koyu>.ok{stroke:#e6edf7}
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
   .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
@@ -89,7 +90,7 @@
           su: ad => o.toast(AD[ad] + ": " + acikMi(D.su[ad])),
           bilgi: ne => { const m = sinyal()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; o.toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
           evre: () => {} }); }
-        not.textContent = b.v ? "Resimdeki ışığa ya da alttaki tuşa dokun." : "Görsel henüz yüklenmedi.";
+        not.textContent = b.v ? "" : "Görsel henüz yüklenmedi.";
       } else if (o.acik() && !gor) not.textContent = "Görsel alınamadı, tekrar deneniyor…";
       ciz();
     }
