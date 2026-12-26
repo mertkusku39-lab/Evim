@@ -8509,6 +8509,44 @@ def api_rapor_paket():
     return send_file(RAPOR.paket(ozet, t0), mimetype="application/zip", max_age=0)
 
 
+@app.route("/api/rapor/kumes-kareler")
+def api_rapor_kumes_kareler():
+    """Kumes kaydindan belli araliklarla kucuk kareler (Mert 2026-12-26: "tavuklar kacta kumesten cikti").
+    ?bas=<unix sn>&adim=<sn>&n=<en cok 24> -> zip, dosya adlari <unix sn>.jpg. Sadece kumes kamerasi."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    try:
+        bas, adim, n = int(request.args["bas"]), max(5, int(request.args.get("adim", 600))), min(24, max(1, int(request.args.get("n", 24))))
+    except (KeyError, ValueError):
+        return jsonify(error="bas, adim, n sayı olmalı"), 400
+    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and "kumes" in lower_tr(a).replace("ü", "u").replace("ş", "s")), None)
+    if KAYIT is None or not cid:
+        return jsonify(error="Kümes kamerasının kaydı yok"), 404
+    if not _koy_kare_kilit.acquire(timeout=20):
+        return jsonify(error="Meşgul, tekrar dene"), 503
+    buf, son = io.BytesIO(), time.time() + 45   # laptop yorulmasin: tek ffmpeg, en fazla 45 sn
+    try:
+        parca = [p for p in KAYIT.parcalar(cid, bas, bas + adim * n) if p.get("dosya")]
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            for i in range(n):
+                t = bas + i * adim
+                p = next((p for p in parca if p["t"] <= t < p["t"] + p["sure"] - 3), None)
+                yol = KAYIT.yol(cid, p["dosya"]) if p else None
+                if not yol or time.time() > son:
+                    continue
+                try:
+                    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t - p["t"]), "-i", yol, "-frames:v", "1", "-vf", "scale=960:-2",
+                                        "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"], capture_output=True, timeout=15).stdout
+                except (OSError, subprocess.SubprocessError):
+                    continue
+                if r:
+                    z.writestr(f"{t}.jpg", r)
+    finally:
+        _koy_kare_kilit.release()
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", max_age=0)
+
+
 @app.route("/api/rapor/yaz", methods=["POST"])
 def api_rapor_yaz():
     if not _rapor_yetki():
@@ -9094,7 +9132,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
