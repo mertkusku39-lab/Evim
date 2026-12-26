@@ -3604,6 +3604,46 @@ def _usb_diskler():
     return [d for d in json.loads(r.stdout or "{}").get("blockdevices", []) if d.get("type") == "disk"]
 
 
+def _foto_kontrol(kisi="mert", kac=12):
+    """Son gelen fotograflar neden acilmiyor (Mert 2026-12-26). Ad ve goruntu yok: sadece tur, boyut, zaman, hata."""
+    import importlib.util
+    kok, liste = os.path.realpath(DOSYA_DIR), []
+    for d in os.listdir(kok):
+        if not d.lower().startswith(kisi) or d == KILIT_KLASOR:
+            continue
+        for dp, dns, fns in os.walk(os.path.join(kok, d), followlinks=True):
+            for f in fns:
+                try:
+                    st = os.stat(os.path.join(dp, f))
+                    liste.append((max(st.st_mtime, st.st_ctime), st, os.path.join(dp, f)))
+                except OSError:
+                    pass
+    liste.sort(key=lambda x: x[0], reverse=True)
+
+    def bak(st, yol):
+        o = {"uz": os.path.splitext(yol)[1].lower(), "gizli": os.path.basename(yol).startswith("."), "boyut": st.st_size,
+             "cekim": int(st.st_mtime), "gelis": int(st.st_ctime), "izin": oct(st.st_mode & 0o777), "okunur": os.access(yol, os.R_OK)}
+        try:
+            with open(yol, "rb") as f:
+                o["bas"] = f.read(12).hex()
+                f.seek(max(0, st.st_size - 4096))
+                o["sonu_bos"] = not any(f.read())
+            if o["uz"] in _FOTO_UZ:
+                from PIL import Image
+                if o["uz"] in (".heic", ".heif"):
+                    from pillow_heif import register_heif_opener
+                    register_heif_opener()
+                with Image.open(yol) as im:
+                    o["olcu"] = im.size
+                    im.draft("RGB", (400, 400))
+                    im.load()
+        except Exception as e:  # noqa: BLE001
+            o["hata"] = f"{type(e).__name__}: {e}".replace(yol, "")[:120]
+        return o
+
+    return {"toplam": len(liste), "heif": bool(importlib.util.find_spec("pillow_heif")), "son": [bak(st, y) for _, st, y in liste[:kac]]}
+
+
 def _usb_ozet(kok="/mnt/evim-disk", sure=40):
     """USB diskteki klasorlerde kac foto / video var ve kac GB (rapor paketinde ?usb=1). Ad ve icerik yok, sadece sayilar."""
     if not os.path.ismount(kok):
@@ -4288,7 +4328,7 @@ def _kucuk_yap(tam, cik, boy=360):
     if resim:
         try:
             from PIL import Image, ImageOps
-            if uz == ".heic":
+            if uz in (".heic", ".heif"):
                 try:   # iPhone fotolari (pillow-heif varsa)
                     from pillow_heif import register_heif_opener
                     register_heif_opener()
@@ -4301,7 +4341,7 @@ def _kucuk_yap(tam, cik, boy=360):
             ok = True
         except Exception:  # noqa: BLE001
             ok = False
-    if not ok and not (resim and uz != ".heic") and shutil.which("ffmpeg"):   # bozuk/yarim JPG'yi ffmpeg yesil boyar
+    if not ok and not (resim and uz not in (".heic", ".heif")) and shutil.which("ffmpeg"):   # bozuk/yarim JPG'yi ffmpeg yesil boyar
         ss = ["-ss", "1"] if uz in (".mp4", ".mov", ".mkv", ".webm", ".3gp", ".avi", ".lrf", ".m4v") else []
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ss, "-i", tam, "-frames:v", "1",
                         "-vf", f"scale={boy}:{boy}:force_original_aspect_ratio=decrease", cik],
@@ -8511,6 +8551,8 @@ def _rapor_ev(t0):
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
+    if request.args.get("foto"):
+        ekle("foto_kontrol", _foto_kontrol)
     ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],

@@ -502,12 +502,13 @@ function onizle(x, degistir) {
   // galeride ad yerine tarih (Mert: numara yazmasina gerek yok)
   $("onAd").textContent = (t === "res" || t === "vid") ? new Date(x.zaman * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : x.ad;
   let h;
-  if (t === "res") h = /\.hei[cf]$/i.test(x.ad) ? `<img src="/api/dosyalar/kucuk?buyuk=1&yol=${encodeURIComponent(x.yol)}&t=${x.zaman}_${x.boyut}" alt="">` : `<img src="${u}" alt="">`;
+  if (t === "res") h = '<div class="yok" id="onY">Yükleniyor…</div>';
   else if (t === "vid") h = `<video src="${u}" controls autoplay playsinline></video>`;
   else if (t === "ses") h = `<audio src="${u}" controls autoplay></audio>`;
   else if (t === "yazi" && x.boyut < 2 * 1024 * 1024) { h = '<pre id="yz">Yükleniyor…</pre>'; fetch(u).then(r => r.text()).then(s => { if ($("yz")) $("yz").textContent = s; }).catch(() => {}); }
   else h = `<div class="yok">${ikon(x, true)}<b style="color:#e9eef5;word-break:break-word">${esc(x.ad)}</b><br>${boyut(x.boyut)} · ${zaman(x.zaman)}<br><br>${t === "pdf" ? "PDF'i aç ile telefonun kendi görüntüleyicisinde açabilirsin." : "Bu dosyayı burada gösteremiyorum. İndir ya da Aç ile telefonda açabilirsin."}</div>`;
   $("ong").innerHTML = h;
+  if (t === "res") fotoGoster(x, u);
   $("onal").innerHTML = (t === "pdf" || !t || t === "zip" || t === "yazi" ? '<button id="oAc">Aç</button>' : "") + '<button id="oInd">İndir</button>' + (navigator.share ? '<button id="oPay">Paylaş</button>' : "") + '<button id="oUc">Diğer</button>';
   if ($("oAc")) $("oAc").onclick = () => window.open(u, "_blank");
   $("oInd").onclick = () => indir(x);
@@ -517,6 +518,17 @@ function onizle(x, degistir) {
     $("mAd").onclick = () => adDegistir(x); $("mTas").onclick = () => tasi(x); $("mSil").onclick = () => sil(x);
   };
   if (!degistir) { $("on").classList.add("show"); history.pushState({ yol, on: 1 }, "", location.href); }
+}
+// Mert 2026-12-26 ("fotograf gelmis ama acilmiyor"): once sunucunun hazirladigi ekran boyu resim (telefon fotolari cok buyuk),
+// olmazsa dosyanin kendisi; ikisi de acilmazsa sebebi yazar. Kucuk dosyalarda asil resim arkadan yuklenip yerine gecer.
+function fotoGoster(x, u) {
+  const v = "&t=" + x.zaman + "_" + x.boyut, heic = /\.hei[cf]$/i.test(x.ad), asil = u + v;
+  const koy = im => { if (gecerli === x) { $("ong").innerHTML = ""; $("ong").appendChild(im); } };
+  const dene = (src, olmazsa, olunca) => { const im = new Image(); im.alt = ""; im.onload = () => { koy(im); if (olunca) olunca(); }; im.onerror = olmazsa; im.src = src; };
+  const hata = () => { if (gecerli === x && $("onY")) $("onY").innerHTML = x.boyut ? "Fotoğraf açılamadı. Dosya laptopa yarım gelmiş olabilir.<br>" + boyut(x.boyut) : "Dosya boş gelmiş (0 bayt)."; };
+  if (/\.(gif|svg)$/i.test(x.ad)) return dene(asil, hata);
+  dene("/api/dosyalar/kucuk?buyuk=1&yol=" + encodeURIComponent(x.yol) + v, () => heic ? hata() : dene(asil, hata),
+    () => { if (!heic && x.boyut < 6e6) dene(asil, () => {}); });
 }
 // galeride sola / saga kaydirinca onceki / sonraki fotograf
 let kx = null, ky = null;
