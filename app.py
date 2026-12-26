@@ -24,6 +24,7 @@ from functools import wraps
 import requests
 
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import g as istek_g
 
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
@@ -3670,6 +3671,29 @@ def _oto_uzanti(ct, bas):
     return "bin"
 
 
+# iPhone kestirmesi "2-3 tane atip takiliyor" (Mert 2026-12-26): son istekler zamanlariyla tutulur; bitmeyen gonderim de gorunur.
+_oto_iz = collections.deque(maxlen=400)
+
+
+def _oto_iz_ac(tur, **ek):
+    x = {"tur": tur, "t": round(time.time(), 1), "sn": None, **ek}
+    _oto_iz.append(x)
+    return x
+
+
+def _oto_iz_bitir(x, sonuc):
+    x["sn"] = round(time.time() - x["t"], 1)
+    x["sonuc"] = sonuc
+
+
+@app.after_request
+def _oto_iz_son(yanit):
+    x = getattr(istek_g, "oto_iz", None)
+    if x is not None and x["sn"] is None:
+        _oto_iz_bitir(x, yanit.get_data(as_text=True)[:60] if yanit.status_code == 200 and x["tur"] == "var" else yanit.status_code)
+    return yanit
+
+
 def _oto_ham_kaydet(yer, v):
     """Ham govdeyi parca parca diske yazar; ayni icerik (sha1) daha once geldiyse siler. (ad, sha1)"""
     import hashlib
@@ -3688,6 +3712,8 @@ def _oto_ham_kaydet(yer, v):
                 h.update(parca)
                 out.write(parca)
                 n += len(parca)
+                if getattr(istek_g, "oto_iz", None) is not None:
+                    istek_g.oto_iz["gelen"], istek_g.oto_iz["son_parca_sn"] = n, round(time.time() - istek_g.oto_iz["t"], 1)
         if n == 0:
             os.remove(gec)
             return None, None
@@ -3741,6 +3767,7 @@ def _oto_var_kume(yer):
 @app.route("/api/dosyalar/oto/var", methods=["GET", "POST"])
 def api_dosya_oto_var():
     _son_yukleme[0] = time.time()
+    istek_g.oto_iz = _oto_iz_ac("var", boyut=str(request.args.get("boyut") or "")[:14])
     k = str(request.args.get("k") or "")
     d = _load_json(DOSYA_OTO) or {}
     v = next((d[x] for x in d if hmac.compare_digest(x.encode(), k.encode())), None) if k else None
@@ -3774,6 +3801,7 @@ def api_dosya_oto_var():
 @app.route("/api/dosyalar/oto/yukle", methods=["POST"])
 def api_dosya_oto_yukle():
     _son_yukleme[0] = time.time()
+    istek_g.oto_iz = _oto_iz_ac("yukle", boy=request.content_length)
     k = str(request.args.get("k") or request.form.get("k") or "")
     d = _load_json(DOSYA_OTO) or {}
     v = next((d[x] for x in d if hmac.compare_digest(x.encode(), k.encode())), None) if k else None
@@ -8111,6 +8139,7 @@ def _rapor_ev(t0):
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
+    ekle("oto_iz", lambda: [dict(x) for x in list(_oto_iz)[-150:]])
     ekle("hava", lambda: {"derece": (_weather["data"] or {}).get("temp"), "yas_dk": round((time.time() - _weather["time"]) / 60) if _weather["time"] else None,
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
