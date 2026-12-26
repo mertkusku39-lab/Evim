@@ -37,7 +37,9 @@ D=${ADAY[0]}
 echo; echo "SİLİNECEK DİSK:"; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINT "$D"; echo
 read -r -p "İçindeki her şey silinecek, geri gelmez. Onaylıyorsan büyük harfle SIL yaz: " c </dev/tty
 [ "$c" = SIL ] || [ "$c" = SİL ] || { echo "İptal. Hiçbir şey silinmedi."; exit 0; }
-while IFS= read -r m; do [ -z "$m" ] || umount "$m"; done < <(lsblk -rno MOUNTPOINT "$D")
+for p in $(lsblk -rpno NAME "$D"); do   # aygit adiyla birak: yer adinda bosluk/Turkce harf olabilir ("Sistem Ayrıldı")
+  while findmnt -rno TARGET -S "$p" >/dev/null 2>&1; do umount "$p" || { echo "$p bırakılamadı (açık pencereleri kapat). Hiçbir şey silinmedi."; exit 1; }; done
+done
 for p in $(lsblk -rpno NAME "$D" | tac); do wipefs -aq "$p"; done
 echo 'label: gpt
 type=linux' | sfdisk -q "$D"; udevadm settle; sleep 1
