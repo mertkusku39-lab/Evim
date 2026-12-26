@@ -26,9 +26,9 @@
       <div id="nGec"><button class="b mor" data-y="showYear">Bu yıl</button><button class="b cya" data-y="showWell">Kuyu</button><button class="b amb" data-y="showPump">Hidrofor</button></div></section>
     <div id="nSahne"><div id="nKoyu"></div><div id="nYolK"><img id="nYol" alt=""></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
     <div id="nUst"></div><div id="nKapi"></div><div id="nUyari"></div>
-    <div id="nSon"><button class="b amb" data-y="allLightsOff">${ik("amp")}Tüm ışıkları kapat</button><button class="b pem" data-y="leaveStart">${ik("cik")}Evden ayrılıyorum</button></div>
+    <div id="nSon"><button id="nSur" aria-pressed="false" aria-label="Kameralar sürekli açık" hidden>${ik("kam")}<i></i></button><button class="b amb" data-y="allLightsOff">${ik("amp")}Tüm ışıkları kapat</button><button class="b pem" data-y="leaveStart">${ik("cik")}Evden ayrılıyorum</button></div>
     <nav id="nDok"></nav>
-    <section id="nKam"><div id="nIki"><button class="b cya canli" data-y="camWallOpen">${ik("kam")}Hepsi canlı</button><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button></div><button id="nSur" aria-pressed="false" hidden><i></i><span>Hepsi sürekli açık</span></button></section>
+    <section id="nKam"><div id="nIki"><button class="b cya canli" data-y="camWallOpen">${ik("kam")}Hepsi canlı</button><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button></div></section>
     <aside id="nPan"><header><span id="nPanB" style="display:flex;align-items:center;gap:1rem"></span><button class="b" data-s="" aria-label="Kapat">✕</button></header>
       <div id="nPanG"><div data-p="fav"><div id="nIsik" style="display:flex;flex-direction:column;flex:1 0 auto"></div><button class="b amb alt" data-y="allLightsOff">Hepsini kapat</button></div>
         <div data-p="klima"></div><div data-p="sulama"><div id="nSu" style="display:flex;flex-direction:column"></div><button class="b alt" data-y="nHarita">Bölgeleri düzenle</button></div>
@@ -284,15 +284,17 @@
     kameralar();
   }
   // Tek tik: butun kameralar surekli acik / kapali (Mert 2026-12-26). Her cihaz kendi secimini hatirlar.
-  const surHep = () => { const L = camList().map(d => camState[d.id]).filter(Boolean); return L.length > 0 && L.every(st => st.always); };
+  // Nokta: gri = kapali, yesil = hepsi, turuncu = bazilari surekli acik. Biri bile aciksa dokununca hepsi kapanir.
+  const surSay = () => { const L = camList().map(d => camState[d.id]).filter(Boolean), n = L.filter(st => st.always).length; return !n ? "false" : n < L.length ? "mixed" : "true"; };
   $("nSur").onclick = () => {
-    const ac = !surHep();
-    camList().forEach(d => { const st = camState[d.id]; if (!st || st.always === ac) return; const cb = st.el.querySelector(".always");
-      if (ac && !d.online) { cb.checked = st.always = true; store.set("cam-always-" + d.id, "1"); } else { cb.checked = ac; cb.onchange(); } });
-    kameralar();
+    const ac = surSay() === "false";
+    camList().forEach(d => { const st = camState[d.id]; if (!st) return; const cb = st.el.querySelector(".always");
+      cb.checked = st.always = ac; store.set("cam-always-" + d.id, ac ? "1" : "0");
+      if (ac) { if (d.online && !camAcik(st)) playCam(d.id); } else { st.auto = false; if (camAcik(st)) stopCam(d.id); } });
+    toast(ac ? "Kameralar sürekli açık" : "Kameralar kapatıldı, sürekli açık değil"); kameralar();
   };
   function kameralar() {
-    $("nSur").hidden = !camList().length; $("nSur").setAttribute("aria-pressed", surHep());
+    $("nSur").hidden = !camList().length; $("nSur").setAttribute("aria-pressed", surSay());
     camList().forEach(d => {
       const st = camState[d.id]; if (!st) return;
       if (!st.kz) { st.el.querySelector(".cname").textContent = kamAd(d.id); st.kz = document.createElement("span"); st.kz.className = "kz"; st.el.querySelector(".ctop").appendChild(st.kz); }
