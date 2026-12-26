@@ -11,7 +11,7 @@
   .evg .sahne{isolation:isolate}.evg .sahne>.zem{position:absolute;left:6.17%;top:0;width:93.46%;padding-top:73.07%;display:none;mix-blend-mode:multiply;pointer-events:none;background:rgb(23,32,49);-webkit-mask-size:100% 100%;mask-size:100% 100%}.evg .sahne.gece>.zem{background:rgb(121,135,154)}
   .evg .sahne.koyu{background:#141b29}.evg .sahne.koyu>.zem{display:block}.evg .sahne.koyu>.ok{stroke:#e6edf7}
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
-  .evg .sahne>.ev{position:absolute;left:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
+  .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
   .evg .dur{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.evg .dur span{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.06);color:#c9d1dc}
   .evg .dur i{width:8px;height:8px;border-radius:50%;background:#7d8791}
@@ -81,7 +81,7 @@
       if (b) {
         D = b;
         if (b.v && surum !== b.v) {
-          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M70 60V112H285V145"/><circle cx="285" cy="147" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
+          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M960 60V128H458"/><circle cx="456" cy="128" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
           sahne.lastChild.onload = e => e.target.classList.add("var");
           sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
           zemin(sahne, b.v, 0);
