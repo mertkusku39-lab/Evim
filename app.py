@@ -2328,6 +2328,56 @@ def api_anne_isiklar():
     return jsonify(ok=True)
 
 
+# --- Burgaz isiklari telefonda (Mert 2026-12-26). Burgaz ekranindaki Isiklar kutusuyla ayni secim (burgaz.html BZ_LIGHTS / NOT_LIGHT / GANG_NAMES) ---
+BZ_ISIK = ("yatak", "salon")
+BZ_ISIK_DEGIL = ("koy", "kettle", "ketil", "sensor", "sicaklik", "kamera", "camera", "klima", "tv")
+BZ_SALON_TUS = {"switch_1": "Şerit LED", "switch_2": "Ampul"}
+
+
+def _burgaz_isiklar():
+    out = []
+    for w in BZ_ISIK:
+        for d in get_devices():
+            n = _tr_ascii(d["name"])
+            if not (d.get("switch_code") or d.get("gangs")) or d.get("category") == "sp" or w not in n \
+                    or any(x in n for x in BZ_ISIK_DEGIL) or any(x["id"] == d["id"] for x in out):
+                continue
+            ad, g = d["name"].strip(), d.get("gangs") or []
+            if len(g) > 1:
+                adlar = BZ_SALON_TUS if "salon" in n else {}
+                out += [{"id": d["id"], "code": x["code"], "ad": ad + " · " + (adlar.get(x["code"]) or x.get("label") or x["code"]),
+                         "on": bool(x["on"]), "online": d.get("online") is not False} for x in g]
+            else:
+                out.append({"id": d["id"], "code": d.get("switch_code") or g[0]["code"], "ad": ad, "on": bool(d.get("on")), "online": d.get("online") is not False})
+    return out
+
+
+@app.route("/api/telefon/burgaz-isik", methods=["GET", "POST"])
+@login_required
+def api_telefon_burgaz_isik():
+    """GET: liste. POST {id, code, on} tek isik; POST {hepsi: true} acik olanlarin hepsini kapatir."""
+    liste = _burgaz_isiklar()
+    if request.method == "GET":
+        return jsonify(isiklar=liste)
+    b = request.get_json(silent=True) or {}
+    if b.get("hepsi"):
+        hata = []
+        for x in liste:
+            if x["on"] and x["online"]:
+                try:
+                    send_command(x["id"], x["code"], False)
+                except Exception:  # noqa: BLE001
+                    hata.append(x["ad"])
+        return jsonify(ok=not hata, error=("Kapanmadı: " + ", ".join(hata)) if hata else None)
+    x = next((x for x in liste if x["id"] == b.get("id") and x["code"] == b.get("code")), None)
+    if not x:
+        return jsonify(error="Bu ışık bu sayfada yok."), 403
+    if not x["online"]:
+        return jsonify(error=x["ad"] + " çevrim dışı"), 409
+    send_command(x["id"], x["code"], bool(b.get("on")))
+    return jsonify(ok=True)
+
+
 # --- fotografli koy gorunumu (Mert 2026-12-23) ------------------------------------------------------------
 # Ev gorseli depoya konmaz (depo herkese acik): sadece veri/koy3d/ icinde durur, giris yapana verilir.
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
@@ -8646,6 +8696,7 @@ def _rapor_ev(t0):
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
+    ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
@@ -9550,7 +9601,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

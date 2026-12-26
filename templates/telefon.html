@@ -287,8 +287,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 #pg-ana>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}#pg-ana>.card .ico svg{width:19px;height:19px}
 #pg-ana>.card .nm{font-size:15px}#pg-ana>.card .sub{font-size:12px;margin-top:1px}#pg-ana>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
 #pg-ana>.card .sw{width:48px;height:28px;flex-basis:48px}#pg-ana>.card .sw::after{width:20px;height:20px}#pg-ana>.card .sw.on::after{left:23px}
-#suAna>.row{cursor:pointer}#suAna .ok{flex:0 0 auto;color:#8e99a8;transition:transform .2s}#suAna.acik .ok{transform:rotate(180deg)}
-.sal{max-height:0;overflow:hidden;transition:max-height .25s}#suAna.acik .sal{max-height:640px}.sal .sa1:first-child{margin-top:9px}
+#suAna>.row,#bzKart>.row{cursor:pointer}#suAna .ok,#bzKart .ok{flex:0 0 auto;color:#8e99a8;transition:transform .2s}#suAna.acik .ok,#bzKart.acik .ok{transform:rotate(180deg)}
+.sal{max-height:0;overflow:hidden;transition:max-height .25s}#suAna.acik .sal,#bzKart.acik .sal{max-height:640px}#bzKart:not(.acik) .sal{visibility:hidden}
+.bzl{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.bzl button{position:relative;min-height:48px;min-width:0;font:inherit;font-size:13.5px;line-height:1.2;font-weight:600;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 9px 8px 24px;background:rgba(255,255,255,.06);color:#dfe6f0;cursor:pointer;overflow-wrap:anywhere}
+.bzl button::before{content:"";position:absolute;left:10px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#5d6777}.bzl button.on{background:rgba(255,210,90,.18);border-color:rgba(255,210,90,.55);color:#ffe08a}.bzl button.on::before{background:#ffd75a;box-shadow:0 0 8px #ffd75a}.bzl button.yok{opacity:.45}
+.bzk{width:100%;margin-top:8px;font:inherit;font-size:13.5px;font-weight:700;border:1px solid rgba(255,110,110,.4);border-radius:11px;padding:10px;background:rgba(255,90,90,.12);color:#ffb3b3;cursor:pointer}.sal .sa1:first-child{margin-top:9px}
 .sa1{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:12.5px;color:#c3cad5}.sa1 span{flex:0 0 52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sa1 div{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sa1 i{display:block;height:100%;border-radius:3px;background:#35b8f0}
 .sa1 em{flex:0 0 40px;text-align:right;font-style:normal;font-weight:700;color:#e9eef5}.sa1.bel i{opacity:.55}.sa1.bel em{color:#9aa6b6}.sa1.az i{background:#ff6b5a}.sa1.az em{color:#ff9b8f}
@@ -296,7 +299,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 #isKart>.row{cursor:pointer}#isKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koy .cer{margin:0 -16px}
 .koyb{display:flex;align-items:center;gap:12px;margin:0 2px 12px}.koyb b{font-size:19px}
 .koyb button{display:flex;align-items:center;gap:4px;font:inherit;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px 12px 8px 8px;background:rgba(255,255,255,.07);color:#dfe6f0;cursor:pointer}
-#isKart .ico.yan{color:#fff;background:linear-gradient(140deg,#ffc94d,#ff9a3e);box-shadow:0 0 18px rgba(255,190,70,.4)}
+#isKart .ico.yan,#bzIco.yan{color:#fff;background:linear-gradient(140deg,#ffc94d,#ff9a3e);box-shadow:0 0 18px rgba(255,190,70,.4)}
 #suFoto{display:block;width:100%;border-radius:12px;margin-top:10px}
 /* Mert 2026-12-25: Kameralar sekmesinin altindaki kartlar kapali durur, dokununca acilir */
 .kat{padding:12px 14px}.kat>.row{cursor:pointer;gap:12px}.kat .ico{width:40px;height:40px;flex-basis:40px}.kat .kic{display:none}.kat.acik .kic{display:block}
@@ -370,6 +373,15 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="tx"><div class="nm">Köy ışıkları</div><div class="sub" id="isSay">Yükleniyor…</div></div>
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
       </div>
+    </div>
+    <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, karta dokununca asagi acilir -->
+    <div class="card" id="bzKart">
+      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
+        <span class="ico" id="bzIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+        <div class="tx"><div class="nm">Burgaz ışıkları</div><div class="sub" id="bzSay">Yükleniyor…</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
     </div>
     <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
     <div class="card" id="suAna" style="display:none">
@@ -1303,6 +1315,36 @@ function sor(q, evet) {
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
 const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor,
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
+// Mert 2026-12-26: Burgaz isiklari
+let bzL = [], bzBekle = 0;
+function bzCiz() {
+  const n = bzL.filter(x => x.on && x.online).length, h = bzL.map((x, i) => `<button class="${!x.online ? "yok" : x.on ? "on" : ""}" data-i="${i}" aria-pressed="${!!(x.on && x.online)}"></button>`).join("");
+  $("bzSay").textContent = !bzL.length ? "Işıklar bulunamadı" : n ? n + " ışık açık" : "Hepsi kapalı";
+  $("bzIco").classList.toggle("yan", n > 0); $("bzHep").style.display = n ? "" : "none";
+  $("bzList").innerHTML = h;
+  $("bzList").querySelectorAll("button").forEach(b => { b.textContent = bzL[+b.dataset.i].ad; b.onclick = () => bzBas(bzL[+b.dataset.i]); });
+}
+async function bzYukle() {
+  if (document.hidden || Date.now() < bzBekle) return;
+  try { const r = await fetch("/api/telefon/burgaz-isik", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); if (Date.now() < bzBekle) return; bzL = j.isiklar || []; bzCiz(); }
+  catch (e) { if (!bzL.length) $("bzSay").textContent = "Alınamadı, tekrar deneniyor…"; }
+}
+async function bzGonder(b) {
+  const j = await (await fetch("/api/telefon/burgaz-isik", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).json();
+  if (j.error) throw new Error(j.error);
+}
+async function bzBas(x) {
+  if (!x.online) return toast(x.ad + ": çevrim dışı");
+  const v = !x.on; x.on = v; bzBekle = Date.now() + 4500; bzCiz();
+  try { await bzGonder({ id: x.id, code: x.code, on: v }); } catch (e) { x.on = !v; bzCiz(); toast("Olmadı: " + e.message); }
+  setTimeout(bzYukle, 4600);
+}
+async function bzHepsi() {
+  bzBekle = Date.now() + 4500; bzL.forEach(x => { if (x.online) x.on = false; }); bzCiz();
+  try { await bzGonder({ hepsi: true }); } catch (e) { toast(e.message); }
+  setTimeout(bzYukle, 4600);
+}
+bzYukle(); setInterval(bzYukle, 10000); document.addEventListener("visibilitychange", bzYukle);
 async function disKapi() {
   if (!(await sor())) return;
   const b = $("dBtn"); b.disabled = true; b.textContent = "Gönderiliyor…";
