@@ -524,7 +524,7 @@ AYARLAR = [
     ("hareket_kamera", "Köy ekranı", "Hareket var uyarısı · kameralar",
      "Kamera hareket görünce kırmızı \"Hareket var\" yazısında kamera adı çıkar."),
     ("kamera_oto_canli", "Köy ekranı", "Hareket gören kamera kendiliğinden açılsın",
-     "Hareket gören kamera canlı açılır (aynı anda en fazla 2), hareket bitince kapanır."),
+     "Hareket gören kamera canlı açılır (aynı anda en fazla 2), hareket bitince ya da en geç 1 dakikada kapanır. Aynı kamera 10 dakika geçmeden yeniden açılmaz."),
     ("kanarya", "Köy ekranı", "Kanarya uyarısı",
      "Kanarya kamerası 4 günden fazla hareket görmezse sarı \"Kanaryalara bakılmadı\" yazısı."),
     ("don", "Köy ekranı", "Don uyarısı",
@@ -8455,7 +8455,8 @@ def _rapor_kayit():
         dk = collections.defaultdict(float)
         for x in p:
             dk[RAPOR.saat(x["t"])[:8]] += x["sure"] / 60
-        out[ad] = {"parca": len(p), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
+        har = collections.Counter(RAPOR.saat(t)[:8] for t in KAYIT.hareketler(cid, now - 86400, now + 1))
+        out[ad] = {"parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
                    "hata": KAYIT.hatalar.get(cid), "son_parcalar": [[RAPOR.saat(x["t"])[-5:], x["sure"]] for x in p[-15:]],
                    "yarim": sorted(f for f in os.listdir(os.path.join(KAYIT.kok, cid)) if f.startswith("."))[-6:]
                    if os.path.isdir(os.path.join(KAYIT.kok, cid)) else []}

@@ -661,8 +661,10 @@ function loadHls() {
   return hlsLib;
 }
 
+const camAcik = st => st.busy || st.el.classList.contains("playing");
 function stopCam(id) {
   const st = camState[id]; if (!st) return;
+  if (st.busy) st.iptal = true;   // baglanirken kapatildiysa sonradan kendiliginden acilmasin (Mert 2026-12-26)
   clearTimeout(st.timer); clearTimeout(st.watch);
   if (st.hls) { st.hls.destroy(); st.hls = null; }
   st.video.removeAttribute("src"); st.video.load();
@@ -672,8 +674,8 @@ function stopCam(id) {
 
 async function playCam(id) {
   const st = camState[id];
-  if (st.busy) return;
-  st.busy = true;
+  if (st.busy) { st.iptal = false; return; }
+  st.busy = true; st.iptal = false;
   st.el.querySelector(".cover .ctext").textContent = "Bağlanıyor…";
   try {
     const d = await (await fetch(`/api/kamera/${id}`)).json();
@@ -681,12 +683,13 @@ async function playCam(id) {
     const v = st.video;
     // Once hls.js (Android/Chrome'un yeni yerlesik HLS oynaticisi Tuya yayininda siyah kalabiliyor); yoksa yerlesik (iPhone/iPad)
     const Hls = await loadHls().catch(() => null);
+    if (st.iptal) { st.el.querySelector(".cover .ctext").textContent = "Görüntü kapalı"; return; }
     if (!(Hls && Hls.isSupported()) && v.canPlayType("application/vnd.apple.mpegurl")) { v.src = d.url; }
     else {
       if (!Hls) throw new Error("Görüntü oynatıcısı yüklenemedi (internet?)");
       st.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 });
       st.hls.loadSource(d.url); st.hls.attachMedia(v);
-      st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always || st.wall) setTimeout(() => playCam(id), 5000); } });
+      st.hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { stopCam(id); if (st.always || st.wall) setTimeout(() => { if (st.always || st.wall) playCam(id); }, 5000); } });
     }
     v.play().catch(() => {});
     { const lv = st.el.querySelector(".live"); if (lv) { lv.textContent = d.via === "smartlife" ? "CANLI · Tuya Smart" : "CANLI · Geliştirici"; lv.title = lv.textContent; } }
@@ -706,7 +709,7 @@ async function playCam(id) {
     st.timer = setTimeout(() => { stopCam(id); if (st.always || st.wall) playCam(id); }, (st.always || st.wall) ? 9 * 60000 : 3 * 60000);
   } catch (e) {
     st.el.querySelector(".cover .ctext").textContent = "Açılamadı";
-    if (st.auto) { st.auto = false; st.noAutoUntil = Date.now() + 120000; } else toast(e.message);
+    if (st.auto) { st.auto = false; st.noAutoUntil = Math.max(st.noAutoUntil || 0, Date.now() + 120000); } else toast(e.message);
   } finally { st.busy = false; }
 }
 
@@ -732,10 +735,13 @@ function camWallClose() {
   document.querySelectorAll(".cam.big").forEach(c => { c.classList.remove("big"); c.querySelector(".zoom").textContent = "⛶ Büyüt"; });
   document.body.classList.remove("has-big");
   Object.keys(camState).forEach(id => { const st = camState[id]; if (!st.wall) return;
-    st.wall = false; if (!st.wasPlaying && !st.always && st.el.classList.contains("playing")) stopCam(id); });
+    st.wall = false; if (!st.wasPlaying && !st.always && camAcik(st)) stopCam(id); });
 }
 document.addEventListener("pointerdown", () => { if (camWall) camWallKick(); }, true);
 
+// Mert 2026-12-26 ("sürekli açık tiki seçili değil ama kameralar açık duruyor"): hareketle acilan kamera
+// en fazla 1 dakika canli kalir, ayni kamera 10 dakika gecmeden hareketle yeniden acilmaz.
+const AUTO_CAM_SN = 60, AUTO_CAM_ARA = 10 * 60;
 const AUTO_CAM_MAX = 2;   // hareketle ayni anda en fazla kac kamera canli acik olsun
 function renderCams() {
   const list = camList();
@@ -763,6 +769,9 @@ function renderCams() {
       const zoom = el.querySelector(".zoom");
       const toggleBig = () => {
         const big = !el.classList.contains("big");
+        // Buyutunce acilan goruntu kuculunce kapanir (isaretli ya da hepsi canli ekranindaysa kalir)
+        if (big) st.buyutAcik = !camAcik(st) || !!st.auto;
+        else if (st.buyutAcik) { st.buyutAcik = st.auto = false; if (!st.always && !camWall) setTimeout(() => { if (!el.classList.contains("big")) stopCam(d.id); }, 0); }
         document.querySelectorAll(".cam.big").forEach(c => { c.classList.remove("big"); c.querySelector(".zoom").textContent = "⛶ Büyüt"; });
         el.classList.toggle("big", big); document.body.classList.toggle("has-big", big);
         zoom.textContent = big ? "✕ Küçült" : "⛶ Büyüt";
@@ -781,14 +790,15 @@ function renderCams() {
   for (const d of list) {
     const st = camState[d.id], playing = st.el.classList.contains("playing");
     if (!st.auto || camWall) continue;
-    if (!d.motion_now || !d.online || !ayar("kamera_oto_canli")) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
+    if (st.always) { st.auto = false; continue; }
+    if (Date.now() - st.autoT > AUTO_CAM_SN * 1000 || !d.motion_now || !d.online || !ayar("kamera_oto_canli")) { st.auto = false; if (playing && !st.el.classList.contains("big")) stopCam(d.id); }
     else if (!playing && !st.busy) playCam(d.id);   // 3 dk sinirina takildiysa ve hareket suruyorsa yeniden ac
   }
   // Mert 2026-12-14: hepsi acilinca tablet dondu -> hareketle ayni anda en fazla 2 kamera canli (acik olanlar dahil)
   if (!camWall && ayar("kamera_oto_canli")) {
     let acik = list.filter(d => { const c = camState[d.id]; return c.busy || c.el.classList.contains("playing"); }).length;
     list.filter(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); })
-      .forEach(m => { if (acik >= AUTO_CAM_MAX) return; acik++; camState[m.id].auto = true; playCam(m.id); });
+      .forEach(m => { if (acik >= AUTO_CAM_MAX) return; acik++; const c = camState[m.id]; c.auto = true; c.autoT = Date.now(); c.noAutoUntil = c.autoT + (AUTO_CAM_SN + AUTO_CAM_ARA) * 1000; playCam(m.id); });
   }
 }
 
