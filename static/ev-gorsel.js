@@ -8,6 +8,8 @@
   const CSS = `.evg .cer{overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
   .evg .sahne{position:relative;overflow:hidden;background:#e0dbd8}.evg .sahne.gece{background:#2a3344}.evg .sahne::before{content:"";display:block;padding-top:89.25%}
   .evg .sahne>.k3{position:absolute;left:6.17%;top:0;width:93.46%}.evg .sahne>.yol{position:absolute;left:-17.62%;top:7.15%;width:146.98%;max-width:none;height:auto;pointer-events:none;opacity:0;transition:opacity .5s}.evg .sahne>.yol.var{opacity:1}
+  .evg .sahne{isolation:isolate}.evg .sahne>.zem{position:absolute;left:6.17%;top:0;width:93.46%;padding-top:73.07%;display:none;mix-blend-mode:multiply;pointer-events:none;background:rgb(23,32,49);-webkit-mask-size:100% 100%;mask-size:100% 100%}.evg .sahne.gece>.zem{background:rgb(121,135,154)}
+  .evg .sahne.koyu{background:#141b29}.evg .sahne.koyu>.zem{display:block}.evg .sahne.koyu>.ok{stroke:#e6edf7}
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
   .evg .sahne>.ev{position:absolute;left:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:rgba(22,31,48,.92);color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
@@ -35,6 +37,12 @@
     kutu.classList.add("evg");
     kutu.innerHTML = `<div class="cer"></div><div class="not">Yükleniyor…</div><div class="dur"></div><div class="tus"></div><button class="kapat" style="display:none">Köydeki tüm ışıkları kapat</button>`;
     const cer = kutu.children[0], not = kutu.children[1], dur = kutu.children[2], tus = kutu.children[3], kapat = kutu.children[4];
+    // Mert 2026-12-26: görselin zemini köy ekranındaki gibi koyu. Maske gelmeden açılmaz, yoksa ev de kararır.
+    const zemin = (s, v, n) => {
+      const u = "/koy3d/resim?ad=maske.png&v=" + v, i = new Image();
+      i.onload = () => { const z = s.querySelector(".zem").style; z.webkitMaskImage = z.maskImage = `url("${u}")`; s.classList.add("koyu"); };
+      i.onerror = () => { if (n < 5) setTimeout(() => zemin(s, v, n + 1), 60000); }; i.src = u;
+    };
     let gor = null, sahne = null, surum = "", D = null, L = [], bekle = 0, sonHtml = "";
 
     // tek liste: önce görseldeki lambalar (kısa adla), sonra kalan tuşlar
@@ -73,9 +81,10 @@
       if (b) {
         D = b;
         if (b.v && surum !== b.v) {
-          cer.innerHTML = '<div class="sahne"><div></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M70 60V112H285V145"/><circle cx="285" cy="147" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
+          cer.innerHTML = '<div class="sahne"><div></div><div class="zem"></div><svg class="ok" viewBox="0 0 1060 946" style="display:none"><path d="M70 60V112H285V145"/><circle cx="285" cy="147" r="6"/></svg><span class="ev" style="display:none"></span><img class="yol" alt=""></div>'; sahne = cer.firstChild; surum = b.v;
           sahne.lastChild.onload = e => e.target.classList.add("var");
           sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
+          zemin(sahne, b.v, 0);
           gor = Koy3D(sahne.firstChild, b.v, { lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
           su: ad => o.toast(AD[ad] + ": " + acikMi(D.su[ad])),
           bilgi: ne => { const m = sinyal()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; o.toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
