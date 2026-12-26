@@ -1397,7 +1397,7 @@ let SU = null, suAz = 25;
 function suCiz() {
   $("suKart").style.display = SU ? "" : "none"; if (!SU) return;
   const L = SU.suluklar, ok = L.filter(s => s.yuzde != null).sort((a, b) => a.yuzde - b.yuzde), src = "/api/telefon/suluk-foto?t=" + SU.t;
-  $("suKisa").textContent = kolZaman(SU.t) + " okundu · " + (ok[0] ? "en az %" + ok[0].yuzde : "seçilemedi");
+  $("suKisa").textContent = (ok[0] ? "En az: " + ok[0].ad + " %" + ok[0].yuzde : "Okunamadı") + " · " + kolZaman(SU.t);
   const an = $("suAna"), kac = L.length - ok.length;
   an.style.display = ok.length ? "" : "none";
   an.innerHTML = '<div class="sab"><b>Kanarya suyu</b><span></span></div>' + ok.map(s => '<div class="sa1' + (s.yuzde <= suAz ? " az" : "") + (s.emin ? "" : " bel") + '"><span></span><div><i style="width:' + s.yuzde + '%"></i></div><em>' + (s.emin ? "" : "~") + "%" + s.yuzde + "</em></div>").join("");
@@ -1415,7 +1415,7 @@ function suCiz() {
     d.querySelector(".sr i").style.cssText = "left:" + (L0 + x * RW - 3) + "px;width:" + (w * RW + 6) + "px;top:" + (T0 + (y + h * (1 - s.yuzde / 100)) * RH - 1) + "px";
     d.querySelector(".sb i").style.width = s.yuzde + "%";
     d.querySelector("b").textContent = s.ad;
-    d.querySelector("small").textContent = [!s.emin ? "Emin değilim" : "", s.onceki ? "Önceki: %" + s.onceki.yuzde + " (" + kolZaman(s.onceki.t).replace(/ \d\d:\d\d$/, "").toLocaleLowerCase("tr") + ")" : ""].filter(Boolean).join(" · ");
+    d.querySelector("small").textContent = [!s.emin ? "Emin değilim" : "", s.onceki ? kolZaman(s.onceki.t).replace(/ \d\d:\d\d$/, "") + " %" + s.onceki.yuzde + " idi" : ""].filter(Boolean).join(" · ");
     d.querySelector(".sy").textContent = "%" + s.yuzde;
     el.appendChild(d);
   });
