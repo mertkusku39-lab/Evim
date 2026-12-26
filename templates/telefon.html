@@ -282,6 +282,15 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .sul1 .st{flex:1;min-width:0}.sul1 .st b{display:block;font-size:14.5px}.sul1 .st small{display:block;font-size:12px;color:#8e99a8;margin-top:4px}
 .sul1 .sb{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:7px;overflow:hidden}.sul1 .sb i{display:block;height:100%;border-radius:4px;background:#35b8f0}
 .sul1 .sy{flex:0 0 auto;min-width:46px;text-align:right;font-size:18px;font-weight:700}.sul1.az .sb i{background:#ff6b5a}.sul1.az .sy{color:#ff9b8f}
+/* Mert 2026-12-26: ana sayfa kartlari kucuk */
+#pg-ana>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}#pg-ana>.card>.row{gap:11px}
+#pg-ana>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}#pg-ana>.card .ico svg{width:19px;height:19px}
+#pg-ana>.card .nm{font-size:15px}#pg-ana>.card .sub{font-size:12px;margin-top:1px}#pg-ana>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
+#pg-ana>.card .sw{width:48px;height:28px;flex-basis:48px}#pg-ana>.card .sw::after{width:20px;height:20px}#pg-ana>.card .sw.on::after{left:23px}
+#suAna{cursor:pointer}.sab{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}.sab b{font-size:14px}.sab span{flex:1;text-align:right;font-size:11.5px;color:#8e99a8}
+.sa1{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:12.5px;color:#c3cad5}.sa1 span{flex:0 0 52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa1 div{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sa1 i{display:block;height:100%;border-radius:3px;background:#35b8f0}
+.sa1 em{flex:0 0 40px;text-align:right;font-style:normal;font-weight:700;color:#e9eef5}.sa1.bel i{opacity:.55}.sa1.bel em{color:#9aa6b6}.sa1.az i{background:#ff6b5a}.sa1.az em{color:#ff9b8f}
 #suFoto{display:block;width:100%;border-radius:12px;margin-top:10px}
 /* Mert 2026-12-25: Kameralar sekmesinin altindaki kartlar kapali durur, dokununca acilir */
 .kat{padding:12px 14px}.kat>.row{cursor:pointer;gap:12px}.kat .ico{width:40px;height:40px;flex-basis:40px}.kat .kic{display:none}.kat.acik .kic{display:block}
@@ -348,6 +357,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
     </div>
+    <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca Kameralar'daki ayrintili kart acilir -->
+    <div class="card" id="suAna" role="button" style="display:none" onclick="suGit()"></div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
     <div class="card tvkart" id="tvKart" style="display:none">   <!-- Mert 2026-12-18: "kaldır şimdilik" (kod duruyor) -->
       <div class="row" id="tvBas">
@@ -1386,7 +1397,12 @@ let SU = null, suAz = 25;
 function suCiz() {
   $("suKart").style.display = SU ? "" : "none"; if (!SU) return;
   const L = SU.suluklar, ok = L.filter(s => s.yuzde != null).sort((a, b) => a.yuzde - b.yuzde), src = "/api/telefon/suluk-foto?t=" + SU.t;
-  $("suKisa").textContent = (ok[0] ? "En az: " + ok[0].ad + " %" + ok[0].yuzde : "Okunamadı") + " · " + kolZaman(SU.t);
+  $("suKisa").textContent = kolZaman(SU.t) + " okundu · " + (ok[0] ? "en az %" + ok[0].yuzde : "seçilemedi");
+  const an = $("suAna"), kac = L.length - ok.length;
+  an.style.display = ok.length ? "" : "none";
+  an.innerHTML = '<div class="sab"><b>Kanarya suyu</b><span></span></div>' + ok.map(s => '<div class="sa1' + (s.yuzde <= suAz ? " az" : "") + (s.emin ? "" : " bel") + '"><span></span><div><i style="width:' + s.yuzde + '%"></i></div><em>' + (s.emin ? "" : "~") + "%" + s.yuzde + "</em></div>").join("");
+  an.querySelector(".sab span").textContent = kolZaman(SU.t) + " okundu" + (kac ? " · " + kac + " eksik" : "");
+  an.querySelectorAll(".sa1 span").forEach((e, i) => { e.textContent = ok[i].ad; });
   const el = $("suList"); el.innerHTML = "";
   const yok = L.filter(s => s.yuzde == null);
   $("suYok").textContent = yok.length ? "Su çizgisi seçilemeyen " + yok.length + " suluk: " + yok.map(s => s.ad).join("; ") + "." : "";
@@ -1399,12 +1415,13 @@ function suCiz() {
     d.querySelector(".sr i").style.cssText = "left:" + (L0 + x * RW - 3) + "px;width:" + (w * RW + 6) + "px;top:" + (T0 + (y + h * (1 - s.yuzde / 100)) * RH - 1) + "px";
     d.querySelector(".sb i").style.width = s.yuzde + "%";
     d.querySelector("b").textContent = s.ad;
-    d.querySelector("small").textContent = [!s.emin ? "Emin değilim" : "", s.onceki ? kolZaman(s.onceki.t).replace(/ \d\d:\d\d$/, "") + " %" + s.onceki.yuzde + " idi" : ""].filter(Boolean).join(" · ");
+    d.querySelector("small").textContent = [!s.emin ? "Emin değilim" : "", s.onceki ? "Önceki: %" + s.onceki.yuzde + " (" + kolZaman(s.onceki.t).replace(/ \d\d:\d\d$/, "").toLocaleLowerCase("tr") + ")" : ""].filter(Boolean).join(" · ");
     d.querySelector(".sy").textContent = "%" + s.yuzde;
     el.appendChild(d);
   });
   if ($("suFoto").getAttribute("src") !== src) $("suFoto").src = src;
 }
+function suGit() { sayfa("kam"); if (!katAcik("su")) katAc($("suKart")); setTimeout(() => $("suKart").scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
 async function suYukle() {
   if (document.hidden) return;
   try { const r = await fetch("/api/telefon/suluk", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); SU = j.okuma; suAz = j.az || 25; suCiz(); } catch (e) { /* */ }
