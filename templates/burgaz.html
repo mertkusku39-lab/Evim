@@ -279,6 +279,9 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .btab .r{text-align:right;white-space:nowrap}
 .btab tr.cur td{background:#fbf3dc}.btab tr.sum td{border-top:2px solid #cfc3d8;font-weight:600}
 .btab .bn{font-size:11px;color:#9a7a30}
+.gzks{display:flex;gap:10px;margin-top:4px}.gzk{flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px}
+.gzk span,.gzk small{display:block;font-size:12px;color:#aab6c6}.gzk b{display:block;font-size:21px;margin:3px 0;white-space:nowrap}
+.gzn{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35}.gzn.k{background:rgba(255,120,90,.16);border:1px solid rgba(255,140,110,.5)}.gzn.y{background:rgba(91,214,138,.14);border:1px solid rgba(91,214,138,.45)}
 .tarf{margin-top:12px;padding-top:10px;border-top:1px solid #e2d9e8;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .tarf button{border:0;background:#e4dcea;color:#4a4258;border-radius:12px;padding:8px 14px;font-weight:600;cursor:pointer}
 .tarf label{display:flex;flex-direction:column;font-size:11px;color:#8a8098}
@@ -451,7 +454,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 /* Acilir kutular (lamba ayari, faturalar, 7 gun hava, onay) koyu cam (Mert 2026-12-12) */
 .ask{background:rgba(6,8,12,.72)}
 .askbox{--a:200,150,255;background:linear-gradient(150deg,rgba(var(--a),.14),rgba(22,26,36,.97) 45%,rgba(18,20,28,.98));color:#eef3fa;border:1px solid rgba(var(--a),.5);box-shadow:0 0 36px rgba(var(--a),.2),0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
-#lamp .askbox{--a:255,210,120}#bills .askbox{--a:243,211,139}#weekBz .askbox{--a:120,200,255}
+#lamp .askbox{--a:255,210,120}#bills .askbox,#gaz .askbox{--a:243,211,139}#weekBz .askbox{--a:120,200,255}
 .askq small,.ctl,.kcur,.bnote,.tarf label,.btab th{color:#aab6c6}
 .askb .no,.lx,.lsw,.tarf button,.kset button{background:rgba(255,255,255,.07);color:#e6edf6;border:1px solid rgba(var(--a),.4)}
 .askb .yes{background:linear-gradient(145deg,rgba(var(--a),.55),rgba(var(--a),.2));color:#fff;border:1px solid rgb(var(--a));box-shadow:0 0 14px rgba(var(--a),.35)}
@@ -532,6 +535,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 
 <div class="ask" id="weekBz" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b id="weekBzT">Hava · 7 gün</b><button class="lx" onclick="$('weekBz').classList.remove('show')">✕</button></div><div id="weekBzBody"></div></div></div>
 <div class="ask" id="bills" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b>Elektrik faturaları · ay ay</b><button class="lx" onclick="$('bills').classList.remove('show')">✕</button></div><div id="billsBody"></div></div></div>
+<div class="ask" id="gaz" onclick="if (event.target === this) this.classList.remove('show')"><div class="askbox lampbox billsbox"><div class="lhead"><b>Doğalgaz faturaları</b><button class="lx" onclick="$('gaz').classList.remove('show')">✕</button></div><div id="gazBody"></div></div></div>
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
@@ -747,6 +751,51 @@ function showBills() {
   $("bills").classList.add("show");
   loadTariff();
 }
+// Dogalgaz faturalari (Mert 2026-12-26): bu ay son girilen sayac degerine gore, sadece Burgaz ekraninda
+let GAZ = null;
+const TL0 = v => Math.round(v).toLocaleString("tr-TR") + " ₺";
+async function loadGaz() {
+  try { const j = await (await fetch("/api/ev-gaz", { cache: "no-store" })).json(); if (!j.error) { GAZ = j; if (devices.length) renderEnergy(); } } catch (e) { /* */ }
+}
+function gazDugme() {
+  if (!GAZ || !GAZ.var) return "";
+  return `<button class="pastb" onclick="showGaz()">Doğalgaz${GAZ.okuma ? " · " + TL0(GAZ.okuma.tl) : ""} ›</button>`;
+}
+function showGaz() {
+  const g = GAZ, o = g.okuma, s = g.sinir, n1 = v => v.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  const dm = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "2-digit" });
+  const ayAd = a => new Date(a + "-15T12:00:00").toLocaleDateString("tr-TR", { month: "long" }).toLocaleLowerCase("tr-TR");
+  const kart = (l, v, alt) => `<div class="gzk"><span>${l}</span><b>${v}</b><small>${alt}</small></div>`;
+  let ust = '<div class="bnote">Bu dönem için sayaç değeri henüz girilmedi.</div>';
+  if (o) {
+    const zaman = new Date(o.t).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    ust = `<div class="gzks">${kart("Şu ana kadar", TL0(o.tl), n1(o.m3) + " m³")}
+      ${o.tahmin_tl != null ? kart("Dönem sonu tahmini", "~" + TL0(o.tahmin_tl), o.tahmin_m3 + " m³ · " + dm(g.son)) : ""}
+      ${o.gunluk != null ? kart("Günlük", n1(o.gunluk) + " m³", s ? `sınır ${n1(s.gunluk)} m³` : "") : ""}</div>`;
+    if (s) {
+      const asti = o.gunluk > s.gunluk;
+      ust += `<div class="gzn ${asti ? "k" : "y"}">${asti
+        ? `<b>Sınırın üstünde.</b> ${s.hedef != null && s.hedef > 0 ? `Kalan günlerde günde ${n1(s.hedef)} m³'ün altında kalırsan ${ayAd(s.ay)} ucuz fiyattan yazılır.` : `Bu dönem ${ayAd(s.ay)} yüksek fiyattan yazılacak.`}`
+        : `<b>Sınırın altında.</b> Bu hızla ${ayAd(s.ay)} ucuz fiyattan yazılır.`}</div>`;
+    }
+    ust += `<div class="bnote">Sayaç ${n1(o.endeks)} m³ · ${zaman}. Tutarlar KDV dahil, son faturadaki fiyatlarla${s && !s.kesin ? "; gelecek ayın sınırı değişebilir" : ""}.</div>`;
+  }
+  $("gazBody").innerHTML = ust + `<table class="btab"><tr><th>Dönem</th><th class="r">Tüketim</th><th class="r">Tutar</th></tr>
+    ${g.gecmis.map(x => `<tr><td><b>${dm(x.bas)} – ${dm(x.son)}</b></td><td class="r">${n1(x.m3)} <small>m³</small></td><td class="r"><b>${TL0(x.tl)}</b></td></tr>`).join("")}</table>
+    <div class="tarf" id="gazF"><div>Ucuz <b>${g.dusuk.toFixed(2).replace(".", ",")} ₺</b>, yüksek <b>${g.yuksek.toFixed(2).replace(".", ",")} ₺</b> /kWh</div><button onclick="gazForm()">Sayaç değeri gir</button></div>`;
+  $("gaz").classList.add("show");
+}
+function gazForm() {
+  $("gazF").innerHTML = '<label>Sayaçtaki siyah rakamlar (m³)<input id="gazE" inputmode="decimal" style="width:150px"></label><button onclick="gazKaydet()">Kaydet</button>';
+  $("gazE").focus();
+}
+async function gazKaydet() {
+  const r = await fetch("/api/ev-gaz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endeks: $("gazE").value }) });
+  const j = await r.json();
+  if (!r.ok) { toast(j.error || "Kaydedilemedi"); return; }
+  GAZ = j; toast("Sayaç kaydedildi"); renderEnergy(); showGaz();
+}
+loadGaz(); setInterval(loadGaz, 300000);
 // Yeni fatura: ustundeki tarih yeni donemin baslangici olur, kWh yazilirsa gecmis donem faturadaki degerle gosterilir
 function okumaForm() {
   const n = new Date(), iso = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -865,7 +914,7 @@ function renderEnergy() {
     ${dchart(hh || h, idx, color, idx === 3 ? 1 : 2, minSpan, lim)}</div>`;
   $("energy").className = "tile energy" + (e.online ? "" : " off");
   $("energy").innerHTML = `<div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div>
-      <div class="s">${e.online ? "anlık değerler · halkadaki çizgiler ve alttaki grafikler son 1 saat" : "Çevrim dışı"}</div></div>${e.bill ? '<button class="pastb" onclick="showBills()">Geçmiş faturalar ›</button>' : ""}</div>
+      <div class="s">${e.online ? "anlık değerler · halkadaki çizgiler ve alttaki grafikler son 1 saat" : "Çevrim dışı"}</div></div>${gazDugme()}${e.bill ? `<button class="pastb"${GAZ && GAZ.var ? ' style="margin-left:0"' : ""} onclick="showBills()">Geçmiş faturalar ›</button>` : ""}</div>
     ${energyGauges(e, h, y, price)}
     <div class="em">${bigMeter("Voltaj", e.voltage, "V", 1, 3, "#f3d38b", 4, [210, 230])}${bigMeter("Akım", e.current, "A", 2, 1, "#a8d5c2", .5)}
       ${bigMeter("Güç", e.power == null ? null : e.power / 1000, "kW", 2, 2, "#c9b6e4", .2, null,

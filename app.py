@@ -1296,6 +1296,39 @@ def api_ev_fatura_okuma():
     return jsonify(ok=True)
 
 
+import datetime  # noqa: E402
+import gaz  # noqa: E402
+GAZ = gaz.Gaz(os.path.join(HERE, "veri", "gaz.json"))
+
+
+@app.route("/api/ev-gaz", methods=["GET", "POST"])
+@login_required
+def api_ev_gaz():
+    """Burgaz ev dogalgaz (Mert 2026-12-26). POST {endeks}: sayacin su anki degeri."""
+    if request.method == "POST":
+        try:
+            GAZ.okuma_ekle((request.get_json(silent=True) or {}).get("endeks", ""), datetime.datetime.now())
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+    return jsonify(GAZ.durum())
+
+
+@app.route("/api/rapor/gaz", methods=["POST"])
+def api_rapor_gaz():
+    """Mert'in gonderdigi fatura / sayac fotografindan okunan degerler (rapor anahtariyla): {fatura: {...}} ya da {endeks, t}."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    j = request.get_json(silent=True) or {}
+    try:
+        if j.get("fatura"):
+            GAZ.fatura_ekle(j["fatura"])
+        if "endeks" in j:
+            GAZ.okuma_ekle(j["endeks"], str(j["t"]))
+    except (KeyError, TypeError, ValueError) as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(GAZ.durum())
+
+
 @app.route("/fatura-ekle", methods=["GET", "POST"])
 @login_required
 def page_bill_import():
@@ -9375,7 +9408,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
