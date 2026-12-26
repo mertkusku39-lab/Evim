@@ -12,6 +12,7 @@ ATLA_KLASOR = {"dosyalar", "dosyalar_cop", "dosyalar_kucuk", "rapor_kare", "kayi
 ATLA_SON = (".onnx", ".tmp", ".yedek")
 AD = re.compile(r"^evim-(\d{4})-(\d{2})-(\d{2})\.zip$")
 GUN, AY = 30, 12
+ENCOK = 2 * 1024 ** 3   # butun yedekler toplami (Mert: "cok yer kaplayacak seyler yapma"); dolunca en eskisi silinir
 durum = {"hata": None}
 
 
@@ -87,6 +88,9 @@ def eskit():
     for f in L:
         if f not in tut:
             os.remove(os.path.join(YER, KLASOR, f))
+    L = liste()
+    while len(L) > 1 and sum(os.path.getsize(os.path.join(YER, KLASOR, f)) for f in L) > ENCOK:
+        os.remove(os.path.join(YER, KLASOR, L.pop(0)))
 
 
 def dongu(kok, simdi, atla_yol=lambda p: False, bekle=600):
