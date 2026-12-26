@@ -24,7 +24,7 @@
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
     pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
-  const GRUP = { spot: "Alt kat ışıkları", kanarya: "Kanarya lambası" };   // cihazın bütün tuşları birlikte
+  const GRUP = { spot: "Ev içi spot ışıklar", kanarya: "Kanarya lambası" };   // cihazın bütün tuşları birlikte
   const AD = { cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
   const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,7 +42,7 @@
       const kim = (D && D.kim) || {}, sira = Object.keys(LAMBA), out = [];
       L.forEach(d => d.tuslar.forEach(t => {
         const k = sira.find(k => kim[k] && kim[k].id === d.id && kim[k].code === t.code), g = Object.keys(GRUP).find(k => kim[k] && !kim[k].code && kim[k].id === d.id);
-        out.push({ d, t, k, g, ad: k ? LAMBA[k] : g && d.tuslar.length < 2 ? GRUP[g] : g === "spot" ? "Alt kat ışığı " + (d.tuslar.indexOf(t) + 1) : d.tuslar.length > 1 ? d.ad.trim() + " · " + t.ad : d.ad.trim(), s: k ? sira.indexOf(k) : 99 });
+        out.push({ d, t, k, g, ad: k ? LAMBA[k] : g && d.tuslar.length < 2 ? GRUP[g] : g === "spot" ? "Ev içi spot ışıklar " + (d.tuslar.indexOf(t) + 1) : d.tuslar.length > 1 ? d.ad.trim() + " · " + t.ad : d.ad.trim(), s: k ? sira.indexOf(k) : 99 });
       }));
       return out.sort((a, b) => a.s - b.s);
     }
