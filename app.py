@@ -1933,9 +1933,10 @@ def koy_since(dev_id, start):
         k, mk = d.isoformat(), d.strftime("%Y-%m")
         if k in days:
             v = days[k]
-        elif mk in months and d < today and mk != today.strftime("%Y-%m"):
+        elif mk in months and d < today:
             n, top = kayitli.get(mk, (0, 0.0))
-            v = max(0.0, months[mk] - top) / (calendar.monthrange(d.year, d.month)[1] - n)
+            gecen = today.day if mk == today.strftime("%Y-%m") else calendar.monthrange(d.year, d.month)[1]
+            v = max(0.0, months[mk] - top) / max(1, gecen - n)
             est_days += 1
         else:
             v = 0.0
@@ -2048,6 +2049,9 @@ def api_enerji_ajanda():
             gunler[k] = {"kwh": round(kwh, 2), "tl": round(tl, 2)}
         out[anahtar] = {"ad": ad, "gunler": gunler, "kwh": round(sum(x["kwh"] for x in gunler.values()), 1),
                         "tl": round(sum(x["tl"] for x in gunler.values()), 2)}
+        tam = (e.get("months") or {}).get(ay) or 0
+        if dev["id"] in _prices and tam > out[anahtar]["kwh"]:   # gun kaydi ay ortasinda basladiysa toplam yine ayin tamami
+            out[anahtar].update(kwh=round(tam, 1), tl=round(tam * _prices[dev["id"]], 2))
     return jsonify(ay=ay, bugun=time.strftime("%Y-%m-%d"), ilk=ilk, analizor=out)
 
 
