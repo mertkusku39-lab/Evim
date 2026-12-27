@@ -49,6 +49,57 @@
       }
     }
   }
+  // su borusu hatti (Mert 2026-12-27 resme cizdi: evden cikip catilarin ustunden gider, uc yere iner). Seffaf durur, sulama acilinca icinden su akar.
+  // [x, y, kalinlik]: her kol evden baslar, ortak kisim ayni noktalardir. olay.boru verilmezse cizilmez.
+  const HAT = [[964, 392, 15], [1100, 408, 16], [1228, 441, 17], [1246, 482, 17], [1392, 620, 18], [1650, 824, 21]],
+    BORU = {
+      cim1: [...HAT.slice(0, 4), [1142, 497, 17], [1127, 503, 17], [1125, 578, 17], [1106, 596, 17], [1014, 764, 18]],
+      cim2: [...HAT, [1533, 861, 21], [1520, 868, 21], [1518, 956, 21], [1488, 932, 21], [1296, 970, 21]],
+      sebze: [...HAT, [1980, 1075, 24], [1858, 1130, 24], [1846, 1138, 24], [1844, 1248, 24], [1694, 1216, 24]],
+    }, BB = [940, 370, 1080, 900];
+  // koseleri yuvarlatilmis, esit aralikli noktalar: [x, y, kalinlik, normal x, normal y]
+  const boruNokta = P => {
+    const q = [P[0]], ara = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+    for (let i = 1; i < P.length - 1; i++) {
+      const A = P[i - 1], B = P[i], C = P[i + 1], r = 20, a = ara(B, A, Math.min(.5, r / Math.hypot(A[0] - B[0], A[1] - B[1]))), c = ara(B, C, Math.min(.5, r / Math.hypot(C[0] - B[0], C[1] - B[1])));
+      for (let k = 0; k <= 6; k++) q.push(ara(ara(a, B, k / 6), ara(B, c, k / 6), k / 6));
+    }
+    q.push(P[P.length - 1]);
+    const o = []; let kalan = 0;
+    for (let i = 1; i < q.length; i++) {
+      const L = Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (!L) continue;
+      for (; kalan < L; kalan += 5) o.push(ara(q[i - 1], q[i], kalan / L)); kalan -= L;
+    }
+    return o.map((n, i) => { const a = o[Math.max(0, i - 1)], b = o[Math.min(o.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [...n, (a[1] - b[1]) / l, (b[0] - a[0]) / l]; });
+  };
+  // a..b arasini serit olarak yola ekler: k kalinlik carpani, o yana kayma
+  const serit = (c, N, a, b, k, o = 0) => {
+    a = Math.max(0, Math.round(a)); b = Math.min(N.length - 1, Math.round(b)); if (b <= a) return;
+    for (let i = a; i <= b; i++) { const n = N[i], d = n[2] * (o + k / 2); c[i === a ? "moveTo" : "lineTo"](n[0] + n[3] * d, n[1] + n[4] * d); }
+    for (let i = b; i >= a; i--) { const n = N[i], d = n[2] * (o - k / 2); c.lineTo(n[0] + n[3] * d, n[1] + n[4] * d); }
+    c.closePath();
+  };
+  function boruCiz(c, N, dolu, t, gece) {
+    const boya = (renk, f) => { c.fillStyle = renk; c.beginPath(); for (const z in N) f(N[z], dolu[z] || 0, z); c.fill(); }, hep = (k, o) => n => serit(c, n, 0, n.length, k, o), K = gece ? .6 : 1;
+    boya(gece ? "rgba(8,14,24,.35)" : "rgba(20,30,40,.28)", n => { c.save(); c.translate(3, 6); serit(c, n, 0, n.length, 1.05); c.restore(); });   // golge
+    c.globalCompositeOperation = "destination-out"; boya("#000", hep(1)); c.globalCompositeOperation = "source-over";
+    boya(gece ? "rgba(150,180,205,.75)" : "rgba(70,95,115,.8)", hep(1));
+    c.globalCompositeOperation = "destination-out"; boya("#000", hep(.74)); c.globalCompositeOperation = "source-over";
+    boya(gece ? "rgba(150,185,215,.28)" : "rgba(222,240,250,.5)", hep(.74));
+    if (Object.keys(N).some(z => dolu[z])) {
+      boya(gece ? "rgba(30,130,240,.95)" : "rgba(18,122,235,.95)", (n, d) => serit(c, n, 0, d * n.length, .74));
+      const f = t * 26 % 18;   // akan acik dalgalar
+      boya("rgba(150,220,255,.95)", (n, d) => { for (let i = f - 18; i < d * n.length; i += 18) serit(c, n, i, Math.min(i + 8, d * n.length), .4); });
+    }
+    boya(`rgba(255,255,255,${.75 * K})`, hep(.13, -.2));
+    for (const z in N) {   // agizdan dokulen su
+      const n = N[z][N[z].length - 1]; if ((dolu[z] || 0) < 1) continue;
+      for (let i = 0; i < 26; i++) {
+        const u = (rnd(i) + t * 1.5) % 1, a = -2.7 + rnd(i + 9) * 2.2, h = n[2] * 2.6 * (.5 + rnd(i + 5)), x = n[0] + Math.cos(a) * h * u - n[2] * u, y = n[1] + Math.sin(a) * h * u + h * 1.3 * u * u, r = n[2] * (.07 + .1 * rnd(i + 3));
+        c.fillStyle = `rgba(${i % 2 ? "235,248,255" : "120,200,255"},${(1 - u * .7) * K})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+    }
+  }
   // duz bir levhayi (kapi resmi) ince seritlerle yeni yerine tasir: dogru perspektif
   function levha(c, img, M, a, b, n, y0, yer, h) {
     for (let i = 0; i < n; i++) {
@@ -85,6 +136,13 @@
     for (const ad in HIT) isik[ad] = ekle("img", "k3l k3s");
     const kap = ekle("canvas", "", KB);   // kapilar isigin ustunde: gece aydinlik yolun onunde secilsin
     su.width = SB[2] * SO; su.height = SB[3] * SO; kap.width = KB[2] * KO; kap.height = KB[3] * KO;
+    const boru = olay.boru ? ekle("canvas", "", BB) : null, bN = {}, dolu = {};   // boru isik katmanlarinin ustunde
+    if (boru) { boru.width = BB[2]; boru.height = BB[3]; for (const z in BORU) bN[z] = boruNokta(BORU[z]); }
+    function boruYap(t) {
+      const c = boru.getContext("2d"), on = getir(mod + "_on"), q = META[mod + "_on"];
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, BB[2], BB[3]); c.setTransform(1, 0, 0, 1, -BB[0], -BB[1]); boruCiz(c, bN, dolu, t, mod === "n");
+      if (on.hazir) { c.globalCompositeOperation = "destination-out"; c.drawImage(on, q[0], q[1], q[2], q[3]); c.globalCompositeOperation = "source-over"; }   // on duvar ve direkler borunun onunde
+    }
     const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
     let h = `<svg viewBox="0 0 ${W} ${H}"><defs>` + Object.keys(RENK).map(r => `<radialGradient id="k3${r}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${RENK[r][0]}"/><stop offset=".45" stop-color="${RENK[r][1]}"/><stop offset="1" stop-color="${RENK[r][2]}"/></radialGradient>`
       + `<radialGradient id="k3h${r}"><stop offset="0" stop-color="${RENK[r][1]}" stop-opacity=".75"/><stop offset=".4" stop-color="${RENK[r][1]}" stop-opacity=".25"/><stop offset="1" stop-color="${RENK[r][1]}" stop-opacity="0"/></radialGradient>`).join("") + "</defs>";
@@ -108,6 +166,7 @@
     const oran = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !evre(ne) ? 0 : t < a ? yum(t / a) : t < a + b ? 1 : yum(1 - (t - a - b) / k); };
     function kapiCiz() {
       if (!mod) return;
+      if (boru) boruYap(0);
       const c = kap.getContext("2d"), a = getir(mod + "_kapi"), b = getir(mod + "_yaya"), d = getir(mod + "_on");
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, kap.width, kap.height); c.setTransform(KO, 0, 0, KO, -KB[0] * KO, -KB[1] * KO);
       const k = oran("kapi"), dx = 3.4 * k, g = dx * .0975 - .1 * Math.min(1, k * 8), y = oran("yaya") * 1.35, m = -3.46;
@@ -123,6 +182,11 @@
       for (const z in SU) {
         guc[z] = Math.max(0, Math.min(1, (guc[z] || 0) + (D.su[z] ? .09 : -.12)));
         if (guc[z] > .02) { akan = true; for (const F of SU[z]) suCiz(c, F, t, guc[z], mod === "n"); }
+      }
+      if (boru) {   // su once boruyu doldurur, kapaninca bosalir
+        let oynar = false;
+        for (const z in BORU) { const e = dolu[z] || 0; dolu[z] = Math.max(0, Math.min(1, e + (D.su[z] ? .045 : -.09))); if (e || dolu[z]) oynar = true; }
+        if (oynar) { akan = true; boruYap(t); }
       }
       if (evre("kapi") || evre("yaya") || adim.son) { adim.son = !!(evre("kapi") || evre("yaya")); kapiCiz(); is = true; if (olay.evre) olay.evre(evre("kapi"), evre("yaya")); }
       zaman = akan || is ? setTimeout(adim, 80) : null;
