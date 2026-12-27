@@ -287,10 +287,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 /* Mert 2026-12-27: ana sayfada Burgaz salon + yatak odasi derecesi */
 #dcKart{display:flex}#dcKart>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}#dcKart>div+div{border-left:1px solid rgba(255,255,255,.09);padding-left:12px}
 #dcKart i{flex:0 0 5px;height:34px;border-radius:3px;background:#5b6778}#dcKart small{display:block;font-size:12px;color:#aeb9c8;white-space:nowrap}#dcKart b{font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums}#dcKart em{font-style:normal;font-size:12px;color:#8e99a8;margin-left:7px}
-#pg-ana>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}#pg-ana>.card>.row{gap:11px}
-#pg-ana>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}#pg-ana>.card .ico svg{width:19px;height:19px}
-#pg-ana>.card .nm{font-size:15px}#pg-ana>.card .sub{font-size:12px;margin-top:1px}#pg-ana>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
-#pg-ana>.card .sw{width:48px;height:28px;flex-basis:48px}#pg-ana>.card .sw::after{width:20px;height:20px}#pg-ana>.card .sw.on::after{left:23px}
+.kucuk>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}.kucuk>.card>.row{gap:11px}
+.kucuk>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}.kucuk>.card .ico svg{width:19px;height:19px}
+.kucuk>.card .nm{font-size:15px}.kucuk>.card .sub{font-size:12px;margin-top:1px}.kucuk>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
+.kucuk>.card .sw{width:48px;height:28px;flex-basis:48px}.kucuk>.card .sw::after{width:20px;height:20px}.kucuk>.card .sw.on::after{left:23px}
 #suAna>.row,#bzKart>.row{cursor:pointer}#suAna .ok,#bzKart .ok{flex:0 0 auto;color:#8e99a8;transition:transform .2s}#suAna.acik .ok,#bzKart.acik .ok{transform:rotate(180deg)}
 .sal{max-height:0;overflow:hidden;transition:max-height .25s}#suAna.acik .sal,#bzKart.acik .sal{max-height:640px}#bzKart:not(.acik) .sal{visibility:hidden}
 .bzl{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.bzl button{position:relative;min-height:48px;min-width:0;font:inherit;font-size:13.5px;line-height:1.2;font-weight:600;text-align:left;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 9px 8px 24px;background:rgba(255,255,255,.06);color:#dfe6f0;cursor:pointer;overflow-wrap:anywhere}
@@ -359,7 +359,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
   </div>
   <div id="main">
-    <div class="pg" id="pg-ana">
+    <div class="pg kucuk" id="pg-ana">
     <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
     <div class="card srvk" id="srvKart" style="display:none">
       <div class="chips" id="srvChips"></div>
@@ -394,22 +394,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
     </div>
-    <!-- Mert 2026-12-27: koy kapilari ayri menude (garaj + tekli) -->
-    <div class="card" id="kpKart">
-      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kapi'">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
-        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-      </div>
-    </div>
-    <!-- Mert 2026-12-26: koy isiklari (annesinin uygulamasindaki liste) -->
-    <div class="card" id="isKart">
-      <div class="row" onclick="koyGirdi=true;location.hash='#koy'">
-        <span class="ico" id="isIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
-        <div class="tx"><div class="nm">Köy ışıkları</div><div class="sub" id="isSay">Yükleniyor…</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-      </div>
-    </div>
     <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, karta dokununca asagi acilir -->
     <div class="card" id="bzKart">
       <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
@@ -418,14 +402,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
-    </div>
-    <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
-    <div class="card" id="suAna" style="display:none">
-      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span>
-        <div class="tx"><div class="nm">Kanarya suyu</div><div class="sub" id="saKisa"></div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="sal" id="saList"></div>
     </div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
     <div class="card tvkart" id="tvKart" style="display:none">   <!-- Mert 2026-12-18: "kaldır şimdilik" (kod duruyor) -->
@@ -448,8 +424,36 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
     </div>
     </div>
+    <!-- Mert 2026-12-27: sol menude "Köy" bolumu; koy isiklari, koy kapilari ve kanarya suyu ana sayfadan buraya tasindi -->
+    <div class="pg kucuk" id="pg-koyev">
+      <div class="ptl">Köy</div>
+    <!-- Mert 2026-12-26: koy isiklari (annesinin uygulamasindaki liste) -->
+    <div class="card" id="isKart">
+      <div class="row" onclick="koyGirdi=true;location.hash='#koy'">
+        <span class="ico" id="isIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+        <div class="tx"><div class="nm">Köy ışıkları</div><div class="sub" id="isSay">Yükleniyor…</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
+    <!-- Mert 2026-12-27: koy kapilari ayri menude (garaj + tekli) -->
+    <div class="card" id="kpKart">
+      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kapi'">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
+        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
+    <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
+    <div class="card" id="suAna" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span>
+        <div class="tx"><div class="nm">Kanarya suyu</div><div class="sub" id="saKisa"></div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="sal" id="saList"></div>
+    </div>
+    </div>
     <div class="pg" id="pg-kapi">
-      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
+      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
       <div class="card"><div class="row">
         <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
         <div class="tx"><div class="nm">Garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
@@ -461,7 +465,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2026-12-26: Köy ışıkları: karta basinca annesinin uygulamasindaki gibi ayri sayfa (static/ev-gorsel.js) -->
     <div class="pg" id="pg-koy">
-      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıkları</b></div>
+      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıkları</b></div>
       <div id="isGor"></div>
     </div>
     <!-- Mert 2026-12-19: Klima sekmesi yeni gorunum: once Koy / Burgaz secimi, sonra kadranli klima ekrani -->
@@ -661,6 +665,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </div>
 <nav class="tabbar" id="tabbar">
   <button data-p="ana"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Ana sayfa</span></button>
+  <button data-p="koyev"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12l6-5 6 5"/><path d="M4 10.5V20h8v-9.5M7 20v-4h2v4"/><path d="M18.5 20v-6"/><path d="M18.5 5c-2 2-3 3.6-3 5.6a3 3 0 0 0 6 0c0-2-1-3.6-3-5.6z"/></svg><span>Köy</span></button>
   <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
   <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
@@ -1355,15 +1360,15 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koy", "kapi"].includes(p) ? p : "ana";
-  const alt = p === "koy" || p === "kapi";   // ana sayfadan acilan menuler
+  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi"].includes(p) ? p : "ana";
+  const alt = p === "koy" || p === "kapi";   // Koy bolumunden acilan sayfalar
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
-  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (alt ? "ana" : p)));
+  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (alt ? "koyev" : p)));
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
-  try { localStorage.telSayfa = alt ? "ana" : p; } catch (e) { /* */ }
+  try { localStorage.telSayfa = alt ? "koyev" : p; } catch (e) { /* */ }
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
   window.scrollTo(0, 0);
 }
