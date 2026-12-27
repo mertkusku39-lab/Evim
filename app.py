@@ -4051,7 +4051,7 @@ _VIDEO_UZ = (".mp4", ".mov", ".m4v", ".3gp", ".mkv", ".webm", ".avi")
 def _dosya_boyut_toplam(kok):
     """Mert 2026-12-19: Dosyalarim toplam kac GB; 2026-12-20: her klasorde (alt klasorler dahil) kac foto/video (30 sn onbellek)."""
     if time.time() - _dosya_boyut["t"] > 30:
-        top, say, gun, gun_usb = 0, {}, {}, {}
+        top, say, gun, gun_usb, son = 0, {}, {}, {}, {}
         sinir = time.time() - 31 * 86400
         gun_ad = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t + 3 * 3600))   # Turkiye gunu
         usb_kok = []   # Mert 2026-12-22: USB diske bagli klasorler ayri sayilir
@@ -4060,11 +4060,13 @@ def _dosya_boyut_toplam(kok):
             if dp != kok and os.path.ismount(dp):
                 usb_kok.append(dp + os.sep)
             gun_hedef = gun_usb if any((dp + os.sep).startswith(u) for u in usb_kok) else gun
-            f_, v_, b_ = 0, 0, 0
+            f_, v_, b_, ust = 0, 0, 0, os.path.relpath(dp, kok).split(os.sep)[0]
             for f in fns:
                 try:
                     st = os.stat(os.path.join(dp, f))
                     b_ += st.st_size
+                    if st.st_size and os.path.splitext(f)[1].lower() in _FOTO_UZ + _VIDEO_UZ:
+                        son[ust] = max(son.get(ust, 0), int(st.st_ctime))      # klasore son foto / video ne zaman geldi
                     if not f.startswith(".") and st.st_ctime >= sinir:
                         g = gun_ad(st.st_ctime)
                         c = gun_hedef.setdefault(g, [0, 0])
@@ -4087,8 +4089,17 @@ def _dosya_boyut_toplam(kok):
                     c[0] += f_
                     c[1] += v_
                     c[2] += b_
-        _dosya_boyut.update(t=time.time(), v=top, say=say, gun=gun, gun_usb=gun_usb)
+        _dosya_boyut.update(t=time.time(), v=top, say=say, gun=gun, gun_usb=gun_usb, son=son)
     return _dosya_boyut["v"]
+
+
+def _telefon_yedek():
+    """Mert 2026-12-27: Dosyalarim'in ustunde iki telefonun son yedek zamani. Mert: FolderSync'in getirdigi son dosyanin gelisi;
+    iPhone: kestirmenin (gonderme ya da "bu var mi" sorusu) son calismasi, ya da biten kablo kopyasi."""
+    mert = max([t for k, t in (_dosya_boyut.get("son") or {}).items() if lower_tr(k).startswith("mert") and "fotograf" in _tr_ascii(k)] or [0])
+    oto = [v for v in (_load_json(DOSYA_OTO) or {}).values() if v.get("son")]
+    kablo = (_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or {}).get("bitti") or 0
+    return {"mert": mert or None, "iphone": max([v["son"] for v in oto] + [kablo]) or None}
 
 
 def _yukleme_gunluk(gun_sayisi=14):
@@ -4480,7 +4491,7 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
+        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), telefon=_telefon_yedek(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
     except KlasorKilitli:
         return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))
@@ -9557,6 +9568,7 @@ def _rapor_ev(t0):
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
+    ekle("telefon_yedek", lambda: (_dosya_boyut_toplam(os.path.realpath(DOSYA_DIR)), _telefon_yedek())[1])
     ekle("diskler", _usb_diskler)
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])

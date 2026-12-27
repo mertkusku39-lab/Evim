@@ -19,6 +19,9 @@
   .wrap { max-width:760px; margin:0 auto; padding:18px 14px 120px; }
   .hdr { display:flex; align-items:flex-end; justify-content:space-between; margin:4px 4px 14px; gap:10px; }
   .hdr h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.02em; }
+  .tyed { display:flex; gap:8px; margin:0 0 12px; }
+  .tyed div { flex:1; min-width:0; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.06); font-size:12px; color:#8e99a8; }
+  .tyed b { display:block; font-size:14.5px; color:#e9eef5; white-space:nowrap; } .tyed .eski b { color:#ffb26b; }
   .hdr small { color:#8e99a8; font-size:12.5px; text-align:right; }
   .ara { display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:16px; padding:0 14px; margin-bottom:12px; }
   .ara input { flex:1; font:inherit; font-size:16px; color:#e9eef5; background:none; border:0; outline:0; padding:12px 0; }
@@ -137,6 +140,8 @@
 <div class="wrap">
   <div class="lap" id="lap"></div>
   <div class="hdr"><h1>Dosyalarım</h1><small id="yer"></small></div>
+  <!-- Mert 2026-12-27: iki telefonun son yedegi hep en ustte -->
+  <div class="tyed" id="tyed" style="display:none"></div>
   <div class="ara">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     <input id="ara" type="search" placeholder="Dosya ara" autocomplete="off">
@@ -248,6 +253,11 @@ async function yukle() {
       + (j.iphone && Date.now() / 1000 - j.iphone.t < 86400 ? "<br>iPhone kopyası: " + ({ liste: "sayılıyor", kopya: "%" + Math.floor(j.iphone.b / Math.max(1, j.iphone.toplam_b) * 100) + " (" + boyut(j.iphone.b) + " / " + boyut(j.iphone.toplam_b) + ")", bitti: "tamam ✓", eksik: esc(j.iphone.eksik) + " dosya eksik", durdu: '<span style="color:#ff8f8f">durdu</span>' }[j.iphone.durum] || "") : "")
       + (j.yedek ? "<br>" + (j.yedek.yok ? '<span style="color:#ff8f8f">Yedek diski takılı değil</span>' : j.yedek.hata ? '<span style="color:#ff8f8f">Yedek alınamadı: ' + esc(j.yedek.hata) + "</span>"
         : j.yedek.son ? "Son yedek: " + new Date(j.yedek.son * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "İlk yedek birazdan alınacak") : "");
+    if (j.telefon) {
+      const gun = n => new Date(Date.now() - n * 864e5).toDateString(), ne = s => { if (!s) return "henüz yok"; const t = new Date(s * 1000), d = t.toDateString(), sa = t.toTimeString().slice(0, 5); return (d === gun(0) ? "Bugün" : d === gun(1) ? "Dün" : t.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })) + " " + sa; };
+      const kt = (ad, s) => `<div class="${!s || Date.now() / 1000 - s > 3 * 86400 ? "eski" : ""}">${ad}<b>${ne(s)}</b></div>`;
+      $("tyed").innerHTML = kt("Mert · son yedek", j.telefon.mert) + kt("iPhone · son yedek", j.telefon.iphone); $("tyed").style.display = "";
+    }
     ciz();
   } catch (e) { $("lst").innerHTML = '<div class="bos"><b>Bağlantı yok</b>Sunucuya ulaşılamadı, biraz sonra tekrar dene.</div>'; }
 }
