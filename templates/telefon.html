@@ -387,6 +387,24 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   </div>
   <div id="main">
     <div class="pg kucuk" id="pg-ana">
+    <!-- Mert 2026-12-27: Burgaz kapisi en ustte, altinda Burgaz isiklari -->
+    <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
+    <div class="card">
+      <div class="row">
+        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+        <div class="tx"><div class="nm">Dış kapı</div><div class="sub" id="dNote">Burgaz ev · basınca açılır</div></div>
+        <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
+      </div>
+    </div>
+    <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, karta dokununca asagi acilir -->
+    <div class="card" id="bzKart">
+      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
+        <span class="ico" id="bzIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+        <div class="tx"><div class="nm">Burgaz ışıkları</div><div class="sub" id="bzSay">Yükleniyor…</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
+    </div>
     <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
     <div class="card srvk" id="srvKart" style="display:none">
       <div class="chips" id="srvChips"></div>
@@ -405,14 +423,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
       </div>
     </div>
-    <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
-    <div class="card">
-      <div class="row">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
-        <div class="tx"><div class="nm">Dış kapı</div><div class="sub" id="dNote">Burgaz ev · basınca açılır</div></div>
-        <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
-      </div>
-    </div>
     <!-- Mert 2026-12-17: Burgaz kettle ac/kapat -->
     <div class="card">
       <div class="row">
@@ -428,15 +438,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
         <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
       </div>
-    </div>
-    <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, karta dokununca asagi acilir -->
-    <div class="card" id="bzKart">
-      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
-        <span class="ico" id="bzIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
-        <div class="tx"><div class="nm">Burgaz ışıkları</div><div class="sub" id="bzSay">Yükleniyor…</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
     </div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
     <div class="card tvkart" id="tvKart" style="display:none">   <!-- Mert 2026-12-18: "kaldır şimdilik" (kod duruyor) -->
