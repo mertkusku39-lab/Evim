@@ -20,8 +20,8 @@ KOPUK_SN = 180                   # bu kadar sure karar verilemediyse arada ne ol
 KAY_GUVEN = 0.15                 # kayma olcumune bu guvenin ustunde inanilir
 GECE_GUVEN = 0.08                # gece goruntusu gunduz karesine az benzer; kayma da yok denecek kadar kucukse bu guven yeter
 GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
-# gece: kapali levha dumduz (yayilim 4-21), acikken yerinde sokak, ev, arabalar var (77-144); 27 Aralik 18:11 acilisinda olculdu
-GECE_DUZ, GECE_KARISIK = 32, 50
+# gece: kapali levha dumduz (yayilim 3-17), acikken yerinde sokak, ev, arabalar var (79-108); 27 Aralik 18:11 acilisinda olculdu
+GECE_DUZ, GECE_KARISIK = 28, 45
 ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
 
 

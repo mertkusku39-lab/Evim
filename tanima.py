@@ -44,7 +44,7 @@ def _ortusme(a, b):
 
 # ---------------------------------------------------------------- isci surec (opencv sadece burada) ---------------
 def renk_olc(img, kutular, np):
-    """0-1 kutularin ortanca rengi [mavi, yesil, kirmizi], icindeki parlaklik yayilimi (yay) ve karenin renkliligi
+    """0-1 kutularin ortanca rengi [mavi, yesil, kirmizi], icindeki parlaklik yayilimi (yay, duz egim haric) ve karenin renkliligi
     (siyah beyaz gece goruntusunde ~0)."""
     H, W = img.shape[:2]
     kucuk = img[::8, ::8].astype(int)
@@ -52,7 +52,10 @@ def renk_olc(img, kutular, np):
     for x, y, w, h in kutular:
         p = img[int(y * H):max(int(y * H) + 1, int((y + h) * H)), int(x * W):max(int(x * W) + 1, int((x + w) * W))]
         r.append([round(float(v), 1) for v in np.median(p.reshape(-1, 3), axis=0)])
-        az, cok = np.percentile(p.mean(axis=2), (10, 90))
+        g = p.mean(axis=2).ravel()      # yandaki lambanin parlamasi duz bir gecis yapar: once o egim cikarilir
+        yy, xx = np.mgrid[0:p.shape[0], 0:p.shape[1]]
+        A = np.c_[yy.ravel(), xx.ravel(), np.ones(g.size)]
+        az, cok = np.percentile(g - A @ np.linalg.lstsq(A, g, rcond=None)[0], (10, 90))
         yay.append(round(float(cok - az), 1))
     return {"r": r, "yay": yay, "boy": [W, H], "doygun": round(float((kucuk.max(axis=2) - kucuk.min(axis=2)).mean()), 1)}
 
