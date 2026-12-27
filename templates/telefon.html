@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#141a24">
+<meta name="theme-color" content="#1b2331">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/static/telefon.json">
 <link rel="icon" href="/static/icon-192.png">
@@ -102,13 +102,6 @@
   .wrap { padding-bottom:96px; }
   .pg { display:none; } .pg.show { display:block; }
   .ptl { font-size:14px; font-weight:700; color:#9aa6b6; text-transform:uppercase; letter-spacing:.08em; margin:2px 4px 10px; }
-  .tabbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:2px; padding:8px 6px calc(10px + env(safe-area-inset-bottom));
-            background:rgba(18,23,33,.92); border-top:1px solid rgba(255,255,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:8; }
-  .tabbar button { position:relative; flex:1; max-width:220px; display:flex; flex-direction:column; align-items:center; gap:3px; font:inherit; font-size:11px; font-weight:600; min-width:0; white-space:nowrap;
-                   border:0; border-radius:14px; padding:7px 0; background:transparent; color:#8592a4; cursor:pointer; }
-  .tabbar button.on { color:#e9eef5; background:rgba(140,160,255,.14); }
-  .tdot { position:absolute; top:6px; left:calc(50% + 10px); width:8px; height:8px; border-radius:50%; background:#ff8c46; display:none; box-shadow:0 0 8px #ff8c46; }
-  .tdot.show { display:block; }
   /* Mert 2026-12-19: yeni klima ekrani (ornek gorsele benzer) */
   .kev { display:flex; align-items:center; gap:14px; padding:16px; margin-bottom:12px; border-radius:22px; cursor:pointer;
          background:linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.09); }
@@ -238,11 +231,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .alanBtn { border-radius:14px; }
   .pg.show { animation:pgIn .28s ease; }
   @keyframes pgIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-  .tabbar { left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom)); padding:6px; border-radius:24px; border:1px solid rgba(255,255,255,.1);
-            background:rgba(22,27,40,.82); box-shadow:0 14px 34px rgba(0,0,0,.45); }
-  .tabbar button { border-radius:18px; padding:8px 0 7px; transition:color .2s, background .2s; }
-  .tabbar button.on { color:#fff; background:linear-gradient(140deg, rgba(110,140,255,.38), rgba(180,110,255,.26)); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
-  .tabbar button.on svg { filter:drop-shadow(0 0 6px rgba(160,170,255,.7)); }
   .ico.tvi { color:#d8f3ff; background:linear-gradient(140deg, rgba(60,190,255,.5), rgba(60,110,255,.16)); box-shadow:0 6px 16px rgba(60,170,255,.2), inset 0 1px 0 rgba(255,255,255,.15); }
   .rk { font:inherit; font-weight:800; color:#e9eef5; border:1px solid rgba(255,255,255,.1); background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
         border-radius:14px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.25); transition:transform .08s, background .15s; -webkit-user-select:none; user-select:none; }
@@ -301,8 +289,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .sa1 em{flex:0 0 40px;text-align:right;font-style:normal;font-weight:700;color:#e9eef5}.sa1.bel i{opacity:.55}.sa1.bel em{color:#9aa6b6}.sa1.az i{background:#ff6b5a}.sa1.az em{color:#ff9b8f}
 /* Mert 2026-12-26: koy isiklari, annesinin uygulamasindaki gibi; karta basinca kendi sayfasi acilir */
 #isKart>.row,#kpKart>.row{cursor:pointer}#isKart .ok,#kpKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koy .cer{margin:0 -16px}
-.koyb{display:flex;align-items:center;gap:12px;margin:0 2px 12px}.koyb b{font-size:19px}
-.koyb button{display:flex;align-items:center;gap:4px;font:inherit;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px 12px 8px 8px;background:rgba(255,255,255,.07);color:#dfe6f0;cursor:pointer}
 #isKart .ico.yan,#bzIco.yan{color:#fff;background:linear-gradient(140deg,#ffc94d,#ff9a3e);box-shadow:0 0 18px rgba(255,190,70,.4)}
 #suFoto{display:block;width:100%;border-radius:12px;margin-top:10px}
 /* Mert 2026-12-25: Kameralar sekmesinin altindaki kartlar kapali durur, dokununca acilir */
@@ -330,83 +316,141 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .kov .kkap{font:inherit;font-weight:700;font-size:16px;color:#1b1404;background:linear-gradient(145deg,#ffd36b,#ffa53d);border:0;border-radius:14px;padding:13px;margin-top:14px;cursor:pointer}
 .kov .ktek{font:inherit;font-size:14px;color:#7fd3ff;background:none;border:0;padding:8px;cursor:pointer;display:none}
 </style>
+<style>
+/* Mert 2026-12-27: yeni gorunum: koyu ama yumusak renkler, gercekci simgeler, soldan acilan menu. Onceki stillerin ustune yazar. */
+:root{color-scheme:dark;--bg:#1b2331;--s1:#263042;--s2:#323e53;--ln:#344056;--ink:#f1f4f9;--mu:#a9b6c8;--ac:#a9c8f2;--onac:#1c2a40;--lamp:#f0d28c;--warn:#f2b19a;--e1:#486593;--e2:#46776a}
+body{background:var(--bg);color:var(--ink)}body::before{display:none}body.menude{overflow:hidden}
+.wrap{padding:calc(68px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+[data-c]{--c:#9fb0c4}[data-c=mavi]{--c:#8fb4e8}[data-c=sari]{--c:#efcf85}[data-c=turuncu]{--c:#efb08c}[data-c=camgobegi]{--c:#8ccfe0}[data-c=mor]{--c:#b9a8e6}[data-c=yesil]{--c:#97d0ae}[data-c=pembe]{--c:#eba6b6}
+svg.g{display:block}
+.ust{position:fixed;top:0;left:0;right:0;z-index:7;max-width:520px;margin:0 auto;height:calc(60px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0;display:flex;align-items:center;gap:4px;background:var(--bg)}
+.ib{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:var(--ink);padding:0;cursor:pointer}.ib:active{background:var(--s2)}
+.ustAd{flex:1;min-width:0;padding-left:4px}.ustAd h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ustAd small{display:none;font-size:12.5px;color:var(--mu)}
+.anada .ustAd small{display:block}.anada #evBtn{display:none}body:not(.anada) .clk,body:not(.anada) #bellBtn{display:none}
+.clk{font-size:12.5px;font-weight:500;color:var(--mu);line-height:1.3}.net{font-size:12px;color:var(--mu);margin:0}.net.ok i{background:#5fd08a;box-shadow:none}.net.bad i{background:#ef7d75}
+.bell{width:44px;height:44px;flex:0 0 44px;border:0;background:none;box-shadow:none;color:var(--mu)}.bell.on{background:none;color:var(--lamp)}
+h2{font-size:14px;font-weight:600;color:var(--mu);margin:22px 2px 8px}
+/* ana sayfa */
+.evler{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ev{font:inherit;color:inherit;text-align:left;border:0;border-radius:22px;padding:14px 14px 15px;cursor:pointer;min-width:0;display:flex;flex-direction:column;align-items:flex-start}.ev[data-e=b]{background:var(--e1)}.ev[data-e=k]{background:var(--e2)}
+.evr svg{width:54px;height:54px;margin:-2px 0 6px -3px}.ev strong{display:block;font-size:14px;font-weight:600}.ev b{display:flex;align-items:center;gap:8px;font-size:34px;font-weight:600;line-height:1.1;letter-spacing:-.03em;margin:3px 0 5px;font-variant-numeric:tabular-nums}
+.ev b>i,.ev small>i{width:9px;height:9px;border-radius:50%;background:#ffffff55}.ev small>i{display:inline-block;width:7px;height:7px;margin-left:5px}.ev small{display:block;font-size:12.5px;line-height:1.45;opacity:.9}.ev em{font-style:normal}.ev small em:not(:empty)::before{content:"· "}.ev .iki{margin-top:3px}.ev .iki em{display:block}.ev .iki em::before{display:none}
+.para{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.para>div{display:flex;align-items:center;gap:10px;background:var(--s1);border-radius:18px;padding:10px 12px;min-width:0}
+.para small{display:block;font-size:12.5px;color:var(--mu)}.para b{font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.karolar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.karo{background:var(--s1);border-radius:20px;padding:13px;min-height:126px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer;transition:background .15s}.karo:active{background:var(--s2)}
+.kust{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.karo:has(.sw.on){background:color-mix(in srgb,var(--c) 78%,#fff);color:#28303c}.karo:has(.sw.on) .sub{color:#3f4957}.karo:has(.sw.on) .ico{background:#ffffff80}
+.lst{background:var(--s1);border-radius:18px;overflow:hidden}.lst>div{padding:9px 14px 9px 12px}.lst>div+div{border-top:1px solid var(--ln)}.lst .row{gap:13px;min-height:46px;cursor:pointer}
+.lst .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lst .ok{flex:0 0 auto;color:var(--mu);transition:transform .2s}.lst .acik .ok{transform:rotate(180deg)}#isKart:has(.yan) .sub,#bzKart:has(.yan) .sub{color:var(--lamp)}
+#bzYer .sal{max-height:none;visibility:visible}#bzYer .bzl{margin-top:0}
+.srvk{margin-top:20px}
+/* ortak parcalar */
+.card,.kcam,.srow,.frow,.fhero,.kpan,.kev{background:var(--s1);border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:20px}.card:active{transform:none}
+.card{padding:16px}.kat{padding:11px 14px 11px 12px}.srvk{padding:10px 14px;border-radius:16px}
+.ico,.ico.hot,.ico.yan,#isKart .ico.yan,#bzIco.yan,#pg-ana>.card .ico{width:46px;height:46px;flex:0 0 46px;border:0;border-radius:14px;box-shadow:none;background:color-mix(in srgb,var(--c,#9fb0c4) 48%,#fff)}.ico .g{width:34px;height:34px}
+.karo .ico{width:52px;height:52px;flex-basis:52px;border-radius:16px}.karo .ico .g{width:41px;height:41px}.para .ico{width:42px;height:42px;flex-basis:42px}.para .ico .g{width:31px;height:31px}
+.nm,.kat .nm{font-size:15.5px;font-weight:600;letter-spacing:0}.sub{color:var(--mu);font-size:13px;margin-top:2px;line-height:1.35}.karo .sub{font-size:12.5px}.note{color:var(--mu)}
+.sw{width:46px;height:28px;flex:0 0 46px;border:0;border-radius:14px;background:#46536a}.sw::after{width:22px;height:22px;box-shadow:none;background:#fff}.sw.on{background:#7cc79d;box-shadow:none}.sw.on::after{left:21px}.karo .sw.on{background:#4f9c74}
+.btn{font-size:14px;font-weight:600;padding:9px 16px;border-radius:12px;background:var(--ac);color:var(--onac);box-shadow:none;white-space:nowrap}.btn.sent{background:#7cc79d;color:#10301f}.karo .btn{padding:8px 13px;font-size:13.5px}
+.askb,.alanBox{background:var(--s1);border-color:var(--ln)}.askb .y{background:var(--ac);color:var(--onac)}.askb .n,.alanBtns .n{background:var(--s2);color:var(--ink)}
+.alanBtns .y{background:var(--ac);color:var(--onac)}.alanBtn{color:var(--ink);background:var(--s2);border:0}.deneKam button{background:var(--s2);border:0}.deneKam button.on{background:var(--ac);color:var(--onac)}
+.toast{bottom:calc(24px + env(safe-area-inset-bottom));background:var(--s2);border-color:#465470;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+.kfil button.on{background:var(--ac);border-color:var(--ac);color:var(--onac)}.kolda,.rap.izle i,.kov .ktek,.kgeri{color:var(--ac)}.kat .yeni{background:#e58a7c;color:#2b1712}
+.srow.on .sl{background:#7cc79d;box-shadow:none}.srow.on .sv{color:#97d0ae}.srow.on{border:0}.srow{border-radius:16px}.sgrp{font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--mu)}
+.sgo{background:var(--bg);border:0}.sgo input{background:var(--s2);border-color:var(--ln)}
+.kov .kkap{background:var(--ac);color:var(--onac)}
+/* klima */
+.kt{padding:12px}.kt b{font-size:20px;white-space:nowrap}.sgrp:first-child{margin-top:4px}
+.kevi{background:var(--s2)}.kevi .g{width:38px;height:38px}.kevi.cool,.kevi.heat{box-shadow:none;background:#a9d3ec}.kevi.heat{background:#f3c3a6}
+.kt,.kakim,.km{background:var(--bg);border:0}.km.sel.cool{background:#8cc4e6;color:#152536;box-shadow:none}.km.sel.heat{background:#f0ac86;color:#3a1c0d;box-shadow:none}.km.sel.off{background:var(--s2)}
+.kpwr{background:var(--s2)}.kpwr.on{background:#7cc79d;color:#10301f;box-shadow:none}
+.kpan.cool .kball{background:radial-gradient(circle at 35% 30%,#8fcdf0,#4b8fc4 75%);box-shadow:0 0 0 14px rgba(140,200,240,.1)}.kpan.heat .kball{background:radial-gradient(circle at 35% 30%,#f6bd97,#cf7650 75%);box-shadow:0 0 0 14px rgba(240,170,130,.1)}
+.kball{background:radial-gradient(circle at 35% 30%,#54627a,#36435a 75%);box-shadow:0 0 0 14px rgba(255,255,255,.03)}
+.kpan.cool .kval,.kpan.cool .kknob{stroke:#8cc4e6}.kpan.heat .kval,.kpan.heat .kknob{stroke:#f0ac86}
+.fper button.on{background:var(--ac);color:var(--onac)}
+/* menu */
+#ort{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(8,12,20,.6);z-index:8;opacity:0;pointer-events:none;transition:opacity .2s}#ort.acik{opacity:1;pointer-events:auto}
+.menu{position:fixed;top:0;bottom:0;left:0;width:84%;max-width:330px;z-index:9;background:var(--s1);transform:translateX(-102%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s;overflow-y:auto;overscroll-behavior:contain;padding:0 10px calc(20px + env(safe-area-inset-bottom));scrollbar-width:none}
+.menu.acik{transform:none;visibility:visible;transition:transform .22s ease-out}.menu::-webkit-scrollbar{display:none}
+.menu header{display:flex;align-items:center;height:calc(64px + env(safe-area-inset-top));margin:0 -10px 8px;padding:env(safe-area-inset-top) 10px 0 22px;background:var(--e1);font-size:21px;font-weight:700}.menu header span{flex:1}
+.menu h2{margin:14px 12px 4px}
+.menu .m{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 12px 0 8px;border:0;border-radius:14px;background:none;font:inherit;font-size:15.5px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer}.menu .m.on,.menu .m:active{background:var(--s2)}
+.menu .m>span:not(.ico){flex:1;min-width:0}.menu .ico{width:42px;height:42px;flex-basis:42px;border-radius:13px}.menu .ico .g{width:31px;height:31px}
+.menu em{font-style:normal;font-size:13px;color:var(--mu);white-space:nowrap}.menu em.yan{color:var(--lamp)}.menu em.az{color:var(--warn)}.mac{font-style:normal;font-size:13.5px;font-weight:600;background:var(--ac);color:var(--onac);border-radius:10px;padding:6px 13px}
+.menu .upd{display:block;width:calc(100% - 16px);margin:20px 8px 0;padding:12px;font-size:14.5px;font-weight:600;border:0;border-radius:14px;background:var(--s2);color:var(--ink);box-shadow:none}
+@media(prefers-reduced-motion:reduce){.menu,#ort,.pg.show{transition:none;animation:none}}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="gA" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fffdf0"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#eeb04a"/></radialGradient>
+<linearGradient id="gM" x2="1"><stop offset="0" stop-color="#aeb8c6"/><stop offset=".3" stop-color="#f6f8fb"/><stop offset=".65" stop-color="#cfd6e0"/><stop offset="1" stop-color="#8f9bac"/></linearGradient>
+<linearGradient id="gW" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ccd5e1"/></linearGradient>
+<linearGradient id="gO" x2="1" y2="1"><stop offset="0" stop-color="#d3a273"/><stop offset="1" stop-color="#96683f"/></linearGradient>
+<linearGradient id="gC" x2="0" y2="1"><stop offset="0" stop-color="#d98572"/><stop offset="1" stop-color="#ab5649"/></linearGradient>
+<linearGradient id="gD" x2="1" y2="1"><stop offset="0" stop-color="#5d6a7d"/><stop offset="1" stop-color="#2b3442"/></linearGradient>
+<radialGradient id="gS" cx=".36" cy=".6" r=".75"><stop offset="0" stop-color="#d3f1ff"/><stop offset=".5" stop-color="#76c4ee"/><stop offset="1" stop-color="#3a86c4"/></radialGradient>
+<linearGradient id="gG" x2=".6" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f2c35b"/><stop offset="1" stop-color="#c98f2e"/></linearGradient>
+<linearGradient id="gB" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f7"/><stop offset="1" stop-color="#3f73c9"/></linearGradient>
+<linearGradient id="gY" x2="0" y2="1"><stop offset="0" stop-color="#a5dcae"/><stop offset="1" stop-color="#5a9f72"/></linearGradient>
+<linearGradient id="gT" x2="0" y2="1"><stop offset="0" stop-color="#ffc79a"/><stop offset="1" stop-color="#e58a55"/></linearGradient>
+<radialGradient id="gL" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#a9d4ff"/><stop offset=".5" stop-color="#3c5f9c"/><stop offset="1" stop-color="#131c30"/></radialGradient>
+</defs></svg>
 <div class="wrap">
-  <div class="hdr">
-    <div><div class="selam" id="selam"></div><div class="ttl">Evim</div><div class="fats"><div class="fat" id="fat" title="Burgaz elektrik (son sayaç okumasından beri)"></div><div class="fat gaz" id="fatGaz" title="Burgaz doğalgaz (son gönderilen sayaç değerine göre)"></div></div></div>
-    <div class="hr"><div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
-      <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
-      <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div>
-  </div>
+  <header class="ust">
+    <button class="ib" id="menuBtn" onclick="menuAc()" aria-label="Menüyü aç"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <div class="ustAd"><h1 id="ustAd">Evim</h1><small id="selam"></small></div>
+    <div class="clk"><div id="clk">--:--</div><div class="net" id="net"><i></i><span>Bağlanıyor…</span></div></div>
+    <button class="ib" id="evBtn" onclick="git('ana')" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></svg></button>
+    <button class="bell" id="bellBtn" onclick="pushTus()" title="Bildirimler" style="display:none"></button>
+  </header>
   <div id="main">
     <div class="pg" id="pg-ana">
+    <!-- Mert 2026-12-27: yeni gorunum (koyu, yumusak renkler, soldan acilan menu). Ev kartlari: Burgaz salon + yatak, koy ici + disarisi -->
+    <div class="evler">
+      <button class="ev" data-e="b" onclick="klGit('ev')"><i class="evr" data-s="burgaz"></i><strong>Burgaz</strong>
+        <b><span id="dc-salon">–</span><i id="dcI-salon"></i></b><small>Salon <em id="dcN-salon"></em></small>
+        <small class="iki">Yatak odası <span id="dc-yatak">–</span><i id="dcI-yatak"></i> <em id="dcN-yatak"></em></small></button>
+      <button class="ev" data-e="k" onclick="klGit('koy')"><i class="evr" data-s="koy"></i><strong>Köy</strong>
+        <b><span id="koyDer">–</span></b><small>Ev içi <em id="koyNem"></em></small>
+        <small class="iki" id="koyDis"></small></button>
+    </div>
+    <div class="para"><div id="fatK" style="display:none" title="Burgaz elektrik (son sayaç okumasından beri)"><span class="ico" data-s="elk" data-c="sari"></span><span><small>Elektrik</small><b id="fat"></b></span></div>
+      <div id="gazK" style="display:none" title="Burgaz doğalgaz (son gönderilen sayaç değerine göre)"><span class="ico" data-s="gaz" data-c="turuncu"></span><span><small>Doğalgaz</small><b id="fatGaz"></b></span></div></div>
+    <h2>Hızlı tuşlar</h2>
+    <div class="karolar">
+      <div class="karo" data-c="mavi" onclick="disKapi()">
+        <div class="kust"><span class="ico" data-s="kapi" data-c="mavi"></span><button class="btn" id="dBtn">Aç</button></div>
+        <div><div class="nm">Dış kapı</div><div class="sub" id="dNote">Burgaz</div></div>
+      </div>
+      <div class="karo" data-c="mor" onclick="if (!$('btnA-garaj').disabled) koyIsik.kapi('garaj')">
+        <div class="kust"><span class="ico" data-s="garaj" data-c="mor"></span><button class="btn" id="btnA-garaj">Aç</button></div>
+        <div><div class="nm">Köy garaj</div><div class="sub" id="noteA-garaj">Köy</div></div>
+      </div>
+      <div class="karo" data-c="turuncu" onclick="ketilTap()">
+        <div class="kust"><span class="ico" id="ktIco" data-s="kettle" data-c="turuncu"></span><div class="sw" id="ktSw" role="switch"></div></div>
+        <div><div class="nm">Kettle</div><div class="sub" id="ktNote">Yükleniyor…</div></div>
+      </div>
+      <div class="karo" data-c="pembe" onclick="banyoElTap()">
+        <div class="kust"><span class="ico" id="btIco" data-s="banyo" data-c="pembe"></span><div class="sw" id="btSw" role="switch"></div></div>
+        <div><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
+      </div>
+    </div>
+    <h2>Evler</h2>
+    <div class="lst">
+      <div id="isKart"><div class="row" role="button" onclick="git('koy')"><span class="ico" id="isIco" data-s="isik" data-c="sari"></span><div class="tx"><div class="nm">Köy ışıkları</div><div class="sub" id="isSay">Yükleniyor…</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div></div>
+      <div id="kpKart"><div class="row" role="button" onclick="git('kapi')"><span class="ico" data-s="garaj" data-c="mor"></span><div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div></div>
+      <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, dokununca asagi acilir (menuden girince kendi sayfasi: #bz) -->
+      <div id="bzKart"><div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))"><span class="ico" id="bzIco" data-s="isik" data-c="sari"></span><div class="tx"><div class="nm">Burgaz ışıkları</div><div class="sub" id="bzSay">Yükleniyor…</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div><div class="sal" id="bzSal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div></div>
+      <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
+      <div id="suAna" style="display:none"><div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))"><span class="ico" data-s="su" data-c="camgobegi"></span><div class="tx"><div class="nm">Kanarya suyu</div><div class="sub" id="saKisa"></div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div><div class="sal" id="saList"></div></div>
+      <div><div class="row" role="button" onclick="git('kam')"><span class="ico" data-s="kam" data-c="mor"></span><div class="tx"><div class="nm">Kameralar</div><div class="sub" id="kamSay">Canlı izle, raporlar</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div></div>
+    </div>
     <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
     <div class="card srvk" id="srvKart" style="display:none">
       <div class="chips" id="srvChips"></div>
       <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
-    </div>
-    <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
-    <div class="card" id="dcKart">
-      <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
-      <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
-    </div>
-    <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
-    <div class="card">
-      <div class="row">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="15" cy="12.5" r=".9" fill="currentColor"/></svg></span>
-        <div class="tx"><div class="nm">Dış kapı</div><div class="sub" id="dNote">Burgaz ev · basınca açılır</div></div>
-        <button class="btn" id="dBtn" onclick="disKapi()">Aç</button>
-      </div>
-    </div>
-    <!-- Mert 2026-12-17: Burgaz kettle ac/kapat -->
-    <div class="card">
-      <div class="row">
-        <span class="ico" id="ktIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span>
-        <div class="tx"><div class="nm">Kettle</div><div class="sub" id="ktNote">Yükleniyor…</div></div>
-        <div class="sw" id="ktSw" role="switch" onclick="ketilTap()"></div>
-      </div>
-    </div>
-    <!-- Mert 2026-12-17: banyo isitici elle ac/kapat -->
-    <div class="card">
-      <div class="row">
-        <span class="ico" id="btIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7v12M12 7v12M16 7v12"/><path d="M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2M16 3c0 1 1 1 1 2"/></svg></span>
-        <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub" id="btNote">Yükleniyor…</div></div>
-        <div class="sw" id="btSw" role="switch" onclick="banyoElTap()"></div>
-      </div>
-    </div>
-    <!-- Mert 2026-12-27: koy kapilari ayri menude (garaj + tekli) -->
-    <div class="card" id="kpKart">
-      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kapi'">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
-        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-      </div>
-    </div>
-    <!-- Mert 2026-12-26: koy isiklari (annesinin uygulamasindaki liste) -->
-    <div class="card" id="isKart">
-      <div class="row" onclick="koyGirdi=true;location.hash='#koy'">
-        <span class="ico" id="isIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
-        <div class="tx"><div class="nm">Köy ışıkları</div><div class="sub" id="isSay">Yükleniyor…</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-      </div>
-    </div>
-    <!-- Mert 2026-12-26: Burgaz isiklari; az isik var, karta dokununca asagi acilir -->
-    <div class="card" id="bzKart">
-      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
-        <span class="ico" id="bzIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
-        <div class="tx"><div class="nm">Burgaz ışıkları</div><div class="sub" id="bzSay">Yükleniyor…</div></div>
-        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
-    </div>
-    <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
-    <div class="card" id="suAna" style="display:none">
-      <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span>
-        <div class="tx"><div class="nm">Kanarya suyu</div><div class="sub" id="saKisa"></div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="sal" id="saList"></div>
     </div>
     <!-- Mert 2026-12-18: Burgaz TV kumandasi -->
     <div class="card tvkart" id="tvKart" style="display:none">   <!-- Mert 2026-12-18: "kaldır şimdilik" (kod duruyor) -->
@@ -430,28 +474,26 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     </div>
     <div class="pg" id="pg-kapi">
-      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
       <div class="card"><div class="row">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
+        <span class="ico" data-s="garaj" data-c="mor"></span>
         <div class="tx"><div class="nm">Garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
         <button class="btn" id="btn-garaj" onclick="koyIsik.kapi('garaj')">Aç</button></div></div>
       <div class="card"><div class="row">
-        <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r=".9" fill="currentColor"/></svg></span>
+        <span class="ico" data-s="kapi" data-c="mavi"></span>
         <div class="tx"><div class="nm">Tekli kapı</div><div class="sub" id="note-tekli">Basınca açılır</div></div>
         <button class="btn" id="btn-tekli" onclick="koyIsik.kapi('tekli')">Aç</button></div></div>
     </div>
+    <div class="pg" id="pg-bz"><div class="card" id="bzYer"></div></div>
     <!-- Mert 2026-12-26: Köy ışıkları: karta basinca annesinin uygulamasindaki gibi ayri sayfa (static/ev-gorsel.js) -->
     <div class="pg" id="pg-koy">
-      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy ışıkları</b></div>
       <div id="isGor"></div>
     </div>
     <!-- Mert 2026-12-19: Klima sekmesi yeni gorunum: once Koy / Burgaz secimi, sonra kadranli klima ekrani -->
     <div class="pg" id="pg-klima">
       <div id="klSec">
-        <div class="ptl">Klima</div>
-        <div class="kev" onclick="klAc('koy')"><span class="kevi" id="kevi-koy"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+        <div class="kev" onclick="klAc('koy')"><span class="kevi" id="kevi-koy" data-s="koy"></span>
           <div class="tx"><div class="nm">Köy</div><div class="sub" id="kevs-koy">Yükleniyor…</div></div><span class="kevd" id="kevd-koy">–</span><span class="chev">›</span></div>
-        <div class="kev" onclick="klAc('ev')"><span class="kevi" id="kevi-ev"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg></span>
+        <div class="kev" onclick="klAc('ev')"><span class="kevi" id="kevi-ev" data-s="burgaz"></span>
           <div class="tx"><div class="nm">Burgaz ev</div><div class="sub" id="kevs-ev">Yükleniyor…</div></div><span class="kevd" id="kevd-ev">–</span><span class="chev">›</span></div>
       </div>
       <div id="klDet" style="display:none">
@@ -485,11 +527,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
     <div class="pg" id="pg-oto">
-      <div class="ptl">Otomasyon</div>
     <!-- Mert 2026-12-19: Burgaz ev soguk uyarisi (salon / yatak odasi sinirin altina dusunce bildirim), sinirlari Mert yazar -->
     <div class="card" id="soguk">
       <div class="row">
-        <span class="ico" id="sgIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg></span>
+        <span class="ico" id="sgIco" data-s="derece" data-c="camgobegi"></span>
         <div class="tx"><div class="nm">Ev soğuk uyarısı</div><div class="sub">Burgaz evde oda derecesi sınırın altına düşüp 5 dk öyle kalırsa telefona bildirim gelir</div></div>
         <div class="sw" id="sgSw" role="switch" onclick="sogukTap()"></div>
       </div>
@@ -499,7 +540,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-16: banyo isitici zamanlayicisi (hafta ici 07:00 ac, 07:07 kapat) -->
     <div class="card" id="banyo">
       <div class="row">
-        <span class="ico" id="bIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M8 7v12M12 7v12M16 7v12"/><path d="M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2M16 3c0 1 1 1 1 2"/></svg></span>
+        <span class="ico" id="bIco" data-s="banyo" data-c="pembe"></span>
         <div class="tx"><div class="nm">Banyo ısıtıcı</div><div class="sub">Hafta içi 07:00 açılır, 07:07 kapanır</div></div>
         <div class="sw" id="bSw" role="switch" onclick="banyoTap()"></div>
       </div>
@@ -508,7 +549,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-17: banyo isitici aksam 18:15 ac, 18:22 kapat -->
     <div class="card">
       <div class="row">
-        <span class="ico" id="baIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span>
+        <span class="ico" id="baIco" data-s="banyo" data-c="pembe"></span>
         <div class="tx"><div class="nm">Banyo ısıtıcı · akşam</div><div class="sub">18:15-18:45 arası banyoda hareket olunca açılır, 7 dk sonra kapanır</div></div>
         <div class="sw" id="baSw" role="switch" onclick="aksamTap()"></div>
       </div>
@@ -517,7 +558,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-16: kettle gece korumasi (01:00-07:00, 10 dk >100 W -> priz kapanir) -->
     <div class="card" id="kettle">
       <div class="row">
-        <span class="ico" id="kIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span>
+        <span class="ico" id="kIco" data-s="kettle" data-c="turuncu"></span>
         <div class="tx"><div class="nm">Kettle gece koruması</div><div class="sub">01:00-07:00 arası 15 dk 100 W üstü çekerse ve mutfakta 15 dk kimse yoksa priz kapanır</div></div>
         <div class="sw" id="kSw" role="switch" onclick="kettleTap()"></div>
       </div>
@@ -526,7 +567,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2026-12-19: Fonlar sekmesi (TEFAS fiyatlari, adetler sadece laptopta) -->
     <div class="pg" id="pg-fon">
-      <div class="ptl">Fonlar</div>
       <div class="fhero" id="fHero">
         <div class="fhtop"><small>Toplam değer</small><button class="fgoz" id="fGoz" onclick="fonGizle()" title="Tutarları gizle / göster"></button></div>
         <div class="fbig gz" id="fTop">–</div>
@@ -544,29 +584,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2026-12-18: Sulama sekmesi, sadece acik/kapali gosterir (mudahale yok) -->
     <div class="pg" id="pg-sul">
-      <div class="ptl">Sulama</div>
       <div id="sulList"><div class="note">Yükleniyor…</div></div>
     </div>
-    <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
-    <div class="pg" id="pg-kam">
-      <div class="ptl">Kameralar</div>
-      <div id="kamList"></div>
-    <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
-    <div class="card kat" id="rapKart" data-k="rap" style="display:none">
-      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></span>
-        <div class="tx"><div class="nm" id="rapAd">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="kic">
-      <div class="rapo" id="rapOzet"></div>
-      <div id="rapList"></div>
-      <div class="kfil" id="rapGun"></div>
-      </div>
-    </div>
+    <div class="pg" id="pg-kumes">
     <!-- Mert 2026-12-25: kanarya suluklarinin dolulugu (gunde bir, isik acilip cekilen resimden Claude okur) -->
     <div class="card kat" id="suKart" data-k="su" style="display:none">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg></span>
+        <span class="ico" data-s="su" data-c="camgobegi"></span>
         <div class="tx"><div class="nm">Kanarya sulukları</div><div class="sub" id="suKisa"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
@@ -576,10 +600,38 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="note">Yüzdeler fotoğraftan okunur, yaklaşıktır. Mavi çizgi okunan su seviyesi.</div>
       </div>
     </div>
+    <!-- Mert 2026-12-26: gece kumeste insan gorulunce projektorler -->
+    <div class="card kat" data-k="ki">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico" id="kiIco" data-s="isik" data-c="sari"></span>
+        <div class="tx"><div class="nm">Kümes gece ışığı</div><div class="sub" id="kiKisa"></div></div>
+        <div class="sw" id="kiSw" role="switch" onclick="event.stopPropagation();tanimaTap('kumes_isik')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="note">23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar. İnsan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz.</div>
+      <div class="note" id="kiNote"></div>
+      </div>
+    </div>
+    </div>
+    <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
+    <div class="pg" id="pg-kam">
+      <div id="kamList"></div>
+    <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
+    <div class="card kat" id="rapKart" data-k="rap" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico" data-s="rapor" data-c="yesil"></span>
+        <div class="tx"><div class="nm" id="rapAd">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="rapo" id="rapOzet"></div>
+      <div id="rapList"></div>
+      <div class="kfil" id="rapGun"></div>
+      </div>
+    </div>
     <!-- Mert 2026-12-22 (Kameralar sekmesinde, Mert): kamera olaylari (insan/kedi/arac goruldu), dokununca o aralik kayittan oynar -->
     <div class="card kat" id="kolKart" data-k="kol" style="display:none">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="M17 10l4-2v8l-4-2"/></svg></span>
+        <span class="ico" data-s="kam" data-c="mor"></span>
         <div class="tx"><div class="nm">Kamera olayları</div><div class="sub" id="kolNot">Yükleniyor…</div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
@@ -591,7 +643,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
     <div class="card kat" data-k="tn">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico" id="tnIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+        <span class="ico" id="tnIco" data-s="kam" data-c="mor"></span>
         <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub" id="tnKisa"></div></div>
         <div class="sw" id="tnSw" role="switch" onclick="event.stopPropagation();tanimaTap('kamera_tanima')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
@@ -601,21 +653,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
       </div>
     </div>
-    <!-- Mert 2026-12-26: gece kumeste insan gorulunce projektorler -->
-    <div class="card kat" data-k="ki">
-      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico" id="kiIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.500 1 2.500h6c0-1 .3-1.800 1-2.500A6 6 0 0 0 12 3z"/></svg></span>
-        <div class="tx"><div class="nm">Kümes gece ışığı</div><div class="sub" id="kiKisa"></div></div>
-        <div class="sw" id="kiSw" role="switch" onclick="event.stopPropagation();tanimaTap('kumes_isik')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </div>
-      <div class="kic">
-      <div class="note">23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar. İnsan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz.</div>
-      <div class="note" id="kiNote"></div>
-      </div>
-    </div>
     <div class="card kat" data-k="bb">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
-        <span class="ico" id="bbIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M3 18h18"/><path d="M8 14h3"/><circle cx="16" cy="13" r="2"/></svg></span>
+        <span class="ico" id="bbIco" data-s="ay" data-c="pembe"></span>
         <div class="tx"><div class="nm">Bebek izleme</div><div class="sub" id="bbKisa"></div></div>
         <div class="sw" id="bbSw" role="switch" onclick="event.stopPropagation();tanimaTap('bebek_izleme')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
@@ -628,13 +668,25 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
   </div>
 </div>
-<nav class="tabbar" id="tabbar">
-  <button data-p="ana"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Ana sayfa</span></button>
-  <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
-  <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
-  <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
-  <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kameralar</span></button>
-  <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
+<div id="ort" onclick="menuKapat()"></div>
+<nav class="menu" id="menu" aria-label="Menü">
+  <header><span>Evim</span><button class="ib" onclick="menuKapat()" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <button class="m" data-p="ana" onclick="menuGit('ana')"><span class="ico" data-s="ev" data-c="mavi"></span><span>Ana sayfa</span></button>
+  <h2>Burgaz ev</h2>
+  <button class="m" data-p="" onclick="menuKapat(disKapi)"><span class="ico" data-s="kapi" data-c="mavi"></span><span>Dış kapı</span><i class="mac">Aç</i></button>
+  <button class="m" data-p="bz" onclick="menuGit('bz')"><span class="ico" data-s="isik" data-c="sari"></span><span>Işıklar</span><em id="mBz"></em></button>
+  <button class="m" data-p="klima-ev" onclick="menuKapat(() => klGit('ev'))"><span class="ico" data-s="klima" data-c="camgobegi"></span><span>Klima</span><em id="mKlEv"></em></button>
+  <h2>Köy</h2>
+  <button class="m" data-p="kapi" onclick="menuGit('kapi')"><span class="ico" data-s="garaj" data-c="mor"></span><span>Kapılar</span></button>
+  <button class="m" data-p="koy" onclick="menuGit('koy')"><span class="ico" data-s="isik" data-c="sari"></span><span>Işıklar</span><em id="mKoy"></em></button>
+  <button class="m" data-p="klima-koy" onclick="menuKapat(() => klGit('koy'))"><span class="ico" data-s="klima" data-c="camgobegi"></span><span>Klima</span><em id="mKlKoy"></em></button>
+  <button class="m" data-p="sul" onclick="menuGit('sul')"><span class="ico" data-s="su" data-c="camgobegi"></span><span>Sulama</span><em id="mSul"></em></button>
+  <button class="m" data-p="kumes" onclick="menuGit('kumes')"><span class="ico" data-s="kus" data-c="turuncu"></span><span>Kümes ve kanarya</span><em id="mSu"></em></button>
+  <h2>Genel</h2>
+  <button class="m" data-p="kam" onclick="menuGit('kam')"><span class="ico" data-s="kam" data-c="mor"></span><span>Kameralar</span><em id="mKam"></em></button>
+  <button class="m" data-p="oto" onclick="menuGit('oto')"><span class="ico" data-s="oto" data-c="yesil"></span><span>Otomasyon</span><em id="mOto"></em></button>
+  <button class="m" data-p="fon" onclick="menuGit('fon')"><span class="ico" data-s="fon" data-c="yesil"></span><span>Fonlar</span></button>
+  <button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button>
 </nav>
 <div class="alanOv" id="fonOv">
   <div class="alanBox" style="text-align:left">
@@ -666,6 +718,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <script src="/static/ev-gorsel.js?v=12"></script>
 <script>
 const $ = id => document.getElementById(id);
+// Mert 2026-12-27: gercekci, yumusak simgeler. <span data-s="kettle"> icine cizilir
+const SIMGE = {
+  rapor: '<path d="M9 5a2 2 0 0 1 2-2h18l10 10v30a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2z" fill="url(#gW)"/><path d="M29 3v8a2 2 0 0 0 2 2h8z" fill="#aeb9c8"/><path d="M15 20h18M15 26h18M15 32h11" stroke="#7f8fa4" stroke-width="2.4" stroke-linecap="round"/><circle cx="16.500" cy="12.500" r="3.500" fill="url(#gY)"/>',
+  ay: '<path d="M27 5A19.500 19.500 0 1 0 43.500 30 16.500 16.500 0 0 1 27 5z" fill="url(#gG)"/><path d="M37 8l1.500 4 4 1.500-4 1.500-1.500 4-1.500-4-4-1.500 4-1.500z" fill="#fff" stroke="#e3b65a" stroke-width=".8"/>',
+  derece: '<path d="M18 9a6 6 0 0 1 12 0v18a11 11 0 1 1-12 0z" fill="url(#gW)" stroke="#aeb9c8" stroke-width="1.200"/><path d="M22 18h4v11a7 7 0 1 1-4 0z" fill="#e0685a"/><path d="M33 11h5M33 16h3.500M33 21h5" stroke="#7f8fa4" stroke-width="2" stroke-linecap="round"/><ellipse cx="20.500" cy="34" rx="1.300" ry="2.200" fill="#fff" opacity=".7"/>',
+  ...{"isik": "<path d=\"M24 4a13.500 13.500 0 0 0-8.500 24c1.900 1.600 2.900 3.300 2.900 5.200h11.200c0-1.900 1-3.600 2.900-5.200A13.500 13.500 0 0 0 24 4z\" fill=\"url(#gA)\"/><path d=\"M19.500 21l2.300 3.500L24 21l2.200 3.500 2.300-3.500M21.800 24.500V33M26.200 24.500V33\" stroke=\"#c07f1f\" stroke-width=\"1.100\" fill=\"none\"/><ellipse cx=\"18\" cy=\"13\" rx=\"2.600\" ry=\"4.600\" fill=\"#fff\" opacity=\".8\" transform=\"rotate(28 18 13)\"/><rect x=\"18.200\" y=\"33.200\" width=\"11.600\" height=\"3.200\" rx=\"1.500\" fill=\"url(#gM)\"/><rect x=\"18.800\" y=\"36.900\" width=\"10.400\" height=\"3\" rx=\"1.500\" fill=\"url(#gM)\"/><path d=\"M20.500 40.500h7l-1.500 3h-4z\" fill=\"#4a5564\"/>", "kapi": "<ellipse cx=\"24\" cy=\"44\" rx=\"15\" ry=\"2\" fill=\"#0003\"/><rect x=\"10\" y=\"4\" width=\"28\" height=\"40\" rx=\"1.500\" fill=\"#f0e6d8\"/><rect x=\"13\" y=\"7\" width=\"22\" height=\"37\" fill=\"url(#gO)\"/><path d=\"M16.500 11h15v11h-15zM16.500 26h15v13.500h-15z\" fill=\"#8a5d38\"/><path d=\"M17.700 12.200h13.800V22M17.700 27.200h13.800v12.300\" stroke=\"#dcb387\" stroke-width=\"1\" fill=\"none\" opacity=\".7\"/><rect x=\"31.200\" y=\"22.700\" width=\"2.400\" height=\"5\" rx=\"1.200\" fill=\"#b98b3a\"/><circle cx=\"32.200\" cy=\"24.300\" r=\"1.700\" fill=\"url(#gG)\"/>", "garaj": "<ellipse cx=\"24\" cy=\"44\" rx=\"20\" ry=\"2\" fill=\"#0003\"/><path d=\"M6 17h36v27H6z\" fill=\"#efe6d8\"/><path d=\"M24 4L46 17.500l-1.600 2.400L24 8.200 3.600 19.900 2 17.500z\" fill=\"url(#gC)\"/><path d=\"M24 8.200L41 18v2H7v-2z\" fill=\"#e2d6c3\"/><rect x=\"11\" y=\"22\" width=\"26\" height=\"22\" fill=\"#7f8b9b\"/><g fill=\"url(#gW)\"><rect x=\"12\" y=\"23\" width=\"24\" height=\"4.400\"/><rect x=\"12\" y=\"28.200\" width=\"24\" height=\"4.400\"/><rect x=\"12\" y=\"33.400\" width=\"24\" height=\"4.400\"/><rect x=\"12\" y=\"38.600\" width=\"24\" height=\"5\"/></g><rect x=\"21\" y=\"40\" width=\"6\" height=\"1.600\" rx=\".8\" fill=\"#5d6a7d\"/>", "kettle": "<ellipse cx=\"24\" cy=\"44\" rx=\"15\" ry=\"2\" fill=\"#0003\"/><path d=\"M32 17c9-1.500 11 3 10.400 9.500S38 36 33.500 36\" fill=\"none\" stroke=\"url(#gD)\" stroke-width=\"3.600\" stroke-linecap=\"round\"/><path d=\"M14.500 17L6.500 14.500 13 26z\" fill=\"#b7c1ce\"/><path d=\"M13.500 15h19l2.600 24a2.500 2.500 0 0 1-2.500 2.700H13.400a2.500 2.500 0 0 1-2.500-2.700z\" fill=\"url(#gM)\"/><path d=\"M14 15c0-4 4-6 9-6s9 2 9 6z\" fill=\"url(#gD)\"/><rect x=\"20.800\" y=\"5.500\" width=\"4.400\" height=\"4\" rx=\"1.800\" fill=\"#2b3442\"/><rect x=\"25.500\" y=\"21\" width=\"3.600\" height=\"14\" rx=\"1.800\" fill=\"#dff1fb\"/><rect x=\"25.500\" y=\"27\" width=\"3.600\" height=\"8\" rx=\"1.800\" fill=\"#6db7e6\"/><rect x=\"9.500\" y=\"41\" width=\"27\" height=\"3.200\" rx=\"1.600\" fill=\"#39434f\"/>", "klima": "<rect x=\"3\" y=\"9\" width=\"42\" height=\"17\" rx=\"4.500\" fill=\"url(#gW)\"/><path d=\"M3 20h42v1.500a4.500 4.500 0 0 1-4.500 4.500h-33A4.500 4.500 0 0 1 3 21.500z\" fill=\"#b9c4d2\"/><rect x=\"8\" y=\"21.500\" width=\"32\" height=\"2.400\" rx=\"1.200\" fill=\"#3b4757\"/><path d=\"M8 13h20\" stroke=\"#fff\" stroke-width=\"1.600\" stroke-linecap=\"round\"/><circle cx=\"38.500\" cy=\"15\" r=\"1.500\" fill=\"#6fd0a0\"/><g fill=\"none\" stroke=\"#8fcff0\" stroke-width=\"2.400\" stroke-linecap=\"round\"><path d=\"M13 31c-2.500 3 2 5-.5 9\"/><path d=\"M24 31c-2.500 3.500 2 6.500-.5 11\"/><path d=\"M35 31c-2.500 3 2 5-.5 9\"/></g>", "banyo": "<ellipse cx=\"24\" cy=\"44\" rx=\"19\" ry=\"2\" fill=\"#0003\"/><g fill=\"none\" stroke=\"#f0a27a\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M14 11c-2-2.500 1.500-4 0-7M24 11c-2-2.500 1.500-4 0-7M34 11c-2-2.500 1.500-4 0-7\"/></g><path d=\"M4 19h40M4 37h40\" stroke=\"#97a3b3\" stroke-width=\"3.400\" stroke-linecap=\"round\"/><g fill=\"url(#gM)\"><rect x=\"6.5\" y=\"14\" width=\"6\" height=\"28\" rx=\"2.800\"/><rect x=\"13.7\" y=\"14\" width=\"6\" height=\"28\" rx=\"2.800\"/><rect x=\"20.9\" y=\"14\" width=\"6\" height=\"28\" rx=\"2.800\"/><rect x=\"28.1\" y=\"14\" width=\"6\" height=\"28\" rx=\"2.800\"/><rect x=\"35.3\" y=\"14\" width=\"6\" height=\"28\" rx=\"2.800\"/></g>", "su": "<path d=\"M24 4c-5 8.500-13 15.500-13 24.500a13 13 0 0 0 26 0C37 19.500 29 12.500 24 4z\" fill=\"url(#gS)\"/><path d=\"M16 27c0 5.500 3 8.800 6.500 9.600\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.600\" stroke-linecap=\"round\" opacity=\".85\"/><ellipse cx=\"20\" cy=\"18.500\" rx=\"1.500\" ry=\"3\" fill=\"#fff\" opacity=\".7\" transform=\"rotate(28 20 18.500)\"/>", "kam": "<ellipse cx=\"24\" cy=\"44\" rx=\"11\" ry=\"2\" fill=\"#0003\"/><path d=\"M19 33h10l3 9.500a1.500 1.500 0 0 1-1.500 1.500h-13a1.500 1.500 0 0 1-1.500-1.500z\" fill=\"#a9b4c3\"/><circle cx=\"24\" cy=\"20\" r=\"16\" fill=\"url(#gW)\"/><circle cx=\"24\" cy=\"20\" r=\"11\" fill=\"#242c39\"/><circle cx=\"24\" cy=\"20\" r=\"7\" fill=\"url(#gL)\"/><circle cx=\"21.500\" cy=\"17.200\" r=\"2\" fill=\"#fff\" opacity=\".9\"/><circle cx=\"24\" cy=\"6.800\" r=\"1.300\" fill=\"#ef7d75\"/>", "oto": "<ellipse cx=\"24\" cy=\"44\" rx=\"12\" ry=\"2\" fill=\"#0003\"/><path d=\"M12 40l3-4M36 40l-3-4\" stroke=\"#8f9bac\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"13\" cy=\"10\" rx=\"6\" ry=\"4.500\" fill=\"url(#gG)\" transform=\"rotate(-38 13 10)\"/><ellipse cx=\"35\" cy=\"10\" rx=\"6\" ry=\"4.500\" fill=\"url(#gG)\" transform=\"rotate(38 35 10)\"/><circle cx=\"24\" cy=\"25\" r=\"16.500\" fill=\"url(#gY)\"/><circle cx=\"24\" cy=\"25\" r=\"12.500\" fill=\"#fdfdfb\"/><path d=\"M24 14.500v2M24 33.500v2M13.500 25h2M32.500 25h2\" stroke=\"#9aa5b2\" stroke-width=\"1.600\"/><path d=\"M24 25v-7M24 25l5 3\" stroke=\"#334050\" stroke-width=\"2.200\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"25\" r=\"1.600\" fill=\"#e07a63\"/>", "para": "<path d=\"M9 4h25v38l-4.200-2.800L25.700 42l-4.200-2.800L17.300 42l-4.100-2.800L9 42z\" fill=\"url(#gW)\"/><path d=\"M14 11h15M14 16.500h15M14 22h9\" stroke=\"#93a0b1\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"34\" cy=\"33\" r=\"10\" fill=\"url(#gG)\"/><circle cx=\"34\" cy=\"33\" r=\"7.600\" fill=\"none\" stroke=\"#b27d25\" stroke-width=\"1\"/><path d=\"M32 28v10.300c3.600 0 5.600-1.800 5.600-5M29.800 33.200l6-2.300M29.800 35.900l6-2.300\" stroke=\"#8a5c13\" stroke-width=\"1.500\" fill=\"none\" stroke-linecap=\"round\"/>", "fon": "<ellipse cx=\"24\" cy=\"44\" rx=\"19\" ry=\"2\" fill=\"#0003\"/><rect x=\"6\" y=\"28\" width=\"8\" height=\"16\" rx=\"1.800\" fill=\"url(#gB)\"/><rect x=\"17\" y=\"22\" width=\"8\" height=\"22\" rx=\"1.800\" fill=\"url(#gT)\"/><rect x=\"28\" y=\"16\" width=\"8\" height=\"28\" rx=\"1.800\" fill=\"url(#gY)\"/><path d=\"M6 20l11-8 8 3L40 5\" stroke=\"#e9eef5\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M6 20l11-8 8 3L40 5M32.500 4.500H40.500V12\" stroke=\"#4d9a6c\" stroke-width=\"2.400\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "kus": "<path d=\"M4 41h40\" stroke=\"#8d6744\" stroke-width=\"3.600\" stroke-linecap=\"round\"/><path d=\"M34 41c2-3 4-3.500 7-3.500-.500 2.600-3 4-7 3.500z\" fill=\"url(#gY)\"/><path d=\"M12 30L3.500 41l5.500 2 10-8z\" fill=\"#dda83a\"/><path d=\"M10 29c1-9 8-11 12-16 2.500-5 6-8 10.500-8 5 0 8 4 7.500 9-.6 6-3 8-4.500 13-2 7-7 11.500-14 11.500-7.500 0-12-4-11.500-9.500z\" fill=\"url(#gA)\"/><path d=\"M12.500 28.500c4-6.500 10-8 16-6.500-1 7-6.500 11.500-14.500 11z\" fill=\"#e0a53a\"/><path d=\"M15 29.500c4 .5 8-1 10.500-4M15.500 32c3.500 0 6-1 8-2.800\" stroke=\"#b97d22\" stroke-width=\"1\" fill=\"none\"/><path d=\"M39.300 10.500l6 2.700-6 2.500z\" fill=\"#e88953\"/><circle cx=\"34.500\" cy=\"11\" r=\"1.900\" fill=\"#2b2f38\"/><circle cx=\"35.100\" cy=\"10.400\" r=\".6\" fill=\"#fff\"/><path d=\"M20 38v3.500M25 37v4.500\" stroke=\"#c97a4a\" stroke-width=\"1.600\"/>", "ayar": "<circle cx=\"24\" cy=\"24\" r=\"16.500\" fill=\"none\" stroke=\"#6f7d90\" stroke-width=\"9\" stroke-dasharray=\"6.480 6.480\" transform=\"rotate(-11 24 24)\"/><circle cx=\"24\" cy=\"24\" r=\"15\" fill=\"url(#gW)\"/><circle cx=\"24\" cy=\"24\" r=\"10.500\" fill=\"#b3bdcb\"/><circle cx=\"24\" cy=\"24\" r=\"9.600\" fill=\"url(#gM)\"/><circle cx=\"24\" cy=\"24\" r=\"4.600\" fill=\"#3c4656\"/>", "zil": "<path d=\"M24 4a2.600 2.600 0 0 1 2.600 2.600v1C33 9 36 14 36 21c0 8 1.500 10.500 4 13.500H8c2.500-3 4-5.500 4-13.500 0-7 3-12 9.400-13.400v-1A2.600 2.600 0 0 1 24 4z\" fill=\"url(#gG)\"/><path d=\"M17 14c-1.800 3-1.600 8-2 12\" stroke=\"#fff\" stroke-width=\"2.200\" stroke-linecap=\"round\" fill=\"none\" opacity=\".75\"/><rect x=\"7\" y=\"33.500\" width=\"34\" height=\"3.600\" rx=\"1.800\" fill=\"#c08a2f\"/><path d=\"M19.500 38.500h9a4.500 4.500 0 0 1-9 0z\" fill=\"#8f6420\"/>", "ev": "<ellipse cx=\"24\" cy=\"44\" rx=\"18\" ry=\"2\" fill=\"#0003\"/><path d=\"M32 8h5v9h-5z\" fill=\"#a8604f\"/><path d=\"M8 21L24 8l16 13v23H8z\" fill=\"#f4ece0\"/><path d=\"M24 4L45 21.500l-2.400 2.900L24 9 5.400 24.400 3 21.500z\" fill=\"url(#gC)\"/><rect x=\"20\" y=\"29\" width=\"8.500\" height=\"15\" fill=\"url(#gO)\"/><circle cx=\"26.600\" cy=\"37\" r=\".9\" fill=\"#ffe0a0\"/><g fill=\"#a9d6f2\" stroke=\"#fff\" stroke-width=\"1.200\"><rect x=\"11.500\" y=\"28\" width=\"6\" height=\"7\"/><rect x=\"31\" y=\"28\" width=\"6\" height=\"7\"/></g>", "burgaz": "<ellipse cx=\"24\" cy=\"44\" rx=\"19\" ry=\"2\" fill=\"#0003\"/><path d=\"M27 16h16v28H27z\" fill=\"#cbb9a6\"/><path d=\"M39 16h4v28h-4z\" fill=\"#a8947f\"/><path d=\"M6 4h23v40H6z\" fill=\"#efe2d0\"/><path d=\"M24.500 4H29v40h-4.500z\" fill=\"#cdb9a0\"/><path d=\"M5 3h25v3H5z\" fill=\"#b96a59\"/><path d=\"M26 14.500h18v2.500H26z\" fill=\"#b96a59\"/><rect x=\"9\" y=\"10\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#ffe9a6\"/><rect x=\"17\" y=\"10\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#8fbfe0\"/><rect x=\"9\" y=\"18.5\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#8fbfe0\"/><rect x=\"17\" y=\"18.5\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#ffe9a6\"/><rect x=\"9\" y=\"27\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#ffe9a6\"/><rect x=\"17\" y=\"27\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#8fbfe0\"/><rect x=\"31.5\" y=\"20.5\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#ffe9a6\"/><rect x=\"31.5\" y=\"28.5\" width=\"5\" height=\"5.500\" rx=\".8\" fill=\"#8fbfe0\"/><rect x=\"12.500\" y=\"35.500\" width=\"7\" height=\"8.500\" fill=\"url(#gO)\"/>", "koy": "<ellipse cx=\"24\" cy=\"44\" rx=\"20\" ry=\"2\" fill=\"#0003\"/><path d=\"M36.500 30h3v14h-3z\" fill=\"#8a6240\"/><circle cx=\"38\" cy=\"22\" r=\"8.500\" fill=\"url(#gY)\"/><circle cx=\"33.500\" cy=\"27\" r=\"6\" fill=\"#6dae80\"/><circle cx=\"35.500\" cy=\"18.500\" r=\"3\" fill=\"#c4ebc9\" opacity=\".6\"/><path d=\"M22 9h4.500v8H22z\" fill=\"#a8604f\"/><path d=\"M5 25l13-11 13 11v19H5z\" fill=\"#f4ece0\"/><path d=\"M18 9L36 25l-2.300 2.700L18 14 2.300 27.700 0 25z\" fill=\"url(#gC)\"/><rect x=\"14.500\" y=\"32\" width=\"7\" height=\"12\" fill=\"url(#gO)\"/><g fill=\"#ffe9a6\" stroke=\"#fff\" stroke-width=\"1\"><rect x=\"7.500\" y=\"31\" width=\"4.600\" height=\"5.500\"/><rect x=\"24\" y=\"31\" width=\"4.600\" height=\"5.500\"/></g>", "elk": "<path d=\"M28 3L10 27h11l-4 18 21-27H26z\" fill=\"url(#gG)\"/><path d=\"M26 7L14 24.500h10\" stroke=\"#fff6d5\" stroke-width=\"1.800\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\".9\"/>", "gaz": "<path d=\"M25 3c1.500 8.500 13 13.500 13 26a14 14 0 0 1-28 0c0-6 3-10 6.500-13.500 1 3.500 2.500 5 4.500 6C20.500 15 21.500 8.500 25 3z\" fill=\"url(#gB)\"/><path d=\"M25 19c1 5 7 7.500 7 14a8 8 0 0 1-16 0c0-3.500 2-6 4-8 .6 1.800 1.400 2.600 2.400 3.200C22 25.500 23 22 25 19z\" fill=\"url(#gT)\"/><path d=\"M24.500 30c.5 2.500 3.500 4 3.500 7a4 4 0 0 1-8 0c0-3 3-4 4.500-7z\" fill=\"#fff0b8\"/>"} };
+document.querySelectorAll("[data-s]").forEach(e => { e.innerHTML = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true">' + SIMGE[e.dataset.s] + "</svg>"; });
 function tick() { const d = new Date(), h = d.getHours();
   $("selam").textContent = h < 5 ? "İyi geceler" : h < 11 ? "Günaydın" : h < 17 ? "İyi günler" : h < 22 ? "İyi akşamlar" : "İyi geceler"; $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
 tick(); setInterval(tick, 15000);
@@ -675,8 +734,8 @@ async function ping() {
   try {
     const r = await fetch("/api/surum", { cache: "no-store" });
     if (r.status === 401) { location.href = "/giris?next=/telefon"; return; }
-    n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
-  } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
+    n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+  } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
 let banyo = null;
@@ -917,11 +976,12 @@ function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) kamHepsiDur(); });
 // ---- Sulama sekmesi (Mert 2026-12-18): kuyu, hidrofor, sulama bolgeleri sadece acik/kapali, dokunulmaz ----
 const sulAcik = new Set();
+let sulAcikMi = false;   // menude "Açık" yazar
 async function loadSul() {
   try {
     const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json();
     const l = j.liste || [], el = $("sulList");
-    $("sulDot").classList.toggle("show", l.some(x => x.online && (x.tur === "hidrofor" ? x.calisiyor : x.tur === "kuyu" ? x.calisiyor : x.acik)));
+    sulAcikMi = !!(l.some(x => x.online && (x.tur === "hidrofor" ? x.calisiyor : x.tur === "kuyu" ? x.calisiyor : x.acik)));
     if (!$("pg-sul").classList.contains("show")) return;
     if (!l.length) { el.innerHTML = '<div class="note">Kuyu, hidrofor ya da sulama bulunamadı.</div>'; return; }
     el.innerHTML = "";
@@ -1112,8 +1172,9 @@ pushDurum();
 async function loadFatura() {
   try {
     const j = await (await fetch("/api/telefon/fatura", { cache: "no-store" })).json();
-    if (typeof j.tl === "number") { const e = $("fat"); e.textContent = "Elektrik " + Math.round(j.tl).toLocaleString("tr-TR") + " TL"; e.style.display = "block"; }
-    $("fatGaz").textContent = typeof j.gaz === "number" ? "Doğalgaz " + Math.round(j.gaz).toLocaleString("tr-TR") + " TL" : "";
+    if (typeof j.tl === "number") { $("fat").textContent = Math.round(j.tl).toLocaleString("tr-TR") + " TL"; $("fatK").style.display = ""; }
+    const g = typeof j.gaz === "number"; $("gazK").style.display = g ? "" : "none";
+    if (g) $("fatGaz").textContent = Math.round(j.gaz).toLocaleString("tr-TR") + " TL";
   } catch (e) { /* */ }
 }
 loadFatura(); setInterval(loadFatura, 300000);
@@ -1198,7 +1259,7 @@ async function klima(ev, ne, b) {   // Mert 2026-12-17: koy / ev klimasi (Tuya s
   b.disabled = false;
 }
 setInterval(() => { if (!$("pg-klima").classList.contains("show")) return; if (klSecili) klDetYukle(); else klSecYukle(); }, 5000);
-document.querySelectorAll('#tabbar button[data-p="klima"]').forEach(b => b.addEventListener("click", () => { if (klSecili) klKapat(); else setTimeout(klSecYukle, 50); }));
+function klGit(ev) { git("klima"); klAc(ev); }   // ana sayfadaki ev kartlari ve menu dogrudan o evin klimasini acar
 setTimeout(klSecYukle, 500);
 let toastT = null;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 3500); }
@@ -1315,43 +1376,79 @@ async function fonKaydet(b) {
   b.disabled = false;
 }
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
-let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
-function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koy", "kapi"].includes(p) ? p : "ana";
-  const alt = p === "koy" || p === "kapi";   // ana sayfadan acilan menuler
+// Mert 2026-12-27: sayfalar soldan acilan menuden secilir; telefonun geri tusu once menuyu, sonra sayfayi kapatir
+const SAYFA = { ana: "Evim", klima: "Klima", oto: "Otomasyon", kam: "Kameralar", sul: "Köy sulama", fon: "Fonlar", koy: "Köy ışıkları", kapi: "Köy kapıları", bz: "Burgaz ışıkları", kumes: "Kümes ve kanarya" };
+let simdi = "", girdi = false;   // girdi: altta ana sayfa var, geri tusu ona doner
+function sayfa(p) {
+  if (!SAYFA[p]) p = "ana";
+  simdi = p; if (p === "ana") girdi = false;
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
+  if (p === "klima") setTimeout(klSecYukle, 30);
+  if (p === "kumes") setTimeout(() => window.katAc && katAc($("suKart"), true), 50);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
+  $(p === "bz" ? "bzYer" : "bzKart").appendChild($("bzSal"));
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
-  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (alt ? "ana" : p)));
+  $("ustAd").textContent = SAYFA[p]; document.body.classList.toggle("anada", p === "ana");
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
-  try { localStorage.telSayfa = alt ? "ana" : p; } catch (e) { /* */ }
+  try { localStorage.telSayfa = ["koy", "kapi", "bz"].includes(p) ? "ana" : p; } catch (e) { /* */ }
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
   window.scrollTo(0, 0);
 }
-document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
+function git(p) {
+  if (p === simdi) return window.scrollTo(0, 0);
+  if (p === "ana" && girdi) return history.back();
+  const once = simdi;
+  if (once === "ana") history.pushState(null, "", "#" + p);
+  sayfa(p); if (once === "ana") girdi = true;
+}
+let menuSonra = null;
+const menuAcik = () => $("menu").classList.contains("acik");
+function menuGoster(v) { $("menu").classList.toggle("acik", v); $("ort").classList.toggle("acik", v); document.body.classList.toggle("menude", v); }
+function menuAc() { if (menuAcik()) return; history.pushState({ menu: 1 }, "", location.hash); menuDurum(); menuGoster(true); }
+function menuKapat(sonra) { if (!menuAcik()) return; menuSonra = sonra || null; history.back(); }
+function menuGit(p) { menuKapat(() => git(p)); }
+window.addEventListener("popstate", () => { if (!menuAcik()) return; menuGoster(false); const f = menuSonra; menuSonra = null; if (f) f(); });
+(function () {   // acik menuyu parmakla sola iterek de kapat
+  let x = null, y = 0;
+  $("menu").addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  $("menu").addEventListener("touchend", e => { const t = e.changedTouches[0]; if (x !== null && t.clientX - x < -60 && Math.abs(t.clientY - y) < 50) menuKapat(); x = null; }, { passive: true });
+})();
+function menuDurum() {   // menude adlarin yanindaki kisa durum
+  const kl = ev => { const j = KL_D[ev], m = klDurum(j); return !j ? "" : m === "heat" ? "Isıtıyor" : m === "cool" ? (ev === "koy" ? "Soğutuyor" : "Açık") : "Kapalı"; };
+  const n = bzL.filter(x => x.on && x.online).length, k = ((tn && tn.kameralar) || []).length;
+  const oto = [sg && sg.on, banyo && banyo.on, banyo && banyo.aksam, ket && ket.on].filter(Boolean).length;
+  const yaz = { mBz: bzL.length ? (n ? n + " açık" : "Kapalı") : "", mKoy: koyAcik == null ? "" : koyAcik ? koyAcik + " açık" : "Kapalı", mKlEv: kl("ev"), mKlKoy: kl("koy"),
+    mSul: sulAcikMi ? "Açık" : "", mSu: suEnAz == null ? "" : "%" + suEnAz + " su", mKam: k ? k + " kamera" : "", mOto: oto ? oto + " açık" : "Kapalı" };
+  for (const i in yaz) { $(i).textContent = yaz[i]; $(i).className = /açık$/i.test(yaz[i]) && i !== "mOto" ? "yan" : ""; }
+  $("mSu").className = suEnAz != null && suEnAz <= suAz ? "az" : "";
+  const p = simdi === "klima" ? "klima-" + klSecili : simdi;
+  document.querySelectorAll("#menu .m").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  if (k) $("kamSay").textContent = k + " kamera, raporlar";
+}
+let koyAcik = null, suEnAz = null;
+setInterval(menuDurum, 2000);
 let rapGit = location.hash === "#rapor";   // rapor bildirimi: Kameralar sekmesinde rapora kaydir
 if (rapGit) history.replaceState(null, "", "#kam");
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
-function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on) || (tn && tn.bebek_on))); }
-setInterval(otoDot, 2000);
 function sor(q, evet) {
   document.querySelector("#ask b").textContent = q || "Dış kapı açılsın mı?"; $("askY").textContent = evet || "Evet, aç";
   return new Promise(res => { const m = $("ask"); m.classList.add("show");
     const done = v => { m.classList.remove("show"); $("askY").onclick = $("askN").onclick = null; res(v); };
     $("askY").onclick = () => done(true); $("askN").onclick = () => done(false); });
 }
-function kapiOldu(ne, durum, hata) {   // "Köy kapıları" menusundeki tuslar
-  const b = $("btn-" + ne), n = $("note-" + ne);
-  if (durum === "gidiyor") { b.disabled = true; b.textContent = "Gönderiliyor…"; return; }
-  if (durum === "oldu") { b.classList.add("sent"); b.textContent = "Açıldı ✓"; n.textContent = "Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5); }
-  else { b.textContent = "Aç"; n.textContent = "Açılamadı: " + hata; }
-  setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
+function kapiOldu(ne, durum, hata) {   // "Köy kapıları" sayfasindaki tuslar ve ana sayfadaki garaj karosu
+  const bs = [$("btn-" + ne), $("btnA-" + ne)].filter(Boolean), ns = [$("note-" + ne), $("noteA-" + ne)].filter(Boolean);
+  const yaz = t => bs.forEach(b => { b.textContent = t; }), not = t => ns.forEach(n => { n.textContent = t; });
+  if (durum === "gidiyor") { bs.forEach(b => { b.disabled = true; }); yaz("…"); not("Gönderiliyor…"); return; }
+  if (durum === "oldu") { bs.forEach(b => b.classList.add("sent")); yaz("Açıldı ✓"); not("Sinyal gönderildi · " + new Date().toTimeString().slice(0, 5)); }
+  else { yaz("Aç"); not("Açılamadı: " + hata); }
+  setTimeout(() => { bs.forEach(b => { b.disabled = false; b.classList.remove("sent"); }); yaz("Aç"); }, 5000);
 }
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
 const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu,
-  say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
+  say: (acik, top) => { koyAcik = top ? acik : null; $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;
 function bzCiz() {
@@ -1394,11 +1491,18 @@ async function dcYukle() {
     $("dcI-" + k).style.background = c == null ? "" : c < 19 ? "#6eb6ff" : c > 24.5 ? "#ff8a5c" : "#ffc45e";
   }
 }
+async function koyDerece() {   // koy karti: ev ici derece + disarisi
+  if (document.hidden) return;
+  const j = await klOku("koy"); klOku("ev");
+  if (j && typeof j.sicaklik === "number") { $("koyDer").textContent = virg(j.sicaklik, 1) + "°"; $("koyNem").textContent = typeof j.nem === "number" ? "Nem %" + Math.round(j.nem) : ""; }
+  try { const r = await fetch("/api/hava", { cache: "no-store" }); if (r.ok) { const h = await r.json(); if (typeof h.temp === "number") $("koyDis").textContent = "Dışarısı " + Math.round(h.temp) + "°"; } } catch (e) { /* */ }
+}
+koyDerece(); setInterval(koyDerece, 60000); document.addEventListener("visibilitychange", koyDerece);
 dcYukle(); setInterval(dcYukle, 30000); document.addEventListener("visibilitychange", dcYukle);
 bzYukle(); setInterval(bzYukle, 10000); document.addEventListener("visibilitychange", bzYukle);
 async function disKapi() {
-  if (!(await sor())) return;
-  const b = $("dBtn"); b.disabled = true; b.textContent = "Gönderiliyor…";
+  if ($("dBtn").disabled || !(await sor())) return;
+  const b = $("dBtn"); b.disabled = true; b.textContent = "…"; $("dNote").textContent = "Gönderiliyor…";
   try {
     const j = await (await fetch("/api/telefon/dis-kapi", { method: "POST" })).json();
     if (j.error) throw new Error(j.error);
@@ -1541,6 +1645,7 @@ function suCiz() {
   $("suKart").style.display = SU ? "" : "none"; if (!SU) return;
   const L = SU.suluklar, ok = L.filter(s => s.yuzde != null).sort((a, b) => a.yuzde - b.yuzde), src = "/api/telefon/suluk-foto?t=" + SU.t;
   $("suKisa").textContent = (ok[0] ? "En az: " + ok[0].ad + " %" + ok[0].yuzde : "Okunamadı") + " · " + kolZaman(SU.t);
+  suEnAz = ok[0] ? ok[0].yuzde : null;
   const an = $("suAna"), kac = L.length - ok.length;
   an.style.display = ok.length ? "" : "none";
   $("saKisa").textContent = (ok[0] ? "En az %" + ok[0].yuzde + " · " : "") + kolZaman(SU.t) + (kac ? " · " + kac + " eksik" : "");
