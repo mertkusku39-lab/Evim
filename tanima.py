@@ -529,6 +529,7 @@ class KameraIzci:
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.olay_cb = None     # fn(cid, ad, {sinif: puan}, kare): kalici olay kaydi (app.py)
         self.gorus_cb = None    # fn(cid, ad, insan, belki): surekli izlenen kameranin her bakisi (kumes gece isigi)
+        self.kumes_ham = []
         self.esik_cb = None     # fn(cid, ad, x): bu bulgu icin kac puan yeter (yoksa ESIK); kumeste uzaktaki insan icin
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
@@ -761,8 +762,13 @@ class KameraIzci:
                 kac = sum(1 for g in gecmis if any(y["s"] == x["s"] for y in g))
                 if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2:
                     onayli.append(x)
-            # uzaktaki insan kapinin yaninda durup calisiyor olabilir: az once kipirdadigi goruldu ve hala oradaysa yeter
-            onayli += [x for x in uzak if x not in onayli and any(y["s"] == x["s"] for g in onceki for y in g)]
+            # uzaktaki insan kapinin yaninda durup calisiyor olabilir: az once kipirdadigi goruldu ve hala oradaysa yeter.
+            # Oradan 5-10 saniyede geciliyor (ikinci bakisa kalmiyor): kipirdayan ve %55'ten emin olunan tek bakis da yeter.
+            onayli += [x for x in uzak if x not in onayli and (any(y["s"] == x["s"] for g in onceki for y in g)
+                                                              or (x in liste and x["p"] >= 0.55))]
+            if kumes:   # rapor/teshis: son insan benzeri bulgular (kutu ve puan), sayilmayanlar da
+                self.kumes_ham = (self.kumes_ham + [[int(now), x["p"], x["k"], x.get("hareket"), x in onayli]
+                                                    for x in hepsi if x["s"] == "person"])[-40:]
             self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste}),
                                       "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
             self.son_analiz[cid] = now

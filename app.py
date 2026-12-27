@@ -8749,6 +8749,7 @@ def _rapor_ev(t0):
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
+    ekle("kumes_insan", lambda: IZCI.kumes_ham)
     ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi")))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
