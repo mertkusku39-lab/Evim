@@ -54,6 +54,17 @@ def renk_olc(img, kutular, np):
     return {"r": r, "boy": [W, H], "doygun": round(float((kucuk.max(axis=2) - kucuk.min(axis=2)).mean()), 1)}
 
 
+def kayma_olc(img, ref, cv2, np):
+    """Kamera azicik oynadiysa: goruntu ref'e gore kac piksel kaymis -> [dx, dy, guven] (960x540'a gore 0-1 orani)."""
+    H, W = ref.shape[:2]
+    if img.shape[:2] != (H, W):
+        img = cv2.resize(img, (W, H))
+    x0, x1, y1 = int(W * .35), int(W * .8), int(H * .5)
+    a, b = [cv2.cvtColor(k[0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(np.float32) for k in (ref, img)]
+    (dx, dy), guven = cv2.phaseCorrelate(a, b, cv2.createHanningWindow((a.shape[1], a.shape[0]), cv2.CV_32F))
+    return [round(dx / W, 5), round(dy / H, 5), round(float(guven), 3)]
+
+
 def _isci(model):
     import cv2
     import numpy as np
@@ -147,7 +158,15 @@ def _isci(model):
             elif ist.get("mod") == "kutufark":   # tanınan kutularin icinde iki kare arasi degisim orani
                 cevap = {"ok": [], "f": [fark(kareler[0], kareler[1], k) for k in ist.get("kutular", [])]}
             elif ist.get("mod") == "renk":   # koy garaj kapisi (garaj_kapi.py)
-                cevap = dict(renk_olc(coz(kareler[0]), ist["kutular"], np), ok=[])
+                img, kay = coz(kareler[0]), None
+                kutular = ist["kutular"]
+                if len(kareler) > 1:   # kapinin bilinen yerinin karesi: kamera kaydiysa kutular da kayar
+                    kay = kayma_olc(img, coz(kareler[1]), cv2, np)
+                    if kay[2] >= ist.get("guven", 1) and abs(kay[0]) < 0.12 and abs(kay[1]) < 0.15:
+                        kutular = [[min(1 - k[2], max(0, k[0] + kay[0])), min(1 - k[3], max(0, k[1] + kay[1])), k[2], k[3]] for k in kutular]
+                    else:
+                        kay = [0, 0, kay[2]]
+                cevap = dict(renk_olc(img, kutular, np), ok=[], kay=kay)
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
         except Exception as e:  # noqa: BLE001

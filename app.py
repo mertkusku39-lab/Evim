@@ -8611,11 +8611,24 @@ def _garaj_araba(renk, yon, t0, t1, p, kare):
 GARABA = garaj_kapi.Arabalar(lambda kare, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [kare])["r"][0], _garaj_araba)
 
 
+GARAJ_REF = os.path.join(DATA_DIR, "garaj_kapi_ref2.jpg")   # kapinin garaj_kapi.KUTULAR'daki yerinde goruldugu kare (kamera kayarsa buna gore bulunur)
+_garaj_ref = {"kare": None}
+
+
 def _garaj_kare(cid, ad, kare, bulunan):
-    if _kumes_kam(ad):
-        o = TANIMA.istek({"mod": "renk", "kutular": garaj_kapi.KUTULAR}, [kare])
-        GKAPI.bak(o)
-        GARABA.bak(bulunan, o["boy"][0], o["boy"][1], GKAPI.kipirdadi(), kare)
+    if not _kumes_kam(ad):
+        return
+    if _garaj_ref["kare"] is None and os.path.exists(GARAJ_REF):
+        with open(GARAJ_REF, "rb") as f:
+            _garaj_ref["kare"] = f.read()
+    ref = _garaj_ref["kare"]
+    o = TANIMA.istek({"mod": "renk", "kutular": garaj_kapi.KUTULAR, "guven": garaj_kapi.KAY_GUVEN}, [kare, ref] if ref else [kare])
+    GKAPI.bak(o)
+    if not ref and garaj_kapi.karar(o)[0] == "kapali":
+        with open(GARAJ_REF, "wb") as f:
+            f.write(kare)
+        _garaj_ref["kare"] = kare
+    GARABA.bak(bulunan, o["boy"][0], o["boy"][1], GKAPI.kipirdadi(), kare, kay=o.get("kay"))
 
 
 def _izci_ara(ad, sn):

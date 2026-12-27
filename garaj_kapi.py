@@ -7,14 +7,17 @@ oldugu icin gunes/bulut degisince sasmaz. Gece (siyah beyaz goruntu) henuz olcul
 import threading
 import time
 
-# 0-1 arasi kutular [x, y, w, h] (960x540 karede olculdu)
-SABIT = [392 / 960, 20 / 540, 36 / 960, 90 / 540]      # sabit yesil levha
-DIREK = [441 / 960, 90 / 540, 16 / 960, 40 / 540]      # iki levha arasindaki beyaz direk: kamera oynadi mi anlamak icin
-KAPI = ([505 / 960, 12 / 540, 20 / 960, 48 / 540], [537 / 960, 12 / 540, 28 / 960, 48 / 540], [586 / 960, 12 / 540, 12 / 960, 48 / 540])
+# 0-1 arasi kutular [x, y, w, h] (960x540 karede olculdu; 27 Aralik 14:50'de cam silinirken kamera kaydi, yeni yerine gore).
+# Sonraki kucuk kaymalari program kendi izler (tanima.kayma_olc: kapinin net goruldugu bir kare veri/ klasorunde durur).
+SABIT = [378 / 960, 48 / 540, 36 / 960, 90 / 540]      # sabit yesil levha
+DIREK = [427 / 960, 118 / 540, 16 / 960, 40 / 540]     # iki levha arasindaki beyaz direk: kamera oynadi mi anlamak icin
+KAPI = ([491 / 960, 40 / 540, 20 / 960, 48 / 540], [523 / 960, 40 / 540, 28 / 960, 48 / 540], [572 / 960, 40 / 540, 12 / 960, 48 / 540])
 KUTULAR = [SABIT, DIREK, *KAPI]
 
 ONAY = 2                         # ust uste bu kadar bakista ayni sonuc (bakis ~10 sn)
 KOPUK_SN = 180                   # bu kadar sure karar verilemediyse arada ne oldugu bilinmez: saat soylenmez, bildirim gitmez
+KAY_GUVEN = 0.15                 # kayma olcumune bu guvenin ustunde inanilir
+GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
 ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
 
 
@@ -61,6 +64,8 @@ class GarajKapi:
         self.son_net = k.get("son_net") or 0     # son kesin bakis
         self.aday, self.aday_n, self.aday_t = None, 0, 0
         self.neden, self.olcum = "", None
+        self.net_yok = 0         # kapi ne zamandan beri secilemiyor (0: seciliyor ya da gece)
+        self.haber = False       # "kapiyi goremiyorum" denildi mi
 
     def _kaydet(self):
         self.yaz_({"durum": self.durum, "t": self.t, "hatirlat": self.hatirlat, "olaylar": self.olaylar[-200:], "son_net": self.son_net})
@@ -70,6 +75,14 @@ class GarajKapi:
         with self.kilit:
             self.olcum = olcum
             yeni, self.neden = karar(olcum)
+            if yeni is None and self.neden != "gece görüntüsü":
+                self.net_yok = self.net_yok or now
+                gun = 9 <= int(self.saat(now)[:2]) < 16      # alacakaranlikta secilememesi olagan
+                if gun and not self.haber and now - self.net_yok > GORMEDI_SN:
+                    self.haber = True
+                    self.bildir("Garaj kapısını göremiyorum", "Kümes kamerasının açısı değişmiş ya da önü kapanmış olabilir")
+            else:
+                self.net_yok, self.haber = 0, self.haber and yeni is None
             if yeni is None:
                 if self.neden != "arada":
                     self.aday_n = 0
@@ -119,8 +132,8 @@ class GarajKapi:
 
 
 # --- Kapidan gecen araba (Mert 2026-12-27: "iceri hangi renk araba girdi falan soylermisin")
-KAPI_ESIK = 112 / 540      # kapinin esigi: kutusunun alti bundan asagida olan araba iceride (sokaktaki araba yukarida kalir)
-ARABA_SOL = 0.36           # kapi ve ic yol karenin bu kisminin saginda
+KAPI_ESIK = 140 / 540      # kapinin esigi: kutusunun alti bundan asagida olan araba iceride (sokaktaki araba yukarida kalir)
+ARABA_SOL = 0.345          # kapi ve ic yol karenin bu kisminin saginda
 ARABA_P = 0.35             # kapi acikken; agac arkasinda ve kucuk gorundugu icin dusuk
 ARABA_BITTI_SN = 15        # bu kadar sure yeni konumda gorulmezse gecis bitmis sayilir
 YON_FARK = 0.03
@@ -164,8 +177,8 @@ class Arabalar:
         self.kapandi_t = 0
         self.son = None
 
-    def bak(self, liste, en, boy, acik, kare, now=None):
-        """liste: tanima sonucu (piksel kutular); en, boy: karenin olcusu; acik: kapi su an kapali DEGIL mi."""
+    def bak(self, liste, en, boy, acik, kare, now=None, kay=None):
+        """kay: kameranin kaymasi [dx, dy, ..]. liste: tanima sonucu (piksel kutular); en, boy: karenin olcusu; acik: kapi su an kapali DEGIL mi."""
         now = now or time.time()
         if acik:
             self.kapandi_t = now
@@ -175,7 +188,8 @@ class Arabalar:
                 continue
             a, b, w, h = x["k"]
             k = [a / en, b / boy, w / en, h / boy]
-            if k[1] + k[3] > KAPI_ESIK and k[0] + k[2] / 2 > ARABA_SOL and k[2] > 0.04:
+            kx, ky = (kay or (0, 0))[:2]
+            if k[1] + k[3] > KAPI_ESIK + ky and k[0] + k[2] / 2 > ARABA_SOL + kx and k[2] > 0.04:
                 aday.append((x["p"], k))
         self.park = [[k, t] for k, t in self.park if now - t < 6 * 3600]
         pencere = now - self.kapandi_t < 30
