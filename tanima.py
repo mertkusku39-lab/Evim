@@ -713,6 +713,8 @@ class KameraIzci:
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
+            if not self.acik("kamera_bildirim"):   # Mert 2026-12-27: bildirim kapaliyken olay ve rapor surer
+                break
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
                 continue
             self.son_bildirim[(cid, s)] = time.time()

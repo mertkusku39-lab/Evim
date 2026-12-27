@@ -569,14 +569,19 @@ AYARLAR = [
      "Her gün akşam 18:15 ile 18:45 arasında banyo hareket sensörü birini görürse (son 5 dakikada) adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Sensör bulunamazsa 18:15'te açar. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
-    ("kamera_tanima", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
-     "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
+    # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
+    ("kamera_tanima", "Arka plan", "Kameraları izle (rapor, olay listesi)",
+     "Bir kamera hareket görünce laptop 3 kareye bakar; görülen insan, kedi, köpek kamera olaylarına ve rapora yazılır. Salon kamerası hariç. Kapatılırsa rapor, kümes ışığı ve garaj kapısı takibi de durur."),
+    ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
+     "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
-     "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
+     "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameraları izle\" açık olmalı."),
     ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · 21:00-06:00",
      "Akşam 21:00 ile sabah 06:00 arasında köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
-    ("garaj_kapi", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
-     "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca telefona bildirim gelir. Gece siyah beyaz görüntüde şimdilik karar verilmez. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
+    ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
+     "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
+    ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
+     "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece siyah beyaz görüntüde şimdilik karar verilmez. \"Kameraları izle\" açık olmalı."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -9040,7 +9045,7 @@ IZCI.gorus_cb = _kumes_gorus
 # --- Koy garaj kapisi (Mert 2026-12-27): kumes kamerasindan acildi / kapandi / acik kaldi, ayrintisi garaj_kapi.py'de
 GARAJ_KAPI_PATH = os.path.join(DATA_DIR, "garaj_kapi.json")
 GKAPI = garaj_kapi.GarajKapi(lambda: _load_json(GARAJ_KAPI_PATH), lambda k: _save_json(GARAJ_KAPI_PATH, k),
-                             lambda baslik, metin: ayar("garaj_kapi") and bildirim(baslik, metin, "garaj-kapi", sayfa="kam"),
+                             lambda baslik, metin: ayar("garaj_kapi") and ayar("garaj_kapi_bildirim") and bildirim(baslik, metin, "garaj-kapi", sayfa="kam"),
                              lambda t: time.strftime("%H:%M", time.gmtime(t + 3 * 3600)))
 
 
@@ -9084,7 +9089,8 @@ def _garaj_araba_bak(t0, t1):
     _garaj_gec["son"] = f"{GKAPI.saat(t0)}: {len(kareler)} kare, çözme {coz:.0f} sn, toplam {time.time() - bas:.0f} sn, {len(bulunan)} araba"
     for x in bulunan:
         GKAPI.araba_ekle(x["t0"], x["renk"], x["yon"])
-        bildirim(f"{x['renk'][0].upper()}{x['renk'][1:]} araba {x['yon']}", f"Köy garaj kapısı · saat {GKAPI.saat(x['t0'])}", "garaj-araba", sayfa="kam")
+        if ayar("garaj_kapi_bildirim"):
+            bildirim(f"{x['renk'][0].upper()}{x['renk'][1:]} araba {x['yon']}", f"Köy garaj kapısı · saat {GKAPI.saat(x['t0'])}", "garaj-araba", sayfa="kam")
         _tanima_olay_kaydet(cid, "Kümes kamerası", {"car": x["p"]}, x["kare"], t=x["t0"])
 
 
@@ -9718,7 +9724,7 @@ def api_bebek_alan():
 @login_required
 def api_kamera_tanima():
     d = IZCI.durum()
-    d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
+    d.update(tanima=ayar("kamera_tanima"), tanima_bildirim=ayar("kamera_bildirim"), garaj_kapi_bildirim=ayar("garaj_kapi_bildirim"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
              garaj_kapi=ayar("garaj_kapi"), garaj=GKAPI.ozet(), kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
              kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()])
@@ -9764,7 +9770,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme", "kumes_isik", "garaj_kapi")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])
@@ -9777,6 +9783,10 @@ def api_telefon_ayar():
         return jsonify(error="izin yok"), 403
     kayit = _load_json(_ayar_path()) or {}
     kayit[key] = bool(body.get("on"))
+    if kayit[key] and key in ("kamera_bildirim", "garaj_kapi_bildirim"):   # izleme kapaliysa bildirim gelmez: onu da ac
+        kayit["kamera_tanima"] = True
+        if key == "garaj_kapi_bildirim":
+            kayit["garaj_kapi"] = True
     os.makedirs(DATA_DIR, exist_ok=True)
     _save_json(_ayar_path(), kayit)
     return jsonify(ok=True, on=ayar(key))

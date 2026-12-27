@@ -622,10 +622,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico" id="tnIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
         <div class="tx"><div class="nm">Kamera bildirimleri</div><div class="sub" id="tnKisa"></div></div>
-        <div class="sw" id="tnSw" role="switch" onclick="event.stopPropagation();tanimaTap('kamera_tanima')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <div class="sw" id="tnSw" role="switch" onclick="event.stopPropagation();tanimaTap('kamera_bildirim')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
-      <div class="note">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç)</div>
+      <div class="note">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç). Tuşu kapatırsan bildirim gelmez, rapora yazılmaya devam eder.</div>
       <div class="note" id="tnNote">Yükleniyor…</div>
       <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
       </div>
@@ -635,10 +635,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico" id="gkIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
         <div class="tx"><div class="nm">Köy garaj kapısı</div><div class="sub" id="gkKisa"></div></div>
-        <div class="sw" id="gkSw" role="switch" onclick="event.stopPropagation();tanimaTap('garaj_kapi')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <div class="sw" id="gkSw" role="switch" onclick="event.stopPropagation();tanimaTap('garaj_kapi_bildirim')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
-      <div class="note">Kümes kamerası kapıyı izler. Açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca bildirim gelir; araba geçerse rengini de yazar. Gece siyah beyaz görüntüde şimdilik bakmaz.</div>
+      <div class="note">Kümes kamerası kapıyı izler. Açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca bildirim gelir; araba geçerse rengini de yazar. Tuşu kapatırsan bildirim gelmez, rapora yazılmaya devam eder. Gece siyah beyaz görüntüde şimdilik bakmaz.</div>
       <div class="note" id="gkNote" style="white-space:pre-line"></div>
       </div>
     </div>
@@ -851,15 +851,15 @@ loadSoguk(); setInterval(loadSoguk, 30000);
 let tn = null;
 function renderTanima() {
   const t = tn; if (!t) return;
-  $("tnSw").className = "sw" + (t.tanima ? " on" : "");
+  $("tnSw").className = "sw" + (t.tanima && t.tanima_bildirim ? " on" : "");
   $("bbSw").className = "sw" + (t.bebek_on ? " on" : "");
   $("kiSw").className = "sw" + (t.kumes_isik ? " on" : "");
-  $("kiKisa").textContent = !t.kumes_isik ? "Kapalı" : t.tanima ? "Açık · 23:00-06:00" : "Kamera bildirimleri kapalı, çalışmaz";
+  $("kiKisa").textContent = !t.kumes_isik ? "Kapalı" : t.tanima ? "Açık · 23:00-06:00" : "Kamera izleme kapalı, çalışmaz";
   $("kiNote").textContent = t.kumes_isik_not ? "Son: " + t.kumes_isik_not : "Henüz yanmadı.";
   // Mert 2026-12-27: koy garaj kapisi
   const g = t.garaj || {}, sz = x => { const d = new Date(x * 1000), b = d.toDateString() === new Date().toDateString(); return (b ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + d.toTimeString().slice(0, 5); };
   const eskiBakis = !g.son_bakis || Date.now() / 1000 - g.son_bakis > 180, GK = { acik: "Açık", kapali: "Kapalı" };
-  $("gkSw").className = "sw" + (t.garaj_kapi ? " on" : ""); $("gkIco").className = "ico" + (g.durum === "acik" && !eskiBakis ? " hot" : "");
+  $("gkSw").className = "sw" + (t.tanima && t.garaj_kapi && t.garaj_kapi_bildirim ? " on" : ""); $("gkIco").className = "ico" + (g.durum === "acik" && !eskiBakis ? " hot" : "");
   $("gkKisa").textContent = (GK[g.durum] ? (eskiBakis ? "Son görülen: " + GK[g.durum].toLowerCase() + " · " + sz(g.son_bakis) : "Kapı " + GK[g.durum].toLowerCase() + (g.t ? " · " + sz(g.t) : "")) : "Henüz bakılmadı")
     + (eskiBakis && g.neden && g.neden !== "arada" ? " · " + g.neden : "");
   $("gkNote").textContent = (g.olaylar || []).length ? g.olaylar.slice(0, 10).map(o => sz(o[0]) + "  " + (o[1] === "acik" ? "Kapı açıldı" : o[1] === "kapali" ? "Kapı kapandı" : o[1].charAt(0).toLocaleUpperCase("tr") + o[1].slice(1))).join("\n") : "Henüz açılıp kapandığını görmedim.";
@@ -870,8 +870,8 @@ function renderTanima() {
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
   const sur = Object.entries(t.surekli || {}).map(([ad, d]) => " · " + ad + " sürekli izleniyor (son bakış " + new Date(d.t * 1000).toTimeString().slice(0, 8)
     + ((d.gordu || []).length ? ", görülen: " + d.gordu.map(k => ADI[k] || k).join(", ") : "") + ((d.duran || []).length ? ", hareketsiz (sayılmadı): " + d.duran.map(k => ADI[k] || k).join(", ") : "") + (d.not ? ", " + d.not : "") + ")").join("");
-  $("tnKisa").textContent = t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı";
-  $("tnNote").textContent = (t.tanima ? "Açık · " + sayi + " kamera" : "Kapalı") + (t.tanima ? sur : "") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
+  $("tnKisa").textContent = !t.tanima ? "Kapalı" : t.tanima_bildirim ? "Açık · " + sayi + " kamera" : "Bildirim kapalı · rapora yazılıyor";
+  $("tnNote").textContent = (!t.tanima ? "Kapalı" : (t.tanima_bildirim ? "Açık · " : "Bildirim kapalı, izleme ve rapor sürüyor · ") + sayi + " kamera") + (t.tanima ? sur : "") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
   const b = t.bebek || {};
   const DUR = { "uyuyor": "Uyuyor", "uyanık": "Uyanık, hareket ediyor", "sakin": "Sakin (2 dk böyle kalırsa uyudu sayılır)", "görünmüyor": "Bebek görünmüyor", "bakılıyor": "Bakılıyor…", "kamera yok": "Salon kamerası bulunamadı", "kapalı": "Başlıyor, ilk bakış 30 sn içinde…" };
   $("bbIco").className = "ico" + (t.bebek_on && b.durum === "uyuyor" ? " hot" : "");
@@ -885,8 +885,11 @@ async function loadTanima() {
 }
 async function tanimaTap(key) {
   if (!tn) return;
-  const alan = key === "kamera_tanima" ? "tanima" : ["kumes_isik", "garaj_kapi"].includes(key) ? key : "bebek_on", v = !tn[alan];
-  tn[alan] = v; renderTanima();
+  const alan = key === "kamera_bildirim" ? "tanima_bildirim" : ["kumes_isik", "garaj_kapi_bildirim"].includes(key) ? key : "bebek_on";
+  // izleme kapaliysa tus kapali gorunur: dokununca sunucu izlemeyi de acar
+  const kapali = (key === "kamera_bildirim" && !tn.tanima) || (key === "garaj_kapi_bildirim" && !(tn.tanima && tn.garaj_kapi));
+  const v = kapali || !tn[alan];
+  tn[alan] = v; if (kapali) { tn.tanima = true; if (key === "garaj_kapi_bildirim") tn.garaj_kapi = true; } renderTanima();
   try {
     const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, on: v }) });
     if (!r.ok) throw new Error();
