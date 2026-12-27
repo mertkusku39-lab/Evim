@@ -11,6 +11,7 @@ import io
 import json
 import random
 import re
+import math
 import os
 import socket
 import subprocess
@@ -576,8 +577,8 @@ AYARLAR = [
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameraları izle\" açık olmalı."),
-    ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · 21:00-06:00",
-     "Akşam 21:00 ile sabah 06:00 arasında köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
+    ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · hava karanlıkken",
+     "Hava karanlıkken (gün batımından yaklaşık 20 dakika sonra başlar, sabah aydınlanınca biter; yaz kış kendi ayarlanır) köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
     ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
@@ -2809,15 +2810,34 @@ def api_anne_koy_kapi(ne):
 
 
 # --- Garaj acilinca bahce RGB ampulu (Mert 2026-12-27: "garaj aç dediğimizde ışığı 30 saniye kırmızıya döndür,
-# sonra geri sarı %100 yak, akşam saat 21.00'den sonra"). Sabah 06:00'ya kadar. Koy garaji icin, hangi ekrandan basilirsa basilsin.
+# sonra geri sarı %100 yak"; once 21:00'den sonraydi, ayni aksam: "hava kararmasına göre ayarla, otomatik yaz kış"). Koy garaji icin, hangi ekrandan basilirsa basilsin.
 GARAJ_ISIK_PATH = os.path.join(DATA_DIR, "garaj_isik.json")
-GARAJ_ISIK_SN, GARAJ_ISIK_SAAT = 30, (21, 6)
+GARAJ_ISIK_SN = 30
 _garaj_isik = {"iste": False, "bit": 0, "son": ""}   # bit: kirmizinin bitecegi an (diskte de durur, yeniden baslarsa sariya donsun)
 
 
+KARANLIK_ACI = -4.0      # gunes ufkun bu kadar altindayken hava karanlik: gun batimindan ~20 dk sonra, dogusundan ~20 dk once
+
+
+def gunes_yuksekligi(t=None):
+    """Lüleburgaz'da gunesin ufka gore acisi (derece; eksi = batmis). Internet gerekmez, ~0,5 derece dogru."""
+    n = (time.time() if t is None else t) / 86400 + 2440587.5 - 2451545.0
+    g = math.radians((357.528 + 0.9856003 * n) % 360)
+    boylam = math.radians((280.46 + 0.9856474 * n) % 360 + 1.915 * math.sin(g) + 0.02 * math.sin(2 * g))
+    egim = math.radians(23.439)
+    sag = math.atan2(math.cos(egim) * math.sin(boylam), math.cos(boylam))
+    dik = math.asin(math.sin(egim) * math.sin(boylam))
+    saat = math.radians(((18.697375 + 24.06570982441908 * n) % 24) * 15 + 27.36) - sag
+    e = math.radians(41.40)
+    return math.degrees(math.asin(math.sin(e) * math.sin(dik) + math.cos(e) * math.cos(dik) * math.cos(saat)))
+
+
+def hava_karanlik(t=None):
+    return gunes_yuksekligi(t) < KARANLIK_ACI
+
+
 def garaj_isik_iste():
-    s = simdi_tr().hour
-    if ayar("garaj_isik") and (s >= GARAJ_ISIK_SAAT[0] or s < GARAJ_ISIK_SAAT[1]):
+    if ayar("garaj_isik") and hava_karanlik():
         _garaj_isik["iste"] = True      # isi arkadaki dongu yapar, kapi komutu beklemesin
 
 
