@@ -4691,7 +4691,6 @@ def _oto_kimlik_yaz(yol, sayi, hx):
 
 @app.route("/api/dosyalar/oto/var", methods=["GET", "POST"])
 def api_dosya_oto_var():
-    _son_yukleme[0] = time.time()
     istek_g.oto_iz = _oto_iz_ac("var", boyut=str(request.args.get("boyut") or "")[:14])
     k = str(request.args.get("k") or "")
     d = _load_json(DOSYA_OTO) or {}
@@ -4721,6 +4720,8 @@ def api_dosya_oto_var():
                 x["atlanan"] = x.get("atlanan", 0) + 1
                 x["son"] = int(time.time())
         _save_json(DOSYA_OTO, d)
+    else:
+        _son_yukleme[0] = time.time()    # dosyasi birazdan gelecek. "VAR" cevaplari guncellemeyi saatlerce bekletmesin (2026-12-27)
     return "VAR" if var else "YOK"
 
 
