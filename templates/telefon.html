@@ -387,7 +387,17 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   </div>
   <div id="main">
     <div class="pg kucuk" id="pg-ana">
-    <!-- Mert 2026-12-27: Burgaz kapisi en ustte, altinda Burgaz isiklari -->
+    <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
+    <div class="card srvk" id="srvKart" style="display:none">
+      <div class="chips" id="srvChips"></div>
+      <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
+    </div>
+    <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
+    <div class="card" id="dcKart">
+      <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
+      <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
+    </div>
+    <!-- Mert 2026-12-27: GB bilgisi ve derecelerin altinda ilk sirada Burgaz kapisi, sonra Burgaz isiklari -->
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
     <div class="card">
       <div class="row">
@@ -404,16 +414,6 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="sal"><div class="bzl" id="bzList"></div><button class="bzk" id="bzHep" onclick="bzHepsi()">Hepsini kapat</button></div>
-    </div>
-    <!-- Mert 2026-12-21: sunucu laptop: internet hizi, pil/sarj, gunluk yuklenen GB (kayan yazi) -->
-    <div class="card srvk" id="srvKart" style="display:none">
-      <div class="chips" id="srvChips"></div>
-      <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
-    </div>
-    <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
-    <div class="card" id="dcKart">
-      <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
-      <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
     </div>
     <!-- Mert 2026-12-27: Burgaz elektrik + dogalgaz sayfasi -->
     <div class="card" id="beKart">
