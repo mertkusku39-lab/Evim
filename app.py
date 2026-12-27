@@ -2529,7 +2529,8 @@ def api_anne_koy3d():
 
 # Koy ekranindaki Isiklar listesi (index.html FAVORITES ile ayni; Mert 2026-12-17 "koydeki tum isiklari kapat")
 KOY_TUM_ISIKLAR = ("bahçe ışık aç", "bahce yol aydınlatması", "spot ışıklar", "kümes tarafı lambalar", "müşteminat",
-                   "müşteminat 2", "kamelya ışıkları", "kanaryalar ampulü", "köy bahçe ışıkları", "şömine önü ampulü")
+                   "müşteminat 2", "kamelya ışıkları", "kanaryalar ampulü", "köy bahçe ışıkları", "şömine önü ampulü",
+                   "bahçe rgb ampul", "bahçe rgb")   # Mert 2026-12-27: yeni renkli bahce ampulu
 
 
 @app.route("/api/anne/koy-hepsi-kapat", methods=["POST"])
@@ -8992,6 +8993,7 @@ def _rapor_ev(t0):
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
+    ekle("rgb", lambda: [[d["name"], d.get("online"), d.get("switch_code"), d.get("category"), bool(d.get("color_code"))] for d in devs if "rgb" in _tr_ascii(d["name"])])
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("kumes_insan", lambda: IZCI.kumes_ham)
