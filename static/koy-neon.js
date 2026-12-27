@@ -205,12 +205,13 @@
 
   /* ---- menuler ---- */
   const AD = { projektor: "Bahçe projektörü", kanarya: "Kanarya odası" };
+  // Kamelya ışıkları 2. tuş bozuk, listede yok (Mert 2026-12-26; telefondaki menüyle aynı)
   function isiklar() {   // 3D'deki lambalar + Isiklar listesindeki diger cihazlar, her tus bir satir
     const L = [], var_ = new Set();
-    EV3D.forEach((g, i) => { const c = ev3dCtl(g); if (!c) return; L.push({ g, c, ad: AD[K3_LAMBA[i]] || g.label }); c.all ? c.d.gangs.forEach(x => var_.add(c.d.id + x.code)) : var_.add(c.d.id + c.code); });
+    EV3D.forEach((g, i) => { if (g.cok) return; const c = ev3dCtl(g); if (!c) return; L.push({ g, c, ad: AD[K3_LAMBA[i]] || g.label }); c.all ? c.d.gangs.forEach(x => var_.add(c.d.id + x.code)) : var_.add(c.d.id + c.code); });
     matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d) && (d.switch_code || d.gangs))).forEach(d => {
-      const ad = d.name.trim().replace(/^./, x => x.toLocaleUpperCase("tr"));
-      (d.gangs || [{ code: d.switch_code, on: d.on }]).forEach((x, i) => { if (!var_.has(d.id + x.code)) L.push({ g: { name: d.name, code: x.code, label: d.gangs ? `${ad} ${i + 1}` : ad }, c: { d, code: x.code, on: x.on }, ad: d.gangs ? `${ad} · ${i + 1}` : ad }); });
+      const ad = d.name.trim().replace(/müşteminat$/i, "Müştemilat 1").replace(/müşteminat/i, "Müştemilat").replace(/^./, x => x.toLocaleUpperCase("tr"));   // Tuya'daki adi yanlis yazili
+      (d.gangs || [{ code: d.switch_code, on: d.on }]).forEach((x, i) => { if (!var_.has(d.id + x.code) && !(x.code === "switch_2" && /^kamelya isiklari/.test(lowTr(d.name).trim()))) L.push({ g: { name: d.name, code: x.code, label: d.gangs ? `${ad} ${i + 1}` : ad }, c: { d, code: x.code, on: x.on }, ad: d.gangs ? `${ad} · ${i + 1}` : ad }); });
     });
     return L;
   }
