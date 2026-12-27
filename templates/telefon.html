@@ -338,6 +338,12 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .wrap { padding:20px 12px 40px 76px; max-width:580px; box-sizing:border-box; }
   .hdr { margin-left:-60px; }
   .toast { bottom:28px; }
+  .srow.bosd { border-color:rgba(255,159,67,.4); } .srow.bosd .sl { background:#ff9f43; box-shadow:0 0 8px rgba(255,159,67,.6); } .srow.bosd .sv { color:#ffb56b; }
+  .sulr { flex-wrap:wrap; padding:12px 14px; } .sulk { flex:1 1 100%; display:flex; align-items:center; gap:9px; cursor:default; }
+  .sulk input { width:62px; box-sizing:border-box; height:42px; font:inherit; font-size:18px; font-weight:700; text-align:center; color:#e9eef5; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:11px; }
+  .sulk input:focus { outline:0; border-color:#6cc4ff; } .sulk label { font-size:13px; color:#9aa6b8; } .sulk .kal { font-size:16px; font-weight:700; color:#8fe3b4; font-variant-numeric:tabular-nums; }
+  .sulb { margin-left:auto; height:42px; min-width:84px; font:inherit; font-size:15px; font-weight:700; color:#fff; border:0; border-radius:12px; cursor:pointer; background:linear-gradient(140deg, #35a7f0, #3f7bf0); }
+  .sulb.kapat { background:rgba(255,95,109,.18); color:#ff9aa4; border:1px solid rgba(255,95,109,.4); } .sulb:disabled { opacity:.55; }
   .ico { width:44px; height:44px; flex:0 0 44px; }
   .card { padding-left:14px; padding-right:14px; }
   #dcKart small { white-space:normal; line-height:1.2; margin-bottom:2px; } #dcKart em { display:block; margin:1px 0 0; }
@@ -565,7 +571,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="fnote" id="fNot"></div>
       <button class="alanBtn" onclick="fonDuzenAc()">Fonları düzenle</button>
     </div>
-    <!-- Mert 2026-12-18: Sulama sekmesi, sadece acik/kapali gosterir (mudahale yok) -->
+    <!-- Mert 2026-12-18: Sulama sekmesi. Mert 2026-12-27: bolgeler dakika yazip acilir, sure bitince kapanir; kuyu ve hidrofor sadece durum -->
     <div class="pg" id="pg-sul">
       <div class="ptl">Sulama</div>
       <div id="sulList"><div class="note">Yükleniyor…</div></div>
@@ -958,29 +964,61 @@ function kamDur(id, c) {
 }
 function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) kamHepsiDur(); });
-// ---- Sulama sekmesi (Mert 2026-12-18): kuyu, hidrofor, sulama bolgeleri sadece acik/kapali, dokunulmaz ----
-const sulAcik = new Set();
+// ---- Sulama sekmesi (Mert 2026-12-18): kuyu ve hidrofor sadece durum; bolgeler sureli acilir (2026-12-27) ----
+const sulAcik = new Set(), sulDk = {}, sulMesgul = new Set();
+let sulFark = 0;   // telefon saati ile laptop saati arasindaki fark (sn)
+const sulKalan = bit => { const k = Math.max(0, Math.round(bit - Date.now() / 1000 - sulFark)); return k ? Math.floor(k / 60) + ":" + String(k % 60).padStart(2, "0") + " kaldı" : "Kapanıyor…"; };
+async function sulKomut(x, ne, dk) {
+  sulMesgul.add(x.zid); loadSul();
+  try {
+    const r = await fetch("/api/telefon/sulama-komut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.zid, ne, dk }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Laptop cevap vermedi");
+    toast(ne === "ac" ? x.ad + " açıldı, " + dk + " dakika sonra kapanacak" : x.ad + " kapatıldı");
+  } catch (e) { toast(e.message === "Failed to fetch" ? "Bağlantı yok, tekrar dene" : e.message); }
+  sulMesgul.delete(x.zid); loadSul();
+}
+function sulTus(x) {   // bolge satirinin altindaki dakika + Aç / Kapat
+  const k = document.createElement("div"), b = document.createElement("button"), m = sulMesgul.has(x.zid); k.className = "sulk"; k.onclick = e => e.stopPropagation();
+  if (x.acik || x.bit) {
+    const s = document.createElement("span"); s.className = "kal";
+    if (x.bit) { s.dataset.bit = x.bit; s.textContent = sulKalan(x.bit); } else s.textContent = "Süresiz açık";
+    b.className = "sulb kapat"; b.textContent = "Kapat"; b.onclick = () => sulKomut(x, "kapat"); k.append(s, b);
+  } else {
+    const i = document.createElement("input"), l = document.createElement("label"); i.type = "text"; i.inputMode = "numeric"; i.maxLength = 3; i.setAttribute("aria-label", x.ad + " dakika");
+    i.value = sulDk[x.zid] ?? x.dk ?? 10; i.oninput = () => { i.value = i.value.replace(/\D/g, ""); sulDk[x.zid] = i.value; }; i.onfocus = () => i.select();
+    l.textContent = "dakika"; b.className = "sulb"; b.textContent = "Aç";
+    b.onclick = () => { const d = parseInt(i.value, 10); if (!(d >= 1 && d <= 180)) return toast("1 ile 180 arasında dakika yaz"); i.blur(); sulKomut(x, "ac", d); }; k.append(i, l, b);
+  }
+  if (m) { b.disabled = true; b.textContent = "Bekle…"; }
+  return k;
+}
+setInterval(() => document.querySelectorAll("#sulList .kal[data-bit]").forEach(e => { e.textContent = sulKalan(+e.dataset.bit); }), 1000);
 async function loadSul() {
   try {
     const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json();
     const l = j.liste || [], el = $("sulList");
     $("sulDot").classList.toggle("show", l.some(x => x.online && (x.tur === "hidrofor" ? x.calisiyor : x.tur === "kuyu" ? x.calisiyor : x.acik)));
-    if (!$("pg-sul").classList.contains("show")) return;
+    if (j.simdi) sulFark = j.simdi - Date.now() / 1000;
+    if (!$("pg-sul").classList.contains("show") || (document.activeElement && document.activeElement.closest("#sulList input"))) return;   // yazarken satir silinmesin
     if (!l.length) { el.innerHTML = '<div class="note">Kuyu, hidrofor ya da sulama bulunamadı.</div>'; return; }
     el.innerHTML = "";
-    const GRUP = { kuyu: "Kuyu", hidrofor: "Hidrofor", sulama: "Sulama bölgeleri" };
-    ["kuyu", "hidrofor", "sulama"].forEach(tur => {
+    const GRUP = { depo: "Su deposu", kuyu: "Kuyu", hidrofor: "Hidrofor", sulama: "Sulama bölgeleri" };
+    ["depo", "kuyu", "hidrofor", "sulama"].forEach(tur => {
       const xs = l.filter(x => x.tur === tur); if (!xs.length) return;
       const h = document.createElement("div"); h.className = "sgrp"; h.textContent = GRUP[tur]; el.appendChild(h);
       xs.forEach(x => {
         let yan = x.acik, ust = x.acik ? "Açık" : "Kapalı", alt = "";
         if (tur === "hidrofor") { yan = !!x.calisiyor; ust = !x.acik ? "Kapalı" : x.calisiyor ? "Çalışıyor" : x.calisiyor === false ? "Devrede, beklemede" : "Açık"; }
         if (tur === "kuyu") { yan = !!x.calisiyor; ust = x.calisiyor ? "Çalışıyor" : "Kapalı"; }
+        if (tur === "depo") { yan = x.dolu === true; ust = x.dolu === true ? "Dolu" : x.dolu === false ? "Dolu değil" : "Bilinmiyor"; if (x.yuzde != null) alt = "%" + x.yuzde; }
         if (typeof x.guc === "number" && tur !== "sulama") alt = Math.round(x.guc) + " W";
         if (!x.online) { yan = null; ust = "Çevrim dışı"; }
         const r = document.createElement("div"); r.className = "srow" + (yan ? " on" : yan === null ? " off" : "");
         r.innerHTML = '<i class="sl"></i><div class="st"><b></b><small></small></div><span class="sv"></span>';
         r.querySelector("b").textContent = x.ad; r.querySelector("small").textContent = alt; r.querySelector(".sv").textContent = ust;
+        if (tur === "depo" && x.online && x.dolu === false) r.classList.add("bosd");
+        if (tur === "sulama" && x.tus && x.online) { r.classList.add("sulr"); r.appendChild(sulTus(x)); }
         // Mert 2026-12-19: dokununca Tuya bilgisi (ne cihazi, hangi evde, son veri) - cevrim disi teshisi
         const bi = x.bilgi;
         if (bi) {

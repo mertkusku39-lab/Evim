@@ -551,6 +551,8 @@ AYARLAR = [
      "Notlar > Ödemelerim: vergi, sigorta, muayene, fatura son günü yaklaşınca sabah 09:00'da telefona bildirim."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
+    ("sulama_kapanmadi", "Arka plan", "Süreli sulama kapanmazsa bildirim",
+     "Telefondan dakika yazarak açtığın sulama süresi dolunca kapatılamazsa bildirim gelir."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
      "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu ve Ev musluğu hariç)."),
     ("planli_kesinti_koy", "Köy ekranı", "Planlı elektrik kesintisi · Turgutbey",
@@ -1138,6 +1140,10 @@ def get_devices(force=False):
         raise
     devs = [simplify(d) for d in raw]
     devs = [d for d in devs if d["online"] or lower_tr(d["name"]).strip() not in GIZLI_CEVRIMDISI]
+    try:
+        _gelgit_suz(devs, now)
+    except Exception:  # noqa: BLE001
+        pass
     devs.sort(key=lambda d: (not d["online"], d["name"].lower()))
     for d in devs:
         ev = d.pop("_events", {})
@@ -1202,6 +1208,34 @@ def get_devices(force=False):
     return devs
 
 
+# Mert 2026-12-27: "Ev muslugu 10 saniye acik kalirsa acik gorunsun, gel git yapiyor acilmadigi halde".
+# Acik bilgisi 10 sn kesintisiz surmeden hicbir ekranda acik sayilmaz; Evim'den acilinca beklenmez.
+GELGIT_SN = 10
+_gelgit = {}                            # (cihaz, kod) -> acik gorunmeye basladigi an
+_gelgit_iz = collections.deque(maxlen=60)           # teshis: (zaman, acik mi), ozet.json
+
+
+def _gelgit_suz(devs, now):
+    for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
+        d = next((d for d in devs if d["id"] == z.get("device_id")), None)
+        if not d or "musl" not in _tr_ascii(z.get("name") or ""):
+            continue
+        g = next((x for x in d.get("gangs") or [] if x.get("code") == z.get("code")), None)
+        hedef, kod = g or d, g["code"] if g else d.get("switch_code")
+        k = (d["id"], kod)
+        if bool(hedef.get("on")) != (k in _gelgit):
+            _gelgit_iz.append((int(now), bool(hedef.get("on"))))
+        if not hedef.get("on"):
+            _gelgit.pop(k, None)
+            continue
+        bas = _gelgit.setdefault(k, now)
+        t, deger = _recent_cmd.get(k, (0, None))
+        if deger is True and now - t <= 6:
+            _gelgit[k] = bas = 0
+        if now - bas < GELGIT_SN:
+            hedef["on"] = False
+
+
 _recent_cmd = {}   # (cihaz, kod) -> (zaman, deger): Tuya birkac sn eski durumu dondurebiliyor
 
 
@@ -1226,6 +1260,7 @@ def send_command(device_id, code, value):
                 for s in d["status"]:
                     if s["code"] == code:
                         s["value"] = value
+        _recent_cmd[(device_id, code)] = (time.time(), value)
         _cache["devs"] = None
         return
     tsend(device_id, code, value)
@@ -2751,7 +2786,7 @@ def api_widget_derece():
 @app.route("/api/telefon/sulama")
 @login_required
 def api_telefon_sulama():
-    """Mert 2026-12-18: telefon Sulama sekmesi, sadece durum (mudahale yok): kuyu, hidrofor, sulama bolgeleri."""
+    """Mert 2026-12-18: telefon Sulama sekmesi, kuyu ve hidrofor sadece durum; sulama bolgeleri 2026-12-27'den beri sureli acilir (sulama-komut)."""
     devs = get_devices()
     by_id = {d["id"]: d for d in devs}
     out = []
@@ -2763,6 +2798,11 @@ def api_telefon_sulama():
         if d.get("pump"):
             out.append({"tur": "hidrofor", "ad": d["name"], "online": d.get("online", True),
                         "acik": bool(d["pump"].get("on")), "calisiyor": d["pump"].get("running"), "guc": d.get("power")})
+    # Mert 2026-12-27: "deponun durumunu da goster, dolu bos". Samandira sadece dolu / dolu degil bilir.
+    depo = sorted((d for d in devs if d.get("tank") and not d.get("pump")), key=lambda d: d.get("online") is False)[:1]
+    for d in depo:
+        out.append({"tur": "depo", "ad": "Su deposu", "cihaz": d["name"], "id": d["id"], "online": d.get("online", True),
+                    "acik": False, "dolu": d["tank"].get("full"), "yuzde": d["tank"].get("pct")})
     for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
         d = by_id.get(z.get("device_id"))
         if not d:
@@ -2772,7 +2812,8 @@ def api_telefon_sulama():
             g = next((x for x in d["gangs"] if x.get("code") == z["code"]), None)
             on = g.get("on") if g else on
         out.append({"tur": "sulama", "ad": z.get("name") or d["name"], "online": d.get("online", True), "acik": bool(on),
-                    "id": d["id"], "cihaz": d["name"]})
+                    "id": d["id"], "cihaz": d["name"], "zid": str(z.get("id")), "tus": bool(_sula_tus(z, d)[0]),
+                    "bit": _sula_bit(str(z.get("id")), on), "dk": _sula["dk"].get(str(z.get("id")))})
     # Mert 2026-12-19: "Tuya'da cevrimici ama burada cevrim disi" -> satira dokununca Tuya'daki tur / urun / ev / son veri
     for x in out:
         d = by_id.get(x.get("id")) or next((y for y in devs if y["name"] == (x.get("cihaz") or x["ad"])), None)
@@ -2794,7 +2835,138 @@ def api_telefon_sulama():
             return False
         return time.time() - (t / 1000 if t > 1e11 else t) > 30 * 86400
     out = [x for x in out if not _olu(x)]
-    return jsonify(liste=out)
+    return jsonify(liste=out, simdi=time.time())
+
+
+# --- Telefondan sureli sulama (Mert 2026-12-27: "her birine dakika yazayim, ac deyim, o kadar sonra dursun kendisi")
+# Sure laptopta tutulur ve diske yazilir: Evim yeniden baslasa da vana kapanir. Kapandigi gorulene kadar yeniden denenir.
+SULA_PATH = os.path.join(DATA_DIR, "sulama_sure.json")
+SULA_EN_COK = 180          # dakika; yanlis yazilan sayi suyu gunlerce acik birakmasin
+SULA_KONTROL = 25          # kapat komutundan bu kadar sn sonra vana gercekten kapandi mi bakilir
+_sula_lock = threading.RLock()
+_sula = {"acik": {}, "dk": {}}      # acik: bolge -> {did, code, ad, bas, bit, kapat, deneme, haber}; dk: bolge -> son yazilan dakika
+
+
+def _sula_yaz():
+    _save_json(SULA_PATH, _sula)
+
+
+def _sula_bolge(zid):
+    """(bolge adi, cihaz, tus kodu, su an acik mi) ya da None."""
+    z = next((z for z in (_load_json(SULAMA_PATH) or {}).get("zones") or [] if str(z.get("id")) == str(zid)), None)
+    d = next((d for d in get_devices() if z and d["id"] == z.get("device_id")), None)
+    if not d:
+        return None
+    return (z.get("name") or d["name"], d) + _sula_tus(z, d)
+
+
+def _sula_bit(zid, on):
+    """Telefona: sure ne zaman doluyor. Sure dolmus ve vana kapanmissa None (kapandigi arkada bir kez daha denetlenir)."""
+    bit = (_sula["acik"].get(zid) or {}).get("bit")
+    return bit if bit and (on or bit > time.time()) else None
+
+
+def _sula_tus(z, d):
+    g = next((x for x in d.get("gangs") or [] if x.get("code") == z.get("code")), None)
+    if g:
+        return g["code"], bool(g.get("on"))
+    return (None if d.get("gangs") else d.get("switch_code")), bool(d.get("on"))
+
+
+@app.route("/api/telefon/sulama-komut", methods=["POST"])
+@login_required
+def api_telefon_sulama_komut():
+    v = request.get_json(silent=True) or {}
+    zid = str(v.get("id") or "")
+    b = _sula_bolge(zid)
+    if not b or not b[2]:
+        return jsonify(error="Bu bölgenin vanası bulunamadı"), 404
+    ad, d, code, _ = b
+    if v.get("ne") == "kapat":
+        with _sula_lock:
+            k = _sula["acik"].setdefault(zid, {"did": d["id"], "code": code, "ad": ad, "bas": int(time.time()), "deneme": 0, "haber": False})
+            k.update(bit=int(time.time()), kapat=0)
+            _sula_yaz()
+            hata = _sula_kapat(zid, k)
+        return (jsonify(error=f"Kapatılamadı, yeniden deniyorum: {hata}"), 502) if hata else jsonify(ok=True)
+    try:
+        dk = int(v.get("dk"))
+    except (TypeError, ValueError):
+        dk = 0
+    if v.get("ne") != "ac" or not 1 <= dk <= SULA_EN_COK:
+        return jsonify(error=f"1 ile {SULA_EN_COK} arasında dakika yaz"), 400
+    if d.get("online") is False:
+        return jsonify(error="Vana çevrim dışı, açılamıyor"), 409
+    with _sula_lock:
+        now = int(time.time())
+        _sula["dk"][zid] = dk
+        _sula["acik"][zid] = {"did": d["id"], "code": code, "ad": ad, "bas": now, "bit": now + dk * 60, "kapat": 0, "deneme": 0, "haber": False}
+        _sula_yaz()                # once sure yazilir, sonra su acilir: tam bu anda yeniden baslarsa acik unutulmasin
+        try:
+            send_command(d["id"], code, True)
+        except Exception as e:  # noqa: BLE001
+            _sula["acik"][zid]["bit"] = now      # komut yine de gitmis olabilir: vana kapatilir
+            _sula_yaz()
+            return jsonify(error=f"Açılamadı: {str(e)[:120]}"), 502
+    return jsonify(ok=True, bit=now + dk * 60)
+
+
+def _sula_kapat(zid, k):
+    """Kapat komutu; hata metni ya da ''. Bolge, kapandigi gorulunce listeden cikar (_sula_kontrol)."""
+    k["deneme"] += 1
+    k["kapat"] = int(time.time())
+    hata = ""
+    try:
+        send_command(k["did"], k["code"], False)
+    except Exception as e:  # noqa: BLE001
+        hata = str(e)[:120]
+    _sula_yaz()
+    return hata
+
+
+def _sula_kontrol():
+    now = time.time()
+    with _sula_lock:
+        if not _sula["acik"]:
+            return
+        devs = {d["id"]: d for d in get_devices()}
+        for zid, k in list(_sula["acik"].items()):
+            d = devs.get(k["did"])
+            acik = _sula_tus({"code": k["code"]}, d)[1] if d and d.get("online") is not False else None   # None: bilinmiyor
+            # Tek bir "kapali" bilgisine guvenilmez (gel git yapan vana var): kesintisiz surmesi gerekir
+            k["kapali"] = (k.get("kapali") or now) if acik is False else 0
+            sure = now - k["kapali"] if k["kapali"] else 0
+            if now < k["bit"]:
+                if sure >= 60 and now - k["bas"] > 90:        # baska yerden kapatilmis
+                    _sula["acik"].pop(zid)
+                    _sula_yaz()
+                continue
+            if not k["kapat"]:
+                k["kapali"] = 0
+                _sula_kapat(zid, k)
+            elif sure >= 20 and now - k["kapat"] >= 20:
+                _sula["acik"].pop(zid)
+                _sula_yaz()
+            elif acik is not False and now - k["kapat"] >= SULA_KONTROL:
+                if k["deneme"] >= 4 and not k["haber"]:
+                    k["haber"] = True
+                    if ayar("sulama_kapanmadi"):
+                        bildirim(f"{k['ad']} sulaması kapanmadı", "Süre doldu ama vana hâlâ açık ya da cevap vermiyor. Denemeye devam ediyorum.", "sulama", sayfa="sul")
+                _sula_kapat(zid, k)
+
+
+def _sula_loop():
+    k = _load_json(SULA_PATH) or {}
+    with _sula_lock:
+        for alan in ("acik", "dk"):
+            for z, v in (k.get(alan) or {}).items():
+                _sula[alan].setdefault(z, v)
+    while True:
+        try:
+            _sula_kontrol()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(3)
 
 
 @app.route("/api/telefon/koy-akim")
@@ -8805,6 +8977,7 @@ def _rapor_ev(t0):
                                       if (d.get("switch_code") or d.get("gangs")) and re.search("sula|vana|valf|valve|kümes", lower_tr(d["name"]))])
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
+    ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
     ekle("diskler", _usb_diskler)
@@ -9737,7 +9910,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -9805,6 +9978,7 @@ if __name__ == "__main__":
     threading.Thread(target=_sunucu_loop, daemon=True).start()
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     threading.Thread(target=_banyo_loop, daemon=True).start()
+    threading.Thread(target=_sula_loop, daemon=True).start()
     if not DEMO:
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
