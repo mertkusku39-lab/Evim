@@ -573,6 +573,8 @@ AYARLAR = [
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
+    ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · 21:00-06:00",
+     "Akşam 21:00 ile sabah 06:00 arasında köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca telefona bildirim gelir. Gece siyah beyaz görüntüde şimdilik karar verilmez. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
@@ -2678,13 +2680,78 @@ def api_anne_koy_kapi(ne):
             return api_garage(dev["id"])
     else:
         return jsonify(error="yok"), 404
-    if DEMO:
-        return jsonify(ok=True)
     try:
-        run_scene(sc)
+        if not DEMO:
+            run_scene(sc)
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"Çalışmadı: {e}"), 502
+    if ne == "garaj":
+        garaj_isik_iste()
     return jsonify(ok=True)
+
+
+# --- Garaj acilinca bahce RGB ampulu (Mert 2026-12-27: "garaj aç dediğimizde ışığı 30 saniye kırmızıya döndür,
+# sonra geri sarı %100 yak, akşam saat 21.00'den sonra"). Sabah 06:00'ya kadar. Koy garaji icin, hangi ekrandan basilirsa basilsin.
+GARAJ_ISIK_PATH = os.path.join(DATA_DIR, "garaj_isik.json")
+GARAJ_ISIK_SN, GARAJ_ISIK_SAAT = 30, (21, 6)
+_garaj_isik = {"iste": False, "bit": 0, "son": ""}   # bit: kirmizinin bitecegi an (diskte de durur, yeniden baslarsa sariya donsun)
+
+
+def garaj_isik_iste():
+    s = simdi_tr().hour
+    if ayar("garaj_isik") and (s >= GARAJ_ISIK_SAAT[0] or s < GARAJ_ISIK_SAAT[1]):
+        _garaj_isik["iste"] = True      # isi arkadaki dongu yapar, kapi komutu beklemesin
+
+
+def _garaj_isik_yak(d, h):
+    if not d.get("on"):
+        send_command(d["id"], d["switch_code"], True)
+    send_command(d["id"], "work_mode", "colour")
+    send_command(d["id"], d["color_code"], {"h": h, "s": d["color_max"], "v": d["color_max"]})
+
+
+def _garaj_isik_tick(now):
+    g = _garaj_isik
+    if not g["iste"] and not (g["bit"] and now >= g["bit"]):
+        return
+    d = next((d for d in _isik_bul("bahçe rgb", get_devices()) if d.get("color_code") and d.get("switch_code")), None)
+    hazir = d and d.get("online") is not False
+    if g["iste"]:
+        g["iste"] = False
+        if not hazir:
+            g["son"] = f"{simdi_tr():%d.%m %H:%M:%S} ampul çevrim dışı"
+            return
+        g["bit"] = int(now) + GARAJ_ISIK_SN
+        _save_json(GARAJ_ISIK_PATH, {"bit": g["bit"]})     # once yazilir, sonra kirmizi yanar
+        _garaj_isik_yak(d, 0)
+        g["son"] = f"{simdi_tr():%d.%m %H:%M:%S} kırmızı"
+        return
+    if now - g["bit"] > 600:                # 10 dk boyunca olmadi: birak
+        g["son"] += ", sarıya dönemedi"
+    elif not hazir:
+        return
+    else:
+        r = _ampul_renk(d)
+        # Bu 30 sn icinde biri isigi kapattiysa ya da baska renk sectiyse dokunma
+        if d.get("on") and r["renkli"] and min(r["h"], 360 - r["h"]) <= 15:
+            _garaj_isik_yak(d, 50)
+            g["son"] += ", sarı"
+        else:
+            g["son"] += ", elle değişmiş"
+    g["bit"] = 0
+    _save_json(GARAJ_ISIK_PATH, {"bit": 0})
+
+
+def _garaj_isik_loop():
+    _garaj_isik["bit"] = (_load_json(GARAJ_ISIK_PATH) or {}).get("bit") or 0
+    while True:
+        bekle = 0.5
+        try:
+            _garaj_isik_tick(time.time())
+        except Exception as e:  # noqa: BLE001
+            _garaj_isik["son"] = f"{simdi_tr():%d.%m %H:%M:%S} hata: {str(e)[:80]}"
+            bekle = 5
+        time.sleep(bekle)
 
 
 # --- Telefon bildirimleri (Web Push, Mert 2026-12-17: once sadece Mert'in telefon sayfasinda deneme) ---
@@ -7080,6 +7147,13 @@ def api_garage(device_id):
     dev = next((d for d in devs if d["id"] == device_id and d.get("garage")), None)
     if not dev:
         return jsonify(error="Garaj cihazı bulunamadı."), 404
+    cevap = _garaj_bas(device_id, dev, devs)
+    if not isinstance(cevap, tuple) and is_koy(dev["name"]) and "tekli" not in lower_tr(dev["name"]):   # tuple = hata
+        garaj_isik_iste()
+    return cevap
+
+
+def _garaj_bas(device_id, dev, devs):
     if DEMO:
         return jsonify(ok=True)
     # Mert 2026-12-12: koy garaji calismadi (gelistirici kotasi bitik). Tuya Smart'ta adinda koy + garaj gecen
@@ -9046,6 +9120,7 @@ def _rapor_ev(t0):
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
+    ekle("garaj_isik", lambda: _garaj_isik["son"])
     ekle("rgb", lambda: [[d["name"], d.get("online"), d.get("switch_code"), d.get("category"), bool(d.get("color_code"))] for d in devs if "rgb" in _tr_ascii(d["name"])])
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
@@ -10034,6 +10109,7 @@ if __name__ == "__main__":
     threading.Thread(target=_tv_tazele_loop, daemon=True).start()
     threading.Thread(target=_banyo_loop, daemon=True).start()
     threading.Thread(target=_sula_loop, daemon=True).start()
+    threading.Thread(target=_garaj_isik_loop, daemon=True).start()
     if not DEMO:
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
