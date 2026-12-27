@@ -1921,14 +1921,21 @@ def koy_since(dev_id, start):
     months = {**KOY_GECMIS, **{k: v for k, v in (e.get("months") or {}).items() if v >= KOY_GECMIS.get(k, 0)}}
     d0 = datetime.date.fromisoformat(start)
     today = datetime.date.today()
+    # ayin bir kismi kayitli (sayim ay ortasinda basladiysa): kayitsiz gunlere ayin kalan toplami bolunur
+    kayitli = {}
+    for k, v in days.items():
+        t = kayitli.setdefault(k[:7], [0, 0.0])
+        t[0] += 1
+        t[1] += v
     per_month, est_days = {}, 0
     d = d0
     while d <= today:
         k, mk = d.isoformat(), d.strftime("%Y-%m")
         if k in days:
             v = days[k]
-        elif mk in months and mk not in {x[:7] for x in days}:
-            v = months[mk] / calendar.monthrange(d.year, d.month)[1]
+        elif mk in months and d < today and mk != today.strftime("%Y-%m"):
+            n, top = kayitli.get(mk, (0, 0.0))
+            v = max(0.0, months[mk] - top) / (calendar.monthrange(d.year, d.month)[1] - n)
             est_days += 1
         else:
             v = 0.0
@@ -1937,9 +1944,9 @@ def koy_since(dev_id, start):
     tl = 0.0
     for mk, kwh in per_month.items():
         full = max(months.get(mk, 0.0), kwh)
-        tl += kwh * (TARIFF["high"] if full > TARIFF["limit"] else TARIFF["low"])
+        tl += kwh * (_prices.get(dev_id) or (TARIFF["high"] if full > TARIFF["limit"] else TARIFF["low"]))
     kwh = sum(per_month.values())
-    return {"start": start, "days": (today - d0).days + 1, "kwh": round(kwh, 1), "tl": round(tl, 2),
+    return {"start": start, "fiyat": _prices.get(dev_id), "days": (today - d0).days + 1, "kwh": round(kwh, 1), "tl": round(tl, 2),
             "est_days": est_days, "months": [{"month": k, "kwh": round(v, 1)} for k, v in sorted(per_month.items())]}
 
 
@@ -2054,8 +2061,9 @@ def api_telefon_koy_elektrik():
         return jsonify(error="Köy analizörü bulunamadı"), 404
     ac = bool(d.get("online"))
     gun, ay, fiyat = d.get("kwh_today"), d.get("kwh_month"), d.get("price")
+    kesim = (_load_json(_koy_fatura_path()) or {}).get("tarih")
     return jsonify(id=d["id"], online=ac, a=d.get("current") if ac else None, v=d.get("voltage") if ac else None,
-                   w=d.get("power") if ac else None, gecmis=d.get("history") or [],
+                   w=d.get("power") if ac else None, fatura=koy_since(d["id"], kesim) if kesim else None, gecmis=d.get("history") or [],
                    bugun=None if gun is None else {"kwh": gun, "tl": round(gun * fiyat, 2) if fiyat else None},
                    ay=None if ay is None else {"kwh": ay, "tl": round(month_cost(d["id"], ay), 2)})
 
@@ -2084,6 +2092,42 @@ def api_koy_bill():
     if not a:
         return jsonify(tarih=st["tarih"], error="Köy analizörü bulunamadı")
     return jsonify(tarih=st["tarih"], **koy_since(a["id"], st["tarih"]))
+
+
+@app.route("/api/rapor/koy-fatura", methods=["POST"])
+def api_rapor_koy_fatura():
+    """Mert'in gonderdigi koy faturasindan okunan degerler (rapor anahtariyla): {tarih: son okuma, kwh, tl: KDV dahil tutar}.
+    Mert 2026-12-27: "hesap bu iste" -> koyde kademe yok, birim fiyat = tutar / kWh; koy analizoru ve ayni sayactaki bahce sigortasi."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    import datetime
+    j = request.get_json(silent=True) or {}
+    try:
+        tarih = datetime.date.fromisoformat(str(j["tarih"]))
+        fiyat = round(float(j["tl"]) / float(j["kwh"]), 5)
+        if tarih > datetime.date.today() or not 0 < fiyat < 100:
+            raise ValueError("tarih ya da fiyat olmaz")
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as e:
+        return jsonify(error=f"{e!r}"[:200]), 400
+    koy = koy_analizor()
+    if not koy:
+        return jsonify(error="Köy analizörü bulunamadı"), 404
+    cihaz = [koy] + [d for d in get_devices() if d.get("category") in ENERGY_CATS and "bahce" in _tr_ascii(d["name"]) and d["id"] != koy["id"]]
+    onceki = {d["name"]: _prices.get(d["id"]) for d in cihaz}
+    os.makedirs(DATA_DIR, exist_ok=True)
+    for d in cihaz:
+        _prices[d["id"]] = fiyat
+    _save_json(PRICE_PATH, _prices)
+    st = _load_json(_koy_fatura_path()) or {}
+    st.update(tarih=tarih.isoformat(), fatura={"tarih": tarih.isoformat(), "kwh": float(j["kwh"]), "tl": float(j["tl"])})
+    _save_json(_koy_fatura_path(), st)
+    p = _load_json(_pump_path()) or {}      # hidroforun kayitli gunleri de yeni fiyatla
+    for g in (p.get("days") or {}).values():
+        g["tl"] = round(g.get("wh", 0) / 1000 * fiyat, 3)
+    if p:
+        _save_json(_pump_path(), p)
+    _cache["devs"] = None
+    return jsonify(fiyat=fiyat, onceki=onceki, tarih=st["tarih"], hesap=koy_since(koy["id"], st["tarih"]), ay=month_cost(koy["id"], koy.get("kwh_month") or 0))
 
 
 # --- Tuya Smart / Smart Life hesabi: QR ile giris (Mert 2026-12-10, gelistirici kotasi doldu) ---------
@@ -5114,7 +5158,9 @@ def track_pump(devs, now):
         # TL: koy analizorunun bu ayki tuketimine gore kademe (240 kWh ustu yuksek fiyat)
         a = _koy_analizor(devs)
         ay = (_energy_log.get(a["id"], {}) if a else {}).get("month_kwh", 0) or 0
-        price = TARIFF["high"] if ay > TARIFF["limit"] else TARIFF["low"]
+        price = _prices.get(a["id"]) if a else None      # koy faturasindaki tek fiyat (Mert 2026-12-27)
+        if price is None:
+            price = TARIFF["high"] if ay > TARIFF["limit"] else TARIFF["low"]
         e["wh"] = round(e["wh"] + wh, 2)
         e["tl"] = round(e.get("tl", 0) + wh / 1000 * price, 3)
         if running or lw > PUMP_RUN_W:
@@ -10231,7 +10277,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/api/telefon/koy-elektrik", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 

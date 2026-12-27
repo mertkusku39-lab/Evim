@@ -290,6 +290,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .ke3 b{display:block;font-size:18px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}.ke3 .kotu b{color:#ff8a7d}
 .keg{display:flex;justify-content:space-between;font-size:11.5px;color:#8e99a8;margin:10px 0 3px}.kes{display:block;width:100%;height:52px;border-radius:8px;background:rgba(255,255,255,.04)}
 .ke2{display:flex;gap:8px}.ke2>.card{flex:1;min-width:0}.ke2 b{display:block;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.ke2 em{font-style:normal;font-size:13px;font-weight:600;color:#f3d38b;white-space:nowrap}
+.kefat small{display:block;font-size:12px;color:#8e99a8;line-height:1.4}.kefat b{display:block;font-size:20px;color:#f3d38b;margin:1px 0 2px}
 .keay{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px}.keay:first-child{border-top:0}
 .keay i{display:block;height:7px;border-radius:4px;background:#f3b35b;min-width:2px}.keay div{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.keay div small{display:block;color:#f3d38b;font-size:12px}.keay.bu{font-weight:700}
 #pg-kelek .ajd{height:40px;font-size:13px;padding-top:3px;border-radius:9px}#pg-kelek .ajd small{font-size:9px;letter-spacing:-.2px}#pg-kelek .ajgr{gap:3px}#pg-kelek .ajcal,#pg-kelek .ajdet{flex:1 1 100%}
@@ -485,6 +486,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="keg"><span>Voltaj, son 1 saat</span><span id="keGV"></span></div><svg class="kes" id="keSV" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
       </div>
       <div class="ke2"><div class="card"><small>Bugün</small><b id="keBg">–</b><em id="keBt"></em></div><div class="card"><small>Bu ay</small><b id="keAg">–</b><em id="keAt"></em></div></div>
+      <div class="card kefat" id="keFat" style="display:none"><small id="keFb"></small><b id="keFt"></b><small id="keFn"></small></div>
       <div class="card">
         <div class="ajsek"><button id="keTg" class="sel" onclick="keSek(0)">Günlük</button><button id="keTa" onclick="keSek(1)">Aylık</button></div>
         <div id="keAj"></div><div id="keYil" style="display:none"></div>
@@ -1492,6 +1494,11 @@ async function keYukle() {
   keCizgi("keSA", "keGA", j.gecmis, 1, "#f3b35b", "A", 1, 1); keCizgi("keSV", "keGV", j.gecmis, 3, "#6cc8ff", "V", 0, 6);
   $("keBg").textContent = j.bugun ? keS(j.bugun.kwh, 1) + " kWh" : "–"; $("keBt").textContent = tl(j.bugun);
   $("keAg").textContent = j.ay ? keS(j.ay.kwh, 0) + " kWh" : "–"; $("keAt").textContent = tl(j.ay);
+  const f = j.fatura; $("keFat").style.display = f ? "" : "none";   // Mert 2026-12-27: son faturadan beri
+  if (f) {
+    $("keFb").textContent = "Son faturadan beri (" + new Date(f.start + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) + ")";
+    $("keFt").textContent = keS(f.tl, 0) + " TL"; $("keFn").textContent = keS(f.kwh, 0) + " kWh · " + f.days + " gün" + (f.fiyat ? " · kWh başına " + keS(f.fiyat, 2) + " TL" : "");
+  }
 }
 async function keSek(n) {
   $("keTg").classList.toggle("sel", !n); $("keTa").classList.toggle("sel", !!n); $("keAj").style.display = n ? "none" : ""; $("keYil").style.display = n ? "" : "none";

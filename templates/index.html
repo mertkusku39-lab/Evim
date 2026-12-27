@@ -1042,7 +1042,7 @@ async function loadKoyFatura(tarih) {
   else if (!r.tarih) h += `<div class="note">Faturanın son kesildiği (sayacın okunduğu) tarihi gir, o günden bu yana ne kadar tuttuğunu hesaplayayım.</div>`;
   else h += `<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:10px"><span style="font-size:28px;font-weight:700;color:#fbbf24">${fmtTL(r.tl)}</span>
       <span>${fmtK(r.kwh)} kWh · ${r.days} gün</span></div>
-      <div class="note">${trDate(r.tarih)} tarihinden bugüne. Her ay kendi tüketimine göre fiyatlandı (240 kWh üstü yüksek fiyat).${r.est_days ? ` ${r.est_days} günün tüketimi o ayın toplamından ortalama alındı.` : ""}</div>`;
+      <div class="note">${trDate(r.tarih)} tarihinden bugüne. ${r.fiyat ? "KDV dahil kWh başına " + fmtTL(r.fiyat) + " (son fatura)." : "Her ay kendi tüketimine göre fiyatlandı (240 kWh üstü yüksek fiyat)."}${r.est_days ? ` ${r.est_days} günün tüketimi o ayın toplamından ortalama alındı.` : ""}</div>`;
   box = $("kfBox"); if (!box) return;
   box.innerHTML = h;
   $("kfSave").onclick = () => { const v = $("kfDate").value; if (v) { box.style.opacity = .6; loadKoyFatura(v).then(() => box.style.opacity = 1); } };
