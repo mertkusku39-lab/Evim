@@ -705,7 +705,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/koy3d.js"></script>
-<script src="/static/ev-gorsel.js?v=12"></script>
+<script src="/static/ev-gorsel.js?v=13"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(), h = d.getHours();
@@ -1431,7 +1431,7 @@ function kapiOldu(ne, durum, hata) {   // "Köy kapıları" menusundeki tuslar
   setTimeout(() => { b.disabled = false; b.classList.remove("sent"); b.textContent = "Aç"; }, 5000);
 }
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
-const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu,
+const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu, renk: true,
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;

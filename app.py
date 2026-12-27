@@ -2347,8 +2347,61 @@ def _anne_isiklar():
                 tus = [{"code": g["code"], "ad": ANNE_TUS_ADI.get((n, g["code"]), g.get("label") or g["code"]), "on": g["on"]} for g in d["gangs"] if (n, g["code"]) not in ANNE_TUS_YOK]
             else:
                 tus = [{"code": d["switch_code"], "ad": "", "on": d.get("on")}]
-            out.append({"id": d["id"], "ad": d["name"], "online": d.get("online"), "tuslar": tus})
+            x = {"id": d["id"], "ad": d["name"], "online": d.get("online"), "tuslar": tus}
+            if d.get("color_code") and d.get("switch_code"):
+                x["renk"] = _ampul_renk(d)
+            out.append(x)
     return out
+
+
+def _ampul_renk(d):
+    """Renkli ampulun durumu: renkli mi (degilse beyaz), renk acisi (0-360) ve parlaklik yuzdesi."""
+    c, renkli = d.get("color") or {}, d.get("work_mode") == "colour"
+    if renkli:
+        p = (c.get("v") or 0) / d["color_max"] * 100
+    else:
+        lo, hi = d.get("bright_min") or 0, d.get("bright_max") or 1000
+        p = ((d["bright"] - lo) / (hi - lo) * 100) if isinstance(d.get("bright"), (int, float)) else 100
+    return {"renkli": renkli, "h": c.get("h") or 0, "p": max(1, min(100, round(p)))}
+
+
+@app.route("/api/telefon/ampul-renk", methods=["POST"])
+@login_required
+def api_telefon_ampul_renk():
+    """Mert 2026-12-27: Koy isiklari menusunde bahce RGB ampulunun rengi ve parlakligi (sadece onun telefon sayfasi).
+    {id, h: 0-360} renk, {id, beyaz: true} beyaz, {id, p: 1-100} parlaklik. Kapali ampul secilince acilir."""
+    b = request.get_json(silent=True) or {}
+    if b.get("id") not in [x["id"] for x in _anne_isiklar() if x.get("renk")]:
+        return jsonify(error="Bu ışığın rengi değişmiyor."), 403
+    d = next(x for x in get_devices() if x["id"] == b["id"])
+    if d.get("online") is False:
+        return jsonify(error=d["name"] + " çevrim dışı"), 409
+    su, ust, c = _ampul_renk(d), d["color_max"], d.get("color") or {}
+
+    def sayi(k, lo, hi):
+        v = b.get(k)
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else None
+    h, p = sayi("h", 0, 360), sayi("p", 1, 100)
+    if h is not None:      # yeni renk, parlaklik ayni kalir
+        komut = [("work_mode", "colour"), (d["color_code"], {"h": round(h), "s": ust, "v": max(10, round(su["p"] / 100 * ust))})]
+    elif b.get("beyaz") is True:
+        komut = [("work_mode", "white")]
+        if d.get("bright_code"):
+            komut.append((d["bright_code"], round(d["bright_min"] + su["p"] / 100 * (d["bright_max"] - d["bright_min"]))))
+    elif p is not None and su["renkli"]:
+        komut = [(d["color_code"], {"h": c.get("h") or 0, "s": ust if c.get("s") is None else c["s"], "v": max(10, round(p / 100 * ust))})]
+    elif p is not None and d.get("bright_code"):
+        komut = [(d["bright_code"], round(d["bright_min"] + p / 100 * (d["bright_max"] - d["bright_min"])))]
+    else:
+        return jsonify(error="Renk ya da parlaklık anlaşılmadı."), 400
+    if not d.get("on"):
+        komut.insert(0, (d["switch_code"], True))
+    try:
+        for code, deger in komut:
+            send_command(d["id"], code, deger)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=str(e)[:120]), 502
+    return jsonify(ok=True)
 
 
 @app.route("/api/anne/isiklar", methods=["GET", "POST"])
@@ -9912,7 +9965,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

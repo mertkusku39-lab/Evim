@@ -1,6 +1,7 @@
 /* Köy ışıkları menüsü (Mert 2026-12-26: "ev görseliyle birleştirelim, görsel üstte, tuşlar altta ve küçük; annemde de bende de aynı").
    Annemlerin uygulaması (anne.html) ve Mert'in telefon sayfası (telefon.html) aynı kodu kullanır. Görseli static/koy3d.js çizer.
    EvGorsel(kutu, { acik, toast, sor, say, kapiOldu }) -> { yenile, kapi }
+   o.renk: renkli ampulün renk ve parlaklık kutusu da çıkar (Mert 2026-12-27; sadece onun telefon sayfasında).
    Sulama, kuyu, depo ve hidrofor sadece gösterilir. Kapı tuşu yok (Mert 2026-12-26), kapılar görselde dokununca sorup açılır. */
 (function () {
   // Mert 2026-12-26: köy ekranındaki yol ve sokak lambaları burada da var; gece resminde lambalar yanık. Ölçüler ev görselinin enine (G) göre:
@@ -21,6 +22,9 @@
   .evg .tus button::before{content:"";position:absolute;left:8px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#5d6777}
   .evg .tus button.on{background:rgba(255,210,90,.18);border-color:rgba(255,210,90,.55);color:#ffe08a}.evg .tus button.on::before{background:#ffd75a;box-shadow:0 0 8px #ffd75a}
   .evg .tus button.yok{opacity:.45}
+  .evg .rgk{margin-top:8px;padding:11px 12px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.05);font-size:13px;color:#dfe6f0}.evg .rgk.yok>div{opacity:.4;pointer-events:none}.evg .rgk p{display:flex;justify-content:space-between;margin:0 0 9px;font-weight:600}.evg .rgk p span{font-weight:400;color:#9aa6b8}
+  .evg .rgk .rs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.evg .rgk .rs button{height:38px;min-width:0;padding:0;border:2px solid transparent;border-radius:10px;cursor:pointer}.evg .rgk .rs button.sec{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+  .evg .rgk label{display:flex;align-items:center;gap:10px;margin-top:11px}.evg .rgk input{flex:1;min-width:0;height:28px;accent-color:#ffd75a}.evg .rgk label b{width:40px;text-align:right}
   .evg .kapat{width:100%;margin-top:8px;font:inherit;font-size:13.5px;font-weight:700;border:1px solid rgba(255,110,110,.4);border-radius:11px;padding:10px;background:rgba(255,90,90,.12);color:#ffb3b3;cursor:pointer}.evg .kapat:disabled{opacity:.6}
   @media (min-width:700px) and (min-height:521px){.evg .tus{gap:9px}.evg .tus button{min-height:58px;font-size:15px;padding-left:24px}.evg .dur span{font-size:14px;padding:6px 11px}.evg .sahne>.ev{font-size:16px;padding:9px 12px}.evg .sahne>.bah,.evg .sahne>.gen{font-size:13px;padding:5px 12px}.evg .kapat{font-size:15.5px;padding:14px}}
   @media (max-width:699px),(max-height:520px){.evg .sahne.gece{filter:brightness(1.25)}}`;
@@ -36,8 +40,8 @@
   window.EvGorsel = function (kutu, o) {
     if (!document.getElementById("evgCss")) { const s = document.createElement("style"); s.id = "evgCss"; s.textContent = CSS; document.head.appendChild(s); }
     kutu.classList.add("evg");
-    kutu.innerHTML = `<div class="cer"></div><div class="not">Yükleniyor…</div><div class="dur"></div><div class="tus"></div><button class="kapat" style="display:none">Köydeki tüm ışıkları kapat</button>`;
-    const cer = kutu.children[0], not = kutu.children[1], dur = kutu.children[2], tus = kutu.children[3], kapat = kutu.children[4];
+    kutu.innerHTML = `<div class="cer"></div><div class="not">Yükleniyor…</div><div class="dur"></div><div class="tus"></div><div class="rgb"></div><button class="kapat" style="display:none">Köydeki tüm ışıkları kapat</button>`;
+    const cer = kutu.children[0], not = kutu.children[1], dur = kutu.children[2], tus = kutu.children[3], rgb = kutu.children[4], kapat = kutu.children[5];
     // Mert 2026-12-26: görselin zemini köy ekranındaki gibi koyu. Maske gelmeden açılmaz, yoksa ev de kararır.
     const zemin = (s, v, n) => {
       const u = "/koy3d/resim?ad=maske.png&v=" + v, i = new Image();
@@ -80,7 +84,35 @@
       const h = T.map((x, i) => { const y = x.d.online === false, on = x.t.on && !y; return `<button class="${y ? "yok" : on ? "on" : ""}" data-i="${i}" aria-pressed="${!!on}" title="${y ? "Çevrim dışı" : on ? "Açık" : "Kapalı"}">${esc(x.ad)}</button>`; }).join("");
       if (h !== sonHtml) tus.innerHTML = sonHtml = h;
       kapat.style.display = T.length ? "" : "none";
+      if (o.renk) renkCiz();
     }
+    // Renkli ampul: 9 renk + beyaz, altında parlaklık
+    const RENK = [[0, "Kırmızı"], [25, "Turuncu"], [50, "Sarı"], [120, "Yeşil"], [175, "Turkuaz"], [205, "Açık mavi"], [235, "Mavi"], [275, "Mor"], [320, "Pembe"]];
+    let sonRgb = "", kayiyor = false;
+    function renkCiz() {
+      if (kayiyor) return;
+      const h = L.filter(d => d.renk).map(d => {
+        const r = d.renk, y = d.online === false, on = d.tuslar.some(t => t.on) && !y;
+        const renkler = RENK.map(([a, ad]) => `<button data-h="${a}" aria-label="${ad}" class="${on && r.renkli && Math.abs(r.h - a) < 8 ? "sec" : ""}" style="background:hsl(${a} 90% 56%)"></button>`).join("");
+        return `<div class="rgk${y ? " yok" : ""}" data-id="${esc(d.id)}"><p>${esc(d.ad.trim())} rengi<span>${y ? "Çevrim dışı" : on ? "Açık" : "Kapalı"}</span></p>
+          <div class="rs">${renkler}<button data-h="b" aria-label="Beyaz" class="${on && !r.renkli ? "sec" : ""}" style="background:#fff6e2"></button></div>
+          <div><label>Parlaklık<input type="range" min="1" max="100" value="${r.p}"><b>%${r.p}</b></label></div></div>`;
+      }).join("");
+      if (h !== sonRgb) rgb.innerHTML = sonRgb = h;
+    }
+    async function renkBas(el, g) {
+      const d = L.find(x => x.id === el.closest(".rgk").dataset.id); if (!d) return;
+      const eski = JSON.stringify([d.renk, d.tuslar]);
+      bekle = Date.now() + 4500; d.tuslar[0].on = true;
+      if (g.p) d.renk.p = g.p; else { d.renk.renkli = !g.beyaz; if (!g.beyaz) d.renk.h = g.h; }
+      ciz();
+      try { await post("/api/telefon/ampul-renk", Object.assign({ id: d.id }, g)); }
+      catch (e) { [d.renk, d.tuslar] = JSON.parse(eski); sonRgb = ""; ciz(); o.toast("Olmadı: " + e.message); }
+      setTimeout(yenile, 4600);
+    }
+    rgb.addEventListener("click", e => { const b = e.target.closest("button"); if (b) renkBas(b, b.dataset.h === "b" ? { beyaz: true } : { h: +b.dataset.h }); });
+    rgb.addEventListener("input", e => { kayiyor = true; e.target.nextElementSibling.textContent = "%" + e.target.value; });
+    rgb.addEventListener("change", e => { kayiyor = false; renkBas(e.target, { p: +e.target.value }); });
     async function yenile() {
       if (document.hidden || Date.now() < bekle) return;
       const al = async u => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw 0; return r.json(); };
