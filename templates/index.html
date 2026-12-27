@@ -1968,6 +1968,7 @@ function ev3dLamp(g, p, st, night) {
 }
 /* ---- fotografli gorunum (Mert 2026-12-23, static/koy3d.js): gorseller sunucuda varsa cizimin yerine gelir ---- */
 let k3 = null, k3v = "", k3Bak = 0;
+const K3_DOKUN = false;   // Mert 2026-12-27: "dokunmali acmalari simdilik kapatalim": gorselde isik, kapi, su dokunmayla acilmaz (tuslar ve sekmeler ayni). Geri acmak icin true
 const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor", "pkumes1", "pkumes2", "psacak", "pveranda", "vsacak", "aplik", "mcam"];   // EV3D ile ayni sira
 const K3_SU = { cim1: /cim 1/, cim2: /cim 2/, cit: /cit/, sebze: /sebze/, musluk: /musl/ };
 const k3Zone = ad => sZones.find(z => K3_SU[ad].test(lowTr(z.name || "")));
@@ -1980,7 +1981,7 @@ async function k3Yukle() {
   try { v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
   if (!v || v === k3v) return;   // yeni resim gelince ekran kendi degistirsin
   k3v = v;
-  k3 = Koy3D($("ek3"), k3v, { boru: true, lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
+  k3 = Koy3D($("ek3"), k3v, Object.assign({ boru: true, bilgi: k3Bilgi }, K3_DOKUN && { lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su }));
   k3.oynat("kapi", gateT0); k3.oynat("yaya", yayaT0);
   renderEv3d();
 }
