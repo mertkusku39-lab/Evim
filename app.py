@@ -571,6 +571,8 @@ AYARLAR = [
      "Bir kamera hareket görünce laptop 3 kareye bakar; insan, kedi ya da köpek varsa telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Salon kamerası hariç."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
+    ("garaj_kapi", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
+     "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca telefona bildirim gelir. Gece siyah beyaz görüntüde şimdilik karar verilmez. \"Kameralarda insan, kedi, köpek bildirimi\" açık olmalı."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -1312,6 +1314,7 @@ def api_ev_fatura_okuma():
 
 
 import datetime  # noqa: E402
+import garaj_kapi  # noqa: E402
 import gaz  # noqa: E402
 GAZ = gaz.Gaz(os.path.join(HERE, "veri", "gaz.json"))
 
@@ -8586,7 +8589,42 @@ def _kumes_isik_loop():
 
 
 IZCI.gorus_cb = _kumes_gorus
-IZCI.ara_cb = lambda ad, sn: 5 if _kumes_kam(ad) and _kumes_isik_saati() else sn   # gece daha sik bak ki isik cabuk yansin
+
+
+# --- Koy garaj kapisi (Mert 2026-12-27): kumes kamerasindan acildi / kapandi / acik kaldi, ayrintisi garaj_kapi.py'de
+GARAJ_KAPI_PATH = os.path.join(DATA_DIR, "garaj_kapi.json")
+GKAPI = garaj_kapi.GarajKapi(lambda: _load_json(GARAJ_KAPI_PATH), lambda k: _save_json(GARAJ_KAPI_PATH, k),
+                             lambda baslik, metin: ayar("garaj_kapi") and bildirim(baslik, metin, "garaj-kapi", sayfa="kam"),
+                             lambda t: time.strftime("%H:%M", time.gmtime(t + 3 * 3600)))
+
+
+def _garaj_araba(renk, yon, t0, t1, p, kare):
+    """Kapidan araba gecti: bildirim + Kamera olaylari (o an kayittan izlenir, rapora da girer)."""
+    GKAPI.araba_ekle(t0, renk, yon)
+    if ayar("garaj_kapi"):
+        bildirim(f"{renk[0].upper()}{renk[1:]} araba {yon}", f"Köy garaj kapısı · saat {GKAPI.saat(t0)}", "garaj-araba", sayfa="kam")
+        cid = next((c for c, a, _ in _tanima_kameralar() if _kumes_kam(a)), None)
+        if cid:
+            _tanima_olay_kaydet(cid, "Kümes kamerası", {"car": p}, kare)
+
+
+GARABA = garaj_kapi.Arabalar(lambda kare, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [kare])["r"][0], _garaj_araba)
+
+
+def _garaj_kare(cid, ad, kare, bulunan):
+    if _kumes_kam(ad):
+        o = TANIMA.istek({"mod": "renk", "kutular": garaj_kapi.KUTULAR}, [kare])
+        GKAPI.bak(o)
+        GARABA.bak(bulunan, o["boy"][0], o["boy"][1], GKAPI.kipirdadi(), kare)
+
+
+def _izci_ara(ad, sn):
+    # gece kumese daha sik bak ki isik cabuk yansin; garaj kapisi acikken de sik bak ki gecen araba kacmasin
+    return 3 if _kumes_kam(ad) and GKAPI.kipirdadi() else 5 if _kumes_kam(ad) and _kumes_isik_saati() else sn
+
+
+IZCI.kare_cb = _garaj_kare
+IZCI.ara_cb = _izci_ara
 
 
 def _tolay_klip(o):
@@ -8699,6 +8737,7 @@ def _rapor_ev(t0):
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
+    ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi")))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
     return out
@@ -9143,7 +9182,7 @@ def api_bebek_alan():
 def api_kamera_tanima():
     d = IZCI.durum()
     d.update(tanima=ayar("kamera_tanima"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
-             kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
+             garaj_kapi=ayar("garaj_kapi"), garaj=GKAPI.ozet(), kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
              kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()])
     return jsonify(d)
@@ -9188,7 +9227,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme", "kumes_isik")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_tanima", "bebek_izleme", "kumes_isik", "garaj_kapi")
 
 
 @app.route("/api/telefon/ayar", methods=["POST"])

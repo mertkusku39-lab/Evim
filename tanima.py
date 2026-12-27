@@ -43,6 +43,17 @@ def _ortusme(a, b):
 
 
 # ---------------------------------------------------------------- isci surec (opencv sadece burada) ---------------
+def renk_olc(img, kutular, np):
+    """0-1 kutularin ortanca rengi [mavi, yesil, kirmizi] ve karenin renkliligi (siyah beyaz gece goruntusunde ~0)."""
+    H, W = img.shape[:2]
+    kucuk = img[::8, ::8].astype(int)
+    r = []
+    for x, y, w, h in kutular:
+        p = img[int(y * H):max(int(y * H) + 1, int((y + h) * H)), int(x * W):max(int(x * W) + 1, int((x + w) * W))]
+        r.append([round(float(v), 1) for v in np.median(p.reshape(-1, 3), axis=0)])
+    return {"r": r, "boy": [W, H], "doygun": round(float((kucuk.max(axis=2) - kucuk.min(axis=2)).mean()), 1)}
+
+
 def _isci(model):
     import cv2
     import numpy as np
@@ -135,6 +146,8 @@ def _isci(model):
                          "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
             elif ist.get("mod") == "kutufark":   # tanınan kutularin icinde iki kare arasi degisim orani
                 cevap = {"ok": [], "f": [fark(kareler[0], kareler[1], k) for k in ist.get("kutular", [])]}
+            elif ist.get("mod") == "renk":   # koy garaj kapisi (garaj_kapi.py)
+                cevap = dict(renk_olc(coz(kareler[0]), ist["kutular"], np), ok=[])
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
         except Exception as e:  # noqa: BLE001
@@ -516,6 +529,7 @@ class KameraIzci:
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.olay_cb = None     # fn(cid, ad, {sinif: puan}, kare): kalici olay kaydi (app.py)
         self.gorus_cb = None    # fn(cid, ad, insan, belki): surekli izlenen kameranin her bakisi (kumes gece isigi)
+        self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
@@ -726,6 +740,11 @@ class KameraIzci:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
             hepsi = self.t.tani(kare)
+            if self.kare_cb:
+                try:
+                    self.kare_cb(cid, ad, kare, hepsi)
+                except Exception as e:  # noqa: BLE001
+                    self.t.hata = f"garaj kapısı: {e}"[:160]
             liste = [x for x in hepsi if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
                      and (not kumes or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})

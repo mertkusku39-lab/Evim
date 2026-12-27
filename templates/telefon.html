@@ -601,6 +601,18 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
       </div>
     </div>
+    <!-- Mert 2026-12-27: koy garaj kapisi acildi / kapandi (kumes kamerasindan) -->
+    <div class="card kat" data-k="gk">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico" id="gkIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
+        <div class="tx"><div class="nm">Köy garaj kapısı</div><div class="sub" id="gkKisa"></div></div>
+        <div class="sw" id="gkSw" role="switch" onclick="event.stopPropagation();tanimaTap('garaj_kapi')"></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="note">Kümes kamerası kapıyı izler. Açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca bildirim gelir; araba geçerse rengini de yazar. Gece siyah beyaz görüntüde şimdilik bakmaz.</div>
+      <div class="note" id="gkNote" style="white-space:pre-line"></div>
+      </div>
+    </div>
     <!-- Mert 2026-12-26: gece kumeste insan gorulunce projektorler -->
     <div class="card kat" data-k="ki">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
@@ -814,6 +826,13 @@ function renderTanima() {
   $("kiSw").className = "sw" + (t.kumes_isik ? " on" : "");
   $("kiKisa").textContent = !t.kumes_isik ? "Kapalı" : t.tanima ? "Açık · 23:00-06:00" : "Kamera bildirimleri kapalı, çalışmaz";
   $("kiNote").textContent = t.kumes_isik_not ? "Son: " + t.kumes_isik_not : "Henüz yanmadı.";
+  // Mert 2026-12-27: koy garaj kapisi
+  const g = t.garaj || {}, sz = x => { const d = new Date(x * 1000), b = d.toDateString() === new Date().toDateString(); return (b ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + d.toTimeString().slice(0, 5); };
+  const eskiBakis = !g.son_bakis || Date.now() / 1000 - g.son_bakis > 180, GK = { acik: "Açık", kapali: "Kapalı" };
+  $("gkSw").className = "sw" + (t.garaj_kapi ? " on" : ""); $("gkIco").className = "ico" + (g.durum === "acik" && !eskiBakis ? " hot" : "");
+  $("gkKisa").textContent = (GK[g.durum] ? (eskiBakis ? "Son görülen: " + GK[g.durum].toLowerCase() + " · " + sz(g.son_bakis) : "Kapı " + GK[g.durum].toLowerCase() + (g.t ? " · son değişim " + sz(g.t) : "")) : "Henüz bakılmadı")
+    + (eskiBakis && g.neden && g.neden !== "arada" ? " · " + g.neden : "");
+  $("gkNote").textContent = (g.olaylar || []).length ? g.olaylar.slice(0, 10).map(o => sz(o[0]) + "  " + (o[1] === "acik" ? "Kapı açıldı" : o[1] === "kapali" ? "Kapı kapandı" : o[1].charAt(0).toLocaleUpperCase("tr") + o[1].slice(1))).join("\n") : "Henüz açılıp kapandığını görmedim.";
   const sayi = (t.kameralar || []).filter(k => !k.salon).length;
   const o = (t.olaylar || [])[0];
   const ADI = { person: "insan", cat: "kedi", dog: "köpek", car: "araba", truck: "kamyon", motorcycle: "motosiklet", bird: "kuş/tavuk" };
@@ -836,7 +855,7 @@ async function loadTanima() {
 }
 async function tanimaTap(key) {
   if (!tn) return;
-  const alan = key === "kamera_tanima" ? "tanima" : key === "kumes_isik" ? key : "bebek_on", v = !tn[alan];
+  const alan = key === "kamera_tanima" ? "tanima" : ["kumes_isik", "garaj_kapi"].includes(key) ? key : "bebek_on", v = !tn[alan];
   tn[alan] = v; renderTanima();
   try {
     const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, on: v }) });
