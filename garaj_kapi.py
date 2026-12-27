@@ -18,6 +18,7 @@ KUTULAR = [SABIT, DIREK, *KAPI]
 ONAY = 2                         # ust uste bu kadar bakista ayni sonuc (bakis ~10 sn)
 KOPUK_SN = 180                   # bu kadar sure karar verilemediyse arada ne oldugu bilinmez: saat soylenmez, bildirim gitmez
 KAY_GUVEN = 0.15                 # kayma olcumune bu guvenin ustunde inanilir
+GECE_GUVEN = 0.08                # gece goruntusu gunduz karesine az benzer; kayma da yok denecek kadar kucukse bu guven yeter
 GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
 # gece: kapali levha dumduz (yayilim 4-21), acikken yerinde sokak, ev, arabalar var (77-144); 27 Aralik 18:11 acilisinda olculdu
 GECE_DUZ, GECE_KARISIK = 32, 50
@@ -27,7 +28,7 @@ ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
 def gece_karar(olcum):
     """Soldaki kutu agacin arkasinda, yalniz sagdaki iki kutuya bakilir. Kamera yerindeyse (kayma guveni) inanilir."""
     yay, kay = olcum.get("yay"), olcum.get("kay")
-    if not yay or not kay or kay[2] < KAY_GUVEN:
+    if not yay or not kay or kay[2] < GECE_GUVEN or (kay[2] < KAY_GUVEN and max(abs(kay[0]), abs(kay[1])) > 0.01):
         return None, "gece kapı seçilemiyor"
     if min(yay[3:]) >= GECE_KARISIK:
         return "acik", ""

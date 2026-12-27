@@ -9142,18 +9142,30 @@ def _garaj_araba_loop():
 
 
 GARAJ_REF = os.path.join(DATA_DIR, "garaj_kapi_ref2.jpg")   # kapinin garaj_kapi.KUTULAR'daki yerinde goruldugu kare (kamera kayarsa buna gore bulunur)
-_garaj_ref = {"kare": None}
+GARAJ_REF_GECE = os.path.join(DATA_DIR, "garaj_kapi_ref2_gece.jpg")   # ayni yerin siyah beyaz gece karesi (kendi alir)
+_garaj_ref = {"kare": None, "gece": None}
 
 
 def _garaj_kare(cid, ad, kare, bulunan):
     if not _kumes_kam(ad):
         return
-    if _garaj_ref["kare"] is None and os.path.exists(GARAJ_REF):
-        with open(GARAJ_REF, "rb") as f:
-            _garaj_ref["kare"] = f.read()
+    for ne, yol in (("kare", GARAJ_REF), ("gece", GARAJ_REF_GECE)):
+        if _garaj_ref[ne] is None and os.path.exists(yol):
+            with open(yol, "rb") as f:
+                _garaj_ref[ne] = f.read()
     ref = _garaj_ref["kare"]
-    o = TANIMA.istek({"mod": "renk", "kutular": garaj_kapi.KUTULAR, "guven": garaj_kapi.KAY_GUVEN}, [kare, ref] if ref else [kare])
+
+    def olc(r, guven=garaj_kapi.KAY_GUVEN):
+        return TANIMA.istek({"mod": "renk", "kutular": garaj_kapi.KUTULAR, "guven": guven}, [kare, r] if r else [kare])
+    o = olc(ref)
+    if ref and o["doygun"] < 8 and o["kay"][2] < garaj_kapi.KAY_GUVEN:   # gece: once gece karesiyle, o da benzemezse dusuk guvenle
+        g = olc(_garaj_ref["gece"]) if _garaj_ref["gece"] else o
+        o = g if g["kay"][2] >= garaj_kapi.KAY_GUVEN else olc(ref, garaj_kapi.GECE_GUVEN)
     GKAPI.bak(o)
+    if ref and not _garaj_ref["gece"] and o["doygun"] < 8 and garaj_kapi.karar(o)[0] == "kapali" and max(abs(x) for x in o["kay"][:2]) < 0.005:
+        with open(GARAJ_REF_GECE, "wb") as f:
+            f.write(kare)
+        _garaj_ref["gece"] = kare
     if not ref and garaj_kapi.karar(o)[0] == "kapali":
         with open(GARAJ_REF, "wb") as f:
             f.write(kare)
