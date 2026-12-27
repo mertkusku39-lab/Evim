@@ -229,7 +229,9 @@ def _initiative_motion(v):
 
 
 # Mert'in verdigi tus adlari, her ekranda gecerli: (cihaz adi sade harflerle, tus) -> ad; digerleri "Tuş N"
-TUS_ADI = {("musteminat 2", "switch_1"): "Dış aplik"}   # Mert 2026-12-27
+TUS_ADI = {("musteminat 2", "switch_1"): "Dış aplik",   # Mert 2026-12-27
+           ("musteminat", "switch_1"): "Müştemilat ışık 1", ("musteminat", "switch_2"): "Müştemilat ışık 2",
+           ("musteminat 2", "switch_3"): "Müştemilat ışık 3"}
 
 
 def simplify(dev):
@@ -2489,7 +2491,11 @@ def _anne_isiklar():
                 tus = [{"code": g["code"], "ad": ANNE_TUS_ADI.get((n, g["code"]), g.get("label") or g["code"]), "on": g["on"]} for g in d["gangs"] if (n, g["code"]) not in ANNE_TUS_YOK]
             else:
                 tus = [{"code": d["switch_code"], "ad": "", "on": d.get("on")}]
-            x = {"id": d["id"], "ad": d["name"], "online": d.get("online"), "tuslar": tus}
+            for t in tus:
+                t["tam"] = (n, t["code"]) in TUS_ADI     # adi tek basina yeter, onune cihaz adi yazilmaz
+            # Tuya'daki adi "Müşteminat"; menude dogru yazilsin (Mert 2026-12-27)
+            gor = {"musteminat": "Müştemilat 1", "musteminat 2": "Müştemilat 2"}.get(n, d["name"])
+            x = {"id": d["id"], "ad": gor, "online": d.get("online"), "tuslar": tus}
             if d.get("color_code") and d.get("switch_code"):
                 x["renk"] = _ampul_renk(d)
             out.append(x)

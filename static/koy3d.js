@@ -4,6 +4,7 @@
 (function () {
   const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230]};
   const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]], "pveranda": [[372, 577]], "pkumes1": [[1452, 826]], "pkumes2": [[1758, 1094]], "psacak": [[1306, 695], [1363, 744], [1424, 797], [1489, 854], [1560, 915], [1637, 982], [1720, 1054], [1811, 1134]], "aplik": [[1338, 748], [1389, 793]], "mcam": [[1310, 720], [1412, 822]], "vsacak": [[437, 561], [481, 555], [526, 549], [570, 543], [615, 537], [659, 532], [704, 526]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46, pveranda: 46, pkumes1: 46, pkumes2: 46, psacak: 34, vsacak: 30, aplik: 26, mcam: 32 };
+  const DOKUNMAZ = ["aplik", "mcam"];   // sadece gosterir, dokununca bir sey olmaz (Mert 2026-12-27); yandaki projektor de yanlislikla acilmaz
   const SIG = {"kuyu": [898, 559], "depo": [1100, 497], "hazir": [1015, 550], "calisiyor": [1033, 547]};
   // kamera: dunya metresi (X sag, Y izleyiciye, Z yukari) -> gorsel pikseli
   const f = 2500, cx = 701, cy = 561, ph = 26.6 * Math.PI / 180, th = 19.6 * Math.PI / 180;
@@ -165,11 +166,11 @@
     [[460, 1490], [580, 1470], [700, 1445]].forEach(p => ek("kapi", "", p[0], p[1], 85)); ek("yaya", "", 840, 1420, 85);
     for (const z in SU) for (const F of SU[z]) { const p = pr(F.x, F.y, F.h * .7); ek("su", z, p[0], p[1], z === "musluk" ? 30 : 55); }
     ek("bilgi", "kuyu", 868, 625, 48); ek("bilgi", "depo", 1083, 525, 46); ek("bilgi", "hidrofor", 1023, 572, 34);
-    for (const ad in HIT) for (const p of HIT[ad]) ek("lamba", ad, p[0], p[1], HR[ad]);
+    for (const ad in HIT) for (const p of HIT[ad]) if (DOKUNMAZ.includes(ad)) hedef.push(["", ad, p[0], p[1], HR[ad]]); else ek("lamba", ad, p[0], p[1], HR[ad]);
     kutuSvg.firstChild.onclick = v => {
       const b = kutu.getBoundingClientRect(), k = W / b.width, x = (v.clientX - b.left) * k, y = (v.clientY - b.top) * k; let en = null, ep = 1e9;
       for (const q of hedef) { const d = Math.hypot(q[2] - x, q[3] - y), l = Math.max(q[4], 24 * k); if (d < l && d / l < ep) { ep = d / l; en = q; } }
-      if (en) { v.stopPropagation(); olay[en[0]](en[1]); }
+      if (en) { v.stopPropagation(); if (en[0]) olay[en[0]](en[1]); }
     };
 
     const res = {}, getir = ad => { if (!res[ad]) { const i = res[ad] = new Image(); i.onload = () => { i.hazir = true; kapiCiz(); }; i.src = url(UZ(ad)); } return res[ad]; };

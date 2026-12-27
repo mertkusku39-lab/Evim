@@ -56,7 +56,7 @@
       const kim = (D && D.kim) || {}, sira = Object.keys(LAMBA), out = [];
       L.forEach(d => d.tuslar.forEach(t => {
         const k = sira.find(k => kim[k] && kim[k].id === d.id && kim[k].code === t.code), g = Object.keys(GRUP).find(k => kim[k] && !kim[k].code && kim[k].id === d.id);
-        out.push({ d, t, k, g, ad: k ? LAMBA[k] : g && d.tuslar.length < 2 ? GRUP[g] : g === "spot" ? "Ev içi spot ışıklar " + (d.tuslar.indexOf(t) + 1) : d.tuslar.length > 1 ? d.ad.trim() + " · " + t.ad : d.ad.trim(), s: k ? sira.indexOf(k) : 99 });
+        out.push({ d, t, k, g, ad: k ? LAMBA[k] : t.tam ? t.ad : g && d.tuslar.length < 2 ? GRUP[g] : g === "spot" ? "Ev içi spot ışıklar " + (d.tuslar.indexOf(t) + 1) : d.tuslar.length > 1 ? d.ad.trim() + " · " + t.ad : d.ad.trim(), s: k ? sira.indexOf(k) : 99 });
       }));
       return out.sort((a, b) => a.s - b.s);
     }
