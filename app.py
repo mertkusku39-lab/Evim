@@ -1143,6 +1143,10 @@ def get_devices(force=False):
     devs = [simplify(d) for d in raw]
     devs = [d for d in devs if d["online"] or lower_tr(d["name"]).strip() not in GIZLI_CEVRIMDISI]
     try:
+        _kim_bak(devs, now)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         _gelgit_suz(devs, now)
     except Exception:  # noqa: BLE001
         pass
@@ -1255,7 +1259,51 @@ def _apply_recent(raw):
     return raw
 
 
+# Mert 2026-12-27: "Burgaz şerit ledi kim yaktı?" Her ışık/priz tusunun acilip kapanmasi, Evim'den geldiyse hangi ekrandan
+# oldugu yazilir. Duvar dugmesi, Tuya uygulamasi ve Tuya otomasyonlari birbirinden ayirt edilemez: hepsi "Evim dışı".
+KIM_PATH = os.path.join(HERE, "veri", "kim_yakti.json")
+_kim_durum = {}                         # (cihaz, kod) -> son gorulen acik mi
+_kim_komut = {}                         # (cihaz, kod) -> (zaman, deger, nereden)
+_kim_log = None                         # [[zaman, ad, acik mi, nereden]]
+
+
+def _kim_nereden():
+    try:
+        yol = request.path
+    except RuntimeError:                # istek disi: arkadaki kurallar
+        return "Evim otomasyonu"
+    sayfa = re.sub(r"^https?://[^/]+", "", request.headers.get("Referer") or "").split("?")[0].strip("/").split("/")[0]
+    if yol.startswith("/api/rapor"):
+        return "Rapor (kanarya lambası)"
+    return {"telefon": "Mert'in telefon uygulaması", "anne": "Annemlerin uygulaması", "burgaz": "Burgaz ekranı", "": "Köy ekranı"}.get(sayfa, sayfa)[:40]
+
+
+def _kim_bak(devs, now):
+    global _kim_log
+    if _kim_log is None:
+        _kim_log = _load_json(KIM_PATH) or []
+        _kim_log = _kim_log if isinstance(_kim_log, list) else []
+    yeni = False
+    for d in devs:
+        if d.get("online") is False or d.get("category") == "sp" or not (d.get("switch_code") or d.get("gangs")):
+            continue
+        for kod, ek, on in [(g["code"], " · " + g["label"], g["on"]) for g in d.get("gangs") or []] or [(d["switch_code"], "", d.get("on"))]:
+            k, on = (d["id"], kod), bool(on)
+            eski = _kim_durum.get(k)
+            _kim_durum[k] = on
+            if eski is None or eski == on:
+                continue
+            t, deger, kim = _kim_komut.get(k, (0, None, None))
+            _kim_log.append([int(now), d["name"].strip() + ek, on, kim if now - t < 60 and deger == on else "Evim dışı"])
+            yeni = True
+    if yeni:
+        del _kim_log[:-600]
+        _save_json(KIM_PATH, _kim_log)
+
+
 def send_command(device_id, code, value):
+    if isinstance(value, bool):
+        _kim_komut[(device_id, code)] = (time.time(), value, _kim_nereden())
     if DEMO:
         for d in DEMO_DEVICES:
             if d["id"] == device_id:
@@ -9203,6 +9251,7 @@ def _rapor_ev(t0):
                                       if (d.get("switch_code") or d.get("gangs")) and re.search("sula|vana|valf|valve|kümes", lower_tr(d["name"]))])
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
+    ekle("kim_yakti", lambda: (_kim_log or [])[-200:])
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
