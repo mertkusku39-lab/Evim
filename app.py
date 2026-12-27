@@ -5191,6 +5191,9 @@ PUMP_KEEP_DAYS = 8
 PUMP_MAX_GAP = 300       # iki okuma arasi bundan uzunsa (Evim kapaliydi) arayi sayma
 
 
+_pump_iz = collections.deque(maxlen=120)     # teshis: guc her degistiginde (zaman, W, anahtar), ozet.json
+
+
 def _pump_path():
     return os.path.join(DATA_DIR, "hidrofor.json")
 
@@ -5212,6 +5215,8 @@ def track_pump(devs, now):
     last = log.get("last") or {}
     days = log.get("days") or {}
     day = time.strftime("%Y-%m-%d", time.localtime(now))
+    if not _pump_iz or _pump_iz[-1][1] != w:
+        _pump_iz.append((int(now), w, bool(p.get("on"))))
     running = w > PUMP_RUN_W
     lt, lw = last.get("t"), last.get("w")
     if lt and isinstance(lw, (int, float)) and 0 < now - lt <= PUMP_MAX_GAP:
@@ -9398,6 +9403,8 @@ def _rapor_ev(t0):
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("kim_yakti", lambda: (_kim_log or [])[-200:])
+    ekle("hidrofor", lambda: {"kayit": _load_json(_pump_path()), "iz": list(_pump_iz),
+                              "cihazlar": [[d["name"], d.get("online"), d.get("on"), d.get("power"), d.get("current"), d.get("site"), "well" in d, d.get("category")] for d in devs if d.get("pump")]})
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
