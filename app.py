@@ -516,10 +516,19 @@ def _load_json(path):
 
 
 def _save_json(path, data):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False)
-    os.replace(tmp, path)
+    # her is parcacigina ayri gecici dosya: ortak ".tmp" kullanilinca ayni anda yazan iki istek yarim dosya
+    # birakiyordu, sonraki okuma bos donup gecmisi siliyordu (hidrofor kaydi, 2026-12-27)
+    tmp = f"{path}.{threading.get_ident()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # --- Ayarlar: Mert'in yazdirdigi uyari / kurallar, tikla ac-kapat (Mert 2026-12-12) ---------------
@@ -1064,12 +1073,20 @@ WELL_KEEP_DAYS = 7
 WELL_ALARM_MIN = 30   # Mert 2026-12-12: 30 dk'dan uzun calisirsa uyari (Tamam'a basinca o calisma icin gider)
 
 
+_well_lock = threading.Lock()
+
+
 def _well_path():
     return os.path.join(DATA_DIR, "kuyu.json")
 
 
 def track_well(d, now):
     """Kuyu calismaya basladiginda/durdugunda kaydet. d'ye 'well_since' (calisiyorsa baslama zamani) ekler."""
+    with _well_lock:
+        _track_well(d, now)
+
+
+def _track_well(d, now):
     log = _load_json(_well_path())
     runs, cur = log.get("runs", []), log.get("cur", {})
     running = bool(d["online"] and d["well"]["running"])
@@ -1097,14 +1114,15 @@ def track_well(d, now):
 def _well_prune(ids):
     """Artik kuyu olmayan (silinmis / adi degismis) cihazlarin 'calisiyor' kaydi kalmasin (2026-12-11: 6 Aralik'tan
     beri calisiyor gorunuyordu, oysa Kuyu anahtari kapali)."""
-    log = _load_json(_well_path())
-    cur = log.get("cur", {})
-    eski = [k for k in cur if k not in ids]
-    if eski:
-        for k in eski:
-            cur.pop(k, None)
-        log["cur"] = cur
-        _save_json(_well_path(), log)
+    with _well_lock:
+        log = _load_json(_well_path())
+        cur = log.get("cur", {})
+        eski = [k for k in cur if k not in ids]
+        if eski:
+            for k in eski:
+                cur.pop(k, None)
+            log["cur"] = cur
+            _save_json(_well_path(), log)
 
 
 _shadow = {}   # cihaz id -> (zaman, durum listesi)
@@ -5203,8 +5221,97 @@ def _koy_pump(devs):
     return next((d for d in pumps if d.get("site") == "Köy" or is_koy(d["name"])), pumps[0] if pumps else None)
 
 
+def _pump_fiyat(devs):
+    # koy faturasindaki tek fiyat (Mert 2026-12-27); yoksa koy analizorunun bu ayki tuketimine gore kademe
+    a = _koy_analizor(devs)
+    price = _prices.get(a["id"]) if a else None
+    if price is None:
+        ay = (_energy_log.get(a["id"], {}) if a else {}).get("month_kwh", 0) or 0
+        price = TARIFF["high"] if ay > TARIFF["limit"] else TARIFF["low"]
+    return price
+
+
+def _pump_gunler(pts, fiyat, simdi):
+    """[(zaman sn, W)] guc raporlarindan gun gun kayit. Tuya sadece deger degisince rapor eder: deger bir sonrakine kadar gecerli."""
+    pts, out, calisti = sorted(pts), {}, False
+    for i, (t, w) in enumerate(pts):
+        son = min(pts[i + 1][0] if i + 1 < len(pts) else simdi, t + 3600)
+        cal = w > PUMP_RUN_W
+        ilk = cal and not calisti
+        while t < son:                                   # gece yarisini asan calismayi gunlere bol
+            lt = time.localtime(t)
+            bitis = min(son, time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1)))
+            if cal:
+                e = out.setdefault(time.strftime("%Y-%m-%d", lt), {"sec": 0, "wh": 0.0, "tl": 0.0, "starts": 0, "max_w": 0})
+                e["sec"] = int(e["sec"] + bitis - t)
+                e["wh"] = round(e["wh"] + w * (bitis - t) / 3600, 2)
+                e["tl"] = round(e["wh"] / 1000 * fiyat, 3)
+                e["starts"] += ilk
+                e["max_w"] = int(max(e["max_w"], w))
+                ilk = False
+            t = bitis
+        calisti = cal
+    return out
+
+
+_pump_lock = threading.Lock()
+_pump_onarim = {"durum": None}
+
+
+def _pump_onar(p, fiyat):
+    """Silinen gunleri geri getir (acilista bir kez): gece yedekleri + Tuya'nin 7 gunluk guc kayitlari. Gun basina uzun olan kalir."""
+    simdi, kaynak = time.time(), []
+    iz = _pump_onarim
+    try:
+        kls = os.path.join(YEDEK.YER, YEDEK.KLASOR)
+        for f in YEDEK.liste()[-8:]:
+            with zipfile.ZipFile(os.path.join(kls, f)) as z:
+                ad = next((n for n in z.namelist() if n.endswith("veri/hidrofor.json")), None)
+                if ad:
+                    kaynak.append(json.loads(z.read(ad)).get("days") or {})
+        iz["yedek"] = [{k: v.get("sec") for k, v in x.items()} for x in kaynak]
+    except Exception as e:  # noqa: BLE001
+        iz["yedek_hata"] = str(e)[:100]
+    pts, son = {}, int(simdi * 1000)
+    try:
+        for _ in range(30):
+            logs = cloud.report_logs(p["id"], "cur_power", int((simdi - 7 * 86400) * 1000), son)
+            yeni = {int(x["event_time"]): float(x["value"]) / 10 for x in logs if x.get("value") not in (None, "")}
+            if not set(yeni) - set(pts):
+                break
+            pts.update(yeni)
+            son = min(yeni) - 1
+            time.sleep(1)
+    except Exception as e:  # noqa: BLE001
+        iz["tuya_hata"] = str(e)[:100]
+    iz["tuya"] = len(pts)
+    if pts:
+        kaynak.append(_pump_gunler([(t / 1000, w) for t, w in pts.items()], fiyat, simdi))
+        iz["tuya_gunler"] = kaynak[-1]
+    esik = time.strftime("%Y-%m-%d", time.localtime(simdi - PUMP_KEEP_DAYS * 86400))
+    with _pump_lock:
+        log = _load_json(_pump_path())
+        days = log.setdefault("days", {})
+        for k in kaynak:
+            for g, e in k.items():
+                if g >= esik and (g not in days or e.get("sec", 0) > days[g].get("sec", 0)):
+                    days[g] = e
+        _save_json(_pump_path(), log)
+    iz["durum"] = "bitti"
+
+
 def track_pump(devs, now):
     """Hidroforun cektigi gucten gunluk calisma suresi, kWh ve TL. Iki okuma arasi ortalama guc x sure."""
+    with _pump_lock:
+        p = _track_pump(devs, now)
+        baslat = p and not DEMO and _pump_onarim["durum"] is None
+        if baslat:
+            _pump_onarim["durum"] = "basladi"
+    if baslat:
+        threading.Thread(target=_pump_onar, args=(p, _pump_fiyat(devs)), daemon=True).start()
+
+
+def _track_pump(devs, now):
     p = _koy_pump(devs)
     if not p:
         return
@@ -5223,14 +5330,8 @@ def track_pump(devs, now):
         dt = now - lt
         e = days.setdefault(day, {"sec": 0, "wh": 0.0, "tl": 0.0, "starts": 0, "max_w": 0})
         wh = (lw + w) / 2 * dt / 3600
-        # TL: koy analizorunun bu ayki tuketimine gore kademe (240 kWh ustu yuksek fiyat)
-        a = _koy_analizor(devs)
-        ay = (_energy_log.get(a["id"], {}) if a else {}).get("month_kwh", 0) or 0
-        price = _prices.get(a["id"]) if a else None      # koy faturasindaki tek fiyat (Mert 2026-12-27)
-        if price is None:
-            price = TARIFF["high"] if ay > TARIFF["limit"] else TARIFF["low"]
         e["wh"] = round(e["wh"] + wh, 2)
-        e["tl"] = round(e.get("tl", 0) + wh / 1000 * price, 3)
+        e["tl"] = round(e.get("tl", 0) + wh / 1000 * _pump_fiyat(devs), 3)
         if running or lw > PUMP_RUN_W:
             e["sec"] = int(e["sec"] + dt)
         if running and not last.get("run"):
@@ -5245,6 +5346,7 @@ def track_pump(devs, now):
         p["pump_since"] = since
     _save_json(_pump_path(), {"name": p["name"], "days": days,
                               "last": {"t": int(now), "w": w, "run": running, "since100": since}})
+    return p
 
 
 @app.route("/api/hidrofor-rapor")
@@ -9403,7 +9505,7 @@ def _rapor_ev(t0):
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("kim_yakti", lambda: (_kim_log or [])[-200:])
-    ekle("hidrofor", lambda: {"kayit": _load_json(_pump_path()), "iz": list(_pump_iz),
+    ekle("hidrofor", lambda: {"kayit": _load_json(_pump_path()), "iz": list(_pump_iz), "onarim": _pump_onarim,
                               "cihazlar": [[d["name"], d.get("online"), d.get("on"), d.get("power"), d.get("current"), d.get("site"), "well" in d, d.get("category")] for d in devs if d.get("pump")]})
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])

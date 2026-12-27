@@ -1266,7 +1266,7 @@ async function showPump() {
         <tr><td>Kaç kez çalıştı</td><td class="r">${x.starts}</td></tr>
         <tr><td>Harcadığı elektrik</td><td class="r">${num(x.kwh, 2)} kWh</td></tr></table>`;
     }).join("") + `<table style="margin-top:10px"><tr class="tot"><td>Son 1 hafta toplam</td><td class="r">${dur(r.total.sec)} · ${num(r.total.kwh, 2)} kWh · ${num(r.total.tl, 2)} TL</td></tr></table>
-      <div class="note">Hidroforun çektiği watt'tan hesaplanır (20 W üstü çalışıyor sayılır). Fiyat köyün bu ayki tüketimine göre kademeli. Evim kapalıyken geçen süre sayılmaz.</div>`;
+      <div class="note">Hidroforun çektiği watt'tan hesaplanır (20 W üstü çalışıyor sayılır). Fiyat son köy faturasından. Evim kapalıyken geçen süre sayılmaz.</div>`;
   } catch (e) { $("pumpBody").textContent = "Yüklenemedi: " + e.message; }
 }
 
