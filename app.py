@@ -8476,8 +8476,8 @@ TOLAY_BIRLESTIR = 90     # ayni kamerada 90 sn icindeki gorulmeler tek olay (bah
 TOLAY_ONCE, TOLAY_SONRA = 15, 20   # izlerken olaydan 15 sn once basla, son gorulmeden 20 sn sonra bitir
 
 
-def _tanima_olay_kaydet(cid, ad, bulunan, kare=None):
-    now = int(time.time())
+def _tanima_olay_kaydet(cid, ad, bulunan, kare=None, t=None):
+    now = int(t or time.time())
     RAPOR.olay_kare(cid, ad, bulunan, kare, now)
     with _tolay_lock:
         lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
@@ -8598,17 +8598,76 @@ GKAPI = garaj_kapi.GarajKapi(lambda: _load_json(GARAJ_KAPI_PATH), lambda k: _sav
                              lambda t: time.strftime("%H:%M", time.gmtime(t + 3 * 3600)))
 
 
-def _garaj_araba(renk, yon, t0, t1, p, kare):
-    """Kapidan araba gecti: bildirim + Kamera olaylari (o an kayittan izlenir, rapora da girer)."""
-    GKAPI.araba_ekle(t0, renk, yon)
-    if ayar("garaj_kapi"):
-        bildirim(f"{renk[0].upper()}{renk[1:]} araba {yon}", f"Köy garaj kapısı · saat {GKAPI.saat(t0)}", "garaj-araba", sayfa="kam")
-        cid = next((c for c, a, _ in _tanima_kameralar() if _kumes_kam(a)), None)
-        if cid:
-            _tanima_olay_kaydet(cid, "Kümes kamerası", {"car": p}, kare)
+_garaj_gec = {"son": "", "kay": (0, 0)}
 
 
-GARABA = garaj_kapi.Arabalar(lambda kare, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [kare])["r"][0], _garaj_araba)
+def _kayit_kareler(cid, t0, t1):
+    """[t0, t1] arasi kayittan saniyede bir kare: [(t, jpeg)]. Suren parcanin .ts dosyasindan da okunur."""
+    out = []
+    for p in KAYIT.parcalar(cid, t0, t1):
+        if p["t"] >= t1 or p["t"] + p["sure"] <= t0:
+            continue
+        a = KAYIT.aktif.get(cid)
+        yol = KAYIT.yol(cid, p["dosya"]) if p.get("dosya") else os.path.join(
+            os.path.dirname(a["dosya"]), "." + os.path.basename(a["dosya"])[:-4] + ".ts") if a else None
+        if not yol or not os.path.exists(yol):
+            continue
+        bas = max(t0, p["t"])
+        sure = min(t1, p["t"] + p["sure"]) - bas
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-skip_loop_filter", "all", "-ss", str(bas - p["t"]), "-i", yol,
+                            "-t", str(sure), "-an", "-vf", "fps=1,scale=960:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
+                           capture_output=True, timeout=240, preexec_fn=lambda: os.nice(5)).stdout
+        for i, k in enumerate(x for x in r.split(b"\xff\xd8\xff") if x):
+            out.append((int(bas) + i, b"\xff\xd8\xff" + k))
+    return sorted(out, key=lambda x: x[0])
+
+
+def _garaj_araba_bak(t0, t1):
+    """Kapi acikken gecen arabalar: canli bakis 4 saniyede bir kare verdigi icin 8 saniyelik gecisi kaciriyor, kayda bakilir."""
+    cid = next((c for c, a, _ in _tanima_kameralar() if _kumes_kam(a)), None)
+    if KAYIT is None or not cid:
+        return
+    bas = time.time()
+    kareler = _kayit_kareler(cid, t0, t1)
+    coz = time.time() - bas
+    bakis = [(t, k, TANIMA.tani(k)) for t, k in kareler]
+    bulunan = []
+    if bakis:
+        en, boy = TANIMA.istek({"mod": "renk", "kutular": []}, [kareler[0][1]])["boy"]
+        bulunan = garaj_kapi.gecisler(bakis, en, boy, lambda k, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [k])["r"][0], _garaj_gec["kay"])
+    _garaj_gec["son"] = f"{GKAPI.saat(t0)}: {len(kareler)} kare, çözme {coz:.0f} sn, toplam {time.time() - bas:.0f} sn, {len(bulunan)} araba"
+    for x in bulunan:
+        GKAPI.araba_ekle(x["t0"], x["renk"], x["yon"])
+        bildirim(f"{x['renk'][0].upper()}{x['renk'][1:]} araba {x['yon']}", f"Köy garaj kapısı · saat {GKAPI.saat(x['t0'])}", "garaj-araba", sayfa="kam")
+        _tanima_olay_kaydet(cid, "Kümes kamerası", {"car": x["p"]}, x["kare"], t=x["t0"])
+
+
+def _garaj_araba_loop():
+    """Kapi acilinca bekler; kapaninca (acik kalirsa 2 dakikada bir, en cok 10 dakika) kayda bakar."""
+    bakilan = time.time()      # bu ana kadarki kayda bakildi
+    while True:
+        time.sleep(4)
+        try:
+            if not (ayar("garaj_kapi") and ayar("kamera_tanima")):
+                bakilan = time.time()
+                continue
+            ac, kapa = GKAPI.son_acilis()
+            now = time.time()
+            if not ac or (kapa and kapa + 8 <= bakilan):
+                continue
+            bas = max(bakilan, ac - 10)
+            bit = kapa + 8 if kapa else now - 12
+            if bas > ac + 600:         # uzun suredir acik: sadece kapanirken bak
+                if not kapa:
+                    continue
+                bas = max(bas, kapa - 60)
+            if (kapa and now < bit + 12) or (not kapa and bit - bas < 110):
+                continue
+            bit = min(bit, bas + 120)
+            bakilan = bit
+            _garaj_araba_bak(bas, bit)
+        except Exception as e:  # noqa: BLE001
+            _garaj_gec["son"] = f"hata: {e}"[:200]
 
 
 GARAJ_REF = os.path.join(DATA_DIR, "garaj_kapi_ref2.jpg")   # kapinin garaj_kapi.KUTULAR'daki yerinde goruldugu kare (kamera kayarsa buna gore bulunur)
@@ -8628,7 +8687,7 @@ def _garaj_kare(cid, ad, kare, bulunan):
         with open(GARAJ_REF, "wb") as f:
             f.write(kare)
         _garaj_ref["kare"] = kare
-    GARABA.bak(bulunan, o["boy"][0], o["boy"][1], GKAPI.kipirdadi(), kare, kay=o.get("kay"))
+    _garaj_gec["kay"] = tuple((o.get("kay") or (0, 0))[:2])
 
 
 def _izci_ara(ad, sn):
@@ -8763,7 +8822,7 @@ def _rapor_ev(t0):
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("kumes_insan", lambda: IZCI.kumes_ham)
-    ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi")))
+    ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi"), araba_bakis=_garaj_gec["son"], kay=_garaj_gec["kay"]))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
     return out
@@ -9749,6 +9808,7 @@ if __name__ == "__main__":
     if not DEMO:
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
+        threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()

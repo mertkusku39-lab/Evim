@@ -119,6 +119,12 @@ class GarajKapi:
                 return False
             return (self.durum == "acik" and now - self.t < 600) or self.neden == "arada" or (self.aday == "acik" and self.durum == "kapali")
 
+    def son_acilis(self):
+        """(son acilis ani, ondan sonraki kapanis ani) ya da (acilis, None); hic yoksa (None, None)."""
+        with self.kilit:
+            ac = next((o[0] for o in reversed(self.olaylar) if o[1] == "acik"), None)
+            return ac, next((o[0] for o in self.olaylar if ac and o[1] == "kapali" and o[0] >= ac), None)
+
     def araba_ekle(self, t, renk, yon):
         with self.kilit:
             self.olaylar.append([int(t), f"{renk} araba {yon}"])
@@ -132,10 +138,12 @@ class GarajKapi:
 
 
 # --- Kapidan gecen araba (Mert 2026-12-27: "iceri hangi renk araba girdi falan soylermisin")
-KAPI_ESIK = 140 / 540      # kapinin esigi: kutusunun alti bundan asagida olan araba iceride (sokaktaki araba yukarida kalir)
+KAPI_ESIK = 135 / 540      # kutusunun alti en az bir kez bundan asagi inen araba kapidan gecmistir
+SOKAK_ALT = 108 / 540      # karsida park edenlerin alti ~98'de kalir
 ARABA_SOL = 0.345          # kapi ve ic yol karenin bu kisminin saginda
-ARABA_P = 0.35             # kapi acikken; agac arkasinda ve kucuk gorundugu icin dusuk
-ARABA_BITTI_SN = 15        # bu kadar sure yeni konumda gorulmezse gecis bitmis sayilir
+ARABA_P = 0.3              # agac ve telin arkasinda gorundugu icin dusuk
+ARABA_BITTI_SN = 12        # bu kadar sure gorulmezse gecis bitmis sayilir
+DURAN_KARE = 5             # ayni yerde bu kadar karede gorulen araba park etmistir
 YON_FARK = 0.03
 
 
@@ -166,58 +174,40 @@ def _ayni_yer(a, b):
     return all(abs(x - y) < 0.025 for x, y in zip(a, b))
 
 
-class Arabalar:
-    """Kapi acikken (ve kapandiktan sonraki 30 sn) gorulen arabayi izler. renk_al(kare, kutu) -> [mavi, yesil, kirmizi];
-    gecti(metin, renk, yon, t0, t1, p, kare) gecis bitince bir kez cagrilir."""
-
-    def __init__(self, renk_al, gecti):
-        self.renk_al, self.gecti = renk_al, gecti
-        self.iz = []            # bu gecisteki gorulmeler: (t, kutu, p, renk, kare)
-        self.park = []          # kapi kapaliyken duran arabalar: [kutu, t]
-        self.kapandi_t = 0
-        self.son = None
-
-    def bak(self, liste, en, boy, acik, kare, now=None, kay=None):
-        """kay: kameranin kaymasi [dx, dy, ..]. liste: tanima sonucu (piksel kutular); en, boy: karenin olcusu; acik: kapi su an kapali DEGIL mi."""
-        now = now or time.time()
-        if acik:
-            self.kapandi_t = now
-        aday = []
+def gecisler(bakislar, en, boy, renk_al, kay=(0, 0)):
+    """Kapi acikken saniyede bir alinan karelerden gecen arabalar -> [{t0, t1, renk, yon, p, kare}].
+    bakislar: [(t, kare, tanima listesi)]; renk_al(kare, kutu) -> [mavi, yesil, kirmizi].
+    Araba kapidan ~8 saniyede gecip saga, iceri dogru gidiyor (27 Aralik 15:11 kaydi). Sokakta park edenler ayni yerde
+    durduklari icin, sokaktan gecenler de esigin bu yanina hic inmedikleri icin sayilmaz."""
+    hepsi = []
+    for i, (t, _, liste) in enumerate(bakislar):
         for x in liste:
-            if x["s"] not in ("car", "truck", "bus") or x["p"] < ARABA_P:
-                continue
-            a, b, w, h = x["k"]
-            k = [a / en, b / boy, w / en, h / boy]
-            kx, ky = (kay or (0, 0))[:2]
-            if k[1] + k[3] > KAPI_ESIK + ky and k[0] + k[2] / 2 > ARABA_SOL + kx and k[2] > 0.04:
-                aday.append((x["p"], k))
-        self.park = [[k, t] for k, t in self.park if now - t < 6 * 3600]
-        pencere = now - self.kapandi_t < 30
-        for p, k in sorted(aday, key=lambda x: -x[0]):
-            duran = next((d for d in self.park if _ayni_yer(d[0], k)), None)
-            if duran:
-                duran[1] = now
-                continue
-            if not pencere and not self.iz:
-                self.park.append([k, now])
-                continue
-            if self.iz and _ayni_yer(self.iz[-1][1], k):     # durdu: gecis zamani uzamasin
-                break
-            orta = [k[0] + k[2] * .25, k[1] + k[3] * .45, k[2] * .5, k[3] * .3]      # govde; cam ve tekerlek disarida
-            self.iz.append((now, k, p, self.renk_al(kare, orta), kare))
-            break
-        if self.iz and now - self.iz[-1][0] >= ARABA_BITTI_SN:
-            self._bitir(now)
-
-    def _bitir(self, now):
-        iz, self.iz = self.iz, []
-        self.park.append([iz[-1][1], now])       # iceride durduysa yeniden sayilmasin
-        alt = [k[1] + k[3] for _, k, *_ in iz]
+            if x["s"] in ("car", "truck", "bus") and x["p"] >= ARABA_P:
+                a, b, w, h = x["k"]
+                hepsi.append((i, t, x["p"], [a / en, b / boy, w / en, h / boy]))
+    iz = {}
+    for i, t, p, k in hepsi:
+        if k[1] + k[3] < SOKAK_ALT + kay[1] or k[0] + k[2] / 2 < ARABA_SOL + kay[0] or k[2] < 0.04:
+            continue
+        if len({j for j, _, _, q in hepsi if j != i and _ayni_yer(k, q)}) >= DURAN_KARE:
+            continue
+        if i not in iz or p > iz[i][1]:
+            iz[i] = (t, p, k)
+    gruplar = []
+    for i in sorted(iz):
+        if gruplar and iz[i][0] - gruplar[-1][-1][1][0] <= ARABA_BITTI_SN:
+            gruplar[-1].append((i, iz[i]))
+        else:
+            gruplar.append([(i, iz[i])])
+    out = []
+    for g in gruplar:
+        alt = [k[1] + k[3] for _, (_, _, k) in g]
+        if max(alt) < KAPI_ESIK + kay[1]:
+            continue
         fark = alt[-1] - alt[0]
-        yon = "girdi" if fark > YON_FARK else "çıktı" if fark < -YON_FARK else "geçti"
-        # renk: en buyuk goruldugu andaki; ayni ad en cok cikiyorsa o
-        adlar = [renk_adi(r) for _, _, _, r, _ in iz]
-        buyuk = max(range(len(iz)), key=lambda i: iz[i][1][2] * iz[i][1][3])
-        renk = max(set(adlar), key=lambda a: (adlar.count(a), a == adlar[buyuk]))
-        self.son = {"t": int(iz[0][0]), "renk": renk, "yon": yon, "gorulme": len(iz)}
-        self.gecti(renk, yon, iz[0][0], iz[-1][0], max(x[2] for x in iz), iz[buyuk][4])
+        i, (_, p, k) = max(g, key=lambda x: x[1][2][2] * x[1][2][3])      # en buyuk goruldugu an
+        kare = bakislar[i][1]
+        orta = [k[0] + k[2] * .25, k[1] + k[3] * .45, k[2] * .5, k[3] * .3]      # govde; cam ve tekerlek disarida
+        out.append({"t0": g[0][1][0], "t1": g[-1][1][0], "renk": renk_adi(renk_al(kare, orta)), "p": max(x[1][1] for x in g),
+                    "yon": "girdi" if fark > YON_FARK else "çıktı" if fark < -YON_FARK else "geçti", "kare": kare, "n": len(g)})
+    return out
