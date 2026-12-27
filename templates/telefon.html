@@ -830,7 +830,7 @@ function renderTanima() {
   const g = t.garaj || {}, sz = x => { const d = new Date(x * 1000), b = d.toDateString() === new Date().toDateString(); return (b ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ") + d.toTimeString().slice(0, 5); };
   const eskiBakis = !g.son_bakis || Date.now() / 1000 - g.son_bakis > 180, GK = { acik: "Açık", kapali: "Kapalı" };
   $("gkSw").className = "sw" + (t.garaj_kapi ? " on" : ""); $("gkIco").className = "ico" + (g.durum === "acik" && !eskiBakis ? " hot" : "");
-  $("gkKisa").textContent = (GK[g.durum] ? (eskiBakis ? "Son görülen: " + GK[g.durum].toLowerCase() + " · " + sz(g.son_bakis) : "Kapı " + GK[g.durum].toLowerCase() + (g.t ? " · son değişim " + sz(g.t) : "")) : "Henüz bakılmadı")
+  $("gkKisa").textContent = (GK[g.durum] ? (eskiBakis ? "Son görülen: " + GK[g.durum].toLowerCase() + " · " + sz(g.son_bakis) : "Kapı " + GK[g.durum].toLowerCase() + (g.t ? " · " + sz(g.t) : "")) : "Henüz bakılmadı")
     + (eskiBakis && g.neden && g.neden !== "arada" ? " · " + g.neden : "");
   $("gkNote").textContent = (g.olaylar || []).length ? g.olaylar.slice(0, 10).map(o => sz(o[0]) + "  " + (o[1] === "acik" ? "Kapı açıldı" : o[1] === "kapali" ? "Kapı kapandı" : o[1].charAt(0).toLocaleUpperCase("tr") + o[1].slice(1))).join("\n") : "Henüz açılıp kapandığını görmedim.";
   const sayi = (t.kameralar || []).filter(k => !k.salon).length;
