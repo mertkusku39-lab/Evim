@@ -1883,11 +1883,15 @@ const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan 
   { name: "kamelya ışıkları", code: "switch_1", label: "Veranda projektörü", type: "flood", pts: [] },
   { name: "kamelya ışıkları", code: "switch_3", label: "Veranda saçak altı", type: "flood", pts: [] },
   { name: "müşteminat 2", code: "switch_1", label: "Dış aplik", type: "flood", pts: [] },   // Mert 2026-12-27
-  { name: "müşteminat", label: "Müştemilat ışıkları", type: "flood", pts: [], cok: [["müşteminat 2", "switch_3"], ["müşteminat", "switch_1"], ["müşteminat", "switch_2"]] },   // ayni oda, iki camdan gorunur
+  { name: "müşteminat", type: "flood", pts: [], cok: [["müşteminat 2", "switch_3"], ["müşteminat", "switch_1"], ["müşteminat", "switch_2"]] },   // ayni oda, iki camdan gorunur
+  // asagidakiler gorselde ayri yer degil (hepsi ayni iki cam), sadece alttaki tuslarda tek tek durur (Mert 2026-12-27)
+  { name: "müşteminat", code: "switch_1", label: "Müştemilat içi 1", type: "flood", pts: [] },
+  { name: "müşteminat", code: "switch_2", label: "Müştemilat içi 2", type: "flood", pts: [] },
+  { name: "müşteminat 2", code: "switch_3", label: "Müştemilat içi 3", type: "flood", pts: [] },
 ];
 const EV3D_WINS = [[1.5, 1, 1.6, 1.6], [4.2, 1, 1.6, 1.6], [1.5, 4, 1.6, 1.6], [4.2, 4, 1.6, 1.6], [6.8, 4, 1.6, 1.6], [6.5, .8, 2.7, 2]];   // on cephe camlari: x, z, en, boy (ev x=10, y=16)
 function ev3dCtl(g) {
-  if (g.cok) {   // birkac tusun ortak yeri: biri aciksa acik; dokununca acik olanlar kapanir, hepsi kapaliysa hepsi acilir
+  if (g.cok) {   // birkac tusun ortak yeri: biri aciksa acik gorunur
     const C = g.cok.map(([name, code]) => ev3dCtl({ name, code })).filter(c => c && c.d.online);
     return C.length ? { d: C[0].d, cok: C, on: C.some(c => c.on) } : null;
   }
@@ -2006,7 +2010,7 @@ async function yayaTap() {   // koy tekli kapi (Mert: onay sormasin)
 function yayaBasla() { yayaT0 = Date.now(); if (k3) k3.oynat("yaya"); }
 function k3Ciz(night) {
   const v = (d, f) => d && d.online ? f(d) : null, lamba = {}, su = {};
-  EV3D.forEach((g, i) => { const c = ev3dCtl(g); lamba[K3_LAMBA[i]] = c && c.d.online ? !!c.on : null; });
+  EV3D.slice(0, K3_LAMBA.length).forEach((g, i) => { const c = ev3dCtl(g); lamba[K3_LAMBA[i]] = c && c.d.online ? !!c.on : null; });
   for (const ad in K3_SU) { const z = k3Zone(ad), c = z && zoneCtl(z); su[ad] = !!(c && c.d.online && c.on); }
   k3.ciz({ gece: night, lamba, su, kuyu: v(k3Cihaz("well"), d => !!d.well.running), depo: v(k3Cihaz("tank"), d => d.tank.full),
     hazir: v(k3Cihaz("pump"), d => !!d.pump.on), calisiyor: v(k3Cihaz("pump"), d => d.pump.running) });
@@ -2061,6 +2065,7 @@ function ev3dCizim() {   // gorsel yoksa eski cizim
 function ev3dAlt() {   // alttaki tuslar + aciklama
   let bar = "";
   EV3D.forEach((g, i) => {
+    if (g.cok) return;
     const c = ev3dCtl(g), st = !c ? null : !c.d.online ? null : c.on;
     bar += `<button class="${st === true ? "on" : st === null ? "off" : ""}" data-g="${i}">${esc(g.label)} · ${!c ? "bulunamadı" : !c.d.online ? "çevrim dışı" : c.on ? "Açık" : "Kapalı"}</button>`;
   });
@@ -2076,18 +2081,11 @@ function ev3dAlt() {   // alttaki tuslar + aciklama
   $("ehint").textContent = (k3 ? `${k3Metin("kuyu")} · ${k3Metin("depo")} · ${k3Metin("hidrofor")}. Işığa, fıskiyeye ya da kapıya dokun. ` : "Bir ışığa dokun: açar ya da kapatır. ") + `${night ? "Gece" : "Gündüz"} · gün doğumu ${evHm(t.rise)}, gün batımı ${evHm(t.set)}`;
 }
 async function ev3dTap(g) {
+  if (g.cok) return;   // toplu acma yok, lambalar tek tek acilir (Mert 2026-12-27)
   const c = ev3dCtl(g);
   if (!c) { toast(`"${g.name}" (${g.code}) bulunamadı`); return; }
   if (!c.d.online) { toast(c.d.name + " çevrim dışı"); return; }
   const v = !c.on;
-  if (c.cok) {
-    const yaz = (x, a) => { x.d.gangs.find(y => y.code === x.code).on = a; x.d.on = x.d.gangs.some(y => y.on); }, X = c.cok.filter(x => !!x.on !== v);
-    X.forEach(x => yaz(x, v)); render();
-    let ok = true;
-    for (const x of X) if (!await send(x.d, x.code, v)) { ok = false; yaz(x, !v); render(); }
-    if (ok) toast(`${g.label}: ${v ? "açıldı" : "kapandı"}`, true);
-    return;
-  }
   if (c.all) {   // cok tuslu cihaz: hepsini birlikte ac / kapat
     const eski = c.d.gangs.map(y => y.on);
     c.d.gangs.forEach(y => { y.on = v; }); c.d.on = v; render();
@@ -2241,7 +2239,7 @@ function render() {
   const favDevs = matchNames(FAVORITES, devices.filter(d => !isEnergy(d) && !isCam(d) && !isGarage(d) && !isDoor(d)));
   // sulama: vana atanmis her bolge icin nokta, sulaniyorsa yesil
   const zDots = sZones.map(zoneCtl).filter(Boolean).map(c => `<i class="${!c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
-  const eDots = EV3D.map(ev3dCtl).map(c => `<i class="${!c || !c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
+  const eDots = EV3D.filter(g => !g.cok).map(ev3dCtl).map(c => `<i class="${!c || !c.d.online ? "off" : c.on ? "on" : ""}"></i>`).join("");
   const dots = favDevs.map(d => `<i class="${!d.online ? "off" : d.on ? "on" : ""}"></i>`).join("");
   $("tabs").innerHTML = `<button class="tab ${section === "fav" ? "active" : ""}" data-s="fav">💡 Işıklar${dots ? `<span class="ldots">${dots}</span>` : ""}</button>
     <button class="tab ${section === "klima" ? "active" : ""}" data-s="klima">🌡️ İklimlendirme${klima && ((klima.remotes && klima.remotes.length) || (klima.scenes && (klima.scenes.cool || klima.scenes.heat))) ? `<span class="ldots one"><i class="${klima.ac_on ? "on" : ""}"></i></span>` : ""}</button>

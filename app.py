@@ -230,8 +230,8 @@ def _initiative_motion(v):
 
 # Mert'in verdigi tus adlari, her ekranda gecerli: (cihaz adi sade harflerle, tus) -> ad; digerleri "Tuş N"
 TUS_ADI = {("musteminat 2", "switch_1"): "Dış aplik",   # Mert 2026-12-27
-           ("musteminat", "switch_1"): "Müştemilat ışık 1", ("musteminat", "switch_2"): "Müştemilat ışık 2",
-           ("musteminat 2", "switch_3"): "Müştemilat ışık 3"}
+           ("musteminat", "switch_1"): "Müştemilat içi 1", ("musteminat", "switch_2"): "Müştemilat içi 2",
+           ("musteminat 2", "switch_3"): "Müştemilat içi 3"}
 
 
 def simplify(dev):
