@@ -504,8 +504,8 @@ class KameraIzci:
     """Arka plan dongusu. app.py verir: kameralar() -> [(id, ad, salon_mi)], son_hareket(id) -> epoch,
     adres(id) -> yayin url, bildir(baslik, metin, etiket), acik(anahtar) -> bool, saat() -> 'HH:MM'."""
     # hareket bildirimi beklemeden surekli izlenen kameralar: ad -> kac sn'de bir bakilir.
-    # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali); laptop yorulmasin diye seyrek.
-    SUREKLI = {"bahce": 5, "kumes": 10}
+    # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
+    SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
@@ -529,6 +529,7 @@ class KameraIzci:
         self.olaylar = []       # son 20 tanima (durum sayfasi icin)
         self.olay_cb = None     # fn(cid, ad, {sinif: puan}, kare): kalici olay kaydi (app.py)
         self.gorus_cb = None    # fn(cid, ad, insan, belki): surekli izlenen kameranin her bakisi (kumes gece isigi)
+        self.esik_cb = None     # fn(cid, ad, x): bu bulgu icin kac puan yeter (yoksa ESIK); kumeste uzaktaki insan icin
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
@@ -665,7 +666,7 @@ class KameraIzci:
         kumes = "kumes" in _ascii(ad)
         for liste in listeler:
             for x in liste:
-                if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]:
+                if x["s"] in ESIK and x["p"] >= x.get("esik", ESIK[x["s"]]):
                     if kumes and x["s"] not in self.KUMES_SINIF:
                         continue
                     if x["s"] == "bird" and "kanarya" in _ascii(ad):   # kafeste kus hep var (Mert 2026-12-18)
@@ -745,10 +746,14 @@ class KameraIzci:
                     self.kare_cb(cid, ad, kare, hepsi)
                 except Exception as e:  # noqa: BLE001
                     self.t.hata = f"garaj kapısı: {e}"[:160]
-            liste = [x for x in hepsi if x["s"] in ESIK and x["p"] >= ESIK[x["s"]]
+            for x in hepsi:
+                x["esik"] = (self.esik_cb and self.esik_cb(cid, ad, x)) or ESIK.get(x["s"], 9)
+            liste = [x for x in hepsi if x["p"] >= x["esik"]
                      and (not kumes or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})
+            uzak = [x for x in liste if x["esik"] < ESIK.get(x["s"], 0)]
             liste = self._hareketli(k_son, kare, liste)
+            onceki = gecmis[-2:]
             gecmis = (gecmis + [liste])[-3:]
             self.son_sk[cid] = (now, kare, gecmis)
             onayli = []
@@ -756,6 +761,8 @@ class KameraIzci:
                 kac = sum(1 for g in gecmis if any(y["s"] == x["s"] for y in g))
                 if kac >= 2 or x["p"] >= ESIK[x["s"]] + 0.2:
                     onayli.append(x)
+            # uzaktaki insan kapinin yaninda durup calisiyor olabilir: az once kipirdadigi goruldu ve hala oradaysa yeter
+            onayli += [x for x in uzak if x not in onayli and any(y["s"] == x["s"] for g in onceki for y in g)]
             self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": sorted({x["s"] for x in liste}),
                                       "duran": [k for k in ham if k not in {x["s"] for x in liste}]}
             self.son_analiz[cid] = now

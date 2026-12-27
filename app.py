@@ -8623,7 +8623,19 @@ def _izci_ara(ad, sn):
     return 3 if _kumes_kam(ad) and GKAPI.kipirdadi() else 5 if _kumes_kam(ad) and _kumes_isik_saati() else sn
 
 
+def _kumes_esik(cid, ad, x):
+    """Mert 2026-12-27: "kumes kamerasinin onunde geziniyorum, beni gormuyor". Yeni acida garaj kapisinin yanindaki insan
+    uzak ve telin/puslu camin arkasinda kaldigi icin %42-62 cikiyordu, sinir %60. Goruntunun ust yarisinda ayakta duran
+    insan icin %40 yeter (iki bakista ve kipirdayarak gorulmesi yine sart). Siyah beyaz gece goruntusunde degismez."""
+    o = GKAPI.olcum
+    if not (_kumes_kam(ad) and x["s"] == "person" and o and o["doygun"] >= 8):
+        return None
+    _, y, w, h = x["k"]
+    return 0.4 if (y + h) < o["boy"][1] * 0.5 and h > 1.5 * w else None
+
+
 IZCI.kare_cb = _garaj_kare
+IZCI.esik_cb = _kumes_esik
 IZCI.ara_cb = _izci_ara
 
 
