@@ -3,7 +3,8 @@
 
 Kapi yesil bir levha ve saga sola kayiyor; hemen solunda ayni yesil, sabit bir levha var. Kapali iken kapinin uc noktasi
 sabit levhayla ayni parlaklik ve yesillikte, acik iken yerlerinde aydinlik yol gorunur. Karsilastirma ayni karenin icinde
-oldugu icin gunes/bulut degisince sasmaz. Gece (siyah beyaz goruntu) henuz olculmedi: o sirada karar verilmez."""
+oldugu icin gunes/bulut degisince sasmaz. Gece (siyah beyaz goruntu) ve alacakaranlikta renk ise yaramaz, yandaki lamba
+da sabit levhayi parlatir: orada kapinin duzgunlugune bakilir (gece_karar)."""
 import threading
 import time
 
@@ -18,16 +19,32 @@ ONAY = 2                         # ust uste bu kadar bakista ayni sonuc (bakis ~
 KOPUK_SN = 180                   # bu kadar sure karar verilemediyse arada ne oldugu bilinmez: saat soylenmez, bildirim gitmez
 KAY_GUVEN = 0.15                 # kayma olcumune bu guvenin ustunde inanilir
 GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
+# gece: kapali levha dumduz (yayilim 4-21), acikken yerinde sokak, ev, arabalar var (77-144); 27 Aralik 18:11 acilisinda olculdu
+GECE_DUZ, GECE_KARISIK = 32, 50
 ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
+
+
+def gece_karar(olcum):
+    """Soldaki kutu agacin arkasinda, yalniz sagdaki iki kutuya bakilir. Kamera yerindeyse (kayma guveni) inanilir."""
+    yay, kay = olcum.get("yay"), olcum.get("kay")
+    if not yay or not kay or kay[2] < KAY_GUVEN:
+        return None, "gece kapı seçilemiyor"
+    if min(yay[3:]) >= GECE_KARISIK:
+        return "acik", ""
+    if max(yay[3:]) <= GECE_DUZ:
+        return "kapali", ""
+    return None, "arada"
 
 
 def karar(olcum):
     """tanima.renk_olc cevabi -> ('acik' | 'kapali' | None, neden)."""
     if olcum["doygun"] < 8:
-        return None, "gece görüntüsü"
+        return gece_karar(olcum)
     parlak = [max(1.0, sum(r) / 3) for r in olcum["r"]]
     yesil = [(r[1] - r[2]) / p for r, p in zip(olcum["r"], parlak)]      # r = [mavi, yesil, kirmizi]
     if yesil[0] < 0.07 or parlak[1] / parlak[0] < 1.2:
+        if parlak[1] / parlak[0] >= 1.2 and gece_karar(olcum)[0]:   # direk yerinde ama yesil secilmiyor: aksam alacakaranligi
+            return gece_karar(olcum)
         return None, "kapı görünmüyor (kamera oynamış ya da önü kapalı olabilir)"
     acik = kapali = 0
     for p, y in zip(parlak[2:], yesil[2:]):
@@ -75,7 +92,7 @@ class GarajKapi:
         with self.kilit:
             self.olcum = olcum
             yeni, self.neden = karar(olcum)
-            if yeni is None and self.neden != "gece görüntüsü":
+            if yeni is None and self.neden != "gece kapı seçilemiyor":
                 self.net_yok = self.net_yok or now
                 gun = 9 <= int(self.saat(now)[:2]) < 16      # alacakaranlikta secilememesi olagan
                 if gun and not self.haber and now - self.net_yok > GORMEDI_SN:

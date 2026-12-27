@@ -581,7 +581,7 @@ AYARLAR = [
     ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
-     "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece siyah beyaz görüntüde şimdilik karar verilmez. \"Kameraları izle\" açık olmalı."),
+     "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -2701,10 +2701,10 @@ def _koy_klima_calistir(ne, kimden, kaynak=""):
 @app.route("/api/anne/koy-klima/<ne>", methods=["POST"])
 @login_required
 def api_anne_koy_klima(ne):
-    """Annemlerin sayfasi (Mert 2026-12-17): koy klimasini sicak / soguk ac (koy ekranindaki 'Hemen calistir' ile ayni)."""
-    if ne not in ("cool", "heat"):
+    """Annemlerin sayfasi (Mert 2026-12-17): koy klimasini sicak / soguk ac (koy ekranindaki 'Hemen calistir' ile ayni); 2026-12-27: kapat."""
+    if ne not in ("cool", "heat", "off"):
         return jsonify(error="yok"), 404
-    return _koy_klima_calistir(ne, "annemlerin sayfasından açıldı", "Annemlerin sayfasından")
+    return _koy_klima_calistir(ne, "annemlerin sayfasından " + ("kapatıldı" if ne == "off" else "açıldı"), "Annemlerin sayfasından")
 
 
 @app.route("/api/telefon/klima/<ev>/<ne>", methods=["POST"])
@@ -9100,10 +9100,13 @@ def _garaj_araba_bak(t0, t1):
     bakis = [(t, k, TANIMA.tani(k)) for t, k in kareler]
     bulunan = []
     if bakis:
-        en, boy = TANIMA.istek({"mod": "renk", "kutular": []}, [kareler[0][1]])["boy"]
+        ilk = TANIMA.istek({"mod": "renk", "kutular": []}, [kareler[0][1]])
+        en, boy = ilk["boy"]
         bulunan = garaj_kapi.gecisler(bakis, en, boy, lambda k, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [k])["r"][0], _garaj_gec["kay"])
     _garaj_gec["son"] = f"{GKAPI.saat(t0)}: {len(kareler)} kare, çözme {coz:.0f} sn, toplam {time.time() - bas:.0f} sn, {len(bulunan)} araba"
     for x in bulunan:
+        if ilk["doygun"] < 8:      # gece goruntusu siyah beyaz: renk soylenemez
+            x["renk"] = "bir"
         GKAPI.araba_ekle(x["t0"], x["renk"], x["yon"])
         if ayar("garaj_kapi_bildirim"):
             bildirim(f"{x['renk'][0].upper()}{x['renk'][1:]} araba {x['yon']}", f"Köy garaj kapısı · saat {GKAPI.saat(x['t0'])}", "garaj-araba", sayfa="kam")
@@ -10222,7 +10225,7 @@ DISARI_IZINLI = ("/telefon", "/api/telefon/koy-elektrik", "/api/enerji-ajanda", 
 
 # Annemlerin linki (Mert 2026-12-17): ayri port, sadece /anne sayfasi (Funnel https 8443 -> 127.0.0.1:5002)
 ANNE_PORT = int(CONFIG.get("anne_port", 5002))
-ANNE_IZINLI = ("/anne", "/static/ev-gorsel.js", "/api/anne/koy3d", "/koy3d/resim", "/static/koy3d.js", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
+ANNE_IZINLI = ("/anne", "/static/ev-gorsel.js", "/api/anne/koy3d", "/koy3d/resim", "/static/koy3d.js", "/giris", "/api/surum", "/api/telefon/dis-kapi", "/api/anne/isiklar", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/koy-hepsi-kapat", "/api/anne/koy-klima/cool", "/api/anne/koy-klima/heat", "/api/anne/koy-klima/off", "/api/anne/push", "/telefon-sw.js", "/static/anne.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
 def _disari_app(environ, start_response, izinli=None, ana="/telefon"):

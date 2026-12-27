@@ -44,14 +44,17 @@ def _ortusme(a, b):
 
 # ---------------------------------------------------------------- isci surec (opencv sadece burada) ---------------
 def renk_olc(img, kutular, np):
-    """0-1 kutularin ortanca rengi [mavi, yesil, kirmizi] ve karenin renkliligi (siyah beyaz gece goruntusunde ~0)."""
+    """0-1 kutularin ortanca rengi [mavi, yesil, kirmizi], icindeki parlaklik yayilimi (yay) ve karenin renkliligi
+    (siyah beyaz gece goruntusunde ~0)."""
     H, W = img.shape[:2]
     kucuk = img[::8, ::8].astype(int)
-    r = []
+    r, yay = [], []
     for x, y, w, h in kutular:
         p = img[int(y * H):max(int(y * H) + 1, int((y + h) * H)), int(x * W):max(int(x * W) + 1, int((x + w) * W))]
         r.append([round(float(v), 1) for v in np.median(p.reshape(-1, 3), axis=0)])
-    return {"r": r, "boy": [W, H], "doygun": round(float((kucuk.max(axis=2) - kucuk.min(axis=2)).mean()), 1)}
+        az, cok = np.percentile(p.mean(axis=2), (10, 90))
+        yay.append(round(float(cok - az), 1))
+    return {"r": r, "yay": yay, "boy": [W, H], "doygun": round(float((kucuk.max(axis=2) - kucuk.min(axis=2)).mean()), 1)}
 
 
 def kayma_olc(img, ref, cv2, np):
