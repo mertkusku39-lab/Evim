@@ -585,7 +585,7 @@ addEventListener("resize", () => { clearTimeout(nEkran.t); nEkran.t = setTimeout
 <div class="ask" id="ask"><div class="box"><div class="q" id="askQ"></div><div class="s">Emin misin?</div>
   <div class="row"><button id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 
-<script src="/static/koy3d.js?v=15"></script>
+<script src="/static/koy3d.js?v=16"></script>
 <script>
 const ICONS = {
   light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
@@ -1882,9 +1882,15 @@ const EV3D = [   // name = Tuya cihaz adi, code = tus (switch_N); noktalar plan 
   { name: "kümes tarafı lambalar", code: "switch_2", label: "Kümes saçak altı", type: "flood", pts: [] },
   { name: "kamelya ışıkları", code: "switch_1", label: "Veranda projektörü", type: "flood", pts: [] },
   { name: "kamelya ışıkları", code: "switch_3", label: "Veranda saçak altı", type: "flood", pts: [] },
+  { name: "müşteminat 2", code: "switch_1", label: "Dış aplik", type: "flood", pts: [] },   // Mert 2026-12-27
+  { name: "müşteminat", label: "Müştemilat ışıkları", type: "flood", pts: [], cok: [["müşteminat 2", "switch_3"], ["müşteminat", "switch_1"], ["müşteminat", "switch_2"]] },   // ayni oda, iki camdan gorunur
 ];
 const EV3D_WINS = [[1.5, 1, 1.6, 1.6], [4.2, 1, 1.6, 1.6], [1.5, 4, 1.6, 1.6], [4.2, 4, 1.6, 1.6], [6.8, 4, 1.6, 1.6], [6.5, .8, 2.7, 2]];   // on cephe camlari: x, z, en, boy (ev x=10, y=16)
 function ev3dCtl(g) {
+  if (g.cok) {   // birkac tusun ortak yeri: biri aciksa acik; dokununca acik olanlar kapanir, hepsi kapaliysa hepsi acilir
+    const C = g.cok.map(([name, code]) => ev3dCtl({ name, code })).filter(c => c && c.d.online);
+    return C.length ? { d: C[0].d, cok: C, on: C.some(c => c.on) } : null;
+  }
   const d = matchNames([g.name], devices.filter(x => x.switch_code || x.gangs))[0]; if (!d) return null;
   if (!g.code && d.gangs) return { d, all: true, code: null, on: d.gangs.some(x => x.on) };   // tum tuslar birlikte
   const gg = d.gangs ? d.gangs.find(x => x.code === g.code) : null;
@@ -1962,7 +1968,7 @@ function ev3dLamp(g, p, st, night) {
 }
 /* ---- fotografli gorunum (Mert 2026-12-23, static/koy3d.js): gorseller sunucuda varsa cizimin yerine gelir ---- */
 let k3 = null, k3v = "", k3Bak = 0;
-const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor", "pkumes1", "pkumes2", "psacak", "pveranda", "vsacak"];   // EV3D ile ayni sira
+const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor", "pkumes1", "pkumes2", "psacak", "pveranda", "vsacak", "aplik", "mcam"];   // EV3D ile ayni sira
 const K3_SU = { cim1: /cim 1/, cim2: /cim 2/, cit: /cit/, sebze: /sebze/, musluk: /musl/ };
 const k3Zone = ad => sZones.find(z => K3_SU[ad].test(lowTr(z.name || "")));
 const k3Cihaz = alan => {   // eski, cevrim disi modul one gecmesin; "Kuyu Pompası" hidrofor sayilmasin
@@ -2073,6 +2079,14 @@ async function ev3dTap(g) {
   if (!c) { toast(`"${g.name}" (${g.code}) bulunamadı`); return; }
   if (!c.d.online) { toast(c.d.name + " çevrim dışı"); return; }
   const v = !c.on;
+  if (c.cok) {
+    const yaz = (x, a) => { x.d.gangs.find(y => y.code === x.code).on = a; x.d.on = x.d.gangs.some(y => y.on); }, X = c.cok.filter(x => !!x.on !== v);
+    X.forEach(x => yaz(x, v)); render();
+    let ok = true;
+    for (const x of X) if (!await send(x.d, x.code, v)) { ok = false; yaz(x, !v); render(); }
+    if (ok) toast(`${g.label}: ${v ? "açıldı" : "kapandı"}`, true);
+    return;
+  }
   if (c.all) {   // cok tuslu cihaz: hepsini birlikte ac / kapat
     const eski = c.d.gangs.map(y => y.on);
     c.d.gangs.forEach(y => { y.on = v; }); c.d.on = v; render();

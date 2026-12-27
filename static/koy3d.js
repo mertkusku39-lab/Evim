@@ -2,8 +2,8 @@
    Ev gorseli depoda DEGIL (depo herkese acik): sadece sunucuda veri/koy3d/ icinde, /koy3d/resim?ad=... giris yapana verir.
    Her lamba grubu taban resmin ustune "screen" katmani olarak biner. Koordinatlar 2200x1720 gorsel pikseli. */
 (function () {
-  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230]};
-  const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]], "pveranda": [[372, 577]], "pkumes1": [[1452, 826]], "pkumes2": [[1758, 1094]], "psacak": [[1306, 695], [1363, 744], [1424, 797], [1489, 854], [1560, 915], [1637, 982], [1720, 1054], [1811, 1134]], "vsacak": [[437, 561], [481, 555], [526, 549], [570, 543], [615, 537], [659, 532], [704, 526]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46, pveranda: 46, pkumes1: 46, pkumes2: 46, psacak: 34, vsacak: 30 };
+  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230]};
+  const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]], "pveranda": [[372, 577]], "pkumes1": [[1452, 826]], "pkumes2": [[1758, 1094]], "psacak": [[1306, 695], [1363, 744], [1424, 797], [1489, 854], [1560, 915], [1637, 982], [1720, 1054], [1811, 1134]], "aplik": [[1338, 748], [1389, 793]], "mcam": [[1310, 720], [1412, 822]], "vsacak": [[437, 561], [481, 555], [526, 549], [570, 543], [615, 537], [659, 532], [704, 526]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46, pveranda: 46, pkumes1: 46, pkumes2: 46, psacak: 34, vsacak: 30, aplik: 26, mcam: 32 };
   const SIG = {"kuyu": [898, 559], "depo": [1100, 497], "hazir": [1015, 550], "calisiyor": [1033, 547]};
   // kamera: dunya metresi (X sag, Y izleyiciye, Z yukari) -> gorsel pikseli
   const f = 2500, cx = 701, cy = 561, ph = 26.6 * Math.PI / 180, th = 19.6 * Math.PI / 180;
@@ -51,11 +51,11 @@
   }
   // su borusu hatti (Mert 2026-12-27 resme cizdi: evden cikip catilarin ustunden gider, uc yere iner; cit hatti ayri). Seffaf durur, sulama acilinca icinden su akar.
   // [x, y, kalinlik]: her kol evden baslar, ortak kisim ayni noktalardir. olay.boru verilmezse cizilmez (annesinin uygulamasi).
-  const HAT = [[964, 392, 15], [1100, 408, 16], [1228, 441, 17], [1246, 482, 17], [1392, 620, 18], [1650, 824, 21]],
+  const HAT = [[964, 392, 9], [1100, 408, 9.6], [1228, 441, 10.2], [1246, 482, 10.2], [1392, 620, 10.8], [1650, 824, 12.6]],
     BORU = {
-      cim1: [...HAT.slice(0, 4), [1142, 497, 17], [1127, 503, 17], [1125, 592, 17], [936, 636, 17]],
-      cim2: [...HAT, [1533, 861, 21], [1520, 868, 21], [1518, 956, 21], [1488, 932, 21], [1296, 970, 21]],
-      sebze: [...HAT, [1980, 1075, 24], [1858, 1130, 24], [1846, 1138, 24], [1844, 1248, 24], [1694, 1216, 24]],
+      cim1: [...HAT.slice(0, 4), [1142, 497, 10.2], [1127, 503, 10.2], [1125, 592, 10.2], [936, 636, 10.2]],
+      cim2: [...HAT, [1533, 861, 12.6], [1520, 868, 12.6], [1518, 956, 12.6], [1488, 932, 12.6], [1296, 970, 12.6]],
+      sebze: [...HAT, [1980, 1075, 14.4], [1858, 1130, 14.4], [1846, 1138, 14.4], [1844, 1248, 14.4], [1694, 1216, 14.4]],
       cit: [[183, 508, 9.6], [121, 518, 9.6], [55, 529, 10.2], [97, 667, 10.8], [136, 800, 11.4], [161, 909, 12], [175, 940, 12], [204, 1067, 13.2], [237, 1200, 13.8], [281, 1337, 14.4]],   // agacin arkasindan cikar, cit duvarinin ustunden iner; cok ince (Mert)
     }, BB = [20, 370, 2000, 1000], BO = .75;
   // koseleri yuvarlatilmis, esit aralikli noktalar: [x, y, kalinlik, normal x, normal y]
@@ -80,7 +80,7 @@
     for (let i = b; i >= a; i--) { const n = N[i], d = n[2] * (o - k / 2); c.lineTo(n[0] + n[3] * d, n[1] + n[4] * d); }
     c.closePath();
   };
-  const BK = .52;   // boru kalinligi (Mert 2026-12-27: "biraz incelt", "incelt az daha")
+  const BK = .52;   // boru kalinligi (Mert 2026-12-27: "biraz incelt", "incelt az daha"; cati hatti cit kadar ince)
   const boruBoya = (c, renk, f) => { c.fillStyle = renk; c.beginPath(); f(); c.fill(); };
   function boruBos(c, N, gece) {   // bos, seffaf boru: bir kez cizilir
     const hep = (renk, k, o) => boruBoya(c, renk, () => { for (const z in N) serit(c, N[z], 0, N[z].length, k * BK, o ? o * BK : 0); }), sil = k => { c.globalCompositeOperation = "destination-out"; hep("#000", k); c.globalCompositeOperation = "source-over"; };

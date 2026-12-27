@@ -31,7 +31,7 @@
   @media (max-width:699px),(max-height:520px){.evg .sahne.gece{filter:brightness(1.25)}}`;
   // Görselde yeri olan lambaların kısa adı; diğerleri cihaz adı + tuş adıyla yazılır
   const LAMBA = { yol: "Yol ışıkları", agac: "Ağaç lambası", bahce: "Bahçe ışıkları", projektor: "Projektör", pveranda: "Veranda projektörü", vsacak: "Veranda saçak altı",
-    pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı" };
+    pkumes1: "Kümes projektörü 1", pkumes2: "Kümes projektörü 2", psacak: "Kümes saçak altı", aplik: "Dış aplik" };
   const GRUP = { spot: "Ev içi spot ışıklar", kanarya: "Kanaryalar ampulü" };   // cihazın bütün tuşları birlikte
   const AD = { cim1: "Çim 1 sulama", cim2: "Çim 2 sulama", cit: "Çit boyu sulama", sebze: "Sebze sulama", musluk: "Ev musluğu" };
   const acikMi = v => v === true ? "açık" : v === false ? "kapalı" : "çevrim dışı";
@@ -139,7 +139,9 @@
       if (X[0].d.online === false) return o.toast(X[0].ad + ": çevrim dışı");
       for (const x of X) {
         const eski = x.t.on; if (eski === v) continue;
-        const koy = v => { x.t.on = v; if (x.k && D) D.lamba[x.k] = v; if (x.g && D) D.lamba[x.g] = x.d.tuslar.some(t => t.on); ciz(); };
+        const koy = v => { x.t.on = v; if (x.k && D) D.lamba[x.k] = v; if (x.g && D) D.lamba[x.g] = x.d.tuslar.some(t => t.on);
+          if (D) for (const k in D.cok || {}) D.lamba[k] = L.some(d => d.tuslar.some(t => t.on && D.cok[k].some(c => c[0] === d.id && c[1] === t.code)));   // müştemilat camları
+          ciz(); };
         bekle = Date.now() + 4500; koy(v);
         try { await post("/api/anne/isiklar", { id: x.d.id, code: x.t.code, on: v }); } catch (e) { koy(eski); o.toast("Olmadı: " + e.message); break; }
       }

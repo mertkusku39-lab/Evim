@@ -228,6 +228,10 @@ def _initiative_motion(v):
     return f"{cmd}:{key}"
 
 
+# Mert'in verdigi tus adlari, her ekranda gecerli: (cihaz adi sade harflerle, tus) -> ad; digerleri "Tuş N"
+TUS_ADI = {("musteminat 2", "switch_1"): "Dış aplik"}   # Mert 2026-12-27
+
+
 def simplify(dev):
     """Tuya'nin ham cihaz verisini panelin anlayacagi hale getir."""
     st = {s["code"]: s["value"] for s in dev.get("status", [])}
@@ -253,7 +257,8 @@ def simplify(dev):
     gangs = [c for c in ("switch_1", "switch_2", "switch_3", "switch_4", "switch_5", "switch_6")
              if isinstance(st.get(c), bool)]
     if len(gangs) > 1:
-        out["gangs"] = [{"code": c, "label": f"Tuş {i + 1}", "on": st[c]} for i, c in enumerate(gangs)]
+        ad = " ".join(_tr_ascii(dev.get("name") or "").split())
+        out["gangs"] = [{"code": c, "label": TUS_ADI.get((ad, c)) or f"Tuş {i + 1}", "on": st[c]} for i, c in enumerate(gangs)]
         out["on"] = any(g["on"] for g in out["gangs"])
     for code, (lo, hi) in BRIGHT_CODES.items():
         if code in st:
@@ -2611,10 +2616,10 @@ def api_telefon_burgaz_isik():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "d954021cf60b94536a2033798dd0e56e1fc238bbef293e7ccba6dc13745c73df"
+KOY3D_SHA = "a6bf8c946b4127d9652e015fcaf328d8b3400156fca6ff85570998ee358c6dd8"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
 def koy3d_surum():
@@ -2667,7 +2672,10 @@ KOY3D_LAMBA = {"yol": ("bahce yol aydınlatması", "switch_1"), "agac": ("bahce 
                "pkumes1": ("kümes tarafı lambalar", "switch_1"), "pkumes2": ("kümes tarafı lambalar", "switch_3"),
                "psacak": ("kümes tarafı lambalar", "switch_2"),
                "pveranda": ("kamelya ışıkları", "switch_1"),
-               "vsacak": ("kamelya ışıkları", "switch_3")}
+               "vsacak": ("kamelya ışıkları", "switch_3"),
+               "aplik": ("müşteminat 2", "switch_1")}   # Mert 2026-12-27: kapinin iki yanindaki dis aplikler
+# Birkac tusun ortak yeri: herhangi biri aciksa yanar (Mert 2026-12-27: ayni odanin lambalari, ikisi de o iki camdan gorunur)
+KOY3D_COK = {"mcam": (("müşteminat 2", "switch_3"), ("müşteminat", "switch_1"), ("müşteminat", "switch_2"))}
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
 
@@ -2698,6 +2706,15 @@ def api_anne_koy3d():
             kim[k] = {"id": d["id"], "code": code}
         elif d and not code:
             kim[k] = {"id": d["id"], "code": None}   # tum tuslari birlikte (Mert 2026-12-26: gorselden bunlar da acilsin)
+    cok = {}
+    for k, tuslar in KOY3D_COK.items():
+        durum, cok[k] = [], []
+        for ad, code in tuslar:
+            d = next(iter(_isik_bul(ad, [d for d in devs if d.get("gangs")])), None)
+            if d:
+                durum.append(tus(d, code))
+                cok[k].append([d["id"], code])
+        lamba[k] = True if True in durum else False if False in durum else None
     su = {}
     for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
         k = next((k for k, w in KOY3D_SU.items() if w in _tr_ascii(z.get("name") or "")), None)
@@ -2713,7 +2730,7 @@ def api_anne_koy3d():
                                 "tl": round(b["kwh_today"] * b["price"], 2) if b.get("kwh_today") is not None and b.get("price") else None}
     g = koy_analizor()   # koyun genel anlik akimi (Mert 2026-12-26)
     koy = None if not g else {"a": g.get("current") if g.get("online") else None}
-    return jsonify(v=koy3d_surum(), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    return jsonify(v=koy3d_surum(), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
