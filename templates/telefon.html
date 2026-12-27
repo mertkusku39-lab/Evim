@@ -330,6 +330,25 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .kov .kkap{font:inherit;font-weight:700;font-size:16px;color:#1b1404;background:linear-gradient(145deg,#ffd36b,#ffa53d);border:0;border-radius:14px;padding:13px;margin-top:14px;cursor:pointer}
 .kov .ktek{font:inherit;font-size:14px;color:#7fd3ff;background:none;border:0;padding:8px;cursor:pointer;display:none}
 </style>
+<style>/* Mert 2026-12-27: menu solda hep gorunen serit ("A olucak"); renkler ve kartlar ayni */
+  .tabbar { left:6px; right:auto; top:0; bottom:0; margin:auto 0; height:max-content; max-height:calc(100% - 12px); overflow-y:auto; scrollbar-width:none; width:60px; box-sizing:border-box;
+            flex-direction:column; justify-content:flex-start; gap:4px; padding:6px 5px; border-radius:22px; }
+  .tabbar::-webkit-scrollbar { display:none; }
+  .tabbar button { flex:none; width:100%; max-width:none; padding:10px 0 8px; border-radius:16px; font-size:9.5px; gap:4px; }
+  .wrap { padding:20px 12px 40px 76px; max-width:580px; box-sizing:border-box; }
+  .hdr { margin-left:-60px; }
+  .toast { bottom:28px; }
+  .ico { width:44px; height:44px; flex:0 0 44px; }
+  .card { padding-left:14px; padding-right:14px; }
+  #dcKart small { white-space:normal; line-height:1.2; margin-bottom:2px; } #dcKart em { display:block; margin:1px 0 0; }
+  .sgo { flex-wrap:wrap; } .sgo .ad { flex:1 1 100%; } .sgo label:first-of-type { margin-right:auto; }
+  .kat > .row .sub { white-space:normal; }
+  #pg-koy .cer { margin:0 -12px 0 -6px; } #pg-koy .tus { grid-template-columns:repeat(2, 1fr); }
+  .kevd { font-size:21px; white-space:nowrap; } #pg-klima .row { gap:10px; }
+  .kl10 { left:16px; top:202px; } .kl30 { right:16px; top:202px; }
+  .kt { padding-left:10px; padding-right:8px; gap:8px; } .kt b { white-space:nowrap; font-size:19px; }
+  @media (min-width:600px) { .tabbar { left:calc(50% - 290px + 6px); } }
+</style>
 </head>
 <body>
 <div class="wrap">
