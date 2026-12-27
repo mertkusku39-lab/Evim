@@ -292,6 +292,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .ke2{display:flex;gap:8px}.ke2>.card{flex:1;min-width:0}.ke2 b{display:block;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.ke2 em{font-style:normal;font-size:13px;font-weight:600;color:#f3d38b;white-space:nowrap}
 .kefat small{display:block;font-size:12px;color:#8e99a8;line-height:1.4}.kefat b{display:block;font-size:20px;color:#f3d38b;margin:1px 0 2px}
 .befs>.card{cursor:pointer;border:1px solid rgba(255,255,255,.1)}.befs>.card.sel{border-color:#6cc8ff;background:rgba(108,200,255,.12)}.befs b{font-size:20px}
+    .kem2 { display: flex; gap: 8px; margin: 10px 0 6px; } .kemd { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 12px; background: rgba(127,140,160,.12); }
+    .kemd small, .kemd em { display: block; font-size: 12px; font-style: normal; opacity: .7; } .kemd b { font-size: 15px; } .kemd.on b { color: #2fb56a; }
+    .kems { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1fr); gap: 6px; padding: 8px 0; border-top: 1px solid rgba(127,140,160,.18); font-size: 14px; align-items: center; }
+    .kems > div { text-align: right; font-weight: 600; white-space: nowrap; } .kems small { display: block; font-size: 11.5px; font-weight: 400; opacity: .7; min-height: 1em; }
+    .kems.bas { border: 0; padding: 4px 0; font-size: 12px; opacity: .7; } .kems.bu span { font-weight: 700; } .kems span { font-size: 13px; white-space: nowrap; }
 .ke2.befs em,#beG em{font-size:12px;font-weight:500;color:#aeb9c8}#beG small{display:block;font-size:12px;color:#8e99a8;line-height:1.45}#beG .ke2 em{display:block}#beG .keay div small{color:#f3d38b}
 .beu{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;background:rgba(80,210,140,.13);color:#bff0d3;margin-bottom:10px}.beu.k{background:rgba(255,120,90,.14);color:#ffc9ba}
 .keay.iki{grid-template-columns:minmax(0,1fr) auto}.keay.iki span small{display:block;color:#8e99a8;font-size:11.5px;font-weight:400;margin-top:1px}
@@ -480,6 +485,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
       </div>
     </div>
+    <!-- Mert 2026-12-27: hidrofor + kuyu calismasi, kendi sayfasi -->
+    <div class="card" id="kmKart">
+      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kmot'">
+        <span class="ico" id="kmIco" style="color:#6cc8ff"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20v-6h9v6"/><path d="M14 16h3a2 2 0 0 0 2-2V9"/><path d="M8 14v-3h3v3"/><path d="M19 3c-1.2 1.6-2 2.6-2 3.7a2 2 0 0 0 4 0c0-1.1-.8-2.1-2-3.7z"/></svg></span>
+        <div class="tx"><div class="nm">Hidrofor ve kuyu</div><div class="sub" id="kmKisa">Günlük çalışma süreleri</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
     <!-- Mert 2026-12-26: suluk yuzdeleri cizgi halinde; dokununca asagi dogru acilir -->
     <div class="card" id="suAna" style="display:none">
       <div class="row" role="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('acik'))">
@@ -508,6 +521,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
       </div>
       <div id="beG" style="display:none"></div>
+    </div>
+    <div class="pg kendi" id="pg-kmot">
+      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Hidrofor ve kuyu</b></div>
+      <div class="card" id="keMot">Yükleniyor…</div>
     </div>
     <div class="pg kendi" id="pg-kelek">
       <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy elektrik</b></div>
@@ -1468,8 +1485,8 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "bfat"].includes(p) ? p : "ana";
-  const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
+  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat"].includes(p) ? p : "ana";
+  const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
@@ -1477,7 +1494,7 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === ust));
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
   if (p === "bfat") setTimeout(() => { beSek(0); beAlt(1); beYukle(); }, 30);
-  if (p === "kelek") setTimeout(() => { keSek(0); keYukle(); }, 30); else if (p === "koyev") setTimeout(keYukle, 30);
+  if (p === "kelek") setTimeout(() => { keSek(0); keYukle(); }, 30); else if (p === "koyev") setTimeout(() => { keYukle(); kmYukle(); }, 30); else if (p === "kmot") setTimeout(kmYukle, 30);
   try { localStorage.telSayfa = ust; } catch (e) { /* */ }
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
   window.scrollTo(0, 0);
@@ -1537,6 +1554,24 @@ async function keYukle() {
     $("keFt").textContent = keS(f.tl, 0) + " TL"; $("keFn").textContent = keS(f.kwh, 0) + " kWh · " + f.days + " gün" + (f.fiyat ? " · kWh başına " + keS(f.fiyat, 2) + " TL" : "");
   }
 }
+const keSure = s => s < 1 ? "–" : s < 60 ? Math.round(s) + " sn" : s < 3600 ? Math.round(s / 60) + " dk" : Math.floor(s / 3600) + " sa " + Math.round(s % 3600 / 60) + " dk";
+function keMotor(m) {   // hidrofor + kuyu: su an ve gun gun son 1 hafta
+  const k = $("keMot"), b = m.gunler[0], kis = (ad, d, x) => !d ? "" : ad + (d.calisiyor ? " çalışıyor" : " bugün " + (x.sec >= 1 ? keSure(x.sec) : "çalışmadı"));
+  $("kmKisa").textContent = [kis("Hidrofor", m.hidrofor, b.h), kis("Kuyu", m.kuyu, b.k)].filter(Boolean).join(" · ");
+  const du = (ad, d) => !d ? "" : `<div class="kemd${d.calisiyor ? " on" : ""}"><small>${ad}</small><b>${!d.online ? "Çevrim dışı" : d.calisiyor ? "Çalışıyor" : "Çalışmıyor"}</b><em>${d.calisiyor && typeof d.w === "number" ? keS(d.w, 0) + " W" : d.online && !d.acik ? "Kapalı" : d.online ? "Açık, bekliyor" : ""}</em></div>`;
+  const bugun = new Date().toDateString(), dun = new Date(Date.now() - 864e5).toDateString();
+  const hu = (x, tl) => `<div>${keSure(x.sec)}<small>${[x.starts ? x.starts + " kez" : "", tl && x.tl ? keS(x.tl, x.tl < 10 ? 2 : 0) + " TL" : ""].filter(Boolean).join(" · ")}</small></div>`;
+  const top = a => m.gunler.reduce((t, g) => ({ sec: t.sec + g[a].sec, starts: t.starts + g[a].starts, tl: t.tl + (g[a].tl || 0) }), { sec: 0, starts: 0, tl: 0 });
+  const sat = (ad, h, w, c) => `<div class="kems ${c}"><span>${ad}</span>${hu(h, 1)}${hu(w, 0)}</div>`;
+  k.innerHTML = `<div class="keh">Şu an<span>canlı</span></div><div class="kem2">${du("Hidrofor", m.hidrofor)}${du("Kuyu", m.kuyu)}</div><div class="kems bas"><span>Son 1 hafta</span><div>Hidrofor</div><div>Kuyu</div></div>`
+    + m.gunler.map(g => { const t = new Date(g.gun + "T12:00:00"), s = t.toDateString(); return sat(s === bugun ? "Bugün" : s === dun ? "Dün" : t.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }), g.h, g.k, s === bugun ? "bu" : ""); }).join("")
+    + sat("Toplam", top("h"), top("k"), "bu");
+}
+async function kmYukle() {
+  if (document.hidden) return;
+  try { const r = await fetch("/api/telefon/hidrofor-kuyu", { cache: "no-store" }); if (!r.ok) throw 0; keMotor(await r.json()); } catch (e) { $("kmKisa").textContent = "Bağlantı yok"; }
+}
+setInterval(() => { if ($("pg-kmot").classList.contains("show") || $("pg-koyev").classList.contains("show")) kmYukle(); }, 10000);
 async function keSek(n) {
   $("keTg").classList.toggle("sel", !n); $("keTa").classList.toggle("sel", !!n); $("keAj").style.display = n ? "none" : ""; $("keYil").style.display = n ? "" : "none";
   if (!n) { $("beAj").innerHTML = ""; if (window.ajandaAc) ajandaAc($("keAj"), "koy"); return; }   // takvim tek: digeri bosaltilir

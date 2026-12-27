@@ -2098,6 +2098,33 @@ def api_telefon_koy_elektrik():
                    ay=None if ay is None else {"kwh": ay, "tl": round(month_cost(d["id"], ay), 2)})
 
 
+@app.route("/api/telefon/hidrofor-kuyu")
+@login_required
+def api_telefon_hidrofor_kuyu():
+    """Mert 2026-12-27: telefonda Koy > "Hidrofor ve kuyu": hidrofor ve kuyunun son 1 haftalik calismasi + su anki durumu."""
+    devs = get_devices()
+    kuyu, simdi = collections.defaultdict(lambda: [0, 0]), time.time()
+    log = _load_json(_well_path())
+    for bas, son in [(x["start"], x["end"]) for x in log.get("runs", [])] + [(b, simdi) for b in log.get("cur", {}).values()]:
+        kuyu[time.strftime("%Y-%m-%d", time.localtime(bas))][1] += 1
+        while bas < son:                                # gece yarisini asan calismayi gunlere bol
+            lt = time.localtime(bas)
+            bitis = min(son, time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1)))
+            kuyu[time.strftime("%Y-%m-%d", lt)][0] += bitis - bas
+            bas = bitis
+    satir = [{"gun": x["day"], "h": {k: x[k] for k in ("sec", "starts", "kwh", "tl")},
+              "k": {"sec": int(kuyu[x["day"]][0]), "starts": kuyu[x["day"]][1]}} for x in _pump_satir()[0]]
+
+    def durum(d, alan):
+        if not d:
+            return None
+        ac = d.get("online") is not False
+        return {"online": ac, "calisiyor": bool(ac and d[alan].get("running")), "acik": bool(ac and d.get("on")),
+                "w": d.get("power") if ac else None}
+    kuyular = sorted((d for d in devs if "well" in d), key=lambda d: d.get("online") is False)
+    return jsonify(gunler=satir, hidrofor=durum(_koy_pump(devs), "pump"), kuyu=durum(kuyular[0] if kuyular else None, "well"))
+
+
 @app.route("/api/telefon/burgaz-enerji")
 @login_required
 def api_telefon_burgaz_enerji():
@@ -5261,7 +5288,7 @@ _pump_onarim = {"durum": None}
 
 def _pump_onar(p, fiyat):
     """Silinen gunleri geri getir (acilista bir kez): gece yedekleri + Tuya'nin 7 gunluk guc kayitlari. Gun basina uzun olan kalir."""
-    simdi, kaynak = time.time(), []
+    simdi, kaynak, kuyu = time.time(), [], {}
     iz = _pump_onarim
     try:
         kls = os.path.join(YEDEK.YER, YEDEK.KLASOR)
@@ -5270,9 +5297,20 @@ def _pump_onar(p, fiyat):
                 ad = next((n for n in z.namelist() if n.endswith("veri/hidrofor.json")), None)
                 if ad:
                     kaynak.append(json.loads(z.read(ad)).get("days") or {})
+                ad = next((n for n in z.namelist() if n.endswith("veri/kuyu.json")), None)
+                for x in json.loads(z.read(ad)).get("runs", []) if ad else []:     # ayni hata kuyu kaydini da silmis olabilir
+                    kuyu[(x["id"], x["start"])] = x
         iz["yedek"] = [{k: v.get("sec") for k, v in x.items()} for x in kaynak]
     except Exception as e:  # noqa: BLE001
         iz["yedek_hata"] = str(e)[:100]
+    if kuyu:
+        with _well_lock:
+            log = _load_json(_well_path())
+            for x in log.get("runs", []):
+                kuyu[(x["id"], x["start"])] = x
+            iz["kuyu"] = [len(log.get("runs", [])), len(kuyu)]
+            log["runs"] = sorted((x for x in kuyu.values() if x["end"] >= simdi - WELL_KEEP_DAYS * 86400), key=lambda x: x["end"])
+            _save_json(_well_path(), log)
     pts, son = {}, int(simdi * 1000)
     try:
         for _ in range(30):
@@ -5350,10 +5388,7 @@ def _track_pump(devs, now):
     return p
 
 
-@app.route("/api/hidrofor-rapor")
-@login_required
-def api_pump_report():
-    """Son 7 gun, gun gun (Mert: bir aya gerek yok, kuyu gibi son 1 hafta)."""
+def _pump_satir():
     log = _load_json(_pump_path())
     days = log.get("days") or {}
     now = time.time()
@@ -5363,6 +5398,15 @@ def api_pump_report():
         e = days.get(k) or {}
         rows.append({"day": k, "sec": e.get("sec", 0), "kwh": round(e.get("wh", 0) / 1000, 3),
                      "tl": round(e.get("tl", 0), 2), "starts": e.get("starts", 0), "has": bool(e)})
+    return rows, log
+
+
+@app.route("/api/hidrofor-rapor")
+@login_required
+def api_pump_report():
+    """Son 7 gun, gun gun (Mert: bir aya gerek yok, kuyu gibi son 1 hafta)."""
+    rows, log = _pump_satir()
+    days = log.get("days") or {}
     tot = {"sec": sum(r["sec"] for r in rows), "kwh": round(sum(r["kwh"] for r in rows), 2),
            "tl": round(sum(r["tl"] for r in rows), 2), "starts": sum(r["starts"] for r in rows)}
     return jsonify(name=log.get("name"), rows=rows, total=tot, since=min(days) if days else None)
@@ -10449,7 +10493,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
