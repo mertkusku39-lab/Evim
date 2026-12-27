@@ -585,7 +585,7 @@ addEventListener("resize", () => { clearTimeout(nEkran.t); nEkran.t = setTimeout
 <div class="ask" id="ask"><div class="box"><div class="q" id="askQ"></div><div class="s">Emin misin?</div>
   <div class="row"><button id="askNo">Vazgeç</button><button class="yes" id="askYes">Evet</button></div></div></div>
 
-<script src="/static/koy3d.js"></script>
+<script src="/static/koy3d.js?v=15"></script>
 <script>
 const ICONS = {
   light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
@@ -1974,7 +1974,7 @@ async function k3Yukle() {
   try { v = (await (await fetch("/api/koy3d")).json()).v || ""; } catch (e) { return; }
   if (!v || v === k3v) return;   // yeni resim gelince ekran kendi degistirsin
   k3v = v;
-  k3 = Koy3D($("ek3"), k3v, { lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
+  k3 = Koy3D($("ek3"), k3v, { boru: true, lamba: ad => { const g = EV3D[K3_LAMBA.indexOf(ad)]; g ? ev3dTap(g) : toast("Bu projektöre henüz tuş bağlanmadı"); }, kapi: gateTap, yaya: yayaTap, su: k3Su, bilgi: k3Bilgi });
   k3.oynat("kapi", gateT0); k3.oynat("yaya", yayaT0);
   renderEv3d();
 }

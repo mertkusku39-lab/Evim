@@ -50,7 +50,7 @@
     }
   }
   // su borusu hatti (Mert 2026-12-27 resme cizdi: evden cikip catilarin ustunden gider, uc yere iner; cit hatti ayri). Seffaf durur, sulama acilinca icinden su akar.
-  // [x, y, kalinlik]: her kol evden baslar, ortak kisim ayni noktalardir. olay.boru verilmezse cizilmez.
+  // [x, y, kalinlik]: her kol evden baslar, ortak kisim ayni noktalardir. olay.boru verilmezse cizilmez (annesinin uygulamasi).
   const HAT = [[964, 392, 15], [1100, 408, 16], [1228, 441, 17], [1246, 482, 17], [1392, 620, 18], [1650, 824, 21]],
     BORU = {
       cim1: [...HAT.slice(0, 4), [1142, 497, 17], [1127, 503, 17], [1125, 592, 17], [936, 636, 17]],
