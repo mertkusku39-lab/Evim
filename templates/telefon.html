@@ -291,9 +291,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .keg{display:flex;justify-content:space-between;font-size:11.5px;color:#8e99a8;margin:10px 0 3px}.kes{display:block;width:100%;height:52px;border-radius:8px;background:rgba(255,255,255,.04)}
 .ke2{display:flex;gap:8px}.ke2>.card{flex:1;min-width:0}.ke2 b{display:block;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.ke2 em{font-style:normal;font-size:13px;font-weight:600;color:#f3d38b;white-space:nowrap}
 .kefat small{display:block;font-size:12px;color:#8e99a8;line-height:1.4}.kefat b{display:block;font-size:20px;color:#f3d38b;margin:1px 0 2px}
+.befs>.card{cursor:pointer;border:1px solid rgba(255,255,255,.1)}.befs>.card.sel{border-color:#6cc8ff;background:rgba(108,200,255,.12)}.befs b{font-size:20px}
+.ke2.befs em,#beG em{font-size:12px;font-weight:500;color:#aeb9c8}#beG small{display:block;font-size:12px;color:#8e99a8;line-height:1.45}#beG .ke2 em{display:block}#beG .keay div small{color:#f3d38b}
+.beu{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;background:rgba(80,210,140,.13);color:#bff0d3;margin-bottom:10px}.beu.k{background:rgba(255,120,90,.14);color:#ffc9ba}
+.keay.iki{grid-template-columns:minmax(0,1fr) auto}.keay.iki span small{display:block;color:#8e99a8;font-size:11.5px;font-weight:400;margin-top:1px}
 .keay{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px}.keay:first-child{border-top:0}
 .keay i{display:block;height:7px;border-radius:4px;background:#f3b35b;min-width:2px}.keay div{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.keay div small{display:block;color:#f3d38b;font-size:12px}.keay.bu{font-weight:700}
-#pg-kelek .ajd{height:40px;font-size:13px;padding-top:3px;border-radius:9px}#pg-kelek .ajd small{font-size:9px;letter-spacing:-.2px}#pg-kelek .ajgr{gap:3px}#pg-kelek .ajcal,#pg-kelek .ajdet{flex:1 1 100%}
+.kendi .ajd{height:40px;font-size:13px;padding-top:3px;border-radius:9px}.kendi .ajd small{font-size:9px;letter-spacing:-.2px}.kendi .ajgr{gap:3px}.kendi .ajcal,.kendi .ajdet{flex:1 1 100%}
 /* Mert 2026-12-26: ana sayfa kartlari kucuk */
 /* Mert 2026-12-27: ana sayfada Burgaz salon + yatak odasi derecesi */
 #dcKart{display:flex}#dcKart>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}#dcKart>div+div{border-left:1px solid rgba(255,255,255,.09);padding-left:12px}
@@ -387,6 +391,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
       <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
     </div>
+    <!-- Mert 2026-12-27: Burgaz elektrik + dogalgaz sayfasi -->
+    <div class="card" id="beKart">
+      <div class="row" role="button" onclick="koyGirdi=true;location.hash='#bfat'">
+        <span class="ico" style="color:#ffb26b"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.6 3.4 5.5 6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.2 1-3.7 2.2-4.8.3 1.4 1 2.2 1.9 2.4C10.2 8.5 10.7 5.5 12 3z"/></svg></span>
+        <div class="tx"><div class="nm">Burgaz elektrik doğalgaz</div><div class="sub" id="beKisa">Faturalar ve anlık değerler</div></div>
+        <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
     <!-- Mert 2026-12-17: Burgaz dis kapi ac -->
     <div class="card">
       <div class="row">
@@ -477,7 +489,27 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="sal" id="saList"></div>
     </div>
     </div>
-    <div class="pg" id="pg-kelek">
+    <!-- Mert 2026-12-27: Burgaz elektrik + dogalgaz, ana sayfadaki karttan acilir -->
+    <div class="pg kendi" id="pg-bfat">
+      <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Burgaz elektrik doğalgaz</b></div>
+      <div class="ke2 befs"><div class="card sel" id="beKe" role="button" onclick="beSek(0)"><small>Elektrik</small><b id="beEt">–</b><em id="beEn"></em></div>
+        <div class="card" id="beKg" role="button" onclick="beSek(1)"><small>Doğalgaz</small><b id="beGt">–</b><em id="beGn"></em></div></div>
+      <div id="beE">
+      <div class="card">
+        <div class="keh">Şu an<span id="beDurum"></span></div>
+        <div class="ke3"><div><small>Akım</small><b id="beA">–</b></div><div id="beVk"><small>Voltaj</small><b id="beV">–</b></div><div><small>Güç</small><b id="beW">–</b></div></div>
+        <div class="keg"><span>Akım, son 1 saat</span><span id="beGA"></span></div><svg class="kes" id="beSA" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+        <div class="keg"><span>Voltaj, son 1 saat</span><span id="beGV"></span></div><svg class="kes" id="beSV" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="ke2"><div class="card"><small>Bugün</small><b id="beBg">–</b><em id="beBt"></em></div><div class="card"><small>Bu ay</small><b id="beAg">–</b><em id="beAt"></em></div></div>
+      <div class="card">
+        <div class="ajsek"><button id="beTg" onclick="beAlt(0)">Günlük</button><button id="beTa" class="sel" onclick="beAlt(1)">Faturalar</button></div>
+        <div id="beAj" style="display:none"></div><div id="beFt"></div>
+      </div>
+      </div>
+      <div id="beG" style="display:none"></div>
+    </div>
+    <div class="pg kendi" id="pg-kelek">
       <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy elektrik</b></div>
       <div class="card">
         <div class="keh">Şu an<span id="keDurum"></span></div>
@@ -1436,16 +1468,17 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi", "kelek"].includes(p) ? p : "ana";
-  const alt = p === "koy" || p === "kapi" || p === "kelek";   // Koy bolumunden acilan sayfalar
+  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "bfat"].includes(p) ? p : "ana";
+  const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   if (p !== "kam") kamHepsiDur(); else kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
-  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === (alt ? "koyev" : p)));
+  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === ust));
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
+  if (p === "bfat") setTimeout(() => { beSek(0); beAlt(1); beYukle(); }, 30);
   if (p === "kelek") setTimeout(() => { keSek(0); keYukle(); }, 30); else if (p === "koyev") setTimeout(keYukle, 30);
-  try { localStorage.telSayfa = alt ? "koyev" : p; } catch (e) { /* */ }
+  try { localStorage.telSayfa = ust; } catch (e) { /* */ }
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
   window.scrollTo(0, 0);
 }
@@ -1481,19 +1514,23 @@ function keCizgi(id, yazi, g, i, renk, birim, h, payda) {
   p.forEach(x => { d += (t !== null && x[0] - t < 400 ? "L" : "M") + (300 * (1 - (son - x[0]) / 3600)).toFixed(1) + " " + (56 - 52 * (x[i] - lo) / (hi - lo)).toFixed(1); t = x[0]; });
   s.innerHTML = `<path d="${d}" fill="none" stroke="${renk}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
 }
+const keSay = (v, d, b) => typeof v === "number" ? keS(v, d) + " " + b : "–", keTl = x => x && x.tl != null ? keS(x.tl, 0) + " TL" : "";
+function anlikCiz(on, j, altV, ustV) {   // "Şu an" kutusu + bugun / bu ay; koy (ke) ve Burgaz (be) sayfalarinda ayni
+  const e = x => $(on + x);
+  e("A").textContent = keSay(j.a, 1, "A"); e("V").textContent = keSay(j.v, 0, "V");
+  e("W").textContent = typeof j.w === "number" ? (j.w >= 1000 ? keS(j.w / 1000, j.w >= 9995 ? 1 : 2) + " kW" : keS(j.w, 0) + " W") : "–";
+  e("Vk").className = typeof j.v === "number" && (j.v < altV || j.v > ustV) ? "kotu" : "";   // ev ekranlarindaki sinirla ayni
+  e("Durum").textContent = j.online ? "canlı" : "analizör çevrim dışı";
+  keCizgi(on + "SA", on + "GA", j.gecmis || [], 1, "#f3b35b", "A", 1, 1); keCizgi(on + "SV", on + "GV", j.gecmis || [], 3, "#6cc8ff", "V", 0, 6);
+  e("Bg").textContent = j.bugun ? keS(j.bugun.kwh, 1) + " kWh" : "–"; e("Bt").textContent = keTl(j.bugun);
+  e("Ag").textContent = j.ay ? keS(j.ay.kwh, 0) + " kWh" : "–"; e("At").textContent = keTl(j.ay);
+}
 async function keYukle() {
   if (document.hidden) return;
   let j; try { const r = await fetch("/api/telefon/koy-elektrik", { cache: "no-store" }); j = await r.json(); if (!r.ok) throw new Error(j.error); } catch (e) { $("keDurum").textContent = e.message && /bulunamad/.test(e.message) ? e.message : "bağlantı yok"; return; }
   keId = j.id;
-  const say = (v, d, b) => typeof v === "number" ? keS(v, d) + " " + b : "–", tl = x => x && x.tl != null ? keS(x.tl, 0) + " TL" : "";
-  $("keA").textContent = say(j.a, 1, "A"); $("keV").textContent = say(j.v, 0, "V");
-  $("keW").textContent = typeof j.w === "number" ? (j.w >= 1000 ? keS(j.w / 1000, j.w >= 9995 ? 1 : 2) + " kW" : keS(j.w, 0) + " W") : "–";
-  $("keVk").className = typeof j.v === "number" && (j.v < 210 || j.v > 230) ? "kotu" : "";   // koy ekranindaki sinirla ayni
-  $("keDurum").textContent = j.online ? "canlı" : "analizör çevrim dışı";
-  $("keKisa").textContent = j.online && typeof j.a === "number" ? [say(j.a, 1, "A"), say(j.v, 0, "V"), typeof j.w === "number" ? $("keW").textContent : ""].filter(x => x && x !== "–").join(" · ") : j.online ? "Anlık değer yok" : "Analizör çevrim dışı";
-  keCizgi("keSA", "keGA", j.gecmis, 1, "#f3b35b", "A", 1, 1); keCizgi("keSV", "keGV", j.gecmis, 3, "#6cc8ff", "V", 0, 6);
-  $("keBg").textContent = j.bugun ? keS(j.bugun.kwh, 1) + " kWh" : "–"; $("keBt").textContent = tl(j.bugun);
-  $("keAg").textContent = j.ay ? keS(j.ay.kwh, 0) + " kWh" : "–"; $("keAt").textContent = tl(j.ay);
+  anlikCiz("ke", j, 210, 230);
+  $("keKisa").textContent = j.online && typeof j.a === "number" ? [keSay(j.a, 1, "A"), keSay(j.v, 0, "V"), typeof j.w === "number" ? $("keW").textContent : ""].filter(x => x && x !== "–").join(" · ") : j.online ? "Anlık değer yok" : "Analizör çevrim dışı";
   const f = j.fatura; $("keFat").style.display = f ? "" : "none";   // Mert 2026-12-27: son faturadan beri
   if (f) {
     $("keFb").textContent = "Son faturadan beri (" + new Date(f.start + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) + ")";
@@ -1502,7 +1539,7 @@ async function keYukle() {
 }
 async function keSek(n) {
   $("keTg").classList.toggle("sel", !n); $("keTa").classList.toggle("sel", !!n); $("keAj").style.display = n ? "none" : ""; $("keYil").style.display = n ? "" : "none";
-  if (!n) { if (window.ajandaAc) ajandaAc($("keAj"), "koy"); return; }
+  if (!n) { $("beAj").innerHTML = ""; if (window.ajandaAc) ajandaAc($("keAj"), "koy"); return; }   // takvim tek: digeri bosaltilir
   const k = $("keYil"); k.textContent = "Yükleniyor…";
   try {
     if (!keId) await keYukle();
@@ -1514,6 +1551,44 @@ async function keSek(n) {
   } catch (e) { k.textContent = "Yüklenemedi, tekrar dokun."; }
 }
 setInterval(() => { if ($("pg-kelek").classList.contains("show") || $("pg-koyev").classList.contains("show")) keYukle(); }, 10000);
+// Mert 2026-12-27: Burgaz elektrik + dogalgaz (hesaplar Burgaz ekranindakiyle ayni, sunucudan gelir)
+const beGun = t => new Date(t + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "2-digit" });
+const beN = v => (+v).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+const beSatir = (bas, son, miktar, tutar, not, c) => `<div class="keay iki ${c || ""}"><span>${beGun(bas)} – ${beGun(son)}${not ? `<small>${not}</small>` : ""}</span><div>${miktar}<small>${keS(tutar, 0)} TL</small></div></div>`;
+function beSek(n) { $("beKe").classList.toggle("sel", !n); $("beKg").classList.toggle("sel", !!n); $("beE").style.display = n ? "none" : ""; $("beG").style.display = n ? "" : "none"; }
+function beAlt(n) {
+  $("beTg").classList.toggle("sel", !n); $("beTa").classList.toggle("sel", !!n); $("beAj").style.display = n ? "none" : ""; $("beFt").style.display = n ? "" : "none";
+  if (!n) { $("keAj").innerHTML = ""; if (window.ajandaAc) ajandaAc($("beAj"), "ev"); }
+}
+function beGaz(g) {
+  if (!g || !g.var) return '<div class="card"><small>Henüz doğalgaz faturası girilmedi.</small></div>';
+  const o = g.okuma, s = g.sinir, ay = a => new Date(a + "-15T12:00:00").toLocaleDateString("tr-TR", { month: "long" }), kart = (l, v, alt) => `<div class="card"><small>${l}</small><b>${v}</b><em>${alt}</em></div>`;
+  let h = "";
+  if (o) {
+    h += `<div class="ke2">${kart("Şu ana kadar", keS(o.tl, 0) + " TL", beN(o.m3) + " m³")}${o.tahmin_tl != null ? kart("Dönem sonu tahmini", "~" + keS(o.tahmin_tl, 0) + " TL", beN(o.tahmin_m3) + " m³ · " + beGun(g.son)) : ""}</div>`;
+    h += '<div class="card">';
+    if (s) h += o.gunluk > s.gunluk
+      ? `<div class="beu k"><b>Sınırın üstünde.</b> Günde ${beN(o.gunluk)} m³ gidiyor, sınır ${beN(s.gunluk)} m³. ${s.hedef > 0 ? `Kalan günlerde günde ${beN(s.hedef)} m³'ün altında kalırsan ${ay(s.ay)} ucuz fiyattan yazılır.` : `Bu dönem ${ay(s.ay)} yüksek fiyattan yazılacak.`}</div>`
+      : `<div class="beu"><b>Sınırın altında.</b> Günde ${beN(o.gunluk)} m³ gidiyor, sınır ${beN(s.gunluk)} m³. Bu hızla ${ay(s.ay)} ucuz fiyattan yazılır.</div>`;
+    h += `<small>Sayaç ${beN(o.endeks)} m³ · ${new Date(o.t).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Doğalgaz canlı okunmuyor, son gönderdiğin sayaç fotoğrafına göre hesaplandı.</small></div>`;
+  } else h += '<div class="card"><small>Bu dönem için sayaç fotoğrafı henüz gelmedi.</small></div>';
+  return h + `<div class="card"><div class="keh">Faturalar</div>${g.gecmis.map(x => beSatir(x.bas, x.son, beN(x.m3) + " m³", x.tl)).join("")}</div>`;
+}
+let beHtml = "";
+async function beYukle() {
+  if (document.hidden) return;
+  let j; try { const r = await fetch("/api/telefon/burgaz-enerji", { cache: "no-store" }); if (!r.ok) throw 0; j = await r.json(); } catch (e) { $("beDurum").textContent = "bağlantı yok"; return; }
+  if (j.id) anlikCiz("be", j, 210, 230); else $("beDurum").textContent = "analizör bulunamadı";
+  const b = j.fatura, o = j.gaz && j.gaz.okuma;
+  $("beEt").textContent = b ? keS(b.tl, 0) + " TL" : "–"; $("beEn").textContent = b ? keS(b.kwh, 0) + " kWh" : "";
+  $("beGt").textContent = o ? keS(o.tl, 0) + " TL" : "–"; $("beGn").textContent = o ? beN(o.m3) + " m³" : "";
+  $("beKisa").textContent = [b && "Elektrik " + keS(b.tl, 0) + " TL", o && "Gaz " + keS(o.tl, 0) + " TL"].filter(Boolean).join(" · ") || "Faturalar ve anlık değerler";
+  const h = beGaz(j.gaz); if (h !== beHtml) $("beG").innerHTML = beHtml = h;
+  $("beFt").innerHTML = !b ? "Kayıt yok" : beSatir(b.start, b.end, keS(b.kwh, 0) + " kWh", b.tl, "Bu dönem · " + b.days_left + " gün kaldı" + (b.est_tl != null ? "<br>Dönem sonu tahmini ~" + keS(b.est_tl, 0) + " TL" : ""), "bu")
+    + (b.history || []).map(x => beSatir(x.start, x.end, keS(x.kwh, 0) + " kWh", x.tl)).join("");
+}
+beYukle(); setInterval(() => { if ($("pg-bfat").classList.contains("show")) beYukle(); }, 10000);
+setInterval(() => { if ($("pg-ana").classList.contains("show")) beYukle(); }, 300000);
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
 const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu, renk: true,
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
