@@ -1351,6 +1351,7 @@ def api_ev_fatura_okuma():
 
 
 import datetime  # noqa: E402
+import dav  # noqa: E402
 import garaj_kapi  # noqa: E402
 import gaz  # noqa: E402
 GAZ = gaz.Gaz(os.path.join(HERE, "veri", "gaz.json"))
@@ -4599,6 +4600,102 @@ def api_dosya_oto_yukle():
         return jsonify(error=str(e)), 400
 
 
+# --- Android otomatik yukleme (Mert 2026-12-27: "babama FolderSync kuralim ama ayni Wi-Fi'de olmiycaz") ---------------
+# FolderSync'in WebDAV hesabi Notlar / Dosyalarim linkinden (Funnel 10000) /dav adresine baglanir. Her hesap tek klasore
+# yazar; kullanici adi ve sifre sadece veri/dosyalar_dav.json'da durur (repo herkese acik). Bkz. dav.py.
+DAV_PATH = os.path.join(HERE, "veri", "dosyalar_dav.json")
+_dav_lock = threading.Lock()
+
+
+def _dav_kaydet(kul, **alan):
+    with _dav_lock:
+        d = _load_json(DAV_PATH) or {}
+        if kul in d:
+            d[kul]["adet"] = d[kul].get("adet", 0) + alan.pop("arti", 0)
+            d[kul].update(alan)
+            _save_json(DAV_PATH, d)
+
+
+def _dav_hesap():
+    a, d = request.authorization, _load_json(DAV_PATH) or {}
+    if not a or a.type != "basic":
+        return None, None
+    v = d.get(str(a.username or "").strip().lower())
+    if v and hmac.compare_digest(v["sifre"].encode(), str(a.password or "").strip().encode()):
+        return str(a.username).strip().lower(), v
+    time.sleep(1)      # 12 haneli rastgele sifre + yavaslatma: deneyerek bulunamaz
+    return None, None
+
+
+# Senkron uygulamalari yonlendirme (308) izlemez: /dav, /dav/ ve cift egik cizgi dogrudan calissin
+@app.route("/dav", defaults={"yol": ""}, methods=dav.YONTEMLER, strict_slashes=False, merge_slashes=False, provide_automatic_options=False)
+@app.route("/dav/<path:yol>", methods=dav.YONTEMLER, merge_slashes=False, provide_automatic_options=False)
+def dav_istek(yol):
+    kul, v = _dav_hesap()
+    if not v:
+        return "Giriş gerekli", 401, {"WWW-Authenticate": 'Basic realm="Evim", charset="UTF-8"'}
+
+    def canli():
+        _son_yukleme[0] = time.time()      # yukleme surerken guncelleme icin yeniden baslama
+
+    def geldi(yer, ad):
+        _yukleme_kaydet(yer, [ad])
+        _dosya_boyut["t"] = 0
+        _dav_kaydet(kul, arti=1, son=int(time.time()), hata=None)
+    try:
+        if request.method in ("PUT", "MOVE"):
+            canli()
+        s = dav.Dav(_dosya_yol(v["yol"], kilit=False), "/dav", geldi, canli)
+        kod, bas, govde, dosya = s.isle(request.method, yol, request.headers, request.stream)
+        if dosya:
+            return send_file(dosya, conditional=True, max_age=0)
+        return app.response_class(govde, kod, bas)
+    except dav.DavHata as e:
+        kod, metin = e.kod, str(e)
+    except FileNotFoundError:
+        kod, metin = (503, "Klasör yok ya da disk takılı değil") if request.method != "DELETE" else (404, "")
+    except Exception as e:  # noqa: BLE001   baglanti kopmasi dahil
+        kod, metin = 500, f"{type(e).__name__}: {e}"[:120]
+    if kod in (400, 500, 503, 507):
+        _dav_kaydet(kul, hata=[int(time.time()), metin])
+    return metin, kod
+
+
+@app.route("/api/dosyalar/dav", methods=["GET", "POST"])
+@login_required
+def api_dosya_dav():
+    """Bu klasorun FolderSync bilgileri: GET ?yol=, POST {yol, islem: olustur | sil}."""
+    b = (request.get_json(silent=True) or {}) if request.method == "POST" else request.args
+    try:
+        tam = _dosya_yol(b.get("yol"))
+        yol = os.path.relpath(tam, os.path.realpath(DOSYA_DIR)).replace(os.sep, "/").strip(".")
+        if not yol or not os.path.isdir(tam) or _kilit_icinde(tam):
+            raise ValueError("Bu klasör için olmaz, başka bir klasör aç")
+        with _dav_lock:
+            d = _load_json(DAV_PATH) or {}
+            kul = next((k for k, v in d.items() if v.get("yol") == yol), None)
+            if request.method == "POST":
+                if kul:
+                    d.pop(kul)
+                    kul = None
+                if b.get("islem") == "olustur":
+                    import secrets
+                    ad = re.sub(r"[^a-z0-9 ]", "", _tr_ascii(os.path.basename(tam))).split(" ")[0][:10] or "telefon"
+                    kul, n = ad, 2
+                    while kul in d:
+                        kul, n = f"{ad}{n}", n + 1
+                    # Telefona elle yazilacak: karisan harf ve rakam yok (0 o 1 l i)
+                    d[kul] = {"yol": yol, "sifre": "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12)),
+                              "olusturma": int(time.time()), "adet": 0, "son": None}
+                _save_json(DAV_PATH, d)
+        if not kul:
+            return jsonify(var=False)
+        v = d[kul]
+        return jsonify(var=True, sunucu=_tailscale_adres()[0], port=10000, dizin="/dav", kul=kul, sifre=v["sifre"], adet=v.get("adet", 0), son=v.get("son"), hata=v.get("hata"))
+    except (ValueError, OSError) as e:
+        return jsonify(error=str(e)), 400
+
+
 @app.route("/dosyalar/paylas", methods=["POST"])
 @login_required
 def dosya_paylas():
@@ -4832,15 +4929,16 @@ def api_dosya_islem():
             if islem in ("ad", "tasi") and os.path.isdir(yeni):
                 # iPhone otomatik yukleme linki klasorle birlikte gelsin
                 yeni_rel = os.path.relpath(yeni, os.path.realpath(DOSYA_DIR)).replace(os.sep, "/")
-                d = _load_json(DOSYA_OTO) or {}
-                deg = False
-                for v in d.values():
-                    y = v.get("yol") or ""
-                    if y == eski_rel or y.startswith(eski_rel + "/"):
-                        v["yol"] = yeni_rel + y[len(eski_rel):]
-                        deg = True
-                if deg:
-                    _save_json(DOSYA_OTO, d)
+                for yer in (DOSYA_OTO, DAV_PATH):       # FolderSync hesabi da (Mert 2026-12-27)
+                    d = _load_json(yer) or {}
+                    deg = False
+                    for v in d.values():
+                        y = v.get("yol") or ""
+                        if y == eski_rel or y.startswith(eski_rel + "/"):
+                            v["yol"] = yeni_rel + y[len(eski_rel):]
+                            deg = True
+                    if deg:
+                        _save_json(yer, d)
         _dosya_boyut["t"] = 0
         return jsonify(ok=True)
     except (ValueError, OSError) as e:
@@ -9109,6 +9207,8 @@ def _rapor_ev(t0):
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
     ekle("diskler", _usb_diskler)
+    ekle("disk_bos", _disk_bilgi)
+    ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
@@ -10069,10 +10169,15 @@ NOT_PORT = int(CONFIG.get("not_port", 5003))
 NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/api/odeme", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
-              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/kilit", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
+              "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/kilit", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/api/dosyalar/dav", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
 
 
 def _not_app(environ, start_response):
+    yol = re.sub("/+", "/", environ.get("PATH_INFO") or "")
+    if yol.split("/")[1:2] == ["dav"]:      # FolderSync: kendi sifresi var (dav_istek)
+        environ["PATH_INFO"] = yol
+        environ["HTTP_TAILSCALE_FUNNEL_REQUEST"] = environ.get("HTTP_TAILSCALE_FUNNEL_REQUEST") or "?1"
+        return app.wsgi_app(environ, start_response)
     return _disari_app(environ, start_response, NOT_IZINLI, "/notlar")
 
 

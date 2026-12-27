@@ -372,7 +372,8 @@ $("fab").onclick = () => {
     <button class="sb" id="mFoto"><i>🖼</i>Fotoğraf ya da video</button>
     <button class="sb" id="mDosya"><i>📄</i>Dosya</button>
     <button class="sb" id="mKlasor"><i>📁</i>Yeni klasör</button>
-    ${yol ? '<button class="sb" id="mOto"><i>📲</i>iPhone otomatik yükleme</button>' : ""}`);
+    ${yol ? '<button class="sb" id="mOto"><i>📲</i>iPhone otomatik yükleme</button><button class="sb" id="mDav"><i>🤖</i>Android otomatik yükleme (FolderSync)</button>' : ""}`);
+  if ($("mDav")) $("mDav").onclick = davAc;
   if ($("mOto")) $("mOto").onclick = otoAc;
   $("mFoto").onclick = () => { kapatOrt(); $("fFoto").click(); };
   $("mDosya").onclick = () => { kapatOrt(); $("fDosya").click(); };
@@ -613,6 +614,26 @@ async function laptop() {
   } catch (e) { /* */ }
 }
 laptop(); setInterval(laptop, 15000); document.addEventListener("visibilitychange", laptop);
+// Mert 2026-12-27: Android FolderSync, ayni Wi-Fi'de olmadan (WebDAV, bu klasor icin kullanici adi + sifre)
+async function davAc() {
+  let j = {}; const ad = esc(yol.split("/").pop()), P = 'style="color:#9aa6b8;font-size:14px;line-height:1.5"';
+  const yolla = async islem => { const r = await fetch("/api/dosyalar/dav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol, islem }) }); const c = await r.json(); if (c.error) toast(c.error); return !c.error; };
+  try { j = await (await fetch("/api/dosyalar/dav?yol=" + encodeURIComponent(yol), { cache: "no-store" })).json(); } catch (e) { j.error = "Bağlantı yok"; }
+  if (j.error) return toast(j.error);
+  if (!j.var) {
+    ac(`<h3>Android otomatik yükleme</h3><p ${P}>Telefondaki FolderSync uygulaması fotoğrafları internetten <b style="color:#e9eef5">“${ad}”</b> klasörüne gönderir, aynı Wi-Fi gerekmez. Bu bilgilerle sadece bu klasöre girilebilir.</p>
+      <div class="sat"><button id="oVaz">Vazgeç</button><button class="ana" id="oYap">Oluştur</button></div>`);
+    $("oVaz").onclick = kapatOrt; $("oYap").onclick = async () => { if (await yolla("olustur")) davAc(); };
+    return;
+  }
+  const gun = t => new Date(t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  ac(`<h3>Android otomatik yükleme</h3><p ${P}>“${ad}” klasörü. FolderSync'te WebDAV hesabına bunları yaz (dokununca kopyalanır):</p>
+    ${[["Sunucu adresi", j.sunucu || "bulunamadı"], ["Port", j.port], ["Yol (Path)", j.dizin], ["Kullanıcı adı", j.kul], ["Şifre", j.sifre]].map(([a, d]) => `<button class="sb dvs" data-d="${esc(String(d))}" style="display:block;text-align:left"><small style="display:block;color:#9aa6b8;font-size:12.5px;margin-bottom:3px">${a}</small><b style="font-size:16px;word-break:break-all;font-family:monospace">${esc(String(d))}</b></button>`).join("")}
+    <p style="color:#9aa6b8;font-size:13px">Son gönderim: <b style="color:#e9eef5">${j.son ? gun(j.son) : "henüz yok"}</b> · ${j.adet || 0} dosya geldi</p>${j.hata ? `<p style="color:#ff9b8f;font-size:13px">Son hata (${gun(j.hata[0])}): ${esc(j.hata[1])}</p>` : ""}
+    <button class="sb" id="oSil"><i>🗑</i>Bağlantıyı iptal et</button>`);
+  document.querySelectorAll(".dvs").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.d); toast("Kopyalandı"); } catch (e) { toast("Kopyalanamadı"); } });
+  $("oSil").onclick = async () => { if (!confirm("Bağlantı iptal edilsin mi? Telefondaki FolderSync yükleyemez olur. Gelen fotoğraflar kalır.")) return; if (await yolla("sil")) { kapatOrt(); toast("Bağlantı iptal edildi"); } };
+}
 // Mert 2026-12-20: iPhone Kestirmeler otomatik yukleme linki (bu klasor icin)
 async function otoAc() {
   let j = {};
