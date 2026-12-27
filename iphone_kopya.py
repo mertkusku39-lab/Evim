@@ -11,7 +11,7 @@ import time
 KAYNAK, HEDEF, DURUM = sys.argv[1:4]
 PARCA = 4 << 20
 YER_PAYI = 5 * 10 ** 9     # hedefte en az bu kadar bos kalsin
-d = {"durum": "liste", "basladi": int(time.time()), "dosya": 0, "toplam_dosya": 0, "b": 0, "toplam_b": 0, "atlanan": 0, "hata": [], "hatali": 0}
+d = {"durum": "liste", "basladi": int(time.time()), "dosya": 0, "toplam_dosya": 0, "b": 0, "toplam_b": 0, "atlanan": 0, "zaten": 0, "zaten_b": 0, "yer": os.path.basename(os.path.dirname(HEDEF)), "hata": [], "hatali": 0}
 _son = [0.0]
 
 
@@ -60,6 +60,47 @@ def oku_ozet(p):
             h.update(b)
 
 
+def eskiler(L):
+    """Mert 2026-12-27: daha once (internetten) gonderilenler tekrar kopyalanmasin. {boyut: [yol]}: ayni kisinin klasorundeki
+    dosyalardan telefondakilerle ayni boyutta olanlar. Boyut yetmez, icerik de (sha1) ayni olmali."""
+    boylar, out = {x[2] for x in L}, {}
+    for dp, dns, fns in os.walk(os.path.dirname(HEDEF)):
+        dns[:] = [x for x in dns if not x.startswith(".") and os.path.join(dp, x) != HEDEF]
+        for f in fns:
+            p = os.path.join(dp, f)
+            try:
+                b = os.path.getsize(p)
+            except OSError:
+                continue
+            if b and b in boylar and not f.startswith(".") and not f.endswith(".yarim"):
+                out.setdefault(b, []).append(p)
+    return out
+
+
+def onceden_var(k, adaylar):
+    """Telefondaki dosyayla birebir ayni olan eski kopyanin yolu ve ozeti, yoksa (None, None)."""
+    asil = oku_ozet(k)
+    for p in adaylar:
+        try:
+            if p not in _ozetler:
+                _ozetler[p] = oku_ozet(p)
+        except OSError:
+            continue
+        if _ozetler[p] == asil:
+            return p, asil
+    return None, None
+
+
+_ozetler = {}
+
+
+def duruyor(ad, boy, tamam):
+    """Bu dosyanin dogrulanmis kopyasi diskte mi (kablo klasorunde ya da daha once gonderilenler arasinda)?"""
+    t = tamam.get(ad) or [None]
+    p = os.path.join(os.path.dirname(HEDEF), t[2]) if len(t) > 2 else os.path.join(HEDEF, ad)
+    return t[0] == boy and os.path.exists(p) and os.path.getsize(p) == boy
+
+
 def kopyala(k, h, boy, zaman):
     os.makedirs(os.path.dirname(h), exist_ok=True)
     gec, oz, n = h + ".yarim", hashlib.sha1(), 0
@@ -106,15 +147,23 @@ def main():
     if eksik + YER_PAYI > st.f_bavail * st.f_frsize:
         d.update(durum="durdu", neden=f"USB diskte yer yetmiyor: {eksik // 10**9} GB gerekli")
         return yaz(True)
+    eski = eskiler(L)
     son, ustuste = time.time(), 0
     for k, ad, boy, zaman in L:
         h = os.path.join(HEDEF, ad)
         try:
-            if (tamam.get(ad) or [None])[0] == boy and os.path.exists(h) and os.path.getsize(h) == boy:
+            if duruyor(ad, boy, tamam):
                 d["atlanan"] += 1
                 d["b"] += boy
             else:
-                tamam[ad] = [boy, kopyala(k, h, boy, zaman)]
+                p, oz = onceden_var(k, eski[boy]) if boy in eski else (None, None)
+                if p:
+                    tamam[ad] = [boy, oz, os.path.relpath(p, os.path.dirname(HEDEF))]
+                    d["zaten"] += 1
+                    d["zaten_b"] += boy
+                    d["b"] += boy
+                else:
+                    tamam[ad] = [boy, kopyala(k, h, boy, zaman)]
             d["dosya"] += 1
             ustuste = 0
         except (OSError, ValueError) as e:
@@ -131,7 +180,7 @@ def main():
         yaz()
     kaydet()
     # son kontrol: telefondaki her dosya diskte ayni boyutta duruyor mu
-    yok = [ad for _, ad, boy, _ in listele() if not os.path.exists(os.path.join(HEDEF, ad)) or os.path.getsize(os.path.join(HEDEF, ad)) != boy]
+    yok = [ad for _, ad, boy, _ in listele() if not duruyor(ad, boy, tamam)]
     d.update(durum="bitti" if not yok else "eksik", eksik=len(yok), eksikler=yok[:20], bitti=int(time.time()))
     yaz(True)
 

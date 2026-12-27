@@ -1,12 +1,17 @@
 #!/bin/bash
 # iPhone'daki butun foto ve videolari kabloyla USB diske kopyalar (Mert 2026-12-26). Telefona yazmaz, telefondan silmez.
-# Calistir:  wget -qO- https://raw.githubusercontent.com/mertkusku39-lab/evim/main/iphone-kopya.sh | sudo bash
+# Calistir:  wget -qO- https://raw.githubusercontent.com/mertkusku39-lab/evim/<surum>/iphone-kopya.sh | sudo bash -s <surum>
 set -e
 KUL=$(systemctl show -p User --value evim 2>/dev/null || true)
 [ -z "$KUL" ] && KUL="${SUDO_USER:-root}"
 EV="$(getent passwd "$KUL" | cut -d: -f6)/evim"
 YER=/mnt/iphone; DISK=/mnt/evim-disk; BIRIM=evim-iphone; DURUM="$EV/veri/iphone_kopya.json"
-[ -f "$EV/iphone_kopya.py" ] || { echo "Evim henüz güncellenmemiş. Uygulamada Güncelle'ye bas, 1 dakika sonra tekrar dene."; exit 1; }
+# Kopyalayan program komuttaki surumle gelir (Evim'in guncellenmesini beklemesin): ... | sudo bash -s <surum>
+PROG=/usr/local/lib/evim-iphone/iphone_kopya.py
+[[ "$1" =~ ^[0-9a-f]{40}$ ]] || { echo "Komut eksik kopyalanmış, tamamını tekrar yapıştır."; exit 1; }
+mkdir -p "$(dirname $PROG)"
+wget -qO $PROG.yeni "https://raw.githubusercontent.com/mertkusku39-lab/evim/$1/iphone_kopya.py" && python3 -m py_compile $PROG.yeni || { echo "Program indirilemedi, interneti kontrol edip tekrar dene."; exit 1; }
+mv $PROG.yeni $PROG
 mountpoint -q "$DISK" || { echo "USB disk ($DISK) takılı değil."; exit 1; }
 if systemctl is-active -q $BIRIM; then echo "Kopyalama zaten sürüyor."; else
   if ! command -v ifuse >/dev/null || ! command -v idevicepair >/dev/null; then
@@ -26,12 +31,14 @@ if systemctl is-active -q $BIRIM; then echo "Kopyalama zaten sürüyor."; else
   mkdir -p "$YER"; mountpoint -q "$YER" && { umount -l "$YER" || true; }
   ifuse -o ro,allow_other "$YER"
   [ -d "$YER/DCIM" ] || { echo "Telefon bağlandı ama fotoğraf klasörü görünmüyor. Kilidi açık mı? Tekrar dene."; umount -l "$YER"; exit 1; }
-  HEDEF=$(find "$DISK/Evim" -maxdepth 1 -type d -name '*fotograf yedekleri' 2>/dev/null | head -1)
+  HEDEF=$(find "$DISK/Evim" -maxdepth 1 -type d -name 'Bur*fotograf yedekleri' 2>/dev/null | head -1)
+  [ -n "$HEDEF" ] || HEDEF=$(find "$DISK/Evim" -maxdepth 1 -type d -name '*fotograf yedekleri' 2>/dev/null | head -1)
   [ -n "$HEDEF" ] || HEDEF="$DISK/Evim"
   HEDEF="$HEDEF/iPhone kabloyla"
+  echo "Kopyalanacak yer: $HEDEF"
   rm -f "$DURUM"
   systemctl reset-failed $BIRIM 2>/dev/null || true
-  systemd-run -q --unit=$BIRIM -p Nice=10 -p "ExecStopPost=-/bin/umount -l $YER" /usr/bin/python3 "$EV/iphone_kopya.py" "$YER" "$HEDEF" "$DURUM"
+  systemd-run -q --unit=$BIRIM -p Nice=10 -p "ExecStopPost=-/bin/umount -l $YER" /usr/bin/python3 $PROG "$YER" "$HEDEF" "$DURUM"
   echo "Kopyalama başladı. Bu pencereyi kapatabilirsin, arkada sürer. Kabloyu ÇIKARMA."
 fi
 # birkac dakika ilerleme goster
