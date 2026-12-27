@@ -6,6 +6,7 @@ Tuya Smart / Smart Life uygulamasiyla okutmak. Oturum veri/smartlife.json'da dur
 (sifre yok, sadece token). Durumlar MQTT ile anlik gelir, ayrica 2 dk'da bir hafif liste
 sorgusu yapilir; tam yenileme (ozellikler, yerel donusum) 6 saatte bir.
 """
+import collections
 import json
 import os
 import threading
@@ -56,6 +57,7 @@ class SmartLife:
         self._login = None
         self.mq_count = 0
         self.mq_last = {}           # cihaz -> (zaman, ham bildirim): teshis icin
+        self.izle, self.iz = None, collections.deque(maxlen=60)   # teshis: bir cihazin (hidrofor) anlik bildirimleri
         self.dev_home = {}          # cihaz -> ev adi (Smart Life evleri), teshis icin
         if self.data.get("token_info") and HAVE_SDK:
             threading.Thread(target=self.connect, daemon=True).start()
@@ -191,6 +193,8 @@ class SmartLife:
             data = msg.get("data") or {}
             dev = data.get("devId") or (data.get("bizData") or {}).get("devId")
             if dev:
+                if dev == self.izle:
+                    self.iz.append((int(time.time()), json.dumps(data.get("status") or data.get("bizCode"))[:300]))
                 self.mq_last[dev] = (time.time(), json.dumps(data.get("status") or data.get("bizCode"))[:300])
         except Exception:  # noqa: BLE001
             pass

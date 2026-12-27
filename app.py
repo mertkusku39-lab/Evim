@@ -5354,6 +5354,8 @@ def _track_pump(devs, now):
     p = _koy_pump(devs)
     if not p:
         return
+    if SL is not None:
+        SL.izle = p["id"]
     w = p.get("power") if p.get("online") else 0
     if not isinstance(w, (int, float)):
         return
@@ -5361,7 +5363,7 @@ def _track_pump(devs, now):
     last = log.get("last") or {}
     days = log.get("days") or {}
     day = time.strftime("%Y-%m-%d", time.localtime(now))
-    if not _pump_iz or _pump_iz[-1][1] != w:
+    if not _pump_iz or _pump_iz[-1][1:] != (w, bool(p.get("on"))):
         _pump_iz.append((int(now), w, bool(p.get("on"))))
     running = w > PUMP_RUN_W
     lt, lw = last.get("t"), last.get("w")
@@ -9550,7 +9552,7 @@ def _rapor_ev(t0):
     ekle("dereceler", lambda: [{"ad": d["name"], "online": d.get("online"), "derece": d.get("temp"), "ev": d.get("site"), "tur": d.get("category"), "kodlar": d.get("kodlar")} for d in devs
                                if d.get("temp") is not None or d.get("category") in ("wsdcg", "wk", "hjjcy") or d.get("kodlar") or re.search("derece|pano|sıcak", lower_tr(d["name"]))])
     ekle("kim_yakti", lambda: (_kim_log or [])[-200:])
-    ekle("hidrofor", lambda: {"kayit": _load_json(_pump_path()), "iz": list(_pump_iz), "onarim": _pump_onarim,
+    ekle("hidrofor", lambda: {"kayit": _load_json(_pump_path()), "iz": list(_pump_iz), "onarim": _pump_onarim, "mq": list(getattr(SL, "iz", None) or []), "analizor": [x[:3] for x in (koy_analizor() or {}).get("history") or []],
                               "cihazlar": [[d["name"], d.get("online"), d.get("on"), d.get("power"), d.get("current"), d.get("site"), "well" in d, d.get("category")] for d in devs if d.get("pump")]})
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
