@@ -49,14 +49,15 @@
       }
     }
   }
-  // su borusu hatti (Mert 2026-12-27 resme cizdi: evden cikip catilarin ustunden gider, uc yere iner). Seffaf durur, sulama acilinca icinden su akar.
+  // su borusu hatti (Mert 2026-12-27 resme cizdi: evden cikip catilarin ustunden gider, uc yere iner; cit hatti ayri). Seffaf durur, sulama acilinca icinden su akar.
   // [x, y, kalinlik]: her kol evden baslar, ortak kisim ayni noktalardir. olay.boru verilmezse cizilmez.
   const HAT = [[964, 392, 15], [1100, 408, 16], [1228, 441, 17], [1246, 482, 17], [1392, 620, 18], [1650, 824, 21]],
     BORU = {
       cim1: [...HAT.slice(0, 4), [1142, 497, 17], [1127, 503, 17], [1125, 592, 17], [936, 636, 17]],
       cim2: [...HAT, [1533, 861, 21], [1520, 868, 21], [1518, 956, 21], [1488, 932, 21], [1296, 970, 21]],
       sebze: [...HAT, [1980, 1075, 24], [1858, 1130, 24], [1846, 1138, 24], [1844, 1248, 24], [1694, 1216, 24]],
-    }, BB = [900, 370, 1120, 900];
+      cit: [[183, 508, 9.6], [121, 518, 9.6], [55, 529, 10.2], [97, 667, 10.8], [136, 800, 11.4], [161, 909, 12], [175, 940, 12], [204, 1067, 13.2], [237, 1200, 13.8], [281, 1337, 14.4]],   // agacin arkasindan cikar, cit duvarinin ustunden iner; cok ince (Mert)
+    }, BB = [20, 370, 2000, 1000], BO = .75;
   // koseleri yuvarlatilmis, esit aralikli noktalar: [x, y, kalinlik, normal x, normal y]
   const boruNokta = P => {
     const q = [P[0]], ara = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
@@ -79,7 +80,7 @@
     for (let i = b; i >= a; i--) { const n = N[i], d = n[2] * (o - k / 2); c.lineTo(n[0] + n[3] * d, n[1] + n[4] * d); }
     c.closePath();
   };
-  const BK = .68;   // boru kalinligi (Mert 2026-12-27: "biraz incelt")
+  const BK = .52;   // boru kalinligi (Mert 2026-12-27: "biraz incelt", "incelt az daha")
   const boruBoya = (c, renk, f) => { c.fillStyle = renk; c.beginPath(); f(); c.fill(); };
   function boruBos(c, N, gece) {   // bos, seffaf boru: bir kez cizilir
     const hep = (renk, k, o) => boruBoya(c, renk, () => { for (const z in N) serit(c, N[z], 0, N[z].length, k * BK, o ? o * BK : 0); }), sil = k => { c.globalCompositeOperation = "destination-out"; hep("#000", k); c.globalCompositeOperation = "source-over"; };
@@ -101,7 +102,7 @@
         const q = n[Math.floor(y)], d = q[2] * BK * (rnd(i + 70) - .5) * .5; c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.arc(q[0] + q[3] * d, q[1] + q[4] * d, q[2] * BK * (.06 + .07 * rnd(i + 11)), 0, 7); c.fill();
       }
       yol("rgba(255,255,255,.5)", .1, -.25);
-      if (dolu[z] < 1) continue;
+      if (dolu[z] < 1 || z === "cit") continue;   // cit hatti damlatir, ucundan dokulmez
       const q = n[n.length - 1], g = q[2] * BK, yx = q[4], yy = -q[3];   // agizdan yay cizerek dokulen su
       for (let i = 0; i < 60; i++) {
         const k = (rnd(i) + t * (1.3 + .5 * rnd(i + 21))) % 1, h = g * (2.6 + 1.6 * rnd(i + 5)), x = q[0] + yx * h * k + (rnd(i + 9) - .5) * g * (.5 + k), y = q[1] + yy * h * k + (rnd(i + 13) - .5) * g * .5 + g * 1.9 * k * k;
@@ -146,12 +147,12 @@
     const kap = ekle("canvas", "", KB);   // kapilar isigin ustunde: gece aydinlik yolun onunde secilsin
     su.width = SB[2] * SO; su.height = SB[3] * SO; kap.width = KB[2] * KO; kap.height = KB[3] * KO;
     const boru = olay.boru ? ekle("canvas", "", BB) : null, bN = {}, dolu = {};   // boru isik katmanlarinin ustunde
-    if (boru) { boru.width = BB[2]; boru.height = BB[3]; for (const z in BORU) bN[z] = boruNokta(BORU[z]); }
+    if (boru) { boru.width = BB[2] * BO; boru.height = BB[3] * BO; for (const z in BORU) bN[z] = boruNokta(BORU[z]); }
     const bos = boru ? document.createElement("canvas") : null; let bosMod = "";
     function boruYap(t) {
       const c = boru.getContext("2d"), on = getir(mod + "_on"), q = META[mod + "_on"];
-      if (bosMod !== mod) { bosMod = mod; bos.width = BB[2]; bos.height = BB[3]; const e = bos.getContext("2d"); e.translate(-BB[0], -BB[1]); boruBos(e, bN, mod === "n"); }
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, BB[2], BB[3]); c.drawImage(bos, 0, 0); c.setTransform(1, 0, 0, 1, -BB[0], -BB[1]); boruSu(c, bN, dolu, t, mod === "n");
+      if (bosMod !== mod) { bosMod = mod; bos.width = boru.width; bos.height = boru.height; const e = bos.getContext("2d"); e.setTransform(BO, 0, 0, BO, -BB[0] * BO, -BB[1] * BO); boruBos(e, bN, mod === "n"); }
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, boru.width, boru.height); c.drawImage(bos, 0, 0); c.setTransform(BO, 0, 0, BO, -BB[0] * BO, -BB[1] * BO); boruSu(c, bN, dolu, t, mod === "n");
       if (on.hazir) { c.globalCompositeOperation = "destination-out"; c.drawImage(on, q[0], q[1], q[2], q[3]); c.globalCompositeOperation = "source-over"; }   // on duvar ve direkler borunun onunde
     }
     const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
