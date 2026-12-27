@@ -355,6 +355,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
             flex-direction:column; justify-content:flex-start; gap:4px; padding:6px 5px; border-radius:22px; }
   .tabbar::-webkit-scrollbar { display:none; }
   .tabbar button { flex:none; width:100%; max-width:none; padding:10px 0 8px; border-radius:16px; font-size:9.5px; gap:4px; }
+  .tabbar button span { line-height:1.15; text-align:center; }
   .wrap { padding:20px 12px 40px 76px; max-width:580px; box-sizing:border-box; }
   .hdr { margin-left:-60px; }
   .toast { bottom:28px; }
@@ -661,7 +662,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
     <div class="pg" id="pg-kam">
-      <div class="ptl">Kameralar</div>
+      <div class="ptl">Köy kameralar</div>
       <div id="kamList"></div>
     <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
     <div class="card kat" id="rapKart" data-k="rap" style="display:none">
@@ -737,6 +738,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="note" id="kiNote"></div>
       </div>
     </div>
+    </div>
+    <!-- Mert 2026-12-27: Burgaz kameralar (salon + bebek izleme) koyden ayri -->
+    <div class="pg" id="pg-bkam">
+      <div class="ptl">Burgaz kameralar</div>
+      <div id="kamListB"></div>
     <div class="card kat" data-k="bb">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico" id="bbIco"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M3 18h18"/><path d="M8 14h3"/><circle cx="16" cy="13" r="2"/></svg></span>
@@ -758,7 +764,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="klima"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12"/><path d="M7 17c0 1 1 1 1 2M12 17c0 1 1 1 1 2M17 17c0 1 1 1 1 2"/></svg><span>Klima</span></button>
   <button data-p="oto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Otomasyon</span><i class="tdot" id="otoDot"></i></button>
   <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
-  <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kameralar</span></button>
+  <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Köy<br>kameralar</span></button>
+  <button data-p="bkam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Burgaz<br>kameralar</span><i class="tdot" id="bbDot"></i></button>
   <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
 </nav>
 <div class="alanOv" id="fonOv">
@@ -965,7 +972,7 @@ function renderTanima() {
     + (t.alan ? " · Beşik alanına bakılıyor" : " · Tüm görüntüye bakılıyor");
 }
 async function loadTanima() {
-  try { const r = await fetch("/api/kamera-tanima", { cache: "no-store" }); if (r.ok) { tn = await r.json(); renderTanima(); if ($("pg-kam").classList.contains("show")) kamCiz(); } } catch (e) { /* sonra */ }
+  try { const r = await fetch("/api/kamera-tanima", { cache: "no-store" }); if (r.ok) { tn = await r.json(); renderTanima(); if ($("pg-kam").classList.contains("show") || $("pg-bkam").classList.contains("show")) kamCiz(); } } catch (e) { /* sonra */ }
 }
 async function tanimaTap(key) {
   if (!tn) return;
@@ -1013,9 +1020,12 @@ function kamHls() {
 }
 function kamCiz() {
   if (!tn) return;
-  const ks = tn.kameralar || [], el = $("kamList"); if (!el) return;
+  const ks = tn.kameralar || [];   // salon = Burgaz ev, digerleri koyde (Mert 2026-12-27)
+  kamListe($("kamList"), ks.filter(k => !k.salon)); kamListe($("kamListB"), ks.filter(k => k.salon));
+}
+function kamListe(el, ks) {
   const anahtar = ks.map(k => k.id).join(",");
-  if (el.dataset.k === anahtar) return;
+  if (el.dataset.k === anahtar && el.childElementCount) return;
   el.dataset.k = anahtar; el.innerHTML = "";
   if (!ks.length) { el.innerHTML = '<div class="note">Açık kamera bulunamadı.</div>'; return; }
   ks.forEach(k => {
@@ -1485,11 +1495,11 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat"].includes(p) ? p : "ana";
   const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
-  if (p !== "kam") kamHepsiDur(); else kamCiz();
+  kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === ust));
   if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
@@ -1504,7 +1514,7 @@ let rapGit = location.hash === "#rapor";   // rapor bildirimi: Kameralar sekmesi
 if (rapGit) history.replaceState(null, "", "#kam");
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
 window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
-function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on) || (tn && tn.bebek_on))); }
+function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on))); $("bbDot").classList.toggle("show", !!(tn && tn.bebek_on)); }
 setInterval(otoDot, 2000);
 function sor(q, evet) {
   document.querySelector("#ask b").textContent = q || "Dış kapı açılsın mı?"; $("askY").textContent = evet || "Evet, aç";
