@@ -4060,6 +4060,7 @@ def _dosya_boyut_toplam(kok):
             if dp != kok and os.path.ismount(dp):
                 usb_kok.append(dp + os.sep)
             gun_hedef = gun_usb if any((dp + os.sep).startswith(u) for u in usb_kok) else gun
+            ayli = "/iPhone kabloyla/" in dp and re.search(r"/\d{4}-\d\d [^/]+$", dp)   # aylara tasinanlar bugun gelmis sayilmasin
             f_, v_, b_, ust = 0, 0, 0, os.path.relpath(dp, kok).split(os.sep)[0]
             for f in fns:
                 try:
@@ -4067,7 +4068,7 @@ def _dosya_boyut_toplam(kok):
                     b_ += st.st_size
                     if st.st_size and os.path.splitext(f)[1].lower() in _FOTO_UZ + _VIDEO_UZ:
                         son[ust] = max(son.get(ust, 0), int(st.st_ctime))      # klasore son foto / video ne zaman geldi
-                    if not f.startswith(".") and st.st_ctime >= sinir:
+                    if not f.startswith(".") and st.st_ctime >= sinir and not ayli:
                         g = gun_ad(st.st_ctime)
                         c = gun_hedef.setdefault(g, [0, 0])
                         c[0] += st.st_size
@@ -6117,6 +6118,7 @@ def api_gold():
 # (2026-12-22'den beri /api/hatirlatma Notlar'daki Hatirlatmalarim'in; ayni adres oldugu icin Burgaz listesi bos kaliyordu).
 import odeme  # noqa: E402
 import yedek as YEDEK  # noqa: E402
+import iphone_ayla as IPHONE_AYLA  # noqa: E402
 _rem_lock = threading.Lock()
 
 
@@ -9573,6 +9575,7 @@ def _rapor_ev(t0):
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
+    ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
     if request.args.get("foto"):
@@ -10587,6 +10590,7 @@ if __name__ == "__main__":
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
+        threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR,), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     if not DEMO:
