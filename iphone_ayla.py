@@ -254,6 +254,76 @@ def topla(hedef, durum=lambda v: None, bekle=600):
     return {"durum": "bitti", "tasinan": len(plan) - len(hata), "say": say, "hatali": len(hata), "hata": hata[:10], "kayit": len(kayit), "yok": len(yok), "eksikler": yok[:10], "klasorler": _klas(ust)}
 
 
+def _basi_ayni(kisa, uzun, n):
+    """kisa dosyanin butun icerigi, uzun dosyanin ilk n baytiyla ayni mi."""
+    with open(kisa, "rb") as a, open(uzun, "rb") as b:
+        while n > 0:
+            x = a.read(min(4 << 20, n))
+            if not x or x != b.read(len(x)):
+                return False
+            n -= len(x)
+    return True
+
+
+_bakilan = {}      # {yol: (boyut, zaman)}: asli bulunamayan yarim dosya gunde bir kez yeniden aranir
+
+
+def yarimlar(ust, bekle=6 * 3600):
+    """Internetten gelirken yarida kesilen gonderimlerin gizli artiklari (.oto-...; Mert 2026-12-28: klasor bos ama 1 GB yaziyor).
+    Silinmesi icin asli bulunmus olmali: artik, saglam bir dosyanin basiyla bayt bayt ayniysa silinir, degilse durur."""
+    L, boylar = [], []
+    for dp, dns, fns in os.walk(ust):
+        dns[:] = [x for x in dns if not x.startswith(".")]
+        for f in fns:
+            p = os.path.join(dp, f)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if f.startswith(".oto-"):
+                if time.time() - st.st_mtime > bekle:
+                    L.append((p, st.st_size))
+            elif not f.startswith("."):
+                boylar.append((st.st_size, p))
+    s = {"var": len(L), "b": sum(x[1] for x in L), "silinen": 0, "silinen_b": 0, "kalan": 0}
+    for p, n in L:
+        o = _bakilan.get(p)
+        if o and o[0] == n and time.time() - o[1] < 86400:
+            s["kalan"] += 1
+            continue
+        try:
+            if n == 0 or any(_basi_ayni(p, y, n) for b, y in boylar if b >= n):
+                os.remove(p)
+                s["silinen"] += 1
+                s["silinen_b"] += n
+                continue
+        except OSError:
+            pass
+        _bakilan[p] = (n, time.time())
+        s["kalan"] += 1
+    return s
+
+
+def kalanlar(ust):
+    """Toplama klasorleri disinda duranlar (ad yok: tur, boyut, saat); neden tasinmadigini anlamak icin."""
+    out = []
+    for dp, dns, fns in os.walk(ust):
+        dns[:] = [x for x in dns if not x.startswith(".")]
+        if os.path.relpath(dp, ust).split(os.sep)[0] in KLASORLER:
+            dns[:] = []
+            continue
+        for f in fns:
+            try:
+                st = os.stat(os.path.join(dp, f))
+                with open(os.path.join(dp, f), "rb") as g:
+                    bas = g.read(12).hex()
+            except OSError as e:
+                st, bas = None, str(e.strerror)
+            if st:
+                out.append({"bas": bas, "kl": os.path.relpath(dp, ust), "tur": f[:5] if f.startswith(".") else os.path.splitext(f)[1], "b": st.st_size, "t": int(st.st_mtime), "ct": int(st.st_ctime)})
+    return out[:30]
+
+
 def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
     """Kablo kopyasi surmuyorsa calistirir. Durum: veri/iphone_ayla.json"""
     k, dy = _json(os.path.join(veri, "iphone_kopya.json")) or {}, os.path.join(veri, "iphone_ayla.json")
@@ -276,6 +346,12 @@ def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
         s = {"durum": "durdu", "neden": str(e)[:200]}
     if s:
         _yaz(dy, {**s, "t": int(time.time())})
+    ust, yy = os.path.dirname(hedef), os.path.join(veri, "iphone_yarim.json")
+    y = yarimlar(ust)
+    if y["silinen"] or not os.path.exists(yy) or time.time() - os.path.getmtime(yy) > 1800:
+        eski = _json(yy) or {}
+        _yaz(yy, {**y, "toplam_silinen": eski.get("toplam_silinen", 0) + y["silinen"], "toplam_b": eski.get("toplam_b", 0) + y["silinen_b"],
+                  "kalanlar": kalanlar(ust), "t": int(time.time())})
 
 
 _kume = {"iz": None, "v": set()}

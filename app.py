@@ -602,7 +602,7 @@ AYARLAR = [
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
-     "Telefonundan gelen fotoğraflar \"Fotoğraflar\", videolar \"Videolar\" klasörüne konur, yeniden eskiye sıralanır. Hiçbir şey silinmez."),
+     "Telefonundan gelen fotoğraflar \"Fotoğraflar\", videolar \"Videolar\" klasörüne konur, yeniden eskiye sıralanır. Hiçbir fotoğraf silinmez; yarıda kesilen gönderimin artığı, sağlamı duruyorsa temizlenir."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -4635,7 +4635,8 @@ def api_dosyalar():
             if not os.path.isdir(yer):
                 raise FileNotFoundError("Klasör değil")
             liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")
-                     and not (ad == "iPhone kabloyla" and all(x.startswith(".") for x in os.listdir(os.path.join(yer, ad))))]
+                     and not (ad in ("iPhone kabloyla", "Genel fotolar") and "fotograf yedekleri" in yer and os.path.isdir(os.path.join(yer, IPHONE_AYLA.FOTO))   # ici bosalanlar
+                              and all(x.startswith(".") for x in os.listdir(os.path.join(yer, ad))))]
         du = shutil.disk_usage(kok)
         sira = [] if ara else ((_load_json(DOSYA_SIRA) or {}).get(os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")) or [])
         kul = _dosya_boyut_toplam(kok)
@@ -9745,6 +9746,7 @@ def _rapor_ev(t0):
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
+    ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
