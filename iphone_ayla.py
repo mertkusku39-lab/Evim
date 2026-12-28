@@ -168,6 +168,31 @@ def planla(ust, hedef_ad, kayit, durum=lambda v: None, bekle=600):
     return plan
 
 
+def _klas(ust):
+    return {k: len(os.listdir(os.path.join(ust, k))) if os.path.isdir(os.path.join(ust, k)) else 0 for k in KLASORLER}
+
+
+def _ayni_yer(ust, hedef_ad, kayit):
+    """Telefonda birebir ayni iki dosya varsa ikisi de daha once gelen TEK dosyayi gosterir; o tasininca digerinin yeri eski kalir.
+    Yeri bulunamayan kayda ayni icerikli dosyanin yerini yazar. (duzeltilen sayisi, hala bulunamayanlar)"""
+    def var(t, ad):
+        p = os.path.join(ust, _yer(hedef_ad, ad, t))
+        return os.path.isfile(p) and os.path.getsize(p) == t[0]
+    yok = [ad for ad, t in kayit.items() if not var(t, ad)]
+    ayni, kalan = {}, []
+    if yok:
+        ara = {kayit[ad][1] for ad in yok}
+        for ad, t in kayit.items():
+            if t[1] in ara and t[1] not in ayni and var(t, ad):
+                ayni[t[1]] = _yer(hedef_ad, ad, t)
+    for ad in yok:
+        if kayit[ad][1] in ayni:
+            kayit[ad] = [kayit[ad][0], kayit[ad][1], ayni[kayit[ad][1]]]
+        else:
+            kalan.append(ad)
+    return len(yok) - len(kalan), kalan
+
+
 def topla(hedef, durum=lambda v: None, bekle=600):
     """hedef: ".../iPhone kabloyla". Donus: sonuc sozlugu; yapacak is yoksa None."""
     ust, hedef_ad = os.path.dirname(hedef), os.path.basename(hedef)
@@ -175,6 +200,9 @@ def topla(hedef, durum=lambda v: None, bekle=600):
     kayit = _json(ky)
     if not kayit:
         raise OSError("kopya kaydı okunamadı")
+    onar = _ayni_yer(ust, hedef_ad, kayit)
+    if onar[0]:
+        _yaz(ky, kayit)
     is_ = _json(py) or {}
     eski_plan = is_.get("plan") or []                      # ay klasorlerine tasirken yarida kalan ilk surum
     for a, y in eski_plan:
@@ -188,7 +216,7 @@ def topla(hedef, durum=lambda v: None, bekle=600):
     if not plan:
         plan = planla(ust, hedef_ad, kayit, durum, bekle)
         if not plan:
-            return None
+            return {"durum": "bitti", "tasinan": 0, "kayit": len(kayit), "yok": len(onar[1]), "eksikler": onar[1][:10], "klasorler": _klas(ust)} if onar[0] or onar[1] else None
         is_["tasi"] = plan
         _yaz(py, is_)
     hata, say = [], {}
@@ -212,6 +240,7 @@ def topla(hedef, durum=lambda v: None, bekle=600):
         except (OSError, KeyError) as x:
             hata.append(f"{e}: {getattr(x, 'strerror', None) or x}"[:120])
         durum({"durum": "tasi", "n": i + 1, "toplam": len(plan)})
+    yok = _ayni_yer(ust, hedef_ad, kayit)[1]
     _yaz(ky, kayit)
     is_["bitti"] = (is_.get("bitti") or []) + plan
     is_["tasi"] = []
@@ -222,15 +251,7 @@ def topla(hedef, durum=lambda v: None, bekle=600):
                 os.rmdir(dp)
             except OSError:
                 pass
-    yok = 0
-    for ad, t in kayit.items():
-        p = os.path.join(ust, _yer(hedef_ad, ad, t))
-        yok += not (os.path.isfile(p) and os.path.getsize(p) == t[0])
-    klas = {}
-    for k in KLASORLER:
-        y = os.path.join(ust, k)
-        klas[k] = len(os.listdir(y)) if os.path.isdir(y) else 0
-    return {"durum": "bitti", "tasinan": len(plan) - len(hata), "say": say, "hatali": len(hata), "hata": hata[:10], "kayit": len(kayit), "yok": yok, "klasorler": klas}
+    return {"durum": "bitti", "tasinan": len(plan) - len(hata), "say": say, "hatali": len(hata), "hata": hata[:10], "kayit": len(kayit), "yok": len(yok), "eksikler": yok[:10], "klasorler": _klas(ust)}
 
 
 def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
