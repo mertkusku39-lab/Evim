@@ -2603,6 +2603,8 @@ def _harita_veri():
         cek = isinstance(d.get("power"), (int, float)) and d["power"] > 20
         if d.get("switch_code") or d.get("gangs"):
             return nokta(d, bool(d.get("on")), ac(d) + (" · " + w(d) if cek else ""))
+        if d.get("category") != "sp" and re.search("kapi|garaj", _tr_ascii(d["name"])):      # RF kumanda tusu: kapinin acik mi oldugunu bilmez
+            return nokta(d, False, "Kapı kumandası", d["name"].strip() + " kumandası")
         return nokta(d, d.get("category") not in ("infrared_ac", "infrared_tv"), "Kumanda, durumu bilinmiyor" if d.get("category") in IR else "Bağlı")
     grup("khar", "Köy hareket", "koy", [nokta(d, d["motion"], "Hareket var" if d["motion"] else "Hareket yok") for d in har if koyde(d)])
     grup("bhar", "Burgaz hareket", "burgaz", [nokta(d, d["motion"], "Hareket var" if d["motion"] else "Hareket yok") for d in har if not koyde(d)])

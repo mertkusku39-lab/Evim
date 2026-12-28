@@ -187,7 +187,7 @@ function kapiOldu(ne, durum, hata) {   // ana sayfadaki kapi tusu
 }
 async function koyKlima(ne) {
   const ad = { heat: "Sıcak açıldı", cool: "Soğuk açıldı", off: "Kapatıldı" }[ne], evet = $("askY").textContent;
-  $("ask").querySelector("b").textContent = "Köy kliması " + { heat: "sıcak açılsın", cool: "soğuk açılsın", off: "kapatılsın" }[ne] + " mı?";
+  $("ask").querySelector("b").textContent = "Emin misin? Köy kliması " + { heat: "sıcak açılsın", cool: "soğuk açılsın", off: "kapatılsın" }[ne] + " mı?";
   if (ne === "off") $("askY").textContent = "Evet, kapat";
   const ok = await sor();
   $("askY").textContent = evet;
