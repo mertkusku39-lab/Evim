@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070f">
+<title>Ev haritası</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{color-scheme:dark;--k:#0e0f1b;--c:#1f2136;--y:#a4a6bf;--mor:#8b7bff;--tur:#39c0c8;--yes:#38b69a;--gri:#474c70;--tur2:#f2b45a;--kir:#ff6d64}
+body{background:#07070f;color:#e8e9f3;font:15px/1.4 Inter,system-ui,sans-serif;padding:14px 18px 24px;-webkit-tap-highlight-color:transparent}
+.k{background:var(--k);border:1px solid var(--c);border-radius:14px;min-width:0}
+.ust{display:flex;align-items:center;margin-bottom:12px}
+.ust h1{font-size:24px;letter-spacing:-.02em;margin:0 auto 0 14px}
+.ust small{color:var(--y);font-size:14px}
+.geri{color:#e8e9f3;text-decoration:none;background:#14152a;border:1px solid #2a2c45;border-radius:11px;padding:11px 15px;font-weight:600;white-space:nowrap}
+.kp{display:grid;grid-template-columns:repeat(6,1fr);grid-gap:12px;margin-bottom:12px}
+.kp .k{padding:12px 15px}.kp small{color:var(--y);font-size:14px;display:block}
+.kp b{font-size:23px;letter-spacing:-.02em;margin-right:7px;white-space:nowrap}.kp i{font-style:normal;font-size:13.5px;color:#58c9b0}.kp .u i{color:#ff8f87}
+.or{display:grid;grid-template-columns:minmax(0,1fr) 370px;grid-gap:12px;margin-bottom:12px}
+.al{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);grid-gap:12px}
+.b{padding:15px 17px}h2{font-size:17px;line-height:1.3}.alt{color:var(--y);font-size:14px}
+.har{position:relative}.har .bas{display:flex;align-items:flex-start;padding:15px 17px 0}.har .bas>div:first-child{flex:1}
+.sec{display:flex;border:1px solid #2a2c45;border-radius:20px;padding:3px}.sec button{border:0;background:none;color:var(--y);font:500 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:16px}.sec .s{background:#26283f;color:#fff}
+#hs{display:block;width:100%;height:auto}#hs .g{cursor:pointer}#hs text{font-family:Inter,system-ui,sans-serif;text-anchor:middle;fill:#d5d7ea}
+.lg{display:flex;flex-wrap:wrap;padding:0 17px 14px;color:var(--y);font-size:14px}.lg span{margin:4px 18px 0 0}.lg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+.sat{display:flex;align-items:flex-start;border:1px solid var(--c);background:#0a0b14;border-radius:11px;padding:10px 12px;margin-top:8px}
+.sat u{text-decoration:none;font-size:13px;font-weight:600;border-radius:6px;padding:3px 9px;margin-right:11px;background:#0f3029;color:#6fe0c4;white-space:nowrap}.sat .acil{background:#3a1a1e;color:#ff9a92}.sat .bak{background:#33260f;color:#f5bf6b}
+.sat small{color:var(--y);font-size:13.5px;display:block}
+.lis{display:flex;align-items:center;padding:10px 0;border-top:1px solid var(--c)}.lis:first-child{border:0}.lis i{flex:none;width:12px;height:12px;border-radius:50%;margin-right:11px}.lis b{font-weight:500;flex:1;min-width:0}.lis span{color:var(--y);font-size:14px;text-align:right;margin-left:10px;max-width:52%}
+.acik{background:var(--yes)}.kapali{background:var(--gri)}.pil{background:var(--tur2)}.yok{border:1.6px dashed var(--kir)}
+.pb{display:flex;align-items:center;margin-bottom:6px}.pb h2{flex:1}.pb button{border:1px solid #2a2c45;background:#14152a;color:#fff;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;padding:9px 14px}
+#su svg,#el svg{display:block;width:100%;height:auto;max-width:440px;margin:4px auto}#el svg{max-width:640px}#su text,#el text{font-family:Inter,system-ui,sans-serif}
+table{border-collapse:separate;border-spacing:4px;width:100%;margin-top:6px;table-layout:fixed}th{font:500 13.5px Inter,system-ui,sans-serif;color:var(--y)}td{height:34px;text-align:center;border-radius:7px;background:#0a0b14;font-size:13px}td:first-child{background:none;text-align:left;font-weight:600;font-size:14px}.w{background:#5a49d6}.i{background:#23234a;color:#c4c1ff}.z{background:#2a2213;color:#ffd391}
+.hata{color:#ff9a92}
+@media(max-width:1050px){.kp{grid-template-columns:repeat(3,1fr)}.or,.al{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){body{padding:12px 12px 24px}.kp{grid-template-columns:1fr 1fr;grid-gap:8px}.kp .k{padding:10px 12px}.kp b{font-size:20px}.ust h1{font-size:19px;margin-left:10px;white-space:nowrap}.ust small{font-size:12px;text-align:right}.geri{padding:10px 11px;font-size:14px}.har .bas{flex-wrap:wrap}.har .bas>div:first-child{flex:1 1 100%;margin-bottom:8px}.kay{overflow-x:auto}.kay table{min-width:560px}}
+@media(max-width:1050px){ #pan.ac{position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;z-index:5;border-radius:18px 18px 0 0;border-color:#3a3d5e;box-shadow:0 -20px 60px #000}}
+</style>
+</head>
+<body>
+<div class="ust"><a class="geri" href="/secim">← Ekran seçimi</a><h1>Ev haritası</h1><small id="saat"></small></div>
+<div class="kp" id="kp"></div>
+<div class="or">
+  <div class="k har">
+    <div class="bas"><div><h2>Bütün cihazlar</h2><div class="alt">Her nokta bir cihaz. Bölüme dokununca listesi açılır.</div></div>
+      <div class="sec"><button class="s" data-f="">Hepsi</button><button data-f="1">Sorunlu</button></div></div>
+    <svg id="hs"></svg>
+    <div class="lg"><span><i class="acik"></i>Açık, çalışıyor</span><span><i class="kapali"></i>Kapalı</span><span><i class="pil"></i>Pili zayıf</span><span><i class="yok"></i>Bağlantı yok</span></div>
+  </div>
+  <div class="k b" id="pan"><div id="gen"><h2>Köy suyu</h2><div class="alt" id="suy"></div><div id="su"></div><div id="uy"></div></div><div id="lis" hidden></div></div>
+</div>
+<div class="al">
+  <div class="k b"><h2>Son 8 gün elektrik</h2><div class="alt">kWh, mor köy, turkuaz Burgaz</div><div id="el"></div></div>
+  <div class="k b"><h2>Kim neyi kullanabiliyor</h2><div class="kay"><table id="t"></table></div></div>
+</div>
+<script>
+const $ = i => document.getElementById(i), esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const RENK = { acik: "#38b69a", kapali: "#474c70", pil: "#f2b45a" }, sayi = n => n == null ? "?" : String(Math.round(n * 10) / 10).replace(".", ",");
+let veri = null, secili = null, sorunlu = false;
+const kotu = x => x.d === "yok" || x.d === "pil";
+const kisa = ad => { const s = ad.replace(/^(Köy|Burgaz) /, ""); return { "ışıkları": "Işıklar", "kapıları": "Kapılar", "kameraları": "Kameralar", "dereceleri": "Dereceler", "kamerası": "Kamera" }[s] || s.charAt(0).toLocaleUpperCase("tr") + s.slice(1); };
+
+function haritaCiz() {
+  const dar = innerWidth <= 700, G = ev => veri.gruplar.filter(g => g.ev === ev), yer = [];
+  let W, H, cx, cy;
+  if (dar) {                                   // telefon: ortada tek sutun yerine iki sutun, ev ustte
+    W = 400; cx = 200; cy = 62;
+    [["koy", 100], ["burgaz", 300]].forEach(([ev, x]) => G(ev).forEach((g, i) => yer.push([g, x, 205 + i * 122])));
+    H = Math.max(...yer.map(y => y[2])) + 75;
+  } else {                                     // solda koy, sagda Burgaz, ikiser sutun; kalabalik bolumler dista
+    W = 900; cx = 450;
+    const kac = Math.max(Math.ceil(G("koy").length / 2), Math.ceil(G("burgaz").length / 2), 3);
+    H = kac * 122 + 74; cy = H / 2;
+    [["koy", 92, 268], ["burgaz", 808, 632]].forEach(([ev, dis, ic]) => {
+      const L = G(ev), n = Math.ceil(L.length / 2), sirali = L.slice().sort((a, b) => b.n.length - a.n.length), d = L.filter(g => sirali.indexOf(g) < n), c = L.filter(g => !d.includes(g));
+      [[d, dis], [c, ic]].forEach(([K, x]) => K.forEach((g, i) => yer.push([g, x, 46 + (H - 46) * (i + .5) / K.length - 8])));
+    });
+  }
+  let alt = "", ust = "";
+  yer.forEach(([g, x, y]) => {
+    const r = g.ev === "koy" ? "#8b7bff" : "#39c0c8", var_ = g.n.some(kotu), sol = sorunlu && !var_, mx = (x + cx) / 2, my = (y + cy) / 2 + (dar ? 0 : (y < cy ? 18 : -18));
+    const canli = g.n.filter(n => n.d === "acik" || n.d === "pil").length, yok = g.n.some(n => n.d === "yok"), T = Math.min(dar ? 1 : 5, canli);
+    for (let i = 0; i < Math.max(1, T); i++) { const o = (i - (Math.max(1, T) - 1) / 2) * 5;
+      alt += `<path d="M${cx} ${cy}Q${mx + o} ${my + o * 2} ${x} ${y}" fill="none" stroke="${T ? r : "#3b3f63"}" stroke-width="1.4" opacity="${sol ? .1 : T ? .5 : .45}"/>`; }
+    if (yok) alt += `<path d="M${cx} ${cy}Q${mx + 14} ${my + 28} ${x} ${y}" fill="none" stroke="#ff6d64" stroke-width="1.3" stroke-dasharray="4 5" opacity=".6"/>`;
+    let s = `<circle cx="${x}" cy="${y}" r="56" fill="transparent"/>`;
+    const ilk = Math.min(13, g.n.length);
+    g.n.forEach((n, i) => {
+      const ic = i < 13, R = ic ? 33 : 49, kac = ic ? ilk : g.n.length - 13, a = -Math.PI / 2 + 2 * Math.PI * (ic ? i : i - 12.5) / Math.max(kac, ic ? 1 : 19), px = x + Math.cos(a) * R, py = y + Math.sin(a) * R, so = sorunlu && !kotu(n) ? .18 : 1;
+      s += n.d === "yok" ? `<circle cx="${px}" cy="${py}" r="6" fill="#0e0f1b" stroke="#ff6d64" stroke-width="1.7" stroke-dasharray="3 2.3"/>`
+        : (n.d === "acik" ? `<circle cx="${px}" cy="${py}" r="10" fill="#38b69a" opacity="${.22 * so}"/>` : "") + `<circle cx="${px}" cy="${py}" r="6.6" fill="${RENK[n.d]}" opacity="${so}"/>`;
+    });
+    const R = g.n.length > 13 ? 57 : 41, ad = kisa(g.ad), w = ad.length * 8.4 + 14;
+    s += `<circle cx="${x}" cy="${y}" r="18" fill="${secili === g.kod ? "#6b5cf0" : "#131426"}" stroke="${r}" stroke-width="1.5"/><text x="${x}" y="${y + 5}" font-size="15" font-weight="600">${g.n.length}</text>`
+      + `<rect x="${x - w / 2}" y="${y + R + 3}" width="${w}" height="22" rx="7" fill="#0b0c17" opacity=".9"/><text x="${x}" y="${y + R + 19}" font-size="15" font-weight="500">${esc(ad)}</text>`;
+    ust += `<g class="g" data-k="${g.kod}" opacity="${sol ? .35 : 1}">${s}</g>`;
+  });
+  const bas = dar ? [[100, 142], [300, 142]] : [[180, 26], [720, 26]];
+  $("hs").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  $("hs").innerHTML = `<defs><radialGradient id="gr"><stop offset="0" stop-color="#6b5cf0" stop-opacity=".45"/><stop offset="1" stop-color="#6b5cf0" stop-opacity="0"/></radialGradient></defs><circle cx="${cx}" cy="${cy}" r="${dar ? 120 : 230}" fill="url(#gr)"/>` + alt
+    + `<circle cx="${cx}" cy="${cy}" r="40" fill="#17162f" stroke="#9b8eff" stroke-width="2"/><path d="M${cx - 17} ${cy + 1}L${cx} ${cy - 15}L${cx + 17} ${cy + 1}M${cx - 12} ${cy - 3}V${cy + 15}H${cx + 12}V${cy - 3}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<text x="${bas[0][0]}" y="${bas[0][1]}" font-size="15" font-weight="700" letter-spacing="2" style="fill:#a99eff">KÖY</text><text x="${bas[1][0]}" y="${bas[1][1]}" font-size="15" font-weight="700" letter-spacing="2" style="fill:#6ed7dd">BURGAZ</text>` + ust;
+  $("hs").querySelectorAll(".g").forEach(e => e.onclick = () => { secili = secili === e.dataset.k ? null : e.dataset.k; ciz(); });
+}
+function kutular() {
+  const g = k => (veri.gruplar.find(x => x.kod === k) || { n: [] }).n, acik = L => L.filter(x => x.d === "acik" || (x.d === "pil" && !/^Kapalı/.test(x.y))).length;
+  const ki = acik(g("kisik")), bi = acik(g("bisik")), pil = veri.gruplar.reduce((t, x) => t + x.n.filter(n => n.d === "pil" || /son pil/.test(n.y)).length, 0);
+  const e = veri.elektrik, k = e.koy[7], b = e.burgaz[7], gz = { acik: "Açık", kapali: "Kapalı" }[veri.garaj.durum] || "Bilinmiyor";
+  $("kp").innerHTML = [["Açık ışık", ki + bi, `köy ${ki} · Burgaz ${bi}`], ["Bağlantısı yok", veri.yok, "cihaz", veri.yok], ["Zayıf pil", pil, "cihaz", pil],
+    ["Bugün elektrik", k == null && b == null ? "?" : sayi((k || 0) + (b || 0)), `kWh · köy ${sayi(k)}`], ["Doğalgaz", veri.gaz_tl == null ? "?" : Math.round(veri.gaz_tl).toLocaleString("tr-TR") + " ₺", "bu dönem"], ["Köy garajı", gz, "", veri.garaj.durum === "acik"]]
+    .map(x => `<div class="k ${x[3] ? "u" : ""}"><small>${x[0]}</small><b>${esc(x[1])}</b><i>${esc(x[2])}</i></div>`).join("");
+}
+function suCiz() {
+  const s = veri.su, Z = s.bolgeler, M = "#4db4ff", G = "#474c70", akan = Z.filter(z => z.on), h = Math.max(150, Z.length * 38 + 14), y = h / 2;
+  const kc = s.kuyu && s.kuyu.on, hc = s.hidrofor && s.hidrofor.on;
+  $("suy").textContent = [akan.length ? akan.map(z => z.ad).join(", ") + " sulanıyor" : "Şu an sulama yok", kc ? "kuyu çalışıyor" : "", hc ? "hidrofor çalışıyor" : ""].filter(Boolean).join(" · ");
+  const N = (x, ad, c, ic, alt) => `<circle cx="${x}" cy="${y}" r="20" fill="#121427" stroke="${c}" stroke-width="2"/>${ic}<text x="${x}" y="${y + 37}" text-anchor="middle" fill="#d5d7ea" font-size="13.5">${ad}</text><text x="${x}" y="${y + 53}" text-anchor="middle" fill="#a4a6bf" font-size="12.5">${alt}</text>`;
+  let q = `<path d="M50 ${y}H98" stroke="${kc ? M : G}" stroke-width="${kc ? 3 : 1.5}"/><path d="M138 ${y}H176" stroke="${hc || akan.length ? M : G}" stroke-width="${hc || akan.length ? 3 : 1.5}"/>`;
+  Z.forEach((z, i) => { const zy = (i + .5) * h / Z.length; q += `<path d="M216 ${y}C238 ${y} 232 ${zy} 250 ${zy}" fill="none" stroke="${z.on ? M : G}" stroke-width="${z.on ? 3 : 1.3}" ${z.on ? "" : 'stroke-dasharray="4 4"'}/><circle cx="260" cy="${zy}" r="9" fill="${z.on ? M : "#121427"}" stroke="${z.yok ? "#ff6d64" : z.on ? M : G}" stroke-width="1.8" ${z.yok ? 'stroke-dasharray="3 2.3"' : ""}/><text x="275" y="${zy + 5}" fill="${z.on ? "#fff" : "#a4a6bf"}" font-size="12.5">${esc(z.ad.replace(" bahçesi", ""))}</text>`; });
+  q += N(30, "Kuyu", kc ? M : G, `<path d="M30 ${y - 9}c-4 6-6 8-6 12a6 6 0 0 0 12 0c0-4-2-6-6-12z" fill="none" stroke="#8fd0ff" stroke-width="2"/>`, s.kuyu ? kc ? "Çalışıyor" : "Duruyor" : "Bağlı değil")
+    + N(118, "Depo", s.depo ? "#38b69a" : G, `<rect x="110" y="${y - 10}" width="16" height="20" rx="3" fill="none" stroke="#6fe0c4" stroke-width="2"/><path d="M111 ${y + (s.depo ? -5 : 3)}h14" stroke="#6fe0c4" stroke-width="2"/>`, s.depo == null ? "" : s.depo ? "Dolu" : "Dolu değil")
+    + N(196, "Hidrofor", hc ? M : G, `<path d="M199 ${y - 11}l-9 13h7l-2 10 9-13h-7z" fill="#8fd0ff"/>`, s.hidrofor ? hc ? "Çalışıyor" : "Duruyor" : "Bağlı değil");
+  $("su").innerHTML = `<svg viewBox="0 0 350 ${h}">${q}</svg>`;
+}
+function elektrikCiz() {
+  const { koy, burgaz } = veri.elektrik, en = Math.max(1, ...koy.concat(burgaz).map(x => x || 0)), o = 135 / en;
+  $("el").innerHTML = `<svg viewBox="0 0 520 190">` + koy.map((k, i) => { const x = 14 + i * 63, s = i === 7, hk = (k || 0) * o, hb = (burgaz[i] || 0) * o;
+    return `<rect x="${x}" y="${165 - hk}" width="23" height="${hk}" rx="4" fill="${s ? "#8b7bff" : "#5146b4"}"/><rect x="${x + 27}" y="${165 - hb}" width="16" height="${hb}" rx="4" fill="${s ? "#39c0c8" : "#27818c"}"/><text x="${x + 11}" y="${159 - hk}" text-anchor="middle" fill="#d5d7ea" font-size="13">${k == null ? "" : Math.round(k)}</text><text x="${x + 21}" y="184" text-anchor="middle" fill="#a4a6bf" font-size="13">${s ? "Bugün" : +veri.gunler[i].slice(8)}</text>`; }).join("") + "</svg>";
+}
+function panel() {
+  const g = veri.gruplar.find(x => x.kod === secili);
+  $("gen").hidden = !!g; $("lis").hidden = !g; $("pan").classList.toggle("ac", !!g);
+  if (g) {
+    $("lis").innerHTML = `<div class="pb"><h2>${esc(g.ad)}</h2><button>Kapat</button></div>` + g.n.map(n => `<div class="lis"><i class="${n.d}"></i><b>${esc(n.ad)}</b><span>${esc(n.y)}</span></div>`).join("");
+    $("lis").querySelector("button").onclick = () => { secili = null; ciz(); };
+    return;
+  }
+  suCiz();
+  $("uy").innerHTML = veri.uyari.length ? veri.uyari.map(u => `<div class="sat"><u class="${u[0]}">${u[0] === "acil" ? "Acil" : "Bak"}</u><div>${esc(u[1])}${u[2] ? `<small>${esc(u[2])}</small>` : ""}</div></div>`).join("") : '<div class="sat"><u>Tamam</u><div>Sorun görünmüyor</div></div>';
+}
+function ciz() { if (!veri) return; kutular(); haritaCiz(); panel(); elektrikCiz(); }
+async function yukle() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/api/harita", { cache: "no-store" });
+    if (r.status === 401) { location.href = "/giris?next=/harita"; return; }
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    veri = j; $("saat").textContent = "Güncel, " + j.saat; $("saat").className = ""; ciz();
+  } catch (e) { $("saat").textContent = veri ? "Bağlantı yok, son bilgi " + veri.saat : "Bağlantı yok"; $("saat").className = "hata"; }
+}
+document.querySelectorAll(".sec button").forEach(b => b.onclick = () => { sorunlu = !!b.dataset.f; document.querySelectorAll(".sec button").forEach(x => x.classList.toggle("s", x === b)); if (veri) haritaCiz(); });
+const R = [["Mert", "w:Açar", "w:Açar", "w:Açar", "w:Açar", "i:İzler", "w:Yönetir"], ["Annem", "w:Açar", "w:Açar", "", "i:Köy", "", ""], ["Köy ekranı", "w:Açar", "w:Açar", "w:Açar", "w:Açar", "i:İzler", ""], ["Burgaz ekranı", "w:Açar", "w:Açar", "", "w:Açar", "i:İzler", ""], ["Rapor ajanı", "z:1 lamba", "", "", "", "i:Köy", ""]];
+$("t").innerHTML = "<tr>" + ["", "Işıklar", "Kapılar", "Sulama", "Klima", "Kameralar", "Dosyalar"].map(x => `<th>${x}</th>`).join("") + "</tr>" + R.map(r => "<tr>" + r.map((c, i) => i ? `<td class="${c[0] || ""}">${c.slice(2)}</td>` : `<td>${c}</td>`).join("") + "</tr>").join("");
+yukle(); setInterval(yukle, 10000); document.addEventListener("visibilitychange", yukle);
+let gen = innerWidth; addEventListener("resize", () => { if (innerWidth !== gen) { gen = innerWidth; if (veri) haritaCiz(); } });
+// Evim guncellenince sayfa da yenilensin; tablette 10 dk dokunulmazsa ekran secimine doner (orasi ekran koruyucuyu acar)
+let calisan = null, dokunma = Date.now();
+setInterval(async () => { try { const v = await (await fetch("/api/surum")).json(); if (calisan && v.running && v.running !== calisan) location.reload(); calisan = v.running || calisan; } catch (e) { /* */ } }, 60000);
+["pointerdown", "touchstart", "scroll"].forEach(o => addEventListener(o, () => { dokunma = Date.now(); }, true));
+if (!matchMedia("(hover:hover)").matches) setInterval(() => { if (Date.now() - dokunma > 10 * 60000) location.href = "/secim"; }, 10000);
+</script>
+</body>
+</html>

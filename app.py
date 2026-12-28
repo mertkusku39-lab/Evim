@@ -4,6 +4,7 @@ Calistirma:  python app.py
 Sonra telefondan (ayni WiFi'da):  http://<bilgisayarin-IP-adresi>:5000
 """
 import base64
+import calendar
 import collections
 import gzip
 import hashlib
@@ -2498,6 +2499,163 @@ def index():
 def secim():
     """Burgaz tabletinin acilis ekrani: Koy ekrani mi, Burgaz ev ekrani mi?"""
     return render_template("secim.html")
+
+
+# --- Ev haritasi (Mert 2026-12-28): ekran seciminin altindaki ufak buton. Butun cihazlar tek bakista, sadece bakilir, kumanda yok.
+HARITA_KOY = ("bahce", "kumes", "kanarya", "mustem", "kamelya", "spot", "somine", "kuyu", "hidrof", "hidraf", "sula", "vana", "valf",
+              "cicek", "rotor", "depo", "ana su", "tekli", "guvercin")
+
+
+def _harita_veri():
+    devs = get_devices()
+    kullanilan, gruplar, uyari = set(), [], []
+
+    def koyde(d):
+        n = _tr_ascii(d["name"])
+        return is_koy(d["name"]) or any(w in n for w in HARITA_KOY) and "giris" not in n
+
+    def nokta(d, acik, yazi, ad=None):
+        """acik: True yesil, False gri. Baglantisi yoksa / pili zayifsa o one gecer."""
+        kullanilan.add(d["id"])
+        pil = d.get("battery")
+        zayif = isinstance(pil, (int, float)) and pil <= 20
+        if d.get("online") is False:
+            durum, yazi = "yok", "Bağlantı yok" + (f", son pil %{pil}" if zayif else "")
+        elif zayif:
+            durum, yazi = "pil", yazi + f", pil %{pil}"
+        else:
+            durum = "acik" if acik else "kapali"
+        return {"ad": (ad or d["name"]).strip(), "d": durum, "y": yazi}
+
+    def grup(kod, ad, ev, noktalar):
+        if noktalar:
+            gruplar.append({"kod": kod, "ad": ad, "ev": ev, "n": noktalar})
+
+    def ac(d):
+        return "Açık" if d.get("on") else "Kapalı"
+    bul = {d["id"]: d for d in devs}
+    # isiklar: her tus degil her cihaz bir nokta
+    L = []
+    for x in _anne_isiklar():
+        say = sum(bool(t["on"]) for t in x["tuslar"])
+        L.append(nokta(bul[x["id"]], say > 0, f"{say} / {len(x['tuslar'])} açık" if len(x["tuslar"]) > 1 else ("Açık" if say else "Kapalı"), x["ad"]))
+    grup("kisik", "Köy ışıkları", "koy", L)
+    grup("bisik", "Burgaz ışıkları", "burgaz", [nokta(bul[x["id"]], x["on"], "Açık" if x["on"] else "Kapalı", x["ad"]) for x in _burgaz_isiklar()])
+    # sulama bolgeleri
+    L, bolgeler = [], []
+    for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []:
+        d = bul.get(z.get("device_id"))
+        if not d:
+            continue
+        g = next((x for x in d.get("gangs") or [] if x.get("code") == z.get("code")), None)
+        on = bool((g or d).get("on")) and d.get("online") is not False
+        ad = {"Cicekler": "Çiçekler"}.get(z.get("name"), z.get("name") or d["name"])
+        L.append(nokta(d, on, "Su akıyor" if on else "Kapalı", ad))
+        bolgeler.append({"ad": ad, "on": on, "yok": d.get("online") is False})
+    grup("sula", "Sulama", "koy", L)
+    # kuyu, hidrofor, depo
+    L = []
+    pump, kuyu = _koy_pump(devs), next(iter(sorted((d for d in devs if "well" in d), key=lambda d: d.get("online") is False)), None)
+    su = {"kuyu": None, "hidrofor": None, "depo": None, "bolgeler": bolgeler}
+    for d in devs:
+        if d["id"] in kullanilan or not ("pump" in d or "well" in d or "tank" in d or "ana su" in _tr_ascii(d["name"])):
+            continue
+        ca = (d.get("well") or d.get("pump") or {}).get("running")
+        t = (d.get("tank") or {}).get("full")
+        yazi = "Çalışıyor" if ca else "Duruyor" if ("well" in d or "pump" in d) else "Dolu" if t else "Dolu değil" if t is False else "Bağlı"
+        L.append(nokta(d, bool(ca or t or not ("well" in d or "pump" in d or "tank" in d)), yazi))
+        if "tank" in d and "pump" not in d and d.get("online") is not False and t is not None:
+            su["depo"] = t
+    grup("kuyu", "Kuyu ve hidrofor", "koy", L)
+    for ad, d, alan in (("kuyu", kuyu, "well"), ("hidrofor", pump, "pump")):
+        if d and d.get("online") is not False:
+            su[ad] = {"on": bool(d[alan].get("running")), "w": d.get("power")}
+    # kapilar
+    gk = GKAPI.ozet() if ayar("garaj_kapi") else {}
+    kapi = {"acik": "Açık", "kapali": "Kapalı"}.get(gk.get("durum"))
+    L = [{"ad": "Köy garaj kapısı", "d": "acik" if gk.get("durum") == "acik" else "kapali", "y": (kapi + " · " + _zaman_tr(gk.get("t"))) if kapi else "Durumu bilinmiyor"}] if gk or DEMO else []
+    kapilar = [d for d in devs if "door_open" in d and "tank" not in d and d["id"] not in kullanilan]
+    sensor = lambda d: nokta(d, d["door_open"], "Açık" if d["door_open"] else "Kapalı")
+    grup("kkapi", "Köy kapıları", "koy", L + [sensor(d) for d in kapilar if koyde(d)])
+    grup("bkapi", "Burgaz kapıları", "burgaz", [sensor(d) for d in kapilar if not koyde(d)])
+    # kameralar (sadece bagli mi; goruntu yok)
+    kam = [d for d in devs if d.get("category") == "sp"]
+    bz_kam = lambda d: "salon" in _tr_ascii(d["name"]) and not is_koy(d["name"])
+    grup("kkam", "Köy kameraları", "koy", [nokta(d, True, "Çalışıyor") for d in kam if not bz_kam(d)])
+    grup("bkam", "Burgaz kamerası", "burgaz", [nokta(d, True, "Çalışıyor") for d in kam if bz_kam(d)])
+    # elektrik olcerler, dereceler
+    analiz = [d for d in devs if d.get("category") in ENERGY_CATS and d["id"] not in kullanilan]
+    w = lambda d: f"{round(d['power']):,} W".replace(",", ".") if isinstance(d.get("power"), (int, float)) else "Bağlı"
+    bz_id = (burgaz_analizor() or {}).get("id")
+    grup("kele", "Köy elektrik", "koy", [nokta(d, True, w(d)) for d in analiz if d["id"] != bz_id])
+    grup("bele", "Burgaz elektrik", "burgaz", [nokta(d, True, w(d)) for d in analiz if d["id"] == bz_id])
+    der = [d for d in devs if isinstance(d.get("temp"), (int, float)) and "set_temp" not in d and d["id"] not in kullanilan]
+    yaz = lambda d: f"{d['temp']:.1f}°".replace(".", ",") + (f", nem %{d['humidity']}" if d.get("humidity") is not None else "")
+    grup("kder", "Köy dereceleri", "koy", [nokta(d, True, yaz(d)) for d in der if koyde(d)])
+    grup("bder", "Burgaz dereceleri", "burgaz", [nokta(d, True, yaz(d)) for d in der if not koyde(d)])
+    # hareket sensorleri, isitma / prizler, kalan her sey
+    har = [d for d in devs if "motion" in d and d["id"] not in kullanilan]
+    kal = [d for d in devs if d["id"] not in kullanilan and d not in har]
+    isit = [d for d in kal if "heater" in d or d.get("category") in ("infrared_ac", "wk") or re.search("klima|banyo|kombi|isitici", _tr_ascii(d["name"]))]
+    IR = ("infrared_ac", "infrared_tv", "wnykq", "qt")
+
+    def cihaz(d):
+        cek = isinstance(d.get("power"), (int, float)) and d["power"] > 20
+        if d.get("switch_code") or d.get("gangs"):
+            return nokta(d, bool(d.get("on")), ac(d) + (" · " + w(d) if cek else ""))
+        return nokta(d, d.get("category") not in ("infrared_ac", "infrared_tv"), "Kumanda, durumu bilinmiyor" if d.get("category") in IR else "Bağlı")
+    grup("khar", "Köy hareket", "koy", [nokta(d, d["motion"], "Hareket var" if d["motion"] else "Hareket yok") for d in har if koyde(d)])
+    grup("bhar", "Burgaz hareket", "burgaz", [nokta(d, d["motion"], "Hareket var" if d["motion"] else "Hareket yok") for d in har if not koyde(d)])
+    grup("kisi", "Köy ısıtma, klima", "koy", [cihaz(d) for d in isit if koyde(d)])
+    grup("bisi", "Burgaz ısıtma, klima", "burgaz", [cihaz(d) for d in isit if not koyde(d)])
+    kal = [d for d in kal if d not in isit]
+    grup("kdig", "Köy diğer", "koy", [cihaz(d) for d in kal if koyde(d)])
+    grup("bdig", "Burgaz priz, diğer", "burgaz", [cihaz(d) for d in kal if not koyde(d)])
+    # elektrik: son 7 gun + bugun
+    gunler = [(simdi_tr() - datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7, -1, -1)]
+    ele = {}
+    for ad, d in (("koy", koy_analizor()), ("burgaz", burgaz_analizor())):
+        with _energy_lock:
+            g = dict((_energy_log.get(d["id"]) or {}).get("days") or {}) if d else {}
+        ele[ad] = [round(g[x], 1) if x in g else None for x in gunler]
+    # uyarilar, onemlisi once
+    for o in outage_info()["open"]:
+        uyari.append(["acil", f"{o.get('site', 'Ev')}: " + ("elektrik gitti" if o.get("kind") == "power" else "elektrik ya da internet yok"), ""])
+    if gk.get("durum") == "acik":
+        uyari.append(["acil", "Köy garaj kapısı açık", _zaman_tr(gk.get("t"))])
+    for d in devs:
+        if isinstance(d.get("battery"), (int, float)) and d["battery"] <= 20:
+            uyari.append(["acil" if d["battery"] <= 5 else "bak", f"{d['name'].strip()}: pil %{d['battery']}", "" if d.get("online") is not False else "Şu an bağlantısı da yok"])
+    yok = [d["name"].strip() for d in devs if d.get("online") is False]
+    if yok:
+        uyari.append(["bak", f"{len(yok)} cihazın bağlantısı yok", ", ".join(yok)])
+    uyari.sort(key=lambda u: u[0] != "acil")
+    gaz = (GAZ.durum() or {}).get("okuma") or {}
+    return {"gruplar": gruplar, "su": su, "gunler": gunler, "elektrik": ele, "uyari": uyari, "yok": len(yok),
+            "garaj": {"durum": gk.get("durum"), "t": gk.get("t")}, "gaz_tl": gaz.get("tl"), "saat": simdi_tr().strftime("%H:%M")}
+
+
+def _zaman_tr(t):
+    if not t:
+        return ""
+    z, b = time.gmtime(t + 3 * 3600), time.gmtime(time.time() + 3 * 3600)
+    fark = (calendar.timegm(b[:3] + (0, 0, 0)) - calendar.timegm(z[:3] + (0, 0, 0))) // 86400
+    return ("" if fark == 0 else "dün " if fark == 1 else time.strftime("%d.%m ", z)) + time.strftime("%H:%M", z)
+
+
+@app.route("/harita")
+@login_required
+def harita():
+    return render_template("harita.html")
+
+
+@app.route("/api/harita")
+@login_required
+def api_harita():
+    try:
+        return jsonify(_harita_veri())
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Bilgiler alınamadı: {e}"[:200]), 502
 
 
 @app.route("/anne")
@@ -9596,6 +9754,7 @@ def _rapor_ev(t0):
                           "deneme_sn": round(time.time() - _weather["denedi"]) if _weather.get("denedi") else None, "hata": (_weather.get("hata") or "")[-160:],
                           "disk": (_load_json(HAVA_PATH) or {}).get("time"), "surum": RUNNING_HEAD})
     ekle("koy_isiklari", lambda: [[d["ad"], d.get("online") is not False, len(d["tuslar"])] for d in _anne_isiklar()])
+    ekle("harita", lambda: [[g["ad"], [[n["ad"], n["d"], n["y"]] for n in g["n"]]] for g in _harita_veri()["gruplar"]])
     ekle("garaj_isik", lambda: _garaj_isik["son"])
     ekle("rgb", lambda: [[d["name"], d.get("online"), d.get("switch_code"), d.get("category"), bool(d.get("color_code"))] for d in devs if "rgb" in _tr_ascii(d["name"])])
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
