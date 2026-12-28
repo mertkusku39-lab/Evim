@@ -586,6 +586,8 @@ AYARLAR = [
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("banyo_aksam", "Arka plan", "Banyo ısıtıcı · akşam 18:15-18:45 banyoda hareket olunca aç, 7 dk sonra kapat",
      "Her gün akşam 18:15 ile 18:45 arasında banyo hareket sensörü birini görürse (son 5 dakikada) adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Sensör bulunamazsa 18:15'te açar. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("nobetci", "Arka plan", "Laptop nöbetçisi",
+     "Laptopta ağa açık yeni bir kapı, kendiliğinden başlayan yeni bir kayıt, şüpheli program ya da dışarı çok fazla giden veri görülünce telefona bildirim. Sadece bakar, bir şeyi durdurmaz."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
      "Gece 01:00 ile 07:00 arasında Burgaz kettle prizi 15 dakika boyunca 100 W üstü çekerse ve mutfak hareket sensörü son 15 dakikada kimseyi görmediyse priz kapatılır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
@@ -2523,6 +2525,7 @@ def login():
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index"))
         else:
             _login_fail["n"] += 1
+            NOBETCI.yanlis_pin()
             if _login_fail["n"] >= 5:
                 _login_fail.update(n=0, until=now + 900)
                 error = "5 kez yanlış girildi. 15 dakika kilitlendi."
@@ -6386,6 +6389,7 @@ def api_gold():
 import odeme  # noqa: E402
 import yedek as YEDEK  # noqa: E402
 import iphone_ayla as IPHONE_AYLA  # noqa: E402
+from nobetci import Nobetci  # noqa: E402
 _rem_lock = threading.Lock()
 
 
@@ -10204,6 +10208,17 @@ def api_rapor_yaz():
     return jsonify(ok=True, abone=len([x for x in PUSH.subs() if x.get("grup", "mert") == "mert"]))
 
 
+# --- Laptop nobetcisi (Mert 2026-12-28): bkz. nobetci.py. Haftalik devriye ozeti rapor anahtariyla okur, sadece okuma.
+NOBETCI = Nobetci(DATA_DIR, HERE, lambda b, m: bildirim(b, m, "nobetci"), simdi_tr)
+
+
+@app.route("/api/rapor/nobet")
+def api_rapor_nobet():
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    return jsonify(dict(NOBETCI.ozet(), acik=ayar("nobetci")))
+
+
 @app.route("/api/telefon/rapor")
 @login_required
 def api_telefon_rapor():
@@ -10782,7 +10797,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
@@ -10857,6 +10872,7 @@ if __name__ == "__main__":
     threading.Thread(target=_sula_loop, daemon=True).start()
     threading.Thread(target=_garaj_isik_loop, daemon=True).start()
     if not DEMO:
+        threading.Thread(target=NOBETCI.dongu, args=(lambda: ayar("nobetci"),), daemon=True).start()
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
