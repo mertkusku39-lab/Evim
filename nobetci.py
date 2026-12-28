@@ -21,6 +21,8 @@ MADENCI = re.compile(r"xmrig|minerd|cpuminer|kinsing|kdevtmpfsi|cryptonight|ccmi
 YERLER = ("/etc/systemd/system", "/etc/cron.d", "/etc/cron.hourly", "/etc/cron.daily", "/etc/crontab", "/etc/rc.local",
           "/etc/ld.so.preload", "/etc/sudoers.d", "~/.config/autostart", "~/.config/systemd/user", "~/.ssh/authorized_keys",
           "~/.bashrc", "~/.profile")
+SNAP = re.compile(r"/snap[-.][^/]*$")     # her snap guncellemesinde adi degisen Ubuntu kayitlari
+SURUM = 2                       # kayit bicimi degisince ilk liste yeniden alinir
 BASLIK = {"kapi": "Laptopta ağa açık yeni bir kapı", "acilis": "Laptopta kendiliğinden başlayan kayıt değişti",
           "program": "Laptopta şüpheli program çalışıyor", "kod": "Evim'in dosyaları dışarıdan değişti",
           "veri": "Laptoptan dışarı çok veri gitti"}
@@ -81,13 +83,16 @@ def acilis():
         if os.path.isdir(yer):
             dosyalar = [os.path.join(dp, f) for dp, _, fs in os.walk(yer) for f in fs]
         for f in dosyalar:
+            if SNAP.search(f):
+                continue
+            if os.path.islink(f):      # Ubuntu guncellemesi hedefin icini degistirir: kisayolun nereye gittigi yeter
+                out.add(f"{f} [->{os.readlink(f)}]")
+                continue
             try:
                 with open(f, "rb") as h:
                     oz = hashlib.sha256(h.read(1 << 20)).hexdigest()[:10]
             except FileNotFoundError:
-                if not os.path.islink(f):
-                    continue
-                oz = "->" + os.readlink(f)
+                continue
             except OSError:
                 oz = "okunamadi"
             out.add(f"{f} [{oz}]")
@@ -135,6 +140,9 @@ class Nobetci:
             self.d = {}
         for k, v in (("bilinen", {}), ("gunler", {}), ("olaylar", [])):
             self.d.setdefault(k, v)
+        if self.d.get("surum") != SURUM:
+            self.d["bilinen"].pop("acilis", None)
+            self.d["surum"] = SURUM
 
     def _gun(self):
         g = self.simdi().strftime("%Y-%m-%d")
