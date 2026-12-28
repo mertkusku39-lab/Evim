@@ -14,6 +14,7 @@ import secrets
 import socket
 import threading
 import time
+from urllib.parse import parse_qs, urlsplit
 
 PORT = 1984
 SESSIZ = 600            # bu kadar nabiz gelmezse telefon susmus sayilir
@@ -21,6 +22,8 @@ KOPUK_ONAR = 300        # nabiz var ama Tailscale'den ulasilamiyor: bu kadar bek
 KOPUK_HABER = 1200      # onarma ise yaramadiysa haber ver
 ONAR_ARA = 1800
 EMIR_OMUR = 900         # telefon kapaliyken basilan dugme saatler sonra calismasin
+KAMERA_ARA, KAMERA_TEKRAR = 900, 300   # kamera listesine bakma araligi; hata varsa ya da liste bossa daha sik
+BOLGELER = ("sg", "de", "cn", "ru", "us", "tw", "i2")
 _TS = ipaddress.ip_network("100.64.0.0/10")
 
 
@@ -44,10 +47,26 @@ def _ulas(ip):
         return False
 
 
+def _iste(yontem, adres, giris, **kw):
+    import requests
+    return requests.request(yontem, adres, auth=giris, timeout=(5, 40), **kw)
+
+
+def _sade_url(url):
+    """go2rtc'nin verdigi adres -> (did, ip, adres). C200'de tam goruntu 3 numarali kalitede (go2rtc DEVICES.md)."""
+    u = urlsplit(url)
+    q = parse_qs(u.query)
+    did, model = (q.get("did") or [""])[0], (q.get("model") or [""])[0]
+    if u.scheme != "xiaomi" or not did:
+        return None
+    return did, u.hostname or "", url + ("&subtype=3" if model in ("chuangmi.camera.046c04", "chuangmi.camera.72ac1") else "")
+
+
 class KoyTelefon:
-    def __init__(self, dizin, bildir, ayar, simdi=time.time, ulas=_ulas):
+    def __init__(self, dizin, bildir, ayar, simdi=time.time, ulas=_ulas, iste=_iste):
         self.yol, self.g2r_yol = os.path.join(dizin, "koy_telefon.json"), os.path.join(dizin, "go2rtc.json")
         self.bildir, self.ayar, self.simdi, self.ulas = bildir, ayar, simdi, ulas
+        self.iste, self.kamera_t, self.kamera_hata = iste, 0, ""
         self.kilit, self.basladi = threading.Lock(), simdi()
         try:
             with open(self.yol, encoding="utf-8") as f:
@@ -148,13 +167,83 @@ class KoyTelefon:
         if haber and self.ayar("koy_telefon_sessiz"):
             self.bildir("Köy telefonunda Tailscale bağlı değil", "Telefon çalışıyor ama Tailscale 20 dakikadır açılmıyor. Girişi düşmüş olabilir.")
 
+    def kameralar(self):
+        """Xiaomi hesabindaki kameralari telefondaki go2rtc'ye ekler; kameranin ev icindeki adresi degisince duzeltir.
+        Calisan yayina dokunmaz: sadece eksik olan ya da adresi degisen kamera yazilir."""
+        d, t = self.d, self.simdi()
+        if not (d.get("ip") and d.get("ts") and d.get("g2r")) or t - (d.get("t") or 0) > 180 or t < self.kamera_t:
+            return
+        self.kamera_t = t + KAMERA_TEKRAR
+        kok = f"http://{d['ip']}:{PORT}/api/"
+        giris = self.giris(f"http://{d['ip']}:{PORT}")
+
+        def al(yontem, yer, **kw):
+            c = self.iste(yontem, kok + yer, giris, **kw)
+            if c.status_code == 404:
+                return None
+            if c.status_code != 200:
+                raise RuntimeError(f"{yer} {c.status_code}")
+            return c
+
+        try:
+            hesaplar = al("GET", "xiaomi")
+            hesaplar = hesaplar.json() if hesaplar is not None else []
+            if not hesaplar:
+                self.kamera_hata = "Xiaomi girişi yok"
+                return
+            bulunan, hata = [], None
+            for h in hesaplar:
+                bolge = d.get("bolge")
+                for b in ([bolge] if bolge else []) + [x for x in BOLGELER if x != bolge]:
+                    try:
+                        c = al("GET", "xiaomi", params={"id": h, "region": b})
+                    except RuntimeError as e:
+                        hata = e
+                        break       # giris dusmus: diger bolgeler de ayni hatayi verir
+                    if c is not None:
+                        bulunan += c.json().get("sources") or []
+                        d["bolge"] = b
+                        break
+            if not bulunan:
+                self.kamera_hata = "Xiaomi listeyi vermedi" if hata else "Hesapta kamera yok"
+                return
+            var = al("GET", "streams").json() or {}
+            kayit = dict(d.get("kameralar") or {})
+            for s in bulunan:
+                k = _sade_url(s.get("url") or "")
+                if not k:
+                    continue
+                did, ip, url = k
+                eski = kayit.get(did) or {}
+                if not ip:
+                    if not eski:
+                        continue
+                    url = eski["url"]    # kamera kapali: son bilinen adres kalsin
+                ad = eski.get("ad")
+                if not ad:
+                    kok_ad = re.sub(r"[^\w]+", "_", s.get("name") or "").strip("_") or "Kamera"
+                    dolu, ad, n = {x["ad"] for x in kayit.values()}, kok_ad, 2
+                    while ad in dolu:
+                        ad, n = f"{kok_ad}_{n}", n + 1
+                if ad not in var or url != eski.get("url"):
+                    al("PUT", "streams", params={"name": ad, "src": url})
+                kayit[did] = {"ad": ad, "url": url}
+            with self.kilit:
+                d["kameralar"] = kayit
+                self._kaydet()
+            self.kamera_hata, self.kamera_t = "", t + KAMERA_ARA
+        except Exception as e:  # noqa: BLE001
+            # adreste hesap ve kamera numarasi var: hata metni ekrana gitmesin
+            self.kamera_hata = f"Telefona ulaşılamadı ({type(e).__name__})"
+
     def durum(self):
         """Ekran ve ozet icin: anahtar ve adres yok."""
         d, t = self.d, self.simdi()
         if not d.get("t"):
             return {"kurulu": False}
         return {"kurulu": True, "t": int(d["t"]), "sessiz": t - d["t"] > 180, "tailscale": bool(d.get("ts")) and not d.get("kopuk_t"),
-                "kamera": bool(d.get("g2r")), "pil": d.get("pil"), "bekleyen": bool(d.get("emir")) and t - d["emir"]["t"] <= EMIR_OMUR,
+                "kamera": bool(d.get("g2r")), "pil": d.get("pil"), "kameralar": sorted(x["ad"].replace("_", " ") for x in (d.get("kameralar") or {}).values()), "kamera_hata": self.kamera_hata,
+                "bekleyen": bool(d.get("emir")) and t - d["emir"]["t"] <= EMIR_OMUR,
                 "onarildi": int(d["onarildi"]) if d.get("onarildi") else None}
 
     def dongu(self):
@@ -162,5 +251,6 @@ class KoyTelefon:
             time.sleep(60)
             try:
                 self.bak()
+                self.kameralar()
             except Exception as e:  # noqa: BLE001
                 print("koy telefonu:", e)
