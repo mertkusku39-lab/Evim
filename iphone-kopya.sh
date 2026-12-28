@@ -38,7 +38,7 @@ if systemctl is-active -q $BIRIM; then echo "Kopyalama zaten sürüyor."; else
   echo "Kopyalanacak yer: $HEDEF"
   rm -f "$DURUM"
   systemctl reset-failed $BIRIM 2>/dev/null || true
-  systemd-run -q --unit=$BIRIM -p Nice=10 -p "ExecStopPost=-/bin/umount -l $YER" /usr/bin/python3 $PROG "$YER" "$HEDEF" "$DURUM"
+  systemd-run -q --unit=$BIRIM -p Nice=10 -p "ExecStopPost=-/bin/umount -l $YER" -p "ExecStopPost=-/bin/chown -R $KUL: \"$HEDEF\"" /usr/bin/python3 $PROG "$YER" "$HEDEF" "$DURUM"
   echo "Kopyalama başladı. Bu pencereyi kapatabilirsin, arkada sürer. Kabloyu ÇIKARMA."
 fi
 # birkac dakika ilerleme goster

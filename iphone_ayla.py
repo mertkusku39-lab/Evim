@@ -1,16 +1,26 @@
-"""Kabloyla kopyalanan iPhone fotograflarini cekim tarihine gore yil / ay klasorlerine tasir (Mert 2026-12-27: 100APPLE...181APPLE
-klasorleri cok karisik). Sadece TASIR: hicbir dosya silinmez, ustune yazilmaz. Kopya bittikten sonra bir kez calisir, yeni kopyadan
-sonra yeni gelenler icin yine calisir. Tasima listesi hedefteki .tasima.json'da durur: yarida kalirsa oradan surer, geri almaya da yarar.
-.kopya-kaydi.json'a yeni yer yazilir, boylece kablo kopyasi tekrar calisinca ayni dosyalari yeniden kopyalamaz."""
+"""Burcin'in telefonundan gelen butun fotograf ve videolari tek yerde toplar (Mert 2026-12-28: "tek dosyada birlestir, yeniden
+eskiye; videolar icin bir klasor daha"). "... fotograf yedekleri" klasorunun icinde:
+  Fotoğraflar            butun fotograflar (dosya zamani = cekim zamani, liste yeniden eskiye siralanir)
+  Videolar               butun videolar
+  Canlı foto parçaları   Live Photo'larin 2-3 saniyelik videolari ve ayar dosyalari (.AAE)
+  Aynısı olanlar         birebir ayni ikinci kopyalar (silinmez, kenara konur)
+Sadece TASIR: hicbir dosya silinmez, ustune yazilmaz. Sonradan gelenleri de 10 dakikada bir yerine koyar. Tasima listesi
+"iPhone kabloyla/.tasima.json"da durur: yarida kalirsa oradan surer, geri almaya da yarar. .kopya-kaydi.json'a yeni yer yazilir,
+boylece kablo kopyasi tekrar calisinca ayni dosyalari yeniden kopyalamaz."""
+import calendar
+import hashlib
 import json
 import os
 import re
 import time
 
-AYLAR = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
-_VIDEO = (".mov", ".mp4", ".m4v", ".3gp")
-_TARIH = re.compile(rb"(?<!\d)((?:19|20)\d\d)[:-](\d\d)[:-](\d\d)[ T](\d\d):\d\d:\d\d")
-_ELMA = re.compile(rb"((?:19|20)\d\d)-(\d\d)-(\d\d)T(\d\d):\d\d:\d\d[+-]\d\d")
+FOTO, VIDEO, CANLI, AYNI = "Fotoğraflar", "Videolar", "Canlı foto parçaları", "Aynısı olanlar"
+KLASORLER = (FOTO, VIDEO, CANLI, AYNI)
+_VIDEO = (".mov", ".mp4", ".m4v", ".3gp", ".avi", ".mkv")
+_RESIM = (".heic", ".heif", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".dng", ".bmp", ".tif", ".tiff")
+CANLI_EN_BUYUK = 40 * 10 ** 6      # Live Photo'nun kisa videosu bundan buyuk olmaz
+_TARIH = re.compile(rb"(?<!\d)((?:19|20)\d\d)[:-](\d\d)[:-](\d\d)[ T](\d\d):(\d\d):(\d\d)")
+_ELMA = re.compile(rb"((?:19|20)\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)([+-]\d\d)")
 
 
 def _json(p):
@@ -29,8 +39,14 @@ def _yaz(p, v):
     os.replace(p + ".tmp", p)
 
 
-def _gecerli(y, a, g=1):
-    return 1995 <= y <= time.gmtime().tm_year + 1 and 1 <= a <= 12 and 1 <= g <= 31 and (y, a) <= time.localtime(time.time() + 86400)[:2]
+def _an(y, a, g, s, d, sn, fark=3):
+    """Yerel saatten zaman damgasi (fark: UTC'den kac saat ileri); gecersizse None."""
+    try:
+        time.strptime(f"{y}-{a}-{g}", "%Y-%m-%d")
+    except ValueError:
+        return None
+    t = calendar.timegm((y, a, g, s, d, sn)) - fark * 3600
+    return t if 788918400 < t < time.time() + 86400 else None      # 1995'ten bugune
 
 
 def _moov(p):
@@ -54,133 +70,179 @@ def _moov(p):
     return b""
 
 
-def cekim_ayi(p):
-    """(yil, ay) dosyanin icindeki cekim tarihinden; yoksa None."""
+def cekim_ani(p):
+    """Dosyanin icindeki cekim zamani; yoksa None (o zaman dosyanin kendi zamani kalir)."""
     try:
         if os.path.splitext(p)[1].lower() in _VIDEO:
             m = _moov(p)
             for x in _ELMA.finditer(m):
-                y, a, g = (int(v) for v in x.groups()[:3])
-                if _gecerli(y, a, g):
-                    return y, a
+                t = _an(*(int(v) for v in x.groups()))
+                if t:
+                    return t
             i = m.find(b"mvhd")
             if i > 0:
-                v1 = m[i + 4] == 1
-                t = int.from_bytes(m[i + 8:i + (16 if v1 else 12)], "big") - 2082844800
-                if t > 0:
-                    z = time.gmtime(t + 3 * 3600)
-                    if _gecerli(z.tm_year, z.tm_mon):
-                        return z.tm_year, z.tm_mon
+                t = int.from_bytes(m[i + 8:i + (16 if m[i + 4] == 1 else 12)], "big") - 2082844800
+                return t if 788918400 < t < time.time() + 86400 else None
             return None
         with open(p, "rb") as f:
             bas = f.read(512 << 10)
-        L = [tuple(int(v) for v in x.groups()) for x in _TARIH.finditer(bas)]
-        L = [x for x in L if _gecerli(*x[:3])]
-        return min(L)[:2] if L else None      # duzenlenen fotografta sonraki tarihler de yazar, en eskisi cekim
+        L = [t for t in (_an(*(int(v) for v in x.groups())) for x in _TARIH.finditer(bas)) if t]
+        return min(L) if L else None      # duzenlenen fotografta sonraki tarihler de yazar, en eskisi cekim
     except (OSError, IndexError):
         return None
 
 
 def _grup(ad):
-    """Birlikte kalacaklar: ayni klasorde ayni numara (Live Photo HEIC + MOV, AAE, duzenlenmis hali)."""
+    """Ayni fotografin parcalari: ayni klasorde ayni numara (HEIC + MOV, AAE, duzenlenmis hali)."""
     p = ad.split("/")
-    duz = p[0] == "Duzenlenmis"
-    if duz:
+    if p[0] == "Duzenlenmis":
         p = p[1:]
-    kok = os.path.splitext(p[-1])[0]
-    return "/".join(p[:-1]) + "/" + re.sub(r"^IMG_[EO](?=\d)", "IMG_", kok).lower(), duz
+    return "/".join(p[:-1]) + "/" + re.sub(r"^IMG_[EO](?=\d)", "IMG_", os.path.splitext(p[-1])[0]).lower()
 
 
-def planla(hedef, kayit, ilerle=lambda n: None):
-    gruplar = {}
-    for ad, t in kayit.items():
-        if len(t) == 2:                       # 3. deger: yeri zaten baska (eskiden gelen ya da tasinmis)
-            p = os.path.join(hedef, ad)
-            if os.path.isfile(p) and os.path.getsize(p) == t[0]:
-                gruplar.setdefault(_grup(ad)[0], []).append(ad)
-    plan, dolu, n = [], {}, 0
-    for g in sorted(gruplar):
-        L = sorted(gruplar[g], key=lambda a: (_grup(a)[1], os.path.splitext(a)[1].lower() in _VIDEO, a))   # once asil foto
-        z = None
-        for a in L:
-            z = z or cekim_ayi(os.path.join(hedef, a))
-        if not z:
-            m = time.localtime(min(os.path.getmtime(os.path.join(hedef, a)) for a in L))
-            z = (m.tm_year, m.tm_mon)
-        kls = f"{z[0]}/{z[0]}-{z[1]:02d} {AYLAR[z[1] - 1]}"
-        if kls not in dolu:
-            y = os.path.join(hedef, kls)
-            dolu[kls] = {x.lower() for x in os.listdir(y)} if os.path.isdir(y) else set()
-        adlar = []
-        for a in L:
-            k, u = os.path.splitext(os.path.basename(a))
-            adlar.append((k + (" düzenlenmiş" if _grup(a)[1] else ""), u))
+def _sha1(p):
+    h = hashlib.sha1()
+    with open(p, "rb") as f:
+        while True:
+            b = f.read(4 << 20)
+            if not b:
+                return h.hexdigest()
+            h.update(b)
+
+
+def _yer(hedef_ad, ad, t):
+    return t[2] if len(t) > 2 else hedef_ad + "/" + ad
+
+
+def planla(ust, hedef_ad, kayit, durum=lambda v: None, bekle=600):
+    """[[eski yer, yeni yer, zaman, kayittaki ad]]: henuz yerine konmamis dosyalar (ust'e gore yollar)."""
+    kayitli = {_yer(hedef_ad, ad, t): ad for ad, t in kayit.items()}
+    yeni, boylar, dolu = [], {}, {k: set() for k in KLASORLER}
+    for dp, dns, fns in os.walk(ust):
+        dns[:] = sorted(x for x in dns if not x.startswith("."))
+        kl = os.path.relpath(dp, ust).replace(os.sep, "/")
+        for f in sorted(fns):
+            u = os.path.splitext(f)[1].lower()
+            if f.startswith(".") or u not in _VIDEO + _RESIM + (".aae",):
+                continue
+            y = f if kl == "." else kl + "/" + f
+            st = os.stat(os.path.join(dp, f))
+            if kl in dolu:
+                dolu[kl].add(f.lower())
+                boylar.setdefault(st.st_size, []).append(y)
+            elif st.st_size and time.time() - st.st_ctime > (0 if y in kayitli else bekle):   # gelmekte olana dokunma
+                yeni.append((y, kayitli.get(y), st))
+    if not yeni:
+        return []
+    # Live Photo: kisa videonun ayni numarali fotografi var mi (kablo kaydinda ya da ayni klasorde)
+    fotolu = {_grup(a) for a in kayit if os.path.splitext(a)[1].lower() in _RESIM}
+    fotolu |= {_grup(y) for y, ad, _ in yeni if not ad and os.path.splitext(y)[1].lower() in _RESIM}
+    ozet = {}
+
+    def oz(y):
+        if y not in ozet:
+            ad = kayitli.get(y)
+            ozet[y] = kayit[ad][1] if ad else _sha1(os.path.join(ust, y))
+        return ozet[y]
+    plan = []
+    yeni.sort(key=lambda x: (x[1] is None, x[0]))         # kablo kopyasi asil sayilir
+    for n, (y, ad, st) in enumerate(yeni):
+        kok, u = os.path.splitext(os.path.basename(ad or y))
+        if ad and ad.startswith("Duzenlenmis/"):
+            kok += " düzenlenmiş"
+        ul, g = u.lower(), _grup(ad or y)
+        if ul == ".aae" or (ul in _VIDEO and g in fotolu and st.st_size < CANLI_EN_BUYUK):
+            kls = CANLI
+        else:
+            kls = VIDEO if ul in _VIDEO else FOTO
+        if ul != ".aae" and any(oz(y) == oz(z) for z in boylar.get(st.st_size, [])):
+            kls = AYNI
+        else:
+            boylar.setdefault(st.st_size, []).append(y)
         i = 1
-        while True:      # ayni adli baska foto varsa grubun hepsi -2, -3 ... olur
-            yeni = [k + (f"-{i}" if i > 1 else "") + u for k, u in adlar]
-            if not any(x.lower() in dolu[kls] for x in yeni) and len({x.lower() for x in yeni}) == len(yeni):
-                break
+        while (hedef := kok + (f"-{i}" if i > 1 else "") + u).lower() in dolu[kls]:
             i += 1
-        dolu[kls].update(x.lower() for x in yeni)
-        plan += [[a, kls + "/" + y] for a, y in zip(L, yeni)]
-        n += len(L)
-        ilerle(n)
+        dolu[kls].add(hedef.lower())
+        plan.append([y, kls + "/" + hedef, int(cekim_ani(os.path.join(ust, y)) or st.st_mtime), ad])
+        durum({"durum": "tarih", "n": n + 1, "toplam": len(yeni)})
     return plan
 
 
-def ayla(hedef, durum):
-    """durum(sozluk): ilerlemeyi yazar. Donus: sonuc sozlugu."""
+def topla(hedef, durum=lambda v: None, bekle=600):
+    """hedef: ".../iPhone kabloyla". Donus: sonuc sozlugu; yapacak is yoksa None."""
+    ust, hedef_ad = os.path.dirname(hedef), os.path.basename(hedef)
     ky, py = os.path.join(hedef, ".kopya-kaydi.json"), os.path.join(hedef, ".tasima.json")
     kayit = _json(ky)
     if not kayit:
         raise OSError("kopya kaydı okunamadı")
-    onek = os.path.basename(hedef) + "/"
-    is_ = _json(py) or {"plan": [], "eski": []}
-    if not is_["plan"]:
-        toplam = sum(len(t) == 2 for t in kayit.values())
-        is_["plan"] = planla(hedef, kayit, lambda n: durum({"durum": "tarih", "n": n, "toplam": toplam}))
+    is_ = _json(py) or {}
+    eski_plan = is_.get("plan") or []                      # ay klasorlerine tasirken yarida kalan ilk surum
+    for a, y in eski_plan:
+        if a in kayit and len(kayit[a]) == 2 and not os.path.exists(os.path.join(hedef, a)) and os.path.exists(os.path.join(hedef, y)):
+            kayit[a] = [kayit[a][0], kayit[a][1], hedef_ad + "/" + y]
+    if eski_plan:
+        _yaz(ky, kayit)
+        is_.update(plan=[], eski=(is_.get("eski") or []) + eski_plan)
         _yaz(py, is_)
-    hata, plan = [], is_["plan"]
-    for i, (a, y) in enumerate(plan):
-        e, h = os.path.join(hedef, a), os.path.join(hedef, y)
+    plan = is_.get("tasi")
+    if not plan:
+        plan = planla(ust, hedef_ad, kayit, durum, bekle)
+        if not plan:
+            return None
+        is_["tasi"] = plan
+        _yaz(py, is_)
+    hata, say = [], {}
+    for k in KLASORLER:
+        if any(p[1].startswith(k + "/") for p in plan):
+            os.makedirs(os.path.join(ust, k), exist_ok=True)
+    for i, (e, y, zaman, ad) in enumerate(plan):
+        ey, yy = os.path.join(ust, e), os.path.join(ust, y)
         try:
-            if os.path.exists(e):
-                if os.path.exists(h):
+            if os.path.exists(ey):
+                if os.path.exists(yy):
                     raise OSError("yeni yerinde başka dosya var")
-                os.makedirs(os.path.dirname(h), exist_ok=True)
-                os.rename(e, h)
-            if os.path.getsize(h) != kayit[a][0]:
+                os.rename(ey, yy)
+            if ad and os.path.getsize(yy) != kayit[ad][0]:
                 raise OSError("boyutu tutmuyor")
-            kayit[a] = [kayit[a][0], kayit[a][1], onek + y]
+            os.utime(yy, (zaman, zaman))
+            if ad:
+                kayit[ad] = [kayit[ad][0], kayit[ad][1], y]
+            k = y.split("/")[0]
+            say[k] = say.get(k, 0) + 1
         except (OSError, KeyError) as x:
-            hata.append(f"{a}: {getattr(x, 'strerror', None) or x}"[:120])
+            hata.append(f"{e}: {getattr(x, 'strerror', None) or x}"[:120])
         durum({"durum": "tasi", "n": i + 1, "toplam": len(plan)})
     _yaz(ky, kayit)
-    is_ = {"plan": [], "eski": is_["eski"] + plan}
+    is_["bitti"] = (is_.get("bitti") or []) + plan
+    is_["tasi"] = []
     _yaz(py, is_)
-    for dp, _, _ in os.walk(hedef, topdown=False):     # bosalan APPLE klasorleri; dolu olan silinemez
-        if re.search(r"/(Duzenlenmis|\d{3}[A-Z0-9_]{5})(/|$)", dp[len(hedef):]):
+    for dp, _, _ in os.walk(hedef, topdown=False):         # bosalan klasorler; icinde bir sey kalan silinemez
+        if dp != hedef:
             try:
                 os.rmdir(dp)
             except OSError:
                 pass
-    ust = os.path.dirname(hedef)
     yok = 0
     for ad, t in kayit.items():
-        p = os.path.join(ust, t[2]) if len(t) > 2 else os.path.join(hedef, ad)
+        p = os.path.join(ust, _yer(hedef_ad, ad, t))
         yok += not (os.path.isfile(p) and os.path.getsize(p) == t[0])
-    return {"durum": "bitti", "tasinan": len(plan) - len(hata), "hatali": len(hata), "hata": hata[:10], "kayit": len(kayit), "yok": yok,
-            "aylar": len({os.path.dirname(y) for _, y in is_["eski"]})}
+    klas = {}
+    for k in KLASORLER:
+        y = os.path.join(ust, k)
+        klas[k] = len(os.listdir(y)) if os.path.isdir(y) else 0
+    return {"durum": "bitti", "tasinan": len(plan) - len(hata), "say": say, "hatali": len(hata), "hata": hata[:10], "kayit": len(kayit), "yok": yok, "klasorler": klas}
 
 
-def bir_kez(veri, disk="/mnt/evim-disk"):
-    """Bitmis kopya varsa ve henuz ayrilmadiysa calistirir. Durum: veri/iphone_ayla.json"""
+def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
+    """Kablo kopyasi surmuyorsa calistirir. Durum: veri/iphone_ayla.json"""
     k, dy = _json(os.path.join(veri, "iphone_kopya.json")) or {}, os.path.join(veri, "iphone_ayla.json")
-    if k.get("durum") not in ("bitti", "eksik") or (_json(dy) or {}).get("kopya") == k.get("bitti") or not os.path.ismount(disk):
+    if k.get("durum") not in ("bitti", "eksik", "durdu") or not os.path.ismount(disk):
         return
     hedef = os.path.join(disk, "Evim", k.get("yer") or "", "iPhone kabloyla")
-    if not os.path.isfile(os.path.join(hedef, ".kopya-kaydi.json")):
+    if not k.get("yer") or not os.path.isfile(os.path.join(hedef, ".kopya-kaydi.json")):
         return
+    if not all(os.access(y, os.W_OK) for y in (hedef, os.path.dirname(hedef))):   # kopyayi root yazdi: bir kez chown gerekir
+        return _yaz(dy, {"durum": "izin", "t": int(time.time())})
     son = [0.0]
 
     def durum(v):
@@ -188,18 +250,40 @@ def bir_kez(veri, disk="/mnt/evim-disk"):
             son[0] = time.time()
             _yaz(dy, {**v, "t": int(time.time())})
     try:
-        s = ayla(hedef, durum)
-        s["kopya"] = k.get("bitti")
+        s = topla(hedef, durum, bekle)
     except OSError as e:
         s = {"durum": "durdu", "neden": str(e)[:200]}
-    _yaz(dy, {**s, "t": int(time.time())})
+    if s:
+        _yaz(dy, {**s, "t": int(time.time())})
 
 
-def dongu(veri):
+_kume = {"iz": None, "v": set()}
+
+
+def kablodan_geldi(veri, sha, disk="/mnt/evim-disk"):
+    """Bu icerik kabloyla zaten kopyalandi mi (telefon ayni fotografi bir de internetten yollarsa ikinci kez kaydedilmesin)."""
+    k = _json(os.path.join(veri, "iphone_kopya.json")) or {}
+    hedef = os.path.join(disk, "Evim", k.get("yer") or "", "iPhone kabloyla")
+    try:
+        st = os.stat(os.path.join(hedef, ".kopya-kaydi.json"))
+    except OSError:
+        return False
+    if _kume["iz"] != st.st_mtime_ns:
+        _kume["v"] = {t[1]: (_yer("iPhone kabloyla", a, t), t[0]) for a, t in (_json(os.path.join(hedef, ".kopya-kaydi.json")) or {}).items()}
+        _kume["iz"] = st.st_mtime_ns
+    y = _kume["v"].get(sha)
+    if not y:
+        return False
+    p = os.path.join(os.path.dirname(hedef), y[0])
+    return os.path.isfile(p) and os.path.getsize(p) == y[1]
+
+
+def dongu(veri, acik=lambda: True):
     time.sleep(60)
     while True:
         try:
-            bir_kez(veri)
+            if acik():
+                bir_kez(veri)
         except Exception as e:  # noqa: BLE001
             print("iphone_ayla:", e)
-        time.sleep(600)
+        time.sleep(60 if (_json(os.path.join(veri, "iphone_ayla.json")) or {}).get("durum") == "izin" else 600)

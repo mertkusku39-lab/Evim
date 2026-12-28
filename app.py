@@ -5,6 +5,7 @@ Sonra telefondan (ayni WiFi'da):  http://<bilgisayarin-IP-adresi>:5000
 """
 import base64
 import collections
+import gzip
 import hashlib
 import hmac
 import io
@@ -599,6 +600,8 @@ AYARLAR = [
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
+    ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
+     "Telefonundan gelen fotoğraflar \"Fotoğraflar\", videolar \"Videolar\" klasörüne konur, yeniden eskiye sıralanır. Hiçbir şey silinmez."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -4060,7 +4063,7 @@ def _dosya_boyut_toplam(kok):
             if dp != kok and os.path.ismount(dp):
                 usb_kok.append(dp + os.sep)
             gun_hedef = gun_usb if any((dp + os.sep).startswith(u) for u in usb_kok) else gun
-            ayli = "/iPhone kabloyla/" in dp and re.search(r"/\d{4}-\d\d [^/]+$", dp)   # aylara tasinanlar bugun gelmis sayilmasin
+            ayli = os.path.basename(dp) in IPHONE_AYLA.KLASORLER and "fotograf yedekleri" in dp   # yerine tasinanlar bugun gelmis sayilmasin
             f_, v_, b_, ust = 0, 0, 0, os.path.relpath(dp, kok).split(os.sep)[0]
             for f in fns:
                 try:
@@ -4471,7 +4474,8 @@ def api_dosyalar():
             yer = _dosya_yol(request.args.get("yol"))
             if not os.path.isdir(yer):
                 raise FileNotFoundError("Klasör değil")
-            liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")]
+            liste = [kayit(os.path.join(yer, ad)) for ad in os.listdir(yer) if not ad.startswith(".")
+                     and not (ad == "iPhone kabloyla" and all(x.startswith(".") for x in os.listdir(os.path.join(yer, ad))))]
         du = shutil.disk_usage(kok)
         sira = [] if ara else ((_load_json(DOSYA_SIRA) or {}).get(os.path.relpath(yer, kok).replace(os.sep, "/").strip(".")) or [])
         kul = _dosya_boyut_toplam(kok)
@@ -4492,8 +4496,12 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        return jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), telefon=_telefon_yedek(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
+        yanit = jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), telefon=_telefon_yedek(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
+        if len(liste) > 500 and "gzip" in (request.headers.get("Accept-Encoding") or ""):   # binlerce fotografli klasor
+            yanit.set_data(gzip.compress(yanit.get_data(), 5))
+            yanit.headers["Content-Encoding"] = "gzip"
+        return yanit
     except KlasorKilitli:
         return jsonify(kilitli=True, kilit=KILIT_KLASOR, kilit_yeni=not os.path.exists(KILIT_PATH))
     except (ValueError, OSError) as e:
@@ -4646,7 +4654,7 @@ def _oto_ham_kaydet(yer, v):
             os.remove(gec)
             return None, None
         hx = h.hexdigest()
-        if hx in (v.get("hash") or []):
+        if hx in (v.get("hash") or []) or IPHONE_AYLA.kablodan_geldi(DATA_DIR, hx):
             os.remove(gec)
             return None, hx
         uz = _oto_uzanti(request.content_type, bas)
@@ -4675,8 +4683,10 @@ def _oto_var_kume(yer):
     o = _oto_var_onbellek.get(yer)
     if o and time.time() - o[0] < 120:
         return o
-    boy, adlar = {}, set()
-    for dp, dns, fns in os.walk(yer):
+    boy, adlar, kok_ = {}, set(), yer
+    while "fotograf yedekleri" in os.path.dirname(kok_):      # toplananlar (Fotoğraflar / Videolar) da bilinsin
+        kok_ = os.path.dirname(kok_)
+    for dp, dns, fns in os.walk(kok_):
         dns[:] = [x for x in dns if not x.startswith(".")]
         for f in fns:
             if f.startswith("."):
@@ -10590,7 +10600,7 @@ if __name__ == "__main__":
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
-        threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR,), daemon=True).start()
+        threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
     if not DEMO:
