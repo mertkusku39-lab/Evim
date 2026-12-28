@@ -26,7 +26,7 @@ from functools import wraps
 
 import requests
 
-from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, has_request_context, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask import g as istek_g
 
 from tuya_cloud import TuyaCloud, TuyaError
@@ -603,6 +603,10 @@ AYARLAR = [
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
      "Telefonundan gelen fotoğraflar \"Fotoğraflar\", videolar \"Videolar\" klasörüne konur, yeniden eskiye sıralanır. Hiçbir fotoğraf silinmez; yarıda kesilen gönderimin artığı, sağlamı duruyorsa temizlenir."),
+    ("komut_kapi", "Telefon", "Başka ekrandan kapı açılırsa bildir",
+     "Köy ekranı, Burgaz ekranı ya da annemlerin uygulamasından bir kapı veya garaj açılınca telefona hemen bildirim gelir. Kendi telefon uygulamandan açtıkların gelmez. Tuya uygulamasından ya da kumandadan açılanları Evim göremez."),
+    ("komut_bildirim", "Telefon", "Başka ekrandan ışık, priz, sulama açılıp kapanırsa bildir",
+     "Köy ekranı, Burgaz ekranı ya da annemlerin uygulamasından verilen komutlar 15 saniye toplanıp tek bildirim olarak gelir. Kendi telefon uygulamandan bastıkların ve otomatik kurallar gelmez."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -1177,6 +1181,7 @@ def get_devices(force=False):
         raise
     devs = [simplify(d) for d in raw]
     devs = [d for d in devs if d["online"] or lower_tr(d["name"]).strip() not in GIZLI_CEVRIMDISI]
+    _cache["son"] = devs
     try:
         _kim_bak(devs, now)
     except Exception:  # noqa: BLE001
@@ -1347,10 +1352,101 @@ def send_command(device_id, code, value):
                         s["value"] = value
         _recent_cmd[(device_id, code)] = (time.time(), value)
         _cache["devs"] = None
+        _komut_haber_cihaz(device_id, code, value)
         return
     tsend(device_id, code, value)
     _recent_cmd[(device_id, code)] = (time.time(), value)
     _cache["devs"] = None
+    _komut_haber_cihaz(device_id, code, value)
+
+
+# Mert 2026-12-28: "ben kendim basmadiysam farkli yerden (iPad, koy ekrani, annemler) ne komut verildiyse bildirim gelir mi bana".
+# Kapilar hemen, isik / priz / vana 15 sn toplanip ekran basina tek bildirim. Kendi telefon sayfasindan verilenler ve kurallar haric.
+KOMUT_BEKLE = 15
+_kh_lock = threading.Lock()
+_kh = {}                                # nereden -> {"t": ilk komut, "k": {(cihaz, kod): (ad, deger)}}
+
+
+def _komut_baskasi():
+    """Istek Mert'in telefon sayfasi disindaki bir ekrandan geldiyse ekranin adi, degilse None."""
+    if not has_request_context() or request.path.startswith(("/api/rapor", "/api/telefon/")):
+        return None
+    kim = _kim_nereden()
+    return None if kim == "Mert'in telefon uygulaması" else kim or "Bilinmeyen ekran"
+
+
+def _komut_haber_cihaz(device_id, code, value):
+    if not isinstance(value, bool) or not has_request_context() or request.path.startswith("/api/garaj"):   # garaj: _komut_haber_kapi
+        return
+    kim = _komut_baskasi()
+    if not kim or not ayar("komut_bildirim"):
+        return
+    with _kh_lock:
+        yeni = kim not in _kh
+        _kh.setdefault(kim, {})[(device_id, code)] = value
+    if yeni:
+        t = threading.Timer(KOMUT_BEKLE, _komut_haber_yolla, (kim,))
+        t.daemon = True
+        t.start()
+
+
+def _komut_ad(device_id, code=None):
+    d = next((d for d in _cache.get("son") or [] if d["id"] == device_id), None)
+    if not d:
+        return "Bir cihaz"
+    ad, g = d["name"].strip(), d.get("gangs") or []
+    ozel = ANNE_TUS_ADI.get((_tr_ascii(ad), code))
+    if ozel or len(g) < 2:
+        return ozel or ad
+    return ad + "".join(" · " + x["label"] for x in g if x["code"] == code)
+
+
+def _komut_haber_yolla(kim):
+    with _kh_lock:
+        k = [(_komut_ad(d, c), v) for (d, c), v in (_kh.pop(kim, None) or {}).items()]
+    if not k:
+        return
+    par = []
+    for on, soz in ((True, "açıldı"), (False, "kapatıldı")):
+        L = [ad for ad, v in k if v is on]
+        if L:
+            par.append(", ".join(L[:4]) + (f" ve {len(L) - 4} cihaz daha" if len(L) > 4 else "") + " " + soz)
+    bildirim(kim, " · ".join(par) + f" · {simdi_tr():%H:%M}", "komut-" + _tr_ascii(kim).replace(" ", "-") + f"-{int(time.time())}")
+
+
+def _komut_haber_yol(yol, govde):
+    """Cihaz komutu olmayan tuslar: (baslik, kapi mi) ya da None."""
+    if yol == "/api/koy-tekli-kapi" or yol == "/api/anne/koy-kapi/tekli":
+        return "Köy tekli kapı açıldı", True
+    if yol == "/api/anne/koy-kapi/garaj":
+        return "Köy garaj kapısı düğmesine basıldı", True
+    m = re.match(r"/api/(garaj|burgaz/kapi)/([^/]+)$", yol)
+    if m:
+        return f"{_komut_ad(m[2])} düğmesine basıldı", True
+    if yol.startswith("/api/garaj-rf/"):
+        return "Garaj kumandasının tuşuna basıldı", True
+    m = re.match(r"/api/senaryo/[^/]+/([^/]+)$", yol)
+    if m:
+        ad = next((str(x.get("name")) for x in _scene_cache["list"] or [] if str(x.get("id")) == m[1]), "")
+        return f"Senaryo çalıştırıldı: {ad}".rstrip(": "), any(w in lower_tr(ad) for w in ("kapı", "kapi", "garaj"))
+    if yol == "/api/burgaz/tv":
+        return "Burgaz TV düğmesine basıldı", False
+    if yol == "/api/ayrilis":
+        return ("Burgaz" if govde.get("ev") == "burgaz" else "Köy") + " \"Evden ayrılıyorum\" " + ("başlatıldı" if govde.get("action") == "start" else "iptal edildi"), False
+    return None
+
+
+@app.after_request
+def _komut_haber_son(yanit):
+    try:
+        if request.method == "POST" and yanit.status_code == 200 and request.path.startswith("/api/"):
+            x = _komut_haber_yol(request.path, request.get_json(silent=True) or {})
+            kim = x and _komut_baskasi()
+            if kim and ayar("komut_kapi" if x[1] else "komut_bildirim"):
+                bildirim(x[0], f"{kim} · {simdi_tr():%H:%M:%S}", f"komut-{int(time.time())}")
+    except Exception as e:  # noqa: BLE001
+        print("komut bildirimi:", e)
+    return yanit
 
 
 # --- giris (PIN) -----------------------------------------------------------
@@ -10254,13 +10350,15 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim", "komut_kapi", "komut_bildirim")
 
 
-@app.route("/api/telefon/ayar", methods=["POST"])
+@app.route("/api/telefon/ayar", methods=["GET", "POST"])
 @login_required
 def api_telefon_ayar():
-    """Telefon sayfasindaki kaydirmali tuslar: sadece bu iki ayar degisebilir (internete acik adres de bunu kullanir)."""
+    """Telefon sayfasindaki kaydirmali tuslar: sadece bu ayarlar degisebilir (internete acik adres de bunu kullanir)."""
+    if request.method == "GET":
+        return jsonify({k: ayar(k) for k in ("komut_kapi", "komut_bildirim")})
     body = request.get_json(silent=True) or {}
     key = body.get("key")
     if key not in TELEFON_AYARLAR:
