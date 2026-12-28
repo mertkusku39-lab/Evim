@@ -32,6 +32,7 @@ from flask import g as istek_g
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
 from kayit import Kayitci
+from koy_telefon import KoyTelefon
 from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 from webpush import WebPush
@@ -607,6 +608,10 @@ AYARLAR = [
      "Köy ekranı, Burgaz ekranı ya da annemlerin uygulamasından bir kapı veya garaj açılınca telefona hemen bildirim gelir. Kendi telefon uygulamandan açtıkların gelmez. Tuya uygulamasından ya da kumandadan açılanları Evim göremez."),
     ("komut_bildirim", "Telefon", "Başka ekrandan ışık, priz, sulama açılıp kapanırsa bildir",
      "Köy ekranı, Burgaz ekranı ya da annemlerin uygulamasından verilen komutlar 15 saniye toplanıp tek bildirim olarak gelir. Kendi telefon uygulamandan bastıkların ve otomatik kurallar gelmez."),
+    ("koy_telefon_sessiz", "Telefon", "Köy telefonu susarsa bildir",
+     "Köydeki kamera telefonundan 10 dakika haber gelmezse ya da Tailscale'i 20 dakika açılamazsa telefona bir kez bildirim gelir, geri gelince de haber verir."),
+    ("koy_telefon_onar", "Arka plan", "Köy telefonunun Tailscale'ini kendi düzelt",
+     "Telefon çalışıyor ama Tailscale'den ulaşılamıyorsa Evim 5 dakika sonra telefona \"düzelt\" emri yollar: Tailscale kapanıp açılır, kamera programı yeniden başlar. En fazla yarım saatte bir."),
     ("yarim_foto", "Arka plan", "Telefondan yarım gelen fotoğrafları ayır",
      "Bağlantı koparsa FolderSync fotoğrafı laptopta boş ya da yarım bırakır ve bir daha göndermez. Bunlar saatte bir klasörden ayrılır, telefon sonraki eşitlemede yeniden gönderir. Yarım dosya, sağlamı gelene kadar silinmez."),
     ("bebek_izleme", "Arka plan", "Salon kamerası bebek izleme",
@@ -1621,6 +1626,37 @@ def _g2r():
     return CONFIG.get("go2rtc", "http://127.0.0.1:1984")
 
 
+# Koydeki telefon (Mert 2026-12-28): nabiz + uzaktan duzelt, bkz. koy_telefon.py
+KOY_TELEFON = KoyTelefon(os.path.join(HERE, "veri"), lambda b, m: bildirim(b, m, "koy-telefon"), lambda k: ayar(k))
+
+
+@app.route("/api/koy-telefon/nabiz", methods=["POST"])
+def api_koy_telefon_nabiz():
+    """Telefon dakikada bir buraya yazar (internete acik adres). Giris PIN ile degil, kurulumdaki anahtarla."""
+    if not KOY_TELEFON.yetki(request.headers.get("X-Koy-Telefon", "")):
+        return "izin yok", 403
+    return KOY_TELEFON.nabiz(request.form), 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
+
+
+@app.route("/api/telefon/koy-telefon", methods=["GET", "POST"])
+@login_required
+def api_koy_telefon():
+    if request.method == "POST":
+        KOY_TELEFON.duzelt()
+    return jsonify(KOY_TELEFON.durum())
+
+
+@app.route("/api/koy-telefon/kur", methods=["POST"])
+@login_required
+def api_koy_telefon_kur():
+    """Koydeki telefona yapistirilacak tek komut. Internete acik adreste yok."""
+    host = _tailscale_adres()[0]
+    if not host:
+        return jsonify(ok=False, error="Laptopun Tailscale adresi okunamadı, biraz sonra tekrar dene"), 503
+    return jsonify(ok=True, komut="curl -sL https://raw.githubusercontent.com/mertkusku39-lab/evim/main/termux-go2rtc.sh"
+                                  f" | bash -s -- https://{host} {KOY_TELEFON.anahtar()}")
+
+
 @app.route("/api/go2rtc-adres", methods=["GET", "POST"])
 @login_required
 def api_go2rtc_adres():
@@ -1649,7 +1685,7 @@ def api_go2rtc_cams():
     """go2rtc'deki yayinlar (Xiaomi girisi yapilip kamera eklendiyse). go2rtc yoksa bos liste."""
     import requests
     try:
-        st = requests.get(f"{_g2r()}/api/streams", timeout=3).json() or {}
+        st = requests.get(f"{_g2r()}/api/streams", auth=KOY_TELEFON.giris(_g2r()), timeout=3).json() or {}
     except Exception as e:  # noqa: BLE001
         return jsonify(ok=False, cams=[], error=str(e))
     return jsonify(ok=True, cams=[{"id": k, "name": k.replace("_", " ")} for k in sorted(st)])
@@ -1663,7 +1699,7 @@ def go2rtc_proxy(p):
     if not re.fullmatch(r"(stream\.m3u8|frame\.jpeg|hls/[a-z0-9_.]+)", p):
         return "izin yok", 404
     try:
-        r = requests.get(f"{_g2r()}/api/{p}", params=request.args, timeout=(3, 30), stream=True)
+        r = requests.get(f"{_g2r()}/api/{p}", params=request.args, auth=KOY_TELEFON.giris(_g2r()), timeout=(3, 30), stream=True)
     except Exception:  # noqa: BLE001
         return "go2rtc'ye ulasilamiyor", 502
     from flask import Response
@@ -9842,6 +9878,7 @@ def _rapor_ev(t0):
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
+    ekle("koy_telefon", KOY_TELEFON.durum)
     ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
     if request.args.get("usb"):
@@ -10781,7 +10818,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -10861,6 +10898,7 @@ if __name__ == "__main__":
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
+        threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()

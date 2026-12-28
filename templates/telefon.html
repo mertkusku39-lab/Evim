@@ -742,6 +742,17 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="note" id="gkNote" style="white-space:pre-line"></div>
       </div>
     </div>
+    <!-- Mert 2026-12-28: koydeki kamera telefonu, uzaktan duzelt (kurulunca gorunur) -->
+    <div class="card kat" id="kytKart" data-k="kyt" style="display:none">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/></svg></span>
+        <div class="tx"><div class="nm">Köy telefonu</div><div class="sub" id="kytKisa"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="note" id="kytNote" style="white-space:pre-line"></div>
+      <button class="alanBtn" id="kytBtn" onclick="kytDuzelt()">Köy telefonunu düzelt</button>
+      </div>
+    </div>
     <!-- Mert 2026-12-26: gece kumeste insan gorulunce projektorler -->
     <div class="card kat" data-k="ki">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
@@ -924,6 +935,21 @@ async function kettleTap() {
   sw.classList.remove("busy");
 }
 loadKettle(); setInterval(loadKettle, 10000);
+// Mert 2026-12-28: koydeki kamera telefonu
+function kytYaz(k) {
+  $("kytKart").style.display = k.kurulu ? "" : "none"; if (!k.kurulu) return;
+  const z = t => new Date(t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("kytKisa").textContent = k.sessiz ? "Ses yok · son haber " + z(k.t) : !k.tailscale ? "Tailscale bağlı değil" : !k.kamera ? "Kamera programı kapalı" : "Çalışıyor" + (k.pil != null ? " · pil %" + k.pil : "");
+  $("kytNote").textContent = "Son haber: " + z(k.t) + "\nTailscale: " + (k.tailscale ? "bağlı" : "bağlı değil") + "\nKamera programı: " + (k.kamera ? "açık" : "kapalı") + (k.onarildi ? "\nSon düzeltme: " + z(k.onarildi) : "")
+    + "\nDüzelt'e basınca telefon 1 dakika içinde Tailscale'i ve kamera programını yeniden başlatır.";
+  $("kytBtn").disabled = k.bekleyen; $("kytBtn").textContent = k.bekleyen ? "Telefon bekleniyor…" : "Köy telefonunu düzelt";
+}
+async function loadKyt() { try { const r = await fetch("/api/telefon/koy-telefon", { cache: "no-store" }); if (r.ok) kytYaz(await r.json()); } catch (e) { /* sonra */ } }
+async function kytDuzelt() {
+  try { const r = await fetch("/api/telefon/koy-telefon", { method: "POST" }); if (!r.ok) throw new Error(); kytYaz(await r.json()); toast("Köy telefonuna iletilecek, 1 dakika sürebilir"); }
+  catch (e) { toast("Gönderilemedi, bağlantıyı kontrol et."); }
+}
+loadKyt(); setInterval(loadKyt, 30000);
 // Mert 2026-12-28: baska ekranlardan verilen komutlarin bildirimleri
 let kmt = null;
 function renderKomut() { for (const k in kmt || {}) { const e = $("sw_" + k); if (e) e.className = "sw" + (kmt[k] ? " on" : ""); } }

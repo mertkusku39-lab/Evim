@@ -1,42 +1,117 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Koydeki Android telefonda (Termux) go2rtc calistirir: Xiaomi kameralara koy Wi-Fi'sinden baglanir,
-# Evim (laptop) goruntuyu bu telefonun Tailscale IP'si uzerinden alir.
-# Termux'ta:  curl -sL https://raw.githubusercontent.com/mertkusku39-lab/evim/main/termux-go2rtc.sh | bash
-# Sonra tekrar baslatmak icin:  ~/go2rtc/baslat.sh
+# Evim (laptop) goruntuyu bu telefonun Tailscale IP'si uzerinden alir. Telefon dakikada bir Evim'e haber
+# verir; Tailscale koparsa kendisi ya da Evim'deki "Köy telefonunu düzelt" tusu onu yeniden baglar.
+# Kurulum komutu (adres ve anahtarla) Evim'de /xiaomi-kamera sayfasinda. Tekrar calistirilabilir, kameralar silinmez.
 set -e
-echo ">> Paketler kuruluyor (ilk seferde birkac dakika surer)..."
-yes | pkg update -y >/dev/null 2>&1 || true
-pkg install -y golang git curl ffmpeg ca-certificates >/dev/null
+EVIM="${1:-}"; ANAHTAR="${2:-}"
 D="$HOME/go2rtc"; mkdir -p "$D"; cd "$D"
-# Hazir linux dosyasi Android'de DNS bulamiyor ve proot ile calismiyor (e_type 2);
-# Termux'un kendi Go'su ile telefona ozel derlenir (ilk seferde 3-5 dk).
-echo ">> go2rtc telefona derleniyor (3-5 dakika surebilir)..."
-GOBIN="$D" go install -ldflags="-s -w -checklinkname=0" github.com/AlexxIT/go2rtc@latest
-if [ ! -f go2rtc.yaml ]; then
-cat > go2rtc.yaml <<'EOF'
+if [ -n "$EVIM" ]; then
+  [[ "$EVIM" =~ ^https?://[A-Za-z0-9.:-]+$ && "$ANAHTAR" =~ ^[0-9a-f]{48}$ ]] || { echo "Komut eksik kopyalanmis, Evim'den yeniden kopyala."; exit 1; }
+  (umask 077; printf 'EVIM=%s\nANAHTAR=%s\n' "$EVIM" "$ANAHTAR" > evim.conf)
+fi
+[ -f evim.conf ] || { echo "Kurulum komutunu Evim'deki Xiaomi kameralar sayfasindan kopyala."; exit 1; }
+. ./evim.conf
+
+# </dev/null: betik "curl | bash" ile boruya akiyor, apt onu yutmasin
+echo ">> Paketler kuruluyor (ilk seferde birkac dakika surer)..."
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y </dev/null >/dev/null 2>&1 || true
+apt-get -y -o Dpkg::Options::=--force-confnew full-upgrade </dev/null >/dev/null
+apt-get install -y golang git curl ffmpeg ca-certificates net-tools procps termux-am </dev/null >/dev/null
+if [ ! -x go2rtc ]; then
+  # Hazir linux dosyasi Android'de DNS bulamiyor ve proot ile calismiyor (e_type 2);
+  # Termux'un kendi Go'su ile telefona ozel derlenir.
+  echo ">> go2rtc telefona derleniyor (3-10 dakika surebilir)..."
+  GOBIN="$D" go install -ldflags="-s -w -checklinkname=0" github.com/AlexxIT/go2rtc@latest </dev/null
+fi
+[ -f go2rtc.yaml ] || echo "streams:" > go2rtc.yaml
+# Sabit ayarlar ayri dosyada: go2rtc kamera eklerken sadece go2rtc.yaml'i degistirir. Sifre koy Wi-Fi'sindeki
+# diger cihazlar icin; telefonun kendisi (localhost) sifresiz girer. Evim ayni sifreyi anahtardan hesaplar.
+SIFRE=$(printf 'go2rtc:%s' "$ANAHTAR" | sha256sum | cut -c1-32)
+(umask 077; cat > sabit.yaml <<EOS
 api:
   listen: ":1984"
+  username: "evim"
+  password: "$SIFRE"
 rtsp:
   listen: "127.0.0.1:8554"
 webrtc:
   listen: ""
-streams:
-EOF
-fi
-cat > baslat.sh <<EOF
+EOS
+)
+
+cat > nabiz.sh <<'EOS'
+#!/data/data/com.termux/files/usr/bin/bash
+# Dakikada bir Evim'e durum yollar. Evim'den gelebilecek tek emir "duzelt <no>"; gelen metin asla calistirilmaz.
+cd "$HOME/go2rtc" && . ./evim.conf || exit 1
+SON=$(cat son_emir 2>/dev/null); YOK=0; TSYOK=0; ONAR_T=-1800
+
+ts_ip() { ifconfig 2>/dev/null | awk '/^[^ \t]/{a=$1} /inet /&&a~/^tun/{sub("addr:","",$2); print $2; exit}'; }
+tailscale_ac() {
+  # Etkinlik yolu uyuyan uygulamayi da uyandirir (Termux'a "diğer uygulamaların üzerinde göster" izni ister);
+  # eski Tailscale surumunde yoksa yayin yolu calisir
+  timeout 20 am start -a com.tailscale.ipn.CONNECT_VPN -n com.tailscale.ipn/.AutomationActivity >/dev/null 2>&1
+  timeout 20 am broadcast -a com.tailscale.ipn.CONNECT_VPN -n com.tailscale.ipn/.IPNReceiver >/dev/null 2>&1
+}
+duzelt() {
+  ONAR_T=$SECONDS
+  echo "$(date '+%d.%m %H:%M') duzeltiliyor"
+  timeout 20 am broadcast -a com.tailscale.ipn.DISCONNECT_VPN -n com.tailscale.ipn/.IPNReceiver >/dev/null 2>&1
+  sleep 8
+  tailscale_ac
+  pkill -f "go2rtc -config" 2>/dev/null   # baslat.sh 5 sn sonra yeniden acar
+}
+yolla() {
+  curl -s -f -m 20 -H "X-Koy-Telefon: $ANAHTAR" --data-urlencode "ip=$(ts_ip)" \
+    --data "g2r=$(pgrep -f 'go2rtc -config' >/dev/null && echo 1 || echo 0)" --data "son=$SON" \
+    --data "pil=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" "$EVIM/api/koy-telefon/nabiz"
+}
+
+while true; do
+  if CEVAP=$(yolla); then
+    YOK=0
+    if [[ "$CEVAP" =~ ^duzelt\ ([0-9]+)$ && "${BASH_REMATCH[1]}" != "$SON" ]]; then
+      SON="${BASH_REMATCH[1]}"; echo "$SON" > son_emir
+      duzelt; sleep 15; continue
+    fi
+  else
+    YOK=$((YOK + 1))
+  fi
+  # Tailscale kapanmis: iki kez ust uste gorulurse ac, sonra 5 dakikada bir dene
+  if [ -n "$(ts_ip)" ]; then TSYOK=0; else
+    TSYOK=$((TSYOK + 1)); [ $((TSYOK % 5)) -eq 2 ] && tailscale_ac
+  fi
+  # Internet var ama Evim'e 5 dakikadir ulasilamiyor: Tailscale acik gorunup trafigi yutuyor olabilir
+  if [ $YOK -ge 5 ] && [ $((SECONDS - ONAR_T)) -ge 1800 ] && curl -s -m 10 -o /dev/null https://www.gstatic.com/generate_204; then duzelt; fi
+  sleep 60
+done
+EOS
+
+cat > baslat.sh <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 termux-wake-lock 2>/dev/null || true
-cd "$D"
+cd "$HOME/go2rtc" || exit 1
+# onceki calisan varsa durdur (numara baska programa gecmis olabilir, adina da bak)
+for p in $(cat calisan 2>/dev/null); do
+  grep -aqE 'go2rtc/(baslat|nabiz)\.sh' "/proc/$p/cmdline" 2>/dev/null && kill "$p" 2>/dev/null
+done
 pkill -f "go2rtc -config" 2>/dev/null || true
-export SSL_CERT_FILE=\$PREFIX/etc/tls/cert.pem
+export SSL_CERT_FILE=$PREFIX/etc/tls/cert.pem
+bash "$HOME/go2rtc/nabiz.sh" >> nabiz.log 2>&1 &
+echo "$$ $!" > calisan
 while true; do
-  ./go2rtc -config go2rtc.yaml
+  ./go2rtc -config go2rtc.yaml -config sabit.yaml
   echo "go2rtc durdu, 5 sn sonra tekrar"; sleep 5
 done
-EOF
-chmod +x baslat.sh
+EOS
+chmod +x baslat.sh nabiz.sh
+# Elektrik gidip gelince: Termux:Boot uygulamasi (bir kez acilmis olmali) bunu telefon acilinca calistirir
+mkdir -p "$HOME/.termux/boot"
+printf '#!/data/data/com.termux/files/usr/bin/sh\nexec bash "$HOME/go2rtc/baslat.sh" >/dev/null 2>&1\n' > "$HOME/.termux/boot/evim-kamera"
+chmod +x "$HOME/.termux/boot/evim-kamera"
 echo ""
-echo "TAMAM. go2rtc basliyor. Bu Termux penceresini KAPATMA (arka plana alabilirsin)."
+echo "TAMAM. Kamera programi basliyor. Bu Termux penceresini KAPATMA (arka plana alabilirsin)."
 echo "Simdi telefonda Chrome'da ac:  http://localhost:1984"
 echo ""
-exec ./baslat.sh
+exec bash "$HOME/go2rtc/baslat.sh"
