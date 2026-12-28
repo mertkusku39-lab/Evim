@@ -9882,7 +9882,7 @@ def _rapor_ev(t0):
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
-    ekle("koy_telefon", KOY_TELEFON.durum)
+    ekle("koy_telefon", lambda: {**KOY_TELEFON.durum(), "tani": KOY_TELEFON.d.get("tani")})
     ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
     if request.args.get("usb"):

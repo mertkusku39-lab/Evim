@@ -110,6 +110,8 @@ class KoyTelefon:
             ip = ts_ip(str(b.get("ip") or ""))
             pil = str(b.get("pil") or "")
             d.update(t=t, ts=bool(ip), g2r=str(b.get("g2r")) == "1", pil=int(pil) if re.fullmatch(r"\d{1,3}", pil) else None)
+            if b.get("tani"):
+                d["tani"] = str(b["tani"])[:2500]
             if ip and ip != d.get("ip"):
                 d["ip"] = ip
                 self._yaz(self.g2r_yol, {"adres": f"http://{ip}:{PORT}"})

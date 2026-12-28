@@ -45,7 +45,7 @@ cat > nabiz.sh <<'EOS'
 #!/data/data/com.termux/files/usr/bin/bash
 # Dakikada bir Evim'e durum yollar. Evim'den gelebilecek tek emir "duzelt <no>"; gelen metin asla calistirilmaz.
 cd "$HOME/go2rtc" && . ./evim.conf || exit 1
-SON=$(cat son_emir 2>/dev/null); YOK=0; TSYOK=0; ONAR_T=-1800
+SON=$(cat son_emir 2>/dev/null); YOK=0; TSYOK=0; ONAR_T=-1800; TUR=0
 
 ts_ip() { ifconfig 2>/dev/null | awk '/^[^ \t]/{a=$1} /inet /&&a~/^tun/{sub("addr:","",$2); print $2; exit}'; }
 tailscale_ac() {
@@ -62,10 +62,18 @@ duzelt() {
   tailscale_ac
   pkill -f "go2rtc -config" 2>/dev/null   # baslat.sh 5 sn sonra yeniden acar
 }
+# Acilista kendi baslamiyorsa sebebini uzaktan anlamak icin: model, acilis kaydi, uygulama engelleyebilecek hazir programlar
+tani() {
+  echo "$(getprop ro.product.model) | $(getprop ro.board.platform) | $(getprop ro.build.display.id) | sdk $(getprop ro.build.version.sdk)"
+  uptime 2>/dev/null; tail -n 5 acilis.log 2>/dev/null; ls "$HOME/.termux/boot"
+  LD_LIBRARY_PATH= LD_PRELOAD= timeout 20 /system/bin/pm list packages 2>&1 | sed 's/^package://' \
+    | grep -iE 'dura|manag|secur|guard|clean|boost|power|save|freeze|start|boot|optimi|termux|tailscale|denied|error' | sort | head -60
+}
 yolla() {
+  local T=(); [ $((TUR % 10)) -eq 0 ] && T=(--data-urlencode "tani=$(tani 2>&1 | head -c 2500)")
   curl -s -f -m 20 -H "X-Koy-Telefon: $ANAHTAR" --data-urlencode "ip=$(ts_ip)" \
     --data "g2r=$(pgrep -f 'go2rtc -config' >/dev/null && echo 1 || echo 0)" --data "son=$SON" \
-    --data "pil=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" "$EVIM/api/koy-telefon/nabiz"
+    --data "pil=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" "${T[@]}" "$EVIM/api/koy-telefon/nabiz"
 }
 
 while true; do
@@ -84,7 +92,7 @@ while true; do
   fi
   # Internet var ama Evim'e 5 dakikadir ulasilamiyor: Tailscale acik gorunup trafigi yutuyor olabilir
   if [ $YOK -ge 5 ] && [ $((SECONDS - ONAR_T)) -ge 1800 ] && curl -s -m 10 -o /dev/null https://www.gstatic.com/generate_204; then duzelt; fi
-  sleep 60
+  TUR=$((TUR + 1)); sleep 60
 done
 EOS
 
@@ -108,10 +116,19 @@ EOS
 chmod +x baslat.sh nabiz.sh
 # Elektrik gidip gelince: Termux:Boot uygulamasi (bir kez acilmis olmali) bunu telefon acilinca calistirir
 mkdir -p "$HOME/.termux/boot"
-printf '#!/data/data/com.termux/files/usr/bin/sh\nexec bash "$HOME/go2rtc/baslat.sh" >/dev/null 2>&1\n' > "$HOME/.termux/boot/evim-kamera"
+printf '#!/data/data/com.termux/files/usr/bin/sh\ndate "+%%d.%%m %%H:%%M:%%S Termux:Boot baslatti" >> "$HOME/go2rtc/acilis.log"\nexec bash "$HOME/go2rtc/baslat.sh" >/dev/null 2>&1\n' > "$HOME/.termux/boot/evim-kamera"
 chmod +x "$HOME/.termux/boot/evim-kamera"
+# Yedek yol: Termux hangi yoldan acilirsa acilsin program calismiyorsa baslar
+cat > ac.sh <<'EOS'
+pgrep -f 'go2rtc/baslat\.sh' >/dev/null && return 0
+date '+%d.%m %H:%M:%S Termux acilinca basladi' >> "$HOME/go2rtc/acilis.log"
+nohup bash "$HOME/go2rtc/baslat.sh" >/dev/null 2>&1 </dev/null &
+echo "Kamera programi basladi."
+EOS
+touch "$HOME/.bashrc"
+grep -q 'go2rtc/ac\.sh' "$HOME/.bashrc" || echo '[ -f "$HOME/go2rtc/ac.sh" ] && . "$HOME/go2rtc/ac.sh"' >> "$HOME/.bashrc"
 echo ""
-echo "TAMAM. Kamera programi basliyor. Bu Termux penceresini KAPATMA (arka plana alabilirsin)."
+echo "TAMAM. Kamera programi basladi. Termux'u arka plana al, bildirimdeki EXIT'e basma."
 echo "Simdi telefonda Chrome'da ac:  http://localhost:1984"
 echo ""
 exec bash "$HOME/go2rtc/baslat.sh"
