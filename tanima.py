@@ -559,6 +559,68 @@ class SurekliKare:
         return son[1], eski[1]
 
 
+def kuyruk_kare(yol, genislik=960):
+    """Yazilmakta olan .ts kaydin sonundaki en yeni tam kare -> JPEG (yoksa None)."""
+    boy = os.path.getsize(yol)
+    for sn in (6, 15):   # once son ~6 saniye, tam kare cikmazsa daha genis
+        with open(yol, "rb") as f:
+            n = min(boy, sn * 400000)   # en fazla ~3 Mbit/sn sayildi
+            f.seek((boy - n) // 188 * 188)
+            veri = f.read()
+        p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-skip_frame", "nokey", "-f", "mpegts",
+                              "-i", "pipe:0", "-an", "-vf", f"scale={genislik}:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            os.setpriority(os.PRIO_PROCESS, p.pid, 5)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            out = p.communicate(veri, timeout=25)[0]
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = p.communicate()[0]
+        a = out.rfind(b"\xff\xd8\xff")
+        if a >= 0 and out.find(b"\xff\xd9", a) > 0:
+            return out[a:]
+        if n == boy:
+            break
+    return None
+
+
+class KuyrukKare(SurekliKare):
+    """Xiaomi kameralari (Mert 2026-12-29): kare, laptopun o an yazdigi kaydin sonundan okunur. Kameraya ve koy
+    internetine ikinci bir yuk binmez; kayit yoksa kare de yok."""
+
+    def __init__(self, yol_al, ara=6):
+        super().__init__(lambda: None, ara=ara)
+        self.yol_al = yol_al
+
+    def _dongu(self):
+        son_boy = None
+        while self.calis:
+            t0 = time.time()
+            try:
+                yol = self.yol_al()
+                boy = (yol, os.path.getsize(yol)) if yol else None
+                if not yol:
+                    self.hata = "kayıt bekleniyor"
+                elif boy != son_boy and boy[1] > 200000:
+                    son_boy = boy
+                    jpg = kuyruk_kare(yol, self.genislik)
+                    self.parca += 1
+                    if jpg:
+                        self.kare_say += 1
+                        self.hata = ""
+                        with self.kilit:
+                            self.kareler = (self.kareler + [(time.time(), jpg)])[-15:]
+                    self.olcu["coz_sn"] = round(self.olcu["coz_sn"] + time.time() - t0, 1)
+            except Exception as e:  # noqa: BLE001
+                self.hata = str(e)[:150]
+            time.sleep(1)
+            while self.calis and time.time() - t0 < (self.ara or 6):   # ara kisalirsa hemen uyar
+                time.sleep(0.5)
+
+
 def _ozellik(satir, taban):
     """#EXT-X-KEY:METHOD=AES-128,URI="..." -> sozluk (URI tam adres)."""
     import re
@@ -578,6 +640,9 @@ class KameraIzci:
     # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
     SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
+    KUYRUK_ARA = 6         # Xiaomi kameralari kac sn'de bir (laptop isinmasin diye 5 degil)
+    DEGISIM = 0.0004       # karenin bu kadari bile degismediyse YOLO calistirilmaz
+    KUS_ARA = 600          # cimlerde tavuk hep var: listeye en fazla 10 dk'da bir
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
     HAREKET_ORAN = 0.02    # besik alaninda piksellerin %2'si degisirse hareket
@@ -604,6 +669,8 @@ class KameraIzci:
         self.esik_cb = None     # fn(cid, ad, x): bu bulgu icin kac puan yeter (yoksa ESIK); kumeste uzaktaki insan icin
         self.zayif = []
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
+        self.kuyruk = {}        # cam id -> fn() -> yazilan kayit dosyasi (Xiaomi kameralari); app.py doldurur
+        self.son_kus = {}
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
@@ -736,7 +803,7 @@ class KameraIzci:
     def _degerlendir(self, cid, ad, listeler, kaydet=True, kare=None):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
         bulunan, araclar = {}, []
-        kumes = "kumes" in _ascii(ad)
+        kumes = "kumes" in _ascii(ad) and cid not in self.kuyruk
         for liste in listeler:
             for x in liste:
                 if x["s"] in ESIK and x["p"] >= x.get("esik", ESIK[x["s"]]):
@@ -744,6 +811,10 @@ class KameraIzci:
                         continue
                     if x["s"] == "bird" and "kanarya" in _ascii(ad):   # kafeste kus hep var (Mert 2026-12-18)
                         continue
+                    if x["s"] == "bird" and cid in self.kuyruk:
+                        if time.time() - self.son_kus.get(cid, 0) < self.KUS_ARA:
+                            continue
+                        self.son_kus[cid] = time.time()
                     if x["s"] in ARAC:
                         araclar.append(x)
                         continue
@@ -768,6 +839,8 @@ class KameraIzci:
         for s, p in bulunan.items():
             if not self.acik("kamera_bildirim"):   # Mert 2026-12-27: bildirim kapaliyken olay ve rapor surer
                 break
+            if s == "bird" and cid in self.kuyruk:   # tavuk sadece olay listesine yazilir, telefon surekli otmesin
+                continue
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
                 continue
             self.son_bildirim[(cid, s)] = time.time()
@@ -790,8 +863,8 @@ class KameraIzci:
         kams = []
         if self.acik("kamera_tanima"):
             for c, a, salon in self.kameralar():
-                sn = next((v for w, v in self.SUREKLI.items() if w in _ascii(a)), None)
-                if sn and self.ara_cb:
+                sn = self.KUYRUK_ARA if c in self.kuyruk else next((v for w, v in self.SUREKLI.items() if w in _ascii(a)), None)
+                if sn and self.ara_cb and c not in self.kuyruk:
                     sn = self.ara_cb(a, sn)
                 if sn and not salon:
                     kams.append((c, a, sn))
@@ -800,21 +873,31 @@ class KameraIzci:
                 self.surekli.pop(cid).durdur()
         now = time.time()
         for cid, ad, aralik in kams:
-            kumes = "kumes" in _ascii(ad)
+            kumes, kuy = "kumes" in _ascii(ad) and cid not in self.kuyruk, self.kuyruk.get(cid)
             if cid not in self.surekli:
-                sk = SurekliKare(lambda c=cid: self.adres(c), ara=aralik - 2 if aralik > 5 else 0)
+                sk = KuyrukKare(kuy, self.KUYRUK_ARA) if kuy else SurekliKare(lambda c=cid: self.adres(c), ara=aralik - 2 if aralik > 5 else 0)
                 sk.baslat()
                 self.surekli[cid] = sk
                 self.son_sk[cid] = (0, None, [])
             sk = self.surekli[cid]
-            sk.ara = aralik - 2 if aralik > 5 else 0
             t_son, k_son, gecmis = self.son_sk[cid]
+            if kuy:   # az once kipirdayan bir sey goruldu ama tek bakista emin olunamadi: hemen tekrar bak
+                sk.ara = aralik = 2 if gecmis and gecmis[-1] else self.KUYRUK_ARA
+            else:
+                sk.ara = aralik - 2 if aralik > 5 else 0
             if now - t_son < aralik:
                 continue
             kare, _ = sk.al(0)
             if kare is None or kare is k_son:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
+            if kuy and k_son is not None:   # bos goruntude islemci harcama (ustteki saat yazisi haric)
+                f = (self.t.istek({"mod": "kutufark", "kutular": [[0, 45, 9999, 9999]]}, [k_son, kare]).get("f") or [None])[0]
+                if f is not None and f < self.DEGISIM:
+                    self.son_sk[cid] = (now, kare, (gecmis + [[]])[-3:])
+                    self.surekli_durum[ad] = {"t": int(now), "not": "", "gordu": [], "duran": [], "degisim": f}
+                    self.son_analiz[cid] = now
+                    continue
             cevap = self.t.istek({"mod": "tani"}, [kare])
             hepsi = cevap["ok"]
             self.zayif = cevap.get("zayif") or []   # kare_cb okur

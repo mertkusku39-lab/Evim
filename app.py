@@ -594,6 +594,8 @@ AYARLAR = [
     # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
     ("kamera_tanima", "Arka plan", "Kameraları izle (rapor, olay listesi)",
      "Bir kamera hareket görünce laptop 3 kareye bakar; görülen insan, kedi, köpek kamera olaylarına ve rapora yazılır. Salon kamerası hariç. Kapatılırsa rapor, kümes ışığı ve garaj kapısı takibi de durur."),
+    ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
+     "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları laptopa sürekli kaydedilir, en fazla 7 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
@@ -8057,10 +8059,13 @@ def _kayit_haric(ad):
 def _kayit_kameralari():
     """Kaydedilecek kameralar: cevrim ici, Tuya Smart yolundan acilabilen (gelistirici kotasi harcanmasin).
     config.json "kayit": false hepsini kapatir; "kayit_haric": ["salon", ...] adinda gecenleri atlar."""
-    if DEMO or not CONFIG.get("kayit", True) or SL is None or not SL.active:
+    if DEMO or not CONFIG.get("kayit", True):
         return []
+    xi = [(k["id"], k["ad"]) for k in _xiaomi_kameralar() if k["id"] in XIAOMI_AD] if ayar("xiaomi_kayit") else []
+    if SL is None or not SL.active:
+        return xi
     devs = _cache.get("devs") or []
-    return [(d["id"], d["name"]) for d in devs
+    return xi + [(d["id"], d["name"]) for d in devs
             if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]) and not _kayit_haric(d["name"])]
 
 
@@ -8094,6 +8099,10 @@ def _kayit_url(device_id):
     """Kayit icin yayin adresi: once RTSP (surekli akar), olmazsa HLS (Tuya HLS birkac saniyede donuyor).
     2026-12-25: RTSP bir kez aksayinca Evim yeniden baslayana kadar HLS'de kaliniyordu, 6 dk'da 8 sn kayit cikiyordu.
     Artik 10 dk icinde 3 RTSP hatasindan sonra sadece BIR parca HLS ile denenir, sonra yine RTSP."""
+    if device_id in XIAOMI_AD:   # koydeki telefonun go2rtc'sinden, Tailscale uzerinden
+        kok = _g2r()
+        g = KOY_TELEFON.giris(kok)
+        return (kok.replace("://", "://%s:%s@" % g) if g else kok) + f"/api/stream.mp4?src={device_id}&mp4=all"
     if SL is None or not SL.active or not SL.has(device_id):
         return None
     hatalar = [t for t in _kayit_rtsp.get(device_id, []) if time.time() - t < 600]
@@ -8121,7 +8130,7 @@ def _kayit_basarisiz(device_id):
 
 
 KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
-                                   basarisiz=_kayit_basarisiz)
+                                   basarisiz=_kayit_basarisiz, ikincil=lambda kid: kid in XIAOMI_AD)
 
 
 def _gun_araligi(gun):
@@ -9618,7 +9627,28 @@ def api_telefon_banyo():
 TANIMA = Tanima(DATA_DIR)
 
 
+def _xi_kameralar():
+    """Kaydedilen Xiaomi kameralari (tanima ve rapor kareleri kayittan okunur)."""
+    return [(k["id"], k["ad"], False) for k in _xiaomi_kameralar() if k["id"] in IZCI.kuyruk] if not DEMO and ayar("xiaomi_kayit") else []
+
+
 def _tanima_kameralar():
+    return _tuya_kameralar() + _xi_kameralar()
+
+
+def _kare_adres(cid):
+    """Rapor karesi icin: Tuya kamerasinda yayin adresi, Xiaomi'de dogrudan son kare."""
+    if cid not in XIAOMI_AD:
+        return SL.stream_url(cid)
+    from tanima import kuyruk_kare
+    yol = KAYIT.canli_yol(cid) if KAYIT else None
+    kare = kuyruk_kare(yol) if yol else None
+    if not kare:
+        raise RuntimeError("kayıt yok, kare alınamadı")
+    return kare
+
+
+def _tuya_kameralar():
     if DEMO or SL is None or not SL.active:
         return []
     out = []
@@ -9633,6 +9663,8 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
                   lambda baslik, metin, etiket: bildirim(baslik, metin, etiket), ayar,
                   lambda: simdi_tr().strftime("%H:%M"),
                   lambda: (_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"))
+if KAYIT is not None:
+    IZCI.kuyruk = {k: (lambda k=k: KAYIT.canli_yol(k)) for k in XIAOMI_AD}
 
 
 # --- Kamera olaylari (Mert 2026-12-22, sadece telefon): tanima ne zaman ne gordu (insan, kedi, arac...). Dokununca o aralik
@@ -9647,6 +9679,8 @@ TOLAY_ONCE, TOLAY_SONRA = 15, 20   # izlerken olaydan 15 sn once basla, son goru
 def _tanima_olay_kaydet(cid, ad, bulunan, kare=None, t=None):
     now = int(t or time.time())
     RAPOR.olay_kare(cid, ad, bulunan, kare, now)
+    if cid in XIAOMI_AD and KAYIT is not None and set(bulunan) - {"bird"}:   # zaman cubugunda kirmizi isaret
+        KAYIT.hareket(cid, ad)
     with _tolay_lock:
         lst = (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or []
         son = next((o for o in reversed(lst) if o.get("cid") == cid), None)
@@ -9675,7 +9709,7 @@ _kisik_lock = threading.Lock()
 
 
 def _kumes_kam(ad):
-    return "kumes" in _tr_ascii(ad)
+    return "kumes" in _tr_ascii(ad) and "cim" not in _tr_ascii(ad)   # "Kümes önü çimler" baska kamera
 
 
 def _kumes_isik_saati():
@@ -10334,7 +10368,8 @@ def _rapor_kayit():
         for x in p:
             dk[RAPOR.saat(x["t"])[:8]] += x["sure"] / 60
         har = collections.Counter(RAPOR.saat(t)[:8] for t in KAYIT.hareketler(cid, now - 86400, now + 1))
-        out[ad] = {"parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
+        gb, sa = KAYIT.olcu(cid)
+        out[ad] = {"gb": gb, "saat": sa, "parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
                    "hata": KAYIT.hatalar.get(cid), "son_parcalar": [[RAPOR.saat(x["t"])[-5:], x["sure"]] for x in p[-15:]],
                    "yarim": sorted(f for f in os.listdir(os.path.join(KAYIT.kok, cid)) if f.startswith("."))[-6:]
                    if os.path.isdir(os.path.join(KAYIT.kok, cid)) else []}
@@ -10364,7 +10399,7 @@ def api_rapor_paket():
     saat = request.args.get("saat", "")   # kac saat geriye bakilsin (gece raporu 14)
     t0 = int(time.time()) - 3600 * (min(48, max(1, int(saat))) if re.fullmatch(r"[0-9]{1,3}", saat) else 24)
     if request.args.get("kare"):   # o anki kareler arka planda alinir, 1-2 dk sonraki pakette gelir
-        RAPOR.hemen(_tanima_kameralar, lambda cid: SL.stream_url(cid))
+        RAPOR.hemen(_tanima_kameralar, _kare_adres)
     if request.args.get("suluk"):
         suluk_cek()
     olay = [o for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [] if o["t"] >= t0 and izinli_kamera(o["ad"])]
@@ -10398,8 +10433,9 @@ def api_rapor_kumes_kareler():
         bas, adim, n = int(request.args["bas"]), max(1, int(request.args.get("adim", 600))), min(24, max(1, int(request.args.get("n", 24))))
     except (KeyError, ValueError):
         return jsonify(error="bas, adim, n sayı olmalı"), 400
-    ara = "bahce" if request.args.get("kam") == "bahce" else "kumes"
-    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and ara in lower_tr(a).replace("ü", "u").replace("ş", "s").replace("ç", "c")), None)
+    ara = request.args.get("kam")
+    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and
+                (c == ara if ara in XIAOMI_AD else "bahce" in _tr_ascii(a) if ara == "bahce" else _kumes_kam(a))), None)
     if KAYIT is None or not cid:
         return jsonify(error="Kameranın kaydı yok"), 404
     if not _koy_kare_kilit.acquire(timeout=20):
@@ -10555,7 +10591,7 @@ def api_kamera_tanima():
     d.update(tanima=ayar("kamera_tanima"), tanima_bildirim=ayar("kamera_bildirim"), garaj_kapi_bildirim=ayar("garaj_kapi_bildirim"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
              garaj_kapi=ayar("garaj_kapi"), garaj=GKAPI.ozet(), kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
-             kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()], xiaomi=_xiaomi_kameralar())
+             kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tuya_kameralar()], xiaomi=_xiaomi_kameralar())
     return jsonify(d)
 
 
@@ -10564,7 +10600,7 @@ def api_kamera_tanima():
 def api_telefon_kamera():
     """Telefon Kameralar sekmesi canli izleme (Mert 2026-12-18): Tuya HLS adresi (~10 dk gecerli)."""
     cid = request.args.get("id")
-    if not any(c == cid for c, _, _ in _tanima_kameralar()):
+    if not any(c == cid for c, _, _ in _tuya_kameralar()):
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
     try:
         return jsonify(url=SL.stream_url(cid))
@@ -10580,7 +10616,7 @@ def api_kamera_tanima_dene():
     import base64
     from tanima import kare_al, ESIK, ADLAR
     cid = (request.get_json(silent=True) or {}).get("id")
-    kam = next(((c, a) for c, a, _ in _tanima_kameralar() if c == cid), None)
+    kam = next(((c, a) for c, a, _ in _tuya_kameralar() if c == cid), None)
     if not kam:
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
     try:
@@ -11113,7 +11149,7 @@ if __name__ == "__main__":
         threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
-        threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, lambda cid: SL.stream_url(cid)), daemon=True).start()
+        threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, _kare_adres), daemon=True).start()
     if not DEMO:
         threading.Thread(target=YEDEK.dongu, args=(HERE, simdi_tr, lambda p: _kilit_icinde(os.path.realpath(p))), daemon=True).start()
     threading.Thread(target=_disari_baslat, daemon=True).start()

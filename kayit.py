@@ -30,7 +30,8 @@ def _zaman(dosya):
 
 
 class Kayitci:
-    def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None):
+    def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None, ikincil=lambda kid: False):
+        self.ikincil = ikincil          # fn(kamera_id): yer azalinca once bunun eski kayitlari silinir
         self.kok = kok                  # kayitlar klasoru
         self.url_al = url_al            # fn(kamera_id) -> HLS adresi
         self.kameralar = kameralar      # fn() -> [(id, ad)] kaydedilecek (cevrim ici) kameralar
@@ -111,7 +112,7 @@ class Kayitci:
         try:
             url = self.url_al(kid)
         except Exception as e:  # noqa: BLE001
-            self.hatalar[kid] = f"görüntü adresi alınamadı: {e}"[:300]
+            self.hatalar[kid] = re.sub(r"\S+://\S+", "kamera adresi", f"görüntü adresi alınamadı: {e}")[:300]
             return False
         if not url:
             self.hatalar[kid] = "görüntü adresi boş geldi"
@@ -186,7 +187,7 @@ class Kayitci:
         def hata(metin):
             if not kurtarma:
                 self.aktif.pop(kid, None)
-                self.hatalar[kid] = metin[:300]
+                self.hatalar[kid] = re.sub(r"\S+://\S+", "kamera adresi", metin)[:300]   # adreste sifre olabilir
                 self.log(f"[kayit] {self.adlar.get(kid, kid)}: {self.hatalar[kid]}")
             return False
 
@@ -316,6 +317,24 @@ class Kayitci:
         yol = self.yol(kid, dosya)
         return self.bilgi_yol(yol) if yol else None
 
+    def canli_yol(self, kid):
+        """Su an yazilan parcanin ham dosyasi (goruntu tanima son karesini buradan okur, kameraya ayrica baglanilmaz)."""
+        a = self.aktif.get(kid)
+        yol = a and os.path.join(os.path.dirname(a["dosya"]), "." + os.path.basename(a["dosya"])[:-4] + ".ts")
+        return yol if yol and os.path.exists(yol) else None
+
+    def olcu(self, kid, sn=86400):
+        """Son sn saniyede biten parcalar: (GB, saat)."""
+        gb = saat = 0
+        for p in self.parcalar(kid, time.time() - sn, time.time()):
+            if p.get("dosya"):
+                try:
+                    gb += os.path.getsize(os.path.join(self.kok, kid, p["dosya"])) / 1e9
+                    saat += p["sure"] / 3600
+                except OSError:
+                    pass
+        return round(gb, 3), round(saat, 2)
+
     # ---- hareket isaretleri ----
     def hareket(self, kid, ad=""):
         if not _ID_RE.match(kid or ""):
@@ -388,7 +407,7 @@ class Kayitci:
         with open(gec, "w", encoding="utf-8") as f:
             json.dump(sorted(self._saglam), f)
         os.replace(gec, self._saglam_yolu)
-        dosyalar.sort()
+        dosyalar.sort(key=lambda x: (not self.ikincil(os.path.basename(os.path.dirname(x[1]))), x[0]))
         while dosyalar and shutil.disk_usage(self.kok).free < MIN_BOS_GB * 1024 ** 3:
             _, yol = dosyalar.pop(0)
             try:

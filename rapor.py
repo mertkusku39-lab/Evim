@@ -2,7 +2,7 @@
 
 Laptop tanima olaylarinin fotografini ve gunde birkac kez her kameradan bir kare saklar (veri/rapor_kare, 2 gun).
 Claude ajani her aksam bunlari ozetle birlikte tek zip olarak alir, yorumlar ve raporu geri yazar (veri/raporlar.json).
-Sadece bahce, kumes ve kanarya kameralari; salon kamerasi hicbir zaman girmez.
+Sadece bahce, kumes, kanarya ve koydeki uc Xiaomi kamerasi (Mert 2026-12-29); salon kamerasi hicbir zaman girmez.
 """
 import io
 import json
@@ -12,13 +12,13 @@ import threading
 import time
 import zipfile
 
-KAMERALAR = ("bahce", "kumes", "kanarya")
+KAMERALAR = ("bahce", "kumes", "kanarya", "kamelya giris", "arka giris")
 YASAK = ("salon", "bebek")
 KARE_SAATLERI = (2, 5, 8, 11, 14, 17, 20, 23)   # TR (gece olanlar sabah raporu icin); her kameradan duzenli kare
 SAKLA_SN = 2 * 86400
 OLAY_ARA_SN = 300                       # ayni kamerada olay karesi en fazla 5 dk'da bir (insan 1 dk)
 INSAN_ARA_SN = {"kumes": 15}            # Mert 2026-12-25: "insan ne yaptiysa onu da yaz" -> kumeste sik kare (yoksa 1 dk)
-EN_COK_OLAY = 36                        # zip'e giren olay karesi
+EN_COK_OLAY = 48                        # zip'e giren olay karesi
 EN_COK_INSAN = 18                       # kamera basina insan karesi (bahce kumesi, kumes bahceyi disarida birakmasin)
 RAPOR_SAKLA = 28                        # gunde iki rapor: aksam + gece (sabah 10)
 _AD = re.compile(r"^(\d+)-(o|d|s)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
@@ -70,7 +70,7 @@ class Rapor:
             if not kare or not bulunan or not izinli_kamera(ad):
                 return
             insan = "person" in bulunan
-            if t - self.son.get((cid, insan), 0) < (next((v for w, v in INSAN_ARA_SN.items() if w in _ascii(ad)), 60)
+            if t - self.son.get((cid, insan), 0) < (next((v for w, v in INSAN_ARA_SN.items() if w in _ascii(ad) and "cim" not in _ascii(ad)), 60)
                                                         if insan else OLAY_ARA_SN):
                 return
             self.son[(cid, insan)] = t
@@ -81,7 +81,8 @@ class Rapor:
     def _duzenli(self, cid, ad, adres):
         from tanima import kare_al
         try:
-            self._kaydet(time.time(), "d", cid, "", kare_al(adres(cid), 1, sure=40)[-1])
+            a = adres(cid)   # Xiaomi kameralarinda kare hazir gelir (kayittan)
+            self._kaydet(time.time(), "d", cid, "", a if isinstance(a, bytes) else kare_al(a, 1, sure=40)[-1])
             self.hata.pop(ad, None)
             return True
         except Exception as e:  # noqa: BLE001
@@ -134,7 +135,7 @@ class Rapor:
                      [o for o in olay if o[2] == "bird"]):
             n = min(len(grup), EN_COK_OLAY - len(sec), 3 if grup and grup[0][2] == "bird" else EN_COK_OLAY)
             sec += [grup[i * len(grup) // n] for i in range(n)]
-        return sorted(duzenli[-27:] + sec + suluk[-3:])
+        return sorted(duzenli[-54:] + sec + suluk[-3:])
 
     def paket(self, ozet, t0):
         """ozet.json + secilen fotograflar -> BytesIO zip."""
