@@ -224,6 +224,32 @@ def _ayni_yer(a, b):
     return all(abs(x - y) < 0.025 for x, y in zip(a, b))
 
 
+# Gece araba taninmaz, farin ve koyu govdenin yer degistirmesi izlenir (29 Aralik 20:40 giris ve 21:25 cikis kayitlari).
+SERIT = [470 / 960, 24 / 540, 430 / 960, 126 / 540]      # kapi acikligi (solda) ile evin yanina giden yol (sagda)
+SERIT_AZ, SERIT_COK, SERIT_SN = 0.05, 0.2, 4             # kapi kanadinin kendi hareketi 0.03'u gecmiyor
+
+
+def gece_gecisi(seri):
+    """seri: [(t, degisen oran, yatay yer 0-1)], saniyede bir -> [(t0, t1, yon, en hareketli an)]. Sadece sokaktan gecen araba sayilmaz."""
+    gruplar = []
+    for t, n, x in seri:
+        if n >= SERIT_AZ:
+            if gruplar and t - gruplar[-1][-1][0] <= 4:
+                gruplar[-1].append((t, n, x))
+            else:
+                gruplar.append([(t, n, x)])
+    out = []
+    for g in gruplar:
+        if g[-1][0] - g[0][0] < SERIT_SN or max(n for _, n, _ in g) < SERIT_COK:
+            continue
+        ucte = max(2, len(g) // 3)
+        bas, son = (sum(n * x for _, n, x in b) / sum(n for _, n, _ in b) for b in (g[:ucte], g[-ucte:]))
+        yon = "girdi" if son - bas > 0.12 and son > 0.5 else "çıktı" if bas - son > 0.12 and son < 0.35 else None
+        if yon:
+            out.append((g[0][0], g[-1][0], yon, max(g, key=lambda q: q[1])[0]))
+    return out
+
+
 def gecisler(bakislar, en, boy, renk_al, kay=(0, 0)):
     """Kapi acikken saniyede bir alinan karelerden gecen arabalar -> [{t0, t1, renk, yon, p, kare}].
     bakislar: [(t, kare, tanima listesi)]; renk_al(kare, kutu) -> [mavi, yesil, kirmizi].

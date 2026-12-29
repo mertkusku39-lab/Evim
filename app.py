@@ -9838,7 +9838,15 @@ def _garaj_araba_bak(t0, t1):
     if bakis:
         ilk = TANIMA.istek({"mod": "renk", "kutular": []}, [kareler[0][1]])
         en, boy = ilk["boy"]
+        gunduz = ilk["doygun"] >= 8
         bulunan = garaj_kapi.gecisler(bakis, en, boy, lambda k, kutu: TANIMA.istek({"mod": "renk", "kutular": [kutu]}, [k])["r"][0], _garaj_gec["kay"])
+        if not gunduz and not any(x["yon"] != "geçti" for x in bulunan):      # karanlikta araba taninmiyor: farin ve golgenin yonu
+            seri = []
+            for (_, a), (t, b) in zip(kareler, kareler[1:]):
+                q = TANIMA.istek({"mod": "serit", "kutu": garaj_kapi.SERIT}, [a, b])
+                seri.append((t, q["n"], q["x"]))
+            bulunan = [{"t0": a, "t1": b, "renk": "bir", "yon": yon, "p": 0.7, "kare": dict(kareler)[an], "n": b - a + 1}
+                       for a, b, yon, an in garaj_kapi.gece_gecisi(seri)]
     _garaj_gec["son"] = f"{GKAPI.saat(t0)}: {len(kareler)} kare, çözme {coz:.0f} sn, toplam {time.time() - bas:.0f} sn, {len(bulunan)} araba"
     for x in bulunan:
         if ilk["doygun"] < 8:      # gece goruntusu siyah beyaz: renk soylenemez

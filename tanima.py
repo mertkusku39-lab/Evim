@@ -202,6 +202,13 @@ def _isci(model):
                          "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
             elif ist.get("mod") == "kutufark":   # tanınan kutularin icinde iki kare arasi degisim orani
                 cevap = {"ok": [], "f": [fark(kareler[0], kareler[1], k) for k in ist.get("kutular", [])]}
+            elif ist.get("mod") == "serit":   # gece garaj yolu: iki kare arasinda degisen yer -> [oran, yatay agirlik merkezi]
+                g = [cv2.GaussianBlur(coz(k, False), (9, 9), 0).astype(np.float32) for k in kareler[:2]]
+                H, W = g[0].shape[:2]
+                x, y, w, h = ist["kutu"]
+                a, b = (i[int(y * H):int((y + h) * H), int(x * W):int((x + w) * W)] for i in g)
+                s = (np.abs(a - b) > 30).sum(axis=0).astype(float)
+                cevap = {"ok": [], "n": round(float(s.sum() / a.size), 4), "x": round(float((s * np.arange(len(s))).sum() / max(1, s.sum()) / len(s)), 3)}
             elif ist.get("mod") == "renk":   # koy garaj kapisi (garaj_kapi.py)
                 img, kay = coz(kareler[0]), None
                 kutular = ist["kutular"]

@@ -23,6 +23,7 @@ KONTROL = [420, 330, 260, 170]     # cim ve yol: burasi da degistiyse degisen ar
 BOS, DOLU, AYNI, DURGUN = 0.88, 0.70, 0.75, 0.85
 GECE_N = 5               # karar icin ust uste bu kadar ayni bakis (~1 dk)
 AYRI = 0.055             # uzak taraftaki iki kutunun ortalari karenin bu kadarindan yakinsa ayni arabadir
+GECE_GECIS_SN = 240      # karanlikta: kapidan girdigi kesin goruldu ama yerindeki degisim anlasilamadiysa bu surede yerine konur
 GECIS_SN = 420           # kapidan gecen araba bu surede bir yerde gorunmezse goremedigimiz yerdedir
 KAPI_SN = 900            # kapi kapandiktan sonra gelen araba yerine bu surede gecer
 
@@ -109,7 +110,7 @@ class KoyCanli:
         self.bos_yakin = 0 if y["yakin"]["renk"] or self.gece else self.bos_yakin or now
         if self.ic and self.bos_yakin and now - self.bos_yakin > 1800:      # evin yani yarim saattir bossa ilerisi de bostur
             self.ic = None
-        while self.gecis and now - self.gecis[0][0] > GECIS_SN:
+        while self.gecis and now - self.gecis[0][0] > (GECE_GECIS_SN if self.gece else GECIS_SN):
             t, yon = self.gecis.pop(0)
             giren = yon == "girdi"
             es = next((k for k in y if y[k]["t"] >= t - 60 and bool(y[k]["renk"]) == giren and y[k].get("es") != y[k]["t"]), None)
@@ -121,8 +122,8 @@ class KoyCanli:
                 self.gecis.remove(ters)
             elif not giren:
                 self.ic = None if not self.gece else self.ic      # karanlikta cikani _gece bosaltir
-            elif self.gece and y["yakin"]["renk"] and y["uzak"]["renk"] and not y["kapi"]["renk"]:
-                y["kapi"].update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, ref=None, son=[], t=int(now), es=int(now))
+            elif self.gece and (bos := next((k for k in ("uzak", "yakin", "kapi") if not y[k]["renk"]), None)):
+                y[bos].update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, ref=None, son=[], t=int(now), es=int(now))
             elif y["yakin"]["renk"]:
                 self.ic = "belirsiz"
 

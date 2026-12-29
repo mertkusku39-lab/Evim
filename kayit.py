@@ -433,7 +433,7 @@ class Kayitci:
             if t + sure >= gun_basi and t < gun_sonu:
                 out.append({"dosya": f, "t": int(t), "sure": int(sure)})
         a = self.aktif.get(kid)
-        if a and gun_basi <= time.time() < gun_sonu + 1:
+        if a and a["basla"] < gun_sonu and time.time() >= gun_basi:   # 2026-12-29: gecmis aralikta suren parca atlaniyordu
             out.append({"dosya": None, "t": int(a["basla"]), "sure": int(time.time() - a["basla"]), "simdi": True})
         out.sort(key=lambda x: x["t"])
         return out
