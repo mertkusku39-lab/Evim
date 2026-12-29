@@ -120,7 +120,6 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .lanl .ld{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;font-size:13px;cursor:pointer;position:relative}
 .lanl .ld b{font-size:14px;color:#fff;font-weight:600}.lanl .ld .lm{color:#8fa3b3;font-size:11.5px}.lanl .ld.off{opacity:.45}
 .lanl .ld .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5bd68a;margin-right:6px}.lanl .ld.off .dot{background:#777}
-.lanl .ld .nw{position:absolute;right:8px;top:8px;background:#f5a524;color:#222;font-size:11px;font-weight:700;border-radius:8px;padding:1px 7px}
 .lanl .ld input{width:100%;box-sizing:border-box;margin-top:6px;border-radius:8px;border:0;padding:6px;font-size:14px}
 .lanl .ld .lb{display:flex;gap:6px;margin-top:6px}.lanl .ld .lb button{flex:1;border:0;border-radius:8px;padding:6px;font-family:inherit;cursor:pointer}
 .tile.sec.robot.on{background:rgba(150,220,170,.35)}
@@ -172,7 +171,6 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .remdue .rd button.ok{background:#3a2608;color:#fff}
 #wellDue .rd{background:rgba(255,120,110,.95);color:#3a0d0a}#wellDue .rd button.ok{background:#3a0d0a}
 #kural .rd{background:rgba(255,150,80,.95);color:#2a1405}#kural .rd.blink{background:rgba(255,80,60,.97);color:#fff;animation:kblink 1s ease-in-out infinite}#kural .rd.blink button.ok{background:#fff;color:#b3261e}@keyframes kblink{0%,100%{opacity:1;box-shadow:0 0 24px rgba(255,80,60,.8)}50%{opacity:.35;box-shadow:none}}#kural .rd button.ok{background:#2a1405}#kural .ri{display:flex}
-#lanDue .rd{background:rgba(140,190,255,.92);color:#0d2236}#lanDue .rd button.ok{background:#0d2236}
 .rform{display:grid;grid-template-columns:2fr 1fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px}
 .rform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#ece6ea}
 .rform input,.rform select{font:inherit;font-size:15px;border:0;border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.85);color:#2b2633;min-width:0}
@@ -539,7 +537,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="lamp" onclick="if (event.target === this) closeLamp()"><div class="askbox lampbox"><div class="lhead"><b id="lampName"></b><button class="lx" onclick="closeLamp()">✕</button></div><div id="lampBody"></div></div></div>
 <div class="err" id="err"></div>
 <div class="remdue" id="remDue"></div>
-<div class="kuralkay" id="kuralKay"></div><div class="remdue" id="kural"></div><div class="remdue" id="wellDue"></div><div class="remdue" id="lanDue"></div>
+<div class="kuralkay" id="kuralKay"></div><div class="remdue" id="kural"></div><div class="remdue" id="wellDue"></div>
 <div class="tiles" id="tiles">
   <div class="prline"><div class="presrow" id="presWrap"></div><button class="leave leavetop camtop" id="camBtn" onclick="bzCamOpen()" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg> Salon kamerası</button><button class="leave leavetop" id="leaveBtn" onclick="leaveStart()">🚪 Evden ayrılıyorum</button></div>
   <div class="tile energy" id="energy"><div class="eh"><span class="i">⚡</span><div><div class="n">Lüleburgaz ev analizörü</div><div class="s">Yükleniyor…</div></div></div></div>
@@ -2078,10 +2076,9 @@ function zirveHTML() {
     <div class="nsub">Modemin gördüğü en yüksek hız (1 dakikalık ortalama). Evde biri bir şey indirirken hattın gerçek hızına yaklaşır.</div>`;
 }
 function renderNetPill() {
-  const l = net && net.last, nw = lan ? lan.devices.filter(x => x.new).length : 0, on = lan ? lan.devices.filter(x => x.online).length : 0;
+  const l = net && net.last, on = lan ? lan.devices.filter(x => x.online).length : 0;
   $("sNet").textContent = (l ? `↓${mbps(l[1])} ↑${mbps(l[2])}` : net && net.running ? "Ölçülüyor…" : "Ölçüm yok") +
-    (mdm && mdm.ayarli && !mdm.hata ? ` · bugün ${gb(mdm.bugun[0] + mdm.bugun[1])}` : "") + (nw ? ` · ${nw} yeni!` : "");
-  $("tNet").classList.toggle("new", nw > 0);
+    (mdm && mdm.ayarli && !mdm.hata ? ` · bugün ${gb(mdm.bugun[0] + mdm.bugun[1])}` : "");
   // Baslik yanindaki hiz (Mert 2026-12-11): 40 alti kirmizi, 40-50 sari, 50 ustu yesil, 90+ roket
   const tn = $("tnet");
   if (l) {
@@ -2096,23 +2093,6 @@ function renderNetPill() {
     td.className = "tnet data show";
     td.innerHTML = a >= 1e9 ? `${num(a / 1e9, a >= 1e11 ? 0 : 1)} <small>GB bu ay</small>` : `${Math.round(a / 1e6)} <small>MB bu ay</small>`;
   } else td.className = "tnet data";
-  // Ilk kez baglanan cihaz: ustte uyari (Mert 2026-12-11). Bilinen cihazlar baglanip kopunca uyari yok.
-  const news = lan && ayar("yeni_cihaz") ? lan.devices.filter(x => x.new) : [];
-  $("lanDue").classList.toggle("show", news.length > 0);
-  $("lanDue").innerHTML = news.length > 2 ? `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez ${news.length} cihaz bağlandı
-      <small>${news.slice(0, 4).map(x => esc(x.host || x.vendor || x.ip)).join(", ")}${news.length > 4 ? "…" : ""}</small></div>
-      <button onclick="lanKnowAll()">Hepsini tanıyorum</button><button class="ok" onclick="section = 'net'; renderSections()">Listeye bak</button></div>` : news.map(x => `<div class="rd"><span class="ri">📶</span><div class="rt">WiFi'ye ilk kez bir cihaz bağlandı
-      <small>${esc(x.host || (/^Gizli/.test(x.vendor) ? "Telefon / tablet (gizli MAC)" : x.vendor) || "Bilinmeyen cihaz")} · ${x.ip || ""} · ${new Date(x.first * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small></div>
-      <button onclick="lanKnow('${x.mac}')">Tanıyorum</button><button class="ok" onclick="section = 'net'; renderSections(); setTimeout(() => lanName('${x.mac}'), 300)">İsim ver</button></div>`).join("");
-}
-async function lanKnowAll() {
-  await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hepsi: 1 }) });
-  await loadNet();
-}
-async function lanKnow(mac) {
-  const x = lan.devices.find(d => d.mac === mac);
-  await fetch("/api/ag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mac, name: x && x.name || "" }) });
-  await loadNet();
 }
 function renderNet() {
   if (!$("netTop")) return;
@@ -2130,7 +2110,7 @@ function renderNet() {
   const ds = lan ? lan.devices : [];
   $("lanInfo").textContent = lan ? `${ds.filter(x => x.online).length} bağlı · ${ds.length} bilinen` + (lan.scanning ? " · taranıyor…" : "") : "";
   $("lanList").innerHTML = ds.length ? ds.map(x => `<div class="ld${x.online ? "" : " off"}" onclick="lanName('${x.mac}')" id="ld_${x.mac.replace(/:/g, "")}">
-      ${x.new ? '<span class="nw">YENİ</span>' : ""}<span class="dot"></span><b>${esc(x.name || (x.host === "HGW" ? "Modem" : x.host) || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
+      <span class="dot"></span><b>${esc(x.name || (x.host === "HGW" ? "Modem" : x.host) || (/^Gizli/.test(x.vendor) ? "Telefon / tablet" : x.vendor) || "Bilinmeyen cihaz")}</b>
       <div class="lm">${x.ip || ""} · ${esc(/^Gizli/.test(x.vendor) ? "gizli MAC" : x.vendor || "üretici bilinmiyor")}${x.name && x.host ? " · " + esc(x.host) : ""}</div>
       ${lanConn(x)}
       <div class="lm">${x.online ? "bağlı" : "son görülme " + new Date(x.last * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>`).join("")

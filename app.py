@@ -563,8 +563,6 @@ AYARLAR = [
      "Ekran koruyucuda, analizör 20 A'nın üstünde akım çekerse uyarı."),
     ("hatirlatma", "Burgaz ekranı", "Hatırlatma uyarıları",
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
-    ("yeni_cihaz", "Burgaz ekranı", "WiFi'ye yeni cihaz bağlandı uyarısı",
-     "Ağa ilk kez bir cihaz bağlanınca üstte uyarı."),
     ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
     ("odeme_bildirim", "Telefon", "Ödeme hatırlatmaları",
