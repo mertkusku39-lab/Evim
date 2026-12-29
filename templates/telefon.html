@@ -378,7 +378,15 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .kevd { font-size:21px; white-space:nowrap; } #pg-klima .row { gap:10px; }
   .kl10 { left:16px; top:202px; } .kl30 { right:16px; top:202px; }
   .kt { padding-left:10px; padding-right:8px; gap:8px; } .kt b { white-space:nowrap; font-size:19px; }
-  @media (min-width:600px) { .tabbar { left:calc(50% - 290px + 6px); } }
+</style>
+<style>/* Mert 2026-12-29 "soldaki menü penceresiyle bir bütünlük getir": ust kisim ile sol menu ayni renkte tek cerceve; icerik ic kosesi yuvarlak. --hb: ust kismin boyu (asagida olculur) */
+  .hdr { margin-bottom:14px; padding-top:16px; }
+  .hdr::before { background:#161c2c; border-bottom:1px solid rgba(150,170,235,.16); }
+  .hdr::after { content:""; position:absolute; top:calc(100% - 1px); left:49px; width:22px; height:22px; pointer-events:none;
+    background:radial-gradient(circle at 100% 100%, transparent 20.5px, rgba(150,170,235,.16) 21px, rgba(150,170,235,.16) 21.6px, #161c2c 22px); }
+  .tabbar { left:0; top:110px; top:var(--hb, 110px); bottom:0; margin:0; height:auto; max-height:none; width:66px; border:0; border-radius:0; background:#161c2c; box-shadow:inset -1px 0 0 rgba(150,170,235,.16);
+    padding:4px 5px calc(8px + env(safe-area-inset-bottom)); justify-content:space-between; }
+  @media (min-width:580px) { .tabbar { left:calc(50% - 290px); } }
 </style>
 </head>
 <body>
@@ -803,6 +811,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="bkam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Burgaz<br>kameralar</span><i class="tdot" id="bbDot"></i></button>
   <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
 </nav>
+<script>(function () { const h = document.querySelector(".hdr"), f = () => document.documentElement.style.setProperty("--hb", h.offsetHeight + "px"); f(); addEventListener("resize", f); if (window.ResizeObserver) new ResizeObserver(f).observe(h); else setInterval(f, 3000); })();</script>
 <div class="alanOv" id="fonOv">
   <div class="alanBox" style="text-align:left">
     <b>Fonlarım</b>
