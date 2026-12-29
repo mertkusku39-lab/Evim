@@ -600,6 +600,8 @@ AYARLAR = [
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameraları izle\" açık olmalı."),
     ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · hava karanlıkken",
      "Hava karanlıkken (gün batımından yaklaşık 20 dakika sonra başlar, sabah aydınlanınca biter; yaz kış kendi ayarlanır) köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
+    ("yedek_not", "Burgaz ekranı", "Fotoğraf yedeği sorun notu",
+     "Her gün yedeklere bakan ajan bir sorun bulursa Burgaz ekranına not düşer."),
     ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("koy_canli", "Köy ekranı", "Köy görselinde gerçek arabalar ve insanlar",
@@ -3047,23 +3049,61 @@ def koy3d_surum():
         return ""
 
 
-@app.route("/api/koy3d/paket", methods=["POST"])
-def api_koy3d_paket():
-    if koy3d_surum() == KOY3D_SHA[:8]:
+def _gorsel_paketi(surum, sha, klasor, dosyalar):
+    if surum == sha[:8]:
         return jsonify(ok=True, zaten=True)
     if not 0 < (request.content_length or 0) <= KOY3D_MAX:
         return jsonify(error="Boyut uygun değil"), 413
     raw = request.get_data(cache=False)
-    if hashlib.sha256(raw).hexdigest() != KOY3D_SHA:
+    if hashlib.sha256(raw).hexdigest() != sha:
         return jsonify(error="Paket tanınmadı"), 403
-    os.makedirs(KOY3D_DIR, exist_ok=True)
+    os.makedirs(klasor, exist_ok=True)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        for ad in KOY3D_DOSYA:
-            with open(os.path.join(KOY3D_DIR, ad), "wb") as f:
+        for ad in dosyalar:
+            with open(os.path.join(klasor, ad), "wb") as f:
                 f.write(z.read(ad))
-    with open(os.path.join(KOY3D_DIR, "surum"), "w", encoding="utf-8") as f:
-        f.write(KOY3D_SHA[:8])
+    with open(os.path.join(klasor, "surum"), "w", encoding="utf-8") as f:
+        f.write(sha[:8])
     return jsonify(ok=True)
+
+
+@app.route("/api/koy3d/paket", methods=["POST"])
+def api_koy3d_paket():
+    return _gorsel_paketi(koy3d_surum(), KOY3D_SHA, KOY3D_DIR, KOY3D_DOSYA)
+
+
+# Burgaz evinin gorseli (Mert 2026-12-29): koydekiyle ayni yol, depoya konmaz
+BURGAZ3D_DIR = os.path.join(DATA_DIR, "burgaz3d")
+BURGAZ3D_SHA = "6ea0e708488114ff93430899e4e26b349f1945db52acd3c2b14883fbc7ffabc1"
+BURGAZ3D_DOSYA = {"gece.webp", "gunduz.webp", "ampul.jpg", "serit.jpg", "yatak.jpg", "giris.jpg"}
+
+
+def burgaz3d_surum():
+    try:
+        with open(os.path.join(BURGAZ3D_DIR, "surum"), encoding="utf-8") as f:
+            return f.read(12)
+    except OSError:
+        return ""
+
+
+@app.route("/api/burgaz3d/paket", methods=["POST"])
+def api_burgaz3d_paket():
+    return _gorsel_paketi(burgaz3d_surum(), BURGAZ3D_SHA, BURGAZ3D_DIR, BURGAZ3D_DOSYA)
+
+
+@app.route("/burgaz3d/resim")
+@login_required
+def burgaz3d_resim():
+    ad = request.args.get("ad", "")
+    if ad not in BURGAZ3D_DOSYA or not os.path.exists(os.path.join(BURGAZ3D_DIR, ad)):
+        return "", 404
+    return send_file(os.path.join(BURGAZ3D_DIR, ad), max_age=30 * 86400)   # adreste surum var
+
+
+@app.route("/api/burgaz3d")
+@login_required
+def api_burgaz3d():
+    return jsonify(v=burgaz3d_surum())
 
 
 @app.route("/koy3d/resim")
@@ -7647,6 +7687,30 @@ def api_bz_doors():
 _door_seen = {}     # cihaz id -> Evim'in kapinin ACILDIGINI gordugu son an (kapali -> acik gecisi)
 _door_prev = {}
 _door_logs = {}     # cihaz id -> (sorgu zamani, Tuya kaydindaki son acilma)
+BZ_KAPI_PATH = os.path.join(DATA_DIR, "burgaz_kapi.json")   # cihaz id -> son acilma (Mert 2026-12-29: ekranda yazar, yeniden baslayinca kaybolmaz)
+_bz_kapi = {"d": None, "dene": {}}
+
+
+def _bz_kapi_gecmis(did):
+    """Hic bilinmiyorsa son acilmayi Tuya kaydindan (en fazla 7 gun) alir."""
+    try:
+        now_ms = int(time.time() * 1000)
+        logs = cloud.report_logs(did, "doorcontact_state", now_ms - 7 * 86400 * 1000, now_ms)
+        hits = [int(x.get("event_time", 0)) // 1000 for x in logs if str(x.get("value")).lower() in ("true", "1")]
+        if hits:
+            _bz_kapi_yaz(did, max(hits))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _bz_kapi_yaz(did, t):
+    """Yeni acilma daha yeniyse kaydeder, bilinen son acilmayi verir."""
+    if _bz_kapi["d"] is None:
+        _bz_kapi["d"] = _load_json(BZ_KAPI_PATH) or {}
+    if t and t > _bz_kapi["d"].get(did, 0):
+        _bz_kapi["d"][did] = int(t)
+        _save_json(BZ_KAPI_PATH, _bz_kapi["d"])
+    return _bz_kapi["d"].get(did) or None
 
 
 @app.route("/api/burgaz/kapi-durum")
@@ -7676,8 +7740,13 @@ def api_bz_door_state():
             except Exception:  # noqa: BLE001
                 pass
             _door_logs[d["id"]] = (now, logged)
+        kalici = _bz_kapi_yaz(d["id"], max(last, logged))
+        if not kalici and not DEMO and now > _bz_kapi["dene"].get(d["id"], 0):
+            _bz_kapi["dene"][d["id"]] = now + 6 * 3600
+            threading.Thread(target=_bz_kapi_gecmis, args=(d["id"],), daemon=True).start()
+        # last_open gece alarmi icin (son dakikalar), son ekrandaki yazi icin (kalici)
         out.append({"id": d["id"], "name": d["name"], "online": d["online"], "open": bool(d.get("door_open")),
-                    "last_open": int(max(last, logged)) or None})
+                    "last_open": int(max(last, logged)) or None, "son": kalici})
     return jsonify(doors=out, now=int(now))
 
 
@@ -8868,6 +8937,10 @@ def api_sunucu():
         out.update(pil=pil, pil_durum=durum)
     out["diskler"] = _disk_bilgi()
     out["yukleme"] = _yukleme_gunluk(14)
+    out["telefon"] = _telefon_yedek()   # Mert 2026-12-29: Burgaz ekraninda iki telefonun son yedegi
+    n = _load_json(YEDEK_NOT_PATH)
+    if n.get("not") and ayar("yedek_not"):
+        out["yedek_not"] = {"t": n["t"], "not": n["not"]}
     return jsonify(out)
 
 
@@ -10270,6 +10343,23 @@ def _suluk_oku():
     return (_load_json(SULUK_PATH) or {}).get("okumalar") or []
 
 
+YEDEK_NOT_PATH = os.path.join(DATA_DIR, "yedek_not.json")
+
+
+@app.route("/api/rapor/yedek-not", methods=["POST"])
+def api_rapor_yedek_not():
+    """Yedeklere her gun bakan ajanin notu (Mert 2026-12-29): {not: "..."}; bos yazi notu kaldirir."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict) or not isinstance(b.get("not"), str):
+        return jsonify(error="Not eksik"), 400
+    yazi, eski = " ".join(b["not"].split())[:200], _load_json(YEDEK_NOT_PATH)
+    if yazi != eski.get("not"):   # ayni sorun suruyorsa zamani degismesin: "Tamam" denen not geri gelmez
+        _save_json(YEDEK_NOT_PATH, {"t": int(time.time()), "not": yazi})
+    return jsonify(ok=True, var=bool(yazi))
+
+
 @app.route("/api/rapor/suluk", methods=["POST"])
 def api_rapor_suluk():
     """Claude'un okudugu doluluklar: {dosya, suluklar: [{id, ad, kutu: [x, y, w, h] (0-1), yuzde: 0-100 ya da null, emin}]}."""
@@ -11106,7 +11196,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

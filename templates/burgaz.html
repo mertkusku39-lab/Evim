@@ -522,6 +522,11 @@ document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preven
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <link rel="stylesheet" href="/static/ajanda.css?v=1219b">
+<link rel="stylesheet" href="/static/burgaz-neon.css?v=1229a">
+<script>
+// Mert 2026-12-29: yatay tablette yeni Burgaz ekrani (static/burgaz-neon.js). Dar ya da dik ekranda ve ?eski=1 ile eski duzen.
+if (innerWidth >= 900 && innerWidth / innerHeight >= 1.2 && !/[?&]eski=1/.test(location.search) && window.CSS && CSS.supports("mix-blend-mode", "screen")) document.documentElement.classList.add("neon");
+</script>
 </head>
 <body>
 <div class="top"><div><div class="crow"><a class="back" href="/secim">← Ekran seçimi</a></div><div class="hrow"><span class="clock" id="clock"></span><button class="tvbtn" id="tTv" onclick="tvOff()" title="Televizyon aç / kapat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 2l4 4 4-4M8 22h8"/></svg><svg class="pw" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg><span class="tvt"><span>Televizyon</span><b>Aç / kapat</b></span></button><div class="kchip" id="tKettle" onclick="kettleTap()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-1 12H7z"/><path d="M17 11h2a2 2 0 0 1 0 4h-2.4"/><path d="M8 8l1-3h5l1 3"/><path d="M5 20h14"/></svg></span><div><div class="tl">Kettle</div><div class="ks" id="sKettle">Priz bulunamadı</div></div></div><div class="kchip kombi" id="tKombi" onclick="kombiPower()"><span class="ki"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5 1 2.5 2 2.5 0-3 0-5 1-7z"/></svg></span><div><div class="tl">Kombi</div><div class="ks" id="sKombi">Bulunamadı</div></div></div></div><div class="puan" id="puan"></div></div><div class="tcol"><div class="trow"><span class="wsig" id="wsig"></span><h1 class="title">Burgaz ev</h1><span class="tpills"><span class="tnet" id="tnet" onclick="section = 'net'; renderSections()"></span><span class="tnet data" id="tdata" onclick="section = 'net'; renderSections()"></span></span></div><div class="bwx" id="bwx" onclick="showWeekBz()"></div><div class="kur" id="kur"></div><div class="match" id="match"></div></div><div class="rcol"><div class="right"><div class="tbat" id="tbat"></div><div class="temps" id="temps"></div><button class="upd" id="updBtn" onclick="doUpdate()">⟳ Güncelle</button></div><div class="drow" id="bzDoors"></div></div></div>
@@ -628,10 +633,11 @@ async function kuralTamam(key) {
   try { await fetch("/api/kural/tamam", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }); } catch (e) { /* */ }
 }
 /* ---- Super Lig puan durumu: ilk 5, saatin altinda kayan yazi (Mert 2026-12-12) ---- */
-let puanKey = "";
+let puanKey = "", puanV = null;
 async function loadPuan() {
   try {
     const r = await (await fetch("/api/puan")).json(), t = r.takimlar || [];
+    puanV = r;
     const el = document.getElementById("puan");
     el.classList.toggle("show", t.length > 0);
     const html = `<span class="pl">Süper Lig</span>${r.canli ? '<span class="lv">● CANLI</span>' : ""}`
@@ -1341,9 +1347,11 @@ function trfClose() { $("trfBox").classList.remove("show"); clearInterval(trfT);
 trfLoad(); setInterval(trfLoad, 10 * 60000);
 
 /* ---- Sunucu laptopun WiFi cekisi (Mert 2026-12-15): "Burgaz ev" yazisinin yaninda 4 cubuk + dBm ---- */
+let wsigV = null;
 async function loadWsig() {
   let r = null;
   try { r = await (await fetch("/api/wifi-sinyal")).json(); } catch (e) { /* */ }
+  wsigV = r;
   const el = $("wsig");
   if (!r || !r.ok) { el.style.display = "none"; return; }
   const v = r.sinyal, bars = v >= -55 ? 4 : v >= -65 ? 3 : v >= -75 ? 2 : 1;
@@ -1668,11 +1676,12 @@ function soundOff() {
   try { if (window.fully && fully.stopSound) fully.stopSound(); } catch (e) { /* */ }
   try { const a = $("dAudio"); a.pause(); a.currentTime = 0; } catch (e) { /* */ }
 }
-let dLast = 0;
+let dLast = 0, bzKapi = null;   // bzKapi: yeni ekrandaki dis kapi etiketi
 async function checkDoors() {
-  if (!ayar("gece_kapi")) return;   // Ayarlar'dan kapatildi
   try {
     const r = await (await fetch("/api/burgaz/kapi-durum")).json();
+    if (r.doors) bzKapi = r.doors;
+    if (!ayar("gece_kapi")) return;   // alarm Ayarlar'dan kapatildi
     const hit = (r.doors || []).filter(d => d.last_open && d.last_open > dAck && isNight(d.last_open))
       .sort((a, b) => b.last_open - a.last_open)[0];
     if (hit) {
@@ -1905,10 +1914,12 @@ function showEcz() {
   $("eczBody").innerHTML = `<div class="ez"><b>${esc(x.name)}</b><span class="ad">${esc(x.address)}</span><span class="tel">${esc(x.phone)}</span>${eczList.length > 1 ? `<span class="iw">${eczIdx % eczList.length + 1}/${eczList.length}</span>` : ""}</div>`;
 }
 setInterval(() => { if (eczList.length > 1) { eczIdx++; showEcz(); } }, 8000);
+let yakitV = null;
 async function loadYakit() {
   let r = {};
   try { r = await (await fetch("/api/yakit")).json(); } catch (e) { r = {}; }
   const d = r.data;
+  yakitV = d || null;
   const f = v => typeof v === "number" ? v.toFixed(2).replace(".", ",") : null;
   const parts = d ? [["Benzin", d.benzin], ["Motorin", d.motorin], ["LPG", d.lpg]].filter(x => f(x[1])) : [];
   $("infFuel").style.display = parts.length ? "" : "none";
@@ -2026,9 +2037,11 @@ function confirmSil(r) {   // ikinci dokunusta siler (tarayici penceresi acmadan
 loadRems(); setInterval(loadRems, 60000);
 
 /* ---- Dolar, Euro, gram altin (10 dk'da bir) ---- */
+let kurV = null;
 async function loadKur() {
   let k = null;
   try { k = await (await fetch("/api/kur")).json(); } catch (e) {}
+  kurV = k;
   const el = $("kur"), it = (label, x, dg) => {
     if (!x || !x.sell) return "";
     const c = typeof x.change === "number" ? x.change : null;
@@ -2359,5 +2372,6 @@ setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date
 tvLoad();
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
+<script src="/static/burgaz-neon.js?v=1229a"></script>
 </body>
 </html>
