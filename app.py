@@ -606,6 +606,8 @@ AYARLAR = [
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("koy_canli", "Köy ekranı", "Köy görselinde gerçek arabalar ve insanlar",
      "Bahçe kamerası araba yolunda gri ya da beyaz araba görürse görselde o yere araba konur, yoksa yol boş görünür. Görülen insanlar durdukları yerde figür olarak gösterilir, kim oldukları tanınmaz. Gece gelen arabanın rengi sabah belli olur. \"Kameraları izle\" açık olmalı."),
+    ("koy_iz", "Arka plan", "Köyde yürünen güzergahı yaz",
+     "Bahçe, Kamelya ve Kümes önü kameralarının gördüğü kişinin yeri laptopa yazılır, 7 gün saklanır. Fotoğraf ya da kim olduğu yazılmaz. \"Köy görselinde gerçek arabalar ve insanlar\" açık olmalı."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
@@ -1548,6 +1550,7 @@ import datetime  # noqa: E402
 import dav  # noqa: E402
 import garaj_kapi  # noqa: E402
 import koy_canli  # noqa: E402
+import koy_iz  # noqa: E402
 import gaz  # noqa: E402
 GAZ = gaz.Gaz(os.path.join(HERE, "veri", "gaz.json"))
 
@@ -9891,6 +9894,17 @@ KCANLI.yukle(_load_json(KCANLI_PATH))
 _kcanli_son = {"d": KCANLI.sakla()}
 
 
+KIZ = koy_iz.Iz(os.path.join(DATA_DIR, "koy_iz"))
+
+
+@app.route("/api/telefon/guzergah")
+@login_required
+def api_telefon_guzergah():
+    gunler = KIZ.gunler()
+    gun = request.args.get("gun") or (gunler[0] if gunler else "")
+    return jsonify(gunler=gunler, gun=gun, gezinti=KIZ.gezintiler(gun)[:60], acik=ayar("koy_iz"))
+
+
 def _koy_canli_kare(cid, ad, kare, bulunan):
     if not ayar("koy_canli"):
         return
@@ -9905,6 +9919,10 @@ def _koy_canli_kare(cid, ad, kare, bulunan):
         KCANLI.insanlar("kumes", bulunan)
     elif cid in koy_canli.KAMERA_H:
         KCANLI.insanlar(cid, bulunan)
+    else:
+        return
+    if ayar("koy_iz"):
+        KIZ.ekle(KCANLI.durum()["kisi"])
 
 
 def _garaj_araba_loop():
@@ -11080,7 +11098,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
