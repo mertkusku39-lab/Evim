@@ -30,7 +30,7 @@
     <div id="nmac" hidden></div><div class="noda" id="noda"></div>
     <div class="nel"><h3>Elektrik <span id="nelh">son 1 saat</span></h3>${olcu("v", "Voltaj", "amb")}${olcu("a", "Akım", "cam")}${olcu("g", "Güç", "mor")}</div><div id="ntk"></div>
     <div class="ngec"><button class="nb ntur" id="ngaz" onclick="showGaz()"></button><button class="nb namb" onclick="showBills()">Geçmiş faturalar</button></div></div>
-    <div id="ns"><img id="nim_gece" alt=""><img id="nim_gunduz" alt="">${["ampul", "serit", "yatak", "giris"].map(k => `<img class="nl" id="nim_${k}" alt="">`).join("")}<svg id="nciz" viewBox="0 0 ${W} ${H}"></svg><div id="nkapn" style="left:${N.dis[0] * W}px;top:${N.dis[1] * H}px" hidden></div></div>
+    <div id="ns"><img id="nim_gece" alt=""><img id="nim_gunduz" alt="">${["serit", "yatak", "giris"].map(k => `<img class="nl" id="nim_${k}" alt="">`).join("")}<svg id="nciz" viewBox="0 0 ${W} ${H}"></svg><div id="nkapn" style="left:${N.dis[0] * W}px;top:${N.dis[1] * H}px" hidden></div></div>
     <div id="nust"></div><button class="nb ngri" id="ngun" onclick="doUpdate()">Güncelle</button><div id="nbil" role="status"></div>
     <div id="nsag">${dg("nkapb", "yes", "kap", "Dış kapı", "nKapi(0)")}${dg("ngarb", "mav", "gar", "Garaj kapısı", "nKapi(1)")}${dg("ntvb", "cam", "tv", "Televizyon", "tvOff()")}${dg("nketb", "tur", "ket", "Kettle", "kettleTap()").replace(ik("ket"), KETIL)}${dg("nkomb", "mer", "ale", "Kombi", "kombiPower()").replace(ik("ale"), KOMBI)}${dg("nbilb", "gri", "zil", "Bildirimler", "nBildirim()")}</div>
     <div id="nyer" class="nb ngri" onclick="srvData && srvData.yedek_not ? nBildirim() : toggleSec('srv')"></div><div id="nhar"></div>
@@ -64,7 +64,8 @@
     return k === "serit" ? tus("switch_1") || tek(n => n.includes("salon") && n.includes("serit")) : k === "ampul" ? tus("switch_2") || tek(n => n.includes("salon") && n.includes("ampul"))
       : k === "yatak" ? tek(n => n.includes("yatak") && /isi[gk]/.test(n)) || tek(n => n.includes("yatak") && !NOT_LIGHT.some(x => n.includes(x))) : tek(n => n.includes("giris") && n.includes("spot"));
   }
-  const LAMBA = [["ampul", "ampul", "amb", "amp", "Salon ampul"], ["serit", "salon", "mor", "ser", "Şerit LED"], ["yatak", "yatak", "amb", "amp", "Yatak odası ışığı"], ["giris", "giris", "amb", "amp", "Giriş spotları"]];
+  // Mert 2026-12-29: salonu aydinlatan serit LED'dir (ampul.jpg genis salon isigi); ampul yalniz kendi yerinde parlar
+  const LAMBA = [["ampul", "ampul", "amb", "amp", "Salon ampul"], ["serit", "salon", "amb", "ser", "Şerit LED"], ["yatak", "yatak", "amb", "amp", "Yatak odası ışığı"], ["giris", "giris", "amb", "amp", "Giriş spotları"]];
   LAMBA.forEach(([k, yer, r, i, ad]) => {
     const b = document.createElement("button"); b.className = "nam n" + r; b.id = "nam_" + k; b.setAttribute("aria-label", ad); b.hidden = true;
     b.style.left = N[yer][0] * W + "px"; b.style.top = N[yer][1] * H + "px"; b.innerHTML = `<span>${ik(i)}</span>`;
@@ -81,7 +82,7 @@
   let resimV = "";
   async function resimler() {
     let v = ""; try { v = (await (await fetch("/api/burgaz3d")).json()).v || ""; } catch (x) { return; }
-    if (v && v !== resimV) { resimV = v; [["gece", "webp"], ["gunduz", "webp"], ["ampul", "jpg"], ["serit", "jpg"], ["yatak", "jpg"], ["giris", "jpg"]].forEach(([k, u]) => { $("nim_" + k).src = `/burgaz3d/resim?ad=${k}.${u}&v=${v}`; }); }
+    if (v && v !== resimV) { resimV = v; [["gece", "webp"], ["gunduz", "webp"], ["serit", "jpg", "ampul"], ["yatak", "jpg"], ["giris", "jpg"]].forEach(([k, u, dosya]) => { $("nim_" + k).src = `/burgaz3d/resim?ad=${dosya || k}.${u}&v=${v}`; }); }
   }
   resimler(); setInterval(resimler, 60000);
 
@@ -109,7 +110,7 @@
     const gun = gunesYuk() > -4;
     const op = (k, v) => { const s = $("nim_" + k).style; if (s.opacity !== String(v)) s.opacity = String(v); };
     op("gece", 1); op("gunduz", gun ? 1 : 0);
-    LAMBA.forEach(([k]) => { const x = lamba(k), y = !!(x && x.d.online && x.on); gizle("nam_" + k, !x); sinif("nam_" + k, "non", y); sinif("nam_" + k, "nyok", x && !x.d.online); op(k, y ? (gun ? .35 : 1) : 0); });
+    LAMBA.forEach(([k]) => { const x = lamba(k), y = !!(x && x.d.online && x.on); gizle("nam_" + k, !x); sinif("nam_" + k, "non", y); sinif("nam_" + k, "nyok", x && !x.d.online); if (k !== "ampul") op(k, y ? (gun ? .35 : 1) : 0); });
     const s = derece("salon"), y = derece("yatak"), R = [["salon", "Salon", s], ["yatak", "Yatak odası", y]];
     R.forEach(([k, ad, d]) => etiket(k, d ? `${ad}<b style="color:${RENK(d.temp)}">${num(d.temp, 1)}°</b>` : ""));
     yaz("noda", R.filter(x => x[2]).map(([, ad, d]) => `<div>${ad}<span>${d.online ? (d.humidity != null ? "%" + Math.round(d.humidity) + " nem" : "") : "çevrim dışı"}</span><b style="color:${RENK(d.temp)}">${num(d.temp, 1)}°</b><i style="width:${Math.max(4, Math.min(100, (d.temp - 12) / 18 * 100)).toFixed(0)}%;color:${RENK(d.temp)}"></i></div>`).join(""));

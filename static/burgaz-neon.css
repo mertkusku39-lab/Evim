@@ -95,3 +95,4 @@ html.neon body>.err{position:fixed;left:50%;bottom:8px;transform:translateX(-50%
 #ne .nksu{fill:#3f86b5;opacity:.75}#ne .nkb{fill:#fff;opacity:0}#ne .nkya .nksu{fill:#ff9a4a}#ne .nkis .nksu{fill:#ff8a3a;opacity:.95}
 #ne .nkis .nkb{animation:nkbu 1.2s ease-in infinite}#ne .nkis .nkb2{animation-delay:.4s}#ne .nkis .nkb3{animation-delay:.8s}
 @keyframes nkbu{0%{opacity:0;transform:translateY(2px)}30%{opacity:.95}100%{opacity:0;transform:translateY(-10px)}}
+#nam_ampul.non::before{content:"";position:absolute;left:-46px;top:-46px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,130,.42),rgba(255,200,110,.14) 45%,rgba(255,200,110,0) 70%);pointer-events:none}#nam_ampul span{position:relative}
