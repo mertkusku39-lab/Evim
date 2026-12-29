@@ -1691,6 +1691,10 @@ def xiaomi_kamera_sayfa():
 
 
 # Kameralarin baktigi yer (Mert 2026-12-29)
+XIAOMI_YER = {   # raporu yazan ajan icin: kamera nereye bakiyor (yeni kameralar, 29 Aralik 2026'dan beri)
+    "Kamera_1": "Köy evinin önü: çimler, taşlı yol, veranda (kamelya) ve ön basamaklar. Gece çoğunlukla renkli. Yeni kamera.",
+    "Kamera_2": "Çimlerin kümes tarafı: taşlı yolun ucu, ağaçlar, arkada garaj yolu. Tavuklar burada gezebilir, normaldir. Yeni kamera.",
+    "Kamera_3": "Evin arka girişi: beton yol, musluk ve hortum, bahçe kapısı. Yeni kamera."}
 XIAOMI_AD = {"Kamera_1": "Evin kamelya girişi", "Kamera_2": "Kümes önü çimler", "Kamera_3": "Ev arka giriş"}
 
 
@@ -9899,6 +9903,8 @@ def _koy_canli_kare(cid, ad, kare, bulunan):
             _save_json(KCANLI_PATH, d)
     elif _kumes_kam(ad):
         KCANLI.insanlar("kumes", bulunan)
+    elif cid in koy_canli.KAMERA_H:
+        KCANLI.insanlar(cid, bulunan)
 
 
 def _garaj_araba_loop():
@@ -10413,7 +10419,7 @@ def api_rapor_paket():
         suluk_cek()
     olay = [o for o in (_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [] if o["t"] >= t0 and izinli_kamera(o["ad"])]
     ozet = {"simdi": simdi_tr().strftime("%Y-%m-%d %H:%M"),
-            "kameralar": [{"cid": c, "ad": a} for c, a, _ in _tanima_kameralar() if izinli_kamera(a)],
+            "kameralar": [dict({"cid": c, "ad": a}, **({"yer": XIAOMI_YER[c]} if c in XIAOMI_YER else {})) for c, a, _ in _tanima_kameralar() if izinli_kamera(a)],
             "olaylar": [{"t": o["t"], "saat": RAPOR.saat(o["t"]), "sure_sn": o.get("son", o["t"]) - o["t"], "cid": o["cid"],
                          "kamera": o["ad"], "ne": [ADLAR.get(k, k) for k in o["s"]]} for o in olay],
             # olay hic yoksa "gorulmedi" mi, "tanima calismiyor" mu anlasilsin

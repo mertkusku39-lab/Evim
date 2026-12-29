@@ -53,14 +53,22 @@ def _homografi(a, b):
 _H = _homografi(_KARE, _DUNYA)
 
 
-def yer(x, y):
-    """Bahce karesindeki ayak noktasi (0-1) -> gorselde yurunebilir yer (metre)."""
+# Yeni kameralar (Mert 2026-12-29): agaclar, kaldirim, veranda kosesi ve ayni anda bahce kamerasinda da gorulen yurume ile olculdu (~0.5-1 m)
+KAMERA_H = {"Kamera_1": [0.4616, 70.1137, -27.3056, -7.9041, 3.1749, -4.5160, -5.2578, 9.2869, 1.0],      # kamelya girisi: evin onu, basamaklar
+            "Kamera_2": [149.4146, -293.8941, 5.2850, 143.8498, -127.0922, -135.5132, -0.2438, -40.5557, 1.0]}      # kumes onu cimler: yolun ucu ve cimin ortasi
+KAMERA_UST = {"Kamera_1": 0.30, "Kamera_2": 0.22}      # ayak bundan yukaridaysa yer cok belirsiz: sayilmaz
+
+
+def yer(x, y, H=None):
+    """Kamera karesindeki ayak noktasi (0-1) -> gorselde yurunebilir yer (metre)."""
     y = max(0.2, y)
-    a, b, c, d, e, f, g, h, k = _H
+    a, b, c, d, e, f, g, h, k = H or _H
     w = g * x + h * y + k
     if abs(w) < 1e-6:
         w = 1e-6
     u, v = (a * x + b * y + c) / w, (d * x + e * y + f) / w
+    if H and u > 5.0:      # yol gorselde gercektekinden kisa
+        u, v = max(u, 6.2), v if v < 4.5 else min(6.7, 4.5 + (v - 4.5) * 0.35)
     return round(min(6.6 if v < 7 else 5.0, max(-6.3, u)), 2), round(min(10.8, max(-4.0, v)), 2)
 
 
@@ -72,7 +80,7 @@ class KoyCanli:
         self.ic = None          # evin yanindakinin ilerisinde, kameranin gormedigi araba: renk ya da None
         self.gecis = []         # kapidan gecip henuz yerine eslenmeyen arabalar [t, yon]
         self.bos_yakin = 0
-        self.kisi = {"bahce": [], "kumes": []}   # [{x, y, t}]
+        self.kisi = {"bahce": [], "kumes": [], **{k: [] for k in KAMERA_H}}   # [{x, y, t}]
         self.t_arac = self.t_bahce = 0
         self.gece = None
         self.kapi = kapi or (lambda: (None, None))      # fn() -> garaj kapisinin son (acilis, kapanis) ani
@@ -280,7 +288,7 @@ class KoyCanli:
 
     # ---- insanlar ----
     def insanlar(self, kam, bulunan, W=960, H=540, now=None):
-        """kam: bahce | kumes. Yeni gorulen, daha once hic kipirdamamis zayif bulgu sayilmaz (gece saksi insan sanilmasin)."""
+        """kam: bahce | kumes | Kamera_1 | Kamera_2. Yeni gorulen, daha once hic kipirdamamis zayif bulgu sayilmaz (gece saksi insan sanilmasin)."""
         now = now or time.time()
         yeni = []
         for q in bulunan:
@@ -291,20 +299,30 @@ class KoyCanli:
                 if h < 0.06 * H or (y + h) / H < 0.2:   # catidaki ve cok uzaktaki sayilmaz
                     continue
                 p = yer((x + w / 2) / W, min(1, (y + h) / H))
+            elif kam in KAMERA_H:
+                q8 = KAMERA_H[kam]
+                ufuk = (q8[6] * (x + w / 2) / W + q8[7] * (y + h) / H + 1) * (q8[6] * 0.5 + q8[7] + 1)      # eksi: zemin degil
+                if h < 0.08 * H or (y + h) / H < KAMERA_UST[kam] or ufuk <= 0:
+                    continue
+                p = yer((x + w / 2) / W, min(1, (y + h) / H), KAMERA_H[kam])
             else:
                 p = KUMES_UZAK if (y + h) / H < 0.5 else KUMES_YAKIN
             yeni.append({"x": p[0], "y": p[1], "p": q["p"], "k": q["k"], "t": now})
         with self.kilit:
             if kam == "bahce":
                 self.t_bahce = now
-            eski, out, bos = [e for e in self.kisi[kam] if now - e["t"] < KISI_SN], [], None
+            sure = KISI_SN if kam in ("bahce", "kumes") else KISI_SN + 12      # yeni kameralara daha seyrek bakiliyor
+            eski, out, bos = [e for e in self.kisi[kam] if now - e["t"] < sure], [], None
+            diger = [e for k, l in self.kisi.items() if k not in (kam, "kumes") for e in l if kam != "kumes" and e.get("ok") and now - e["t"] < KISI_SN]
             for n in sorted(yeni, key=lambda n: -n["p"]):
                 bos = min((e for e in eski if e not in [o.get("e") for o in out]),
                           key=lambda e: (e["x"] - n["x"]) ** 2 + (e["y"] - n["y"]) ** 2, default=None)
                 esik = 0.45 if bos and bos.get("ok") else 0.6
                 if n["p"] < esik and not (bos and n["p"] >= 0.45):
                     continue
-                n["ok"], n["e"], n["no"] = bool(bos) or n["p"] >= 0.75, bos, (bos or {}).get("no") or int(now * 10) % 100000 + len(out)
+                # baska kameranin az once gordugu, buraya yakin kisi ayni kisidir: gorselde ziplamasin, yurumeye devam etsin
+                es = None if bos else next((e for e in diger if (e["x"] - n["x"]) ** 2 + (e["y"] - n["y"]) ** 2 < 9 and e["no"] not in [o["no"] for o in out]), None)
+                n["ok"], n["e"], n["no"] = bool(bos or es) or n["p"] >= 0.75, bos, (bos or es or {}).get("no") or int(now * 10) % 100000 + len(out)
                 out.append(n)
             alinan = [o.pop("e") for o in out]
             self.kisi[kam] = out + [e for e in eski if e not in alinan]
@@ -317,6 +335,17 @@ class KoyCanli:
                 arac.update(uzak=arac["kapi"], kapi=None)
             arac["ic"] = self.ic
             kisi = [e for e in self.kisi["bahce"] if e.get("ok") and now - e["t"] < KISI_SN]
+            for kam in KAMERA_H:      # ayni kisiyi iki kamera gorurse tek figur; yeni gorulen yer gecerli
+                kendi = []
+                for e in self.kisi[kam]:
+                    if not e.get("ok") or now - e["t"] >= KISI_SN + 12:
+                        continue
+                    ayni = next((b for b in kisi if b["no"] == e["no"] or (e["x"] - b["x"]) ** 2 + (e["y"] - b["y"]) ** 2 < 6.25), None)
+                    if ayni is None:
+                        kendi.append(e)
+                    elif e["t"] > ayni["t"] + 6:
+                        kisi[kisi.index(ayni)] = dict(e, no=ayni["no"])
+                kisi += kendi
             for e in self.kisi["kumes"]:
                 if e.get("ok") and now - e["t"] < KISI_SN and all((e["x"] - b["x"]) ** 2 + (e["y"] - b["y"]) ** 2 > 9 for b in kisi):
                     kisi.append(e)
