@@ -1723,6 +1723,21 @@ def _xiaomi_yokla():
         return list(h.map(bak, ks))
 
 
+_xi_dene = {"calisiyor": False, "sonuc": None}
+
+
+def _xiaomi_dene(ad):
+    """Arka planda (2 dk surebilir) goruntu vermeyen kameranin ayarini arar."""
+    def is_():
+        try:
+            _xi_dene["sonuc"] = KOY_TELEFON.dene(ad)
+        finally:
+            _xi_dene["calisiyor"] = False
+    if not _xi_dene["calisiyor"]:
+        _xi_dene.update(calisiyor=True, sonuc=None)
+        threading.Thread(target=is_, daemon=True).start()
+
+
 @app.route("/api/go2rtc-kameralar")
 @login_required
 def api_go2rtc_cams():
@@ -10056,6 +10071,9 @@ def _rapor_ev(t0):
     ekle("koy_telefon", lambda: {**KOY_TELEFON.durum(), "tani": KOY_TELEFON.d.get("tani")})
     ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
+    if request.args.get("xidene") in XIAOMI_AD:
+        _xiaomi_dene(request.args["xidene"])
+    ekle("xiaomi_dene", lambda: dict(_xi_dene))
     if request.args.get("xi"):
         ekle("xiaomi", _xiaomi_yokla)
     if request.args.get("usb"):

@@ -23,6 +23,8 @@ KOPUK_HABER = 1200      # onarma ise yaramadiysa haber ver
 ONAR_ARA = 1800
 EMIR_OMUR = 900         # telefon kapaliyken basilan dugme saatler sonra calismasin
 KAMERA_ARA, KAMERA_TEKRAR = 900, 300   # kamera listesine bakma araligi; hata varsa ya da liste bossa daha sik
+# Bazi modeller (AW300, mxiang.camera.mod13) hazir ayarla baglaniyor ama goruntu yollamiyor (go2rtc #2291): bunlar sirayla denenir
+EKLER = ("&transport=udp&subtype=3", "&transport=udp", "&transport=udp&subtype=1", "&transport=udp&subtype=1&audio=0", "&subtype=1")
 BOLGELER = ("sg", "de", "cn", "ru", "us", "tw", "i2")
 _TS = ipaddress.ip_network("100.64.0.0/10")
 
@@ -217,6 +219,7 @@ class KoyTelefon:
                 if not k:
                     continue
                 did, ip, url = k
+                url += (d.get("ek") or {}).get(did, "")
                 eski = kayit.get(did) or {}
                 if not ip:
                     if not eski:
@@ -238,6 +241,39 @@ class KoyTelefon:
         except Exception as e:  # noqa: BLE001
             # adreste hesap ve kamera numarasi var: hata metni ekrana gitmesin
             self.kamera_hata = f"Telefona ulaşılamadı ({type(e).__name__})"
+
+    def dene(self, ad):
+        """Goruntu vermeyen kamera icin EKLER'i gecici bir yayinda sirayla dener; ilk calisani kalici yapar. Sonuclar donuste."""
+        d, sonuc = self.d, []
+        did = next((i for i, x in (d.get("kameralar") or {}).items() if x["ad"] == ad), None)
+        if not did or not d.get("ip"):
+            return ["kamera yok"]
+        eski = (d.get("ek") or {}).get(did, "")
+        url = d["kameralar"][did]["url"]
+        url = url[:-len(eski)] if eski and url.endswith(eski) else url
+        yer, giris = f"http://{d['ip']}:{PORT}/api/streams", self.giris(f"http://{d['ip']}:{PORT}")
+        for ek in EKLER:
+            try:
+                self.iste("PUT", yer, giris, params={"name": "deneme", "src": url + ek})
+                c = self.iste("GET", yer, giris, params={"src": "deneme", "video": ""})
+                oldu = c.status_code == 200 and "video, recvonly" in c.text
+                sonuc.append(ek + (" oldu" if oldu else " " + re.sub(r"\S+://\S+|\d+(\.\d+){3}(:\d+)?|\d{6,}", "*", c.text)[:120].strip()))
+            except Exception as e:  # noqa: BLE001
+                oldu = False
+                sonuc.append(f"{ek} {type(e).__name__}")
+            if oldu:
+                self.iste("DELETE", yer, giris, params={"src": "deneme"})
+                self.iste("PUT", yer, giris, params={"name": ad, "src": url + ek})
+                with self.kilit:
+                    d.setdefault("ek", {})[did] = ek
+                    d["kameralar"][did]["url"] = url + ek
+                    self._kaydet()
+                return sonuc
+        try:
+            self.iste("DELETE", yer, giris, params={"src": "deneme"})
+        except Exception:  # noqa: BLE001 - telefon koptu; sonraki denemede ustune yazilir
+            pass
+        return sonuc
 
     def durum(self):
         """Ekran ve ozet icin: anahtar ve adres yok."""
