@@ -7345,13 +7345,23 @@ def api_kural_tamam():
     return jsonify(ok=True)
 
 
+def _koy_ek_kameralar():
+    """Koy tableti (Mert 2026-12-29): Xiaomi kameralari Tuya cihazi degil, ayri listede gider. Hareket = kamerada insan goruldu."""
+    out = []
+    for k in _xiaomi_kameralar():
+        d = IZCI.surekli_durum.get(k["ad"]) or {}
+        out.append({"id": k["id"], "name": k["ad"], "category": "sp", "online": True, "xi": True,
+                    "motion_now": "person" in (d.get("gordu") or []) and time.time() - d.get("t", 0) < 45})
+    return out
+
+
 @app.route("/api/devices")
 @login_required
 def api_devices():
     try:
         devs = get_devices()
         return jsonify(devices=devs, outages=outage_info(), leave=leave_info(), leave_burgaz=leave_info("burgaz"), move=move_info(),
-                       kurallar=kural_info(devs),
+                       kurallar=kural_info(devs), kameralar=_koy_ek_kameralar(),
                        tuya_error=_cache.get("error"))
     except (TuyaError, Exception) as e:  # noqa: BLE001
         sl = f" · Smart Life: {SL.error}" if SL is not None and SL.error else ""

@@ -462,7 +462,7 @@ document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preven
 document.addEventListener("gesturestart",function(e){e.preventDefault();},o);
 document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},o);})();</script>
 <link rel="stylesheet" href="/static/ajanda.css?v=1219b">
-<link rel="stylesheet" href="/static/koy-neon.css?v=1229c">
+<link rel="stylesheet" href="/static/koy-neon.css?v=1229d">
 <script>
 // Mert 2026-12-25: yatay iPad'de yeni koy ekrani (static/koy-neon.js). Dar, dik ya da eski ekranda alttaki eski duzen; ?eski=1 her zaman eskisini acar
 // Mert 2026-12-29: telefon yan cevrilince de yeni ekran, sikisik duzenle (html.tel)
@@ -681,7 +681,7 @@ async function playCam(id) {
   st.busy = true; st.iptal = false;
   st.el.querySelector(".cover .ctext").textContent = "Bağlanıyor…";
   try {
-    const d = await (await fetch(`/api/kamera/${id}`)).json();
+    const d = xiCam.some(x => x.id === id) ? { url: "/g2r/api/stream.m3u8?src=" + encodeURIComponent(id) + "&mp4=", via: "xiaomi" } : await (await fetch(`/api/kamera/${id}`)).json();
     if (d.error) throw new Error(d.error);
     const v = st.video;
     // Once hls.js (Android/Chrome'un yeni yerlesik HLS oynaticisi Tuya yayininda siyah kalabiliyor); yoksa yerlesik (iPhone/iPad)
@@ -718,7 +718,11 @@ async function playCam(id) {
 
 // "Tum kameralar": hepsi canli, tam ekran izgara. Dokunulmazsa 10 dk sonra kendisi kapanir (tablet yorulmasin).
 let camWall = false, camWallTimer = null;
-const camList = () => devices.filter(d => isCam(d) && !camHidden(d));
+// Mert 2026-12-29: Xiaomi kameralari (yeni koy ekraninda); kuslar alt sirada yok, "Hepsi canli"da ve kanarya derecesinden acilir
+let xiCam = [];
+const neonMu = () => document.documentElement.classList.contains("neon");
+const camKus = d => neonMu() && /kanarya|g[uü]vercin/.test((d.name || "").toLocaleLowerCase("tr"));
+const camList = () => { const L = devices.filter(d => isCam(d) && !camHidden(d)); return neonMu() ? L.concat(xiCam) : L; };
 function camWallKick() { clearTimeout(camWallTimer); camWallTimer = setTimeout(camWallClose, 10 * 60000); }
 function camWallOpen() {
   const list = camList(); if (!list.length) return;
@@ -764,7 +768,7 @@ function renderCams() {
         <div class="cbot"><label><input type="checkbox" class="always"> Sürekli açık</label><span class="btns"><button class="play">▶ Canlı izle</button><button class="zoom">⛶ Büyüt</button></span></div>`;
       el.querySelector(".cname").textContent = d.name;
       box.appendChild(el);
-      st = camState[d.id] = { el, video: el.querySelector("video"), always: store.get("cam-always-" + d.id) === "1" };
+      st = camState[d.id] = { el, video: el.querySelector("video"), always: !camKus(d) && store.get("cam-always-" + d.id) === "1" };
       const cb = el.querySelector(".always"); cb.checked = st.always;
       cb.onchange = () => { st.always = cb.checked; store.set("cam-always-" + d.id, cb.checked ? "1" : "0"); const oy = el.classList.contains("playing"); if (cb.checked && !oy) playCam(d.id); else if (!cb.checked && oy) stopCam(d.id); };   // isaret kalkinca hemen kapanir (Mert 2026-12-25)
       el.querySelector(".play").onclick = () => { st.auto = false; el.classList.contains("playing") ? stopCam(d.id) : playCam(d.id); };
@@ -802,7 +806,7 @@ function renderCams() {
   // Mert 2026-12-14: hepsi acilinca tablet dondu -> hareketle ayni anda en fazla 2 kamera canli (acik olanlar dahil)
   if (!camWall && ayar("kamera_oto_canli")) {
     let acik = list.filter(d => { const c = camState[d.id]; return c.busy || c.el.classList.contains("playing"); }).length;
-    list.filter(d => { const c = camState[d.id]; return d.motion_now && d.online && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); })
+    list.filter(d => { const c = camState[d.id]; return d.motion_now && d.online && !camKus(d) && !c.busy && !c.el.classList.contains("playing") && !(c.noAutoUntil > Date.now()); })
       .forEach(m => { if (acik >= AUTO_CAM_MAX) return; acik++; const c = camState[m.id]; c.auto = true; c.autoT = Date.now(); c.noAutoUntil = c.autoT + (AUTO_CAM_SN + AUTO_CAM_ARA) * 1000; playCam(m.id); });
   }
 }
@@ -1367,7 +1371,7 @@ async function load() {
     if (r.status === 401) { location.href = "/giris"; return; }
     const d = await r.json();
     if (d.error) throw new Error(d.error);
-    devices = d.devices; applyPending(devices); if (d.leave) leave = d.leave; kurallar = d.kurallar || []; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
+    devices = d.devices; xiCam = d.kameralar || []; applyPending(devices); if (d.leave) leave = d.leave; kurallar = d.kurallar || []; outages = d.outages || { open: [], log: [] }; failSince = 0; render();
   } catch (e) {
     $("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`;
     if (!failSince) failSince = Date.now();
@@ -2380,6 +2384,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 </script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/guzergah.js?v=2"></script>
-<script src="/static/koy-neon.js?v=1229c"></script>
+<script src="/static/koy-neon.js?v=1229d"></script>
 </body>
 </html>

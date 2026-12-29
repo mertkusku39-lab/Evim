@@ -136,7 +136,7 @@ html.neon .cam.big .always { -webkit-appearance:none; appearance:none; position:
 /* hepsi canli: 2x2 kare */
 #nDuv { display:none; }
 html.neon body.camwall .camwallbar { height:6.4rem; padding:0 1.4rem 0 2rem; background:#141b29; font-size:1.8rem; } html.neon body.camwall .camwallbar button { height:4.4rem; padding:0 1.8rem; border-radius:1.2rem; font-size:1.5rem; }
-html.neon body.camwall #nKam #cams { height:auto; top:6.4rem; padding:0 1.2rem 1.4rem; gap:1rem; background:#141b29; grid-auto-flow:row; grid-template-columns:repeat(2, var(--dw)); grid-auto-columns:auto; grid-auto-rows:calc(var(--dw) * .5625); justify-content:center; align-content:center; overflow:auto; }
+html.neon body.camwall #nKam #cams { height:auto; top:6.4rem; padding:0 1.2rem 1.4rem; gap:1rem; background:#141b29; grid-auto-flow:row; grid-template-columns:repeat(var(--dk, 2), var(--dw)); grid-auto-columns:auto; grid-auto-rows:calc(var(--dw) * .5625); justify-content:center; align-content:center; overflow:auto; }
 html.neon body.camwall #cams .cam:not(.big) { border:0; border-radius:1.4rem; box-shadow:0 0 0 1px rgba(150,185,235,.25); cursor:pointer; } html.neon body.camwall #cams .cam.motion:not(.big) { box-shadow:0 0 0 2px #ff5d6c, 0 0 2rem rgba(255,93,108,.5); }
 html.neon body.camwall #cams .cam:not(.big) .cbot { display:none; } html.neon body.camwall #cams .cam:not(.big) .ctop { top:auto; bottom:0; padding:2.6rem 1.6rem 1.2rem; font-size:1.7rem; font-weight:600; background:linear-gradient(transparent, rgba(0,0,0,.75)); pointer-events:none; }
 html.neon body.camwall #cams .cam:not(.big) .live { font-size:0; padding:.4rem 1rem; border-radius:.8rem; background:#ff5d6c; color:#1c0c12; } html.neon body.camwall #cams .cam:not(.big) .live::after { content:"● Canlı"; font-size:1.4rem; font-weight:700; }
@@ -161,3 +161,7 @@ html.tel body.camwall .camwallbar { height:5rem; } html.tel body.camwall .camwal
 /* guzergah (Mert 2026-12-29) */
 #nGz { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:4; } html.guzergah #nEtk, html.guzergah #nCiz { opacity:.25; }
 #nGzL .gun { grid-auto-flow:row; grid-template-columns:repeat(4,1fr); margin-bottom:1rem; } #nPan .gzs { display:flex; align-items:center; justify-content:space-between; gap:1rem; } #nPan .gzs span { display:inline; margin:0; color:#a3b0c4; font-size:1.4rem; } #nPan .gzs.acik { box-shadow:inset 0 0 0 2px rgb(var(--n)); }
+/* bes kamera (Mert 2026-12-29): kuslar alt sirada durmaz */
+html.neon body:not(.camwall) #cams .cam.kus:not(.big) { display:none; } #nOda [data-y] { cursor:pointer; } #nOda em svg.i { width:1.5rem; height:1.5rem; margin-left:.7rem; vertical-align:-.25rem; color:#8fdcff; }
+html.neon body:not(.camwall) #cams .cam:not(.big) .ctop { padding:1.8rem .6rem .7rem .9rem; flex-wrap:wrap; gap:0 .8rem; } html.neon body:not(.camwall) #cams .cam:not(.big) .ctop > span:first-child { flex:0 0 auto; }
+#nDuv.dar { padding:1.4rem 2rem !important; } #nDuv.dar #nDuvU b { font-size:4rem; } #nDuv.dar .tus .b { height:4.2rem; }

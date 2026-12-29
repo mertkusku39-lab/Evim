@@ -62,14 +62,14 @@
     }
     const k = Math.min(innerWidth / 1180, innerHeight / 820), w = innerWidth / k, h = innerHeight / k;
     H.style.fontSize = k * 10 + "px";
-    const kam = Math.min((w - 510 - 8 * (olc.n = Math.max(3, camList().length))) / olc.n * (olc.n > 3 ? .78 : .62), 142 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk; sagda kayitlar ve rapor) + menu cubugu
+    const kam = Math.min((w - 596 - 8 * (olc.n = Math.max(3, sirada()))) / olc.n * (olc.n > 4 ? 1.24 : olc.n > 3 ? .9 : .72), 142 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk; sagda kayitlar ve rapor) + menu cubugu
     $("nKam").style.height = kam / 10 + "rem"; $("nDok").style.bottom = (kam + 36) / 10 + "rem"; $("nSon").style.bottom = (alt + 14) / 10 + "rem";
     const yer = h - 38 - alt - 8, gen = Math.min(w - 440, yer * 2200 / 1720), yuk = gen * 1720 / 2200;
     const s = $("nSahne").style; px = x => Math.round(x * k) + "px";   // tam piksel: koyulastirma katmaninin kenarinda ince cizgi kalmasin
     s.width = px(gen); s.height = px(yuk); s.left = px(356 + Math.max(0, (w - 440 - gen) / 3)); s.top = px(38 + (yer - yuk) / 2);
     const L = parseInt(s.left), G = parseInt(s.width), yl = Math.round(L - G * .254545), y = $("nYol").style, m = `linear-gradient(90deg,transparent ${Math.round(327 * k) - yl}px,#000 ${Math.round(350 * k) - yl}px)`;   // yol sol sutundaki yazilara girmez
     y.left = yl + "px"; y.top = Math.round(parseInt(s.top) + G * 1720 / 2200 * .087209) + "px"; y.width = Math.round(G * 1.572727) + "px"; y.webkitMaskImage = y.maskImage = m;
-    $("cams").style.setProperty("--dw", Math.floor(Math.min((innerWidth - 34) / 2, (innerHeight - 88) / 2 * 16 / 9)) + "px");   // kamera duvarinda bir karenin eni
+    $("cams").style.setProperty("--dw", Math.floor(olc.t = camList().length > 4 ? Math.min((innerWidth - 44) / 3, (innerHeight - 98) / 3 * 16 / 9) : Math.min((innerWidth - 34) / 2, (innerHeight - 88) / 2 * 16 / 9)) + "px"); $("cams").style.setProperty("--dk", camList().length > 4 ? 3 : 2);   // kamera duvarinda bir karenin eni
     sigdir();
   }
   function sigdir() {   // oda ya da mac cok olunca sol sutun tasmasin
@@ -102,7 +102,8 @@
     yaz("nOda", devices.filter(d => !burgaz(d) && (cevrimici(d) || (!d.online && sensor(d) && !devices.some(x => cevrimici(x) && !burgaz(x) && odaAd(x) === odaAd(d))))).map(d => {
       if (!d.online) return `<div data-s="sensor"><em>${esc(odaAd(d))}</em><span style="margin-right:0;color:#ff9d6e">${d.battery !== undefined && bLevel(d.battery) === "low" ? "pili zayıf, " : ""}çevrim dışı</span></div>`;
       const t = d.temp != null ? d.temp : parseFloat(d.info[0].replace(",", ".")), r = isi(t);
-      return `<div><em>${esc(odaAd(d))}</em>${d.humidity != null ? `<span>%${Math.round(d.humidity)} nem</span>` : ""}<b style="color:${r}">${nokta(t, 1)}°</b><i style="width:${Math.max(3, Math.min(100, (t - 10) / 18 * 100)).toFixed(0)}%;color:${r}"></i></div>`;
+      const kk = !TEL && /kanarya/.test(lowTr(odaAd(d))) && camList().some(c => /kanarya/.test(lowTr(c.name)));   // dokununca kanarya kamerasi
+      return `<div${kk ? ' data-y="kanarya"' : ""}><em>${esc(odaAd(d))}${kk ? ik("kam") : ""}</em>${d.humidity != null ? `<span>%${Math.round(d.humidity)} nem</span>` : ""}<b style="color:${r}">${nokta(t, 1)}°</b><i style="width:${Math.max(3, Math.min(100, (t - 10) / 18 * 100)).toFixed(0)}%;color:${r}"></i></div>`;
     }).join(""));
     const mac = matches.slice(0, 3).map((m, i) => {
       const t = takim(m.home) || takim(m.away), c = m.state === "in", s = m.start ? new Date(m.start).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -270,7 +271,9 @@
   const gunF = t => { const a = new Date(t * 1000), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5); };
   const rapAd = r => { const g = gunF(r.t - (r.tur === "gece" ? 0 : 6 * 3600)),   // gece yarisindan sonra yazilan aksam raporu onceki aksamin
       n = r.tur === "gece"; return g === 0 ? (n ? "Bu sabah" : "Bu akşam") : g === 1 ? (n ? "Dün sabah" : "Dün akşam") : new Date(r.t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
-  const kamAd = id => { const d = devices.find(x => x.id === id); return d ? d.name.replace(/\s*kamera(sı)?\s*$/i, "") : ""; };
+  const kamAd = id => { const d = devices.find(x => x.id === id) || xiCam.find(x => x.id === id); return !d ? "" : d.xi ? (n => n.charAt(0).toLocaleUpperCase("tr") + n.slice(1))(d.name.replace(/^(Evin|Ev) /, "").replace(/ çimler$/, "")) : d.name.replace(/\s*kamera(sı)?\s*$/i, ""); };
+  const SIRA = [/bah[cç]e/, /kamelya/, /çimler/, /arka/, /k[uü]mes/, /kanarya/], sira = d => { const i = SIRA.findIndex(r => r.test(d.name.toLocaleLowerCase("tr"))); return i < 0 ? 9 : i; };
+  const sirada = () => camList().filter(d => !camKus(d)).length;
   function rapor() {
     const L = RAP.slice(0, 3), r = L.find(x => x.t === rapT) || L[0];
     const yeni = !!L[0] && store.get("koy-rapor") !== String(L[0].t);
@@ -318,10 +321,10 @@
   }
   // Tek tik: butun kameralar surekli acik / kapali (Mert 2026-12-26). Her cihaz kendi secimini hatirlar.
   // Nokta: gri = kapali, yesil = hepsi, turuncu = bazilari surekli acik. Biri bile aciksa dokununca hepsi kapanir.
-  const surSay = () => { const L = camList().map(d => camState[d.id]).filter(Boolean), n = L.filter(st => st.always).length; return !n ? "false" : n < L.length ? "mixed" : "true"; };
+  const surSay = () => { const L = camList().filter(d => !camKus(d)).map(d => camState[d.id]).filter(Boolean), n = L.filter(st => st.always).length; return !n ? "false" : n < L.length ? "mixed" : "true"; };
   $("nSur").onclick = () => {
     const ac = surSay() === "false";
-    camList().forEach(d => { const st = camState[d.id]; if (!st) return; const cb = st.el.querySelector(".always");
+    camList().filter(d => !camKus(d)).forEach(d => { const st = camState[d.id]; if (!st) return; const cb = st.el.querySelector(".always");
       cb.checked = st.always = ac; store.set("cam-always-" + d.id, ac ? "1" : "0");
       if (ac) { if (d.online && !camAcik(st)) playCam(d.id); } else { st.auto = false; if (camAcik(st)) stopCam(d.id); } });
     toast(ac ? "Kameralar sürekli açık" : "Kameralar kapatıldı, sürekli açık değil"); kameralar();
@@ -330,7 +333,7 @@
     $("nSur").hidden = !camList().length; $("nSur").setAttribute("aria-pressed", surSay());
     camList().forEach(d => {
       const st = camState[d.id]; if (!st) return;
-      if (!st.kz) { st.el.querySelector(".cname").textContent = kamAd(d.id); st.kz = document.createElement("span"); st.kz.className = "kz"; st.el.querySelector(".ctop").appendChild(st.kz); }
+      if (!st.kz) { st.el.querySelector(".cname").textContent = kamAd(d.id); st.kz = document.createElement("span"); st.kz.className = "kz"; st.el.querySelector(".ctop").appendChild(st.kz); st.el.style.order = sira(d); st.el.classList.toggle("kus", camKus(d)); }
       const m = resT[d.id] ? Math.floor((Date.now() / 1000 - resT[d.id]) / 60) : 0; st.kz.textContent = !d.online ? "çevrim dışı" : m > 1 ? m < 60 ? m + " dk önce" : hhmm(resT[d.id]) : "";
       st.el.querySelector(".cover").classList.toggle("bag", !!st.busy);
     });
@@ -341,17 +344,17 @@
   duv.innerHTML = `<div id="nDuvU"></div><div id="nDuvH"></div><div class="tus"><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" data-d="rapor">${ik("rap")}Rapor</button><button class="b cya" data-d="">${ik("cik")}Kapat</button></div>`;
   duv.addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; camWallClose(); if (b.dataset.d && section !== b.dataset.d) openSection(b.dataset.d); });
   function duvar() {
-    duv.classList.toggle("var", camList().length % 2 === 1); if (olc.n !== Math.max(3, camList().length)) olc();   // cihazlar gelince kamera sayisina gore olc
+    const n = camList().length, s = !TEL && n > 4 ? 3 : 2; duv.classList.toggle("var", n % s > 0); duv.classList.toggle("dar", s > 2); duv.style.gridColumn = "span " + (s - n % s); if (olc.n !== Math.max(3, sirada()) || olc.h !== n) { olc.h = n; olc(); }   // cihazlar gelince kamera sayisina gore olc
     if (!camWall) return;
     const d = new Date(), i = n => String(n).padStart(2, "0"), bugun = new Date(d.getFullYear(), d.getMonth(), d.getDate()) / 1000, simdi = d / 1000;
     yaz("nDuvU", `<b>${i(d.getHours())}:${i(d.getMinutes())}</b><span>${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}</span>`);
-    const L = lastSeen.filter(x => x.last && !x.error).sort((a, b) => b.last - a.last).slice(0, 3);
+    const L = lastSeen.filter(x => x.last && !x.error).sort((a, b) => b.last - a.last).slice(0, duv.classList.contains("dar") ? 2 : 3);
     yaz("nDuvH", L.length ? "<h4>Son hareketler</h4>" + L.map(x => { const dk = Math.round((simdi - x.last) / 60);
       return `<div><span>${esc(x.name)}</span><b>${dk < 1 ? "az önce" : dk < 60 ? dk + " dk önce" : x.last >= bugun ? hhmm(x.last) : x.last >= bugun - 86400 ? "dün " + hhmm(x.last) : Math.ceil((bugun - x.last) / 86400) + " gün önce"}</b></div>`; }).join("") : "");
   }
 
   /* ---- dokunma ---- */
-  const YAP = { nHarita() { sEdit = true; H.classList.add("harita"); render(); }, nDepo() { k3Bilgi("depo"); }, showYear, showWell, showPump, allLightsOff, leaveStart, camWallOpen() { camWallOpen(); duvar(); }, heaterTap, frostOff, frostLater() { frostLater(); render(); }, showOutages };
+  const YAP = { nHarita() { sEdit = true; H.classList.add("harita"); render(); }, nDepo() { k3Bilgi("depo"); }, showYear, showWell, showPump, allLightsOff, leaveStart, camWallOpen() { camWallOpen(); duvar(); }, kanarya() { const c = camList().find(x => /kanarya/.test(lowTr(x.name))), st = c && camState[c.id]; if (st) st.el.querySelector(".zoom").click(); }, heaterTap, frostOff, frostLater() { frostLater(); render(); }, showOutages };
   kok.addEventListener("click", e => {
     const b = e.target.closest("[data-y],[data-s],[data-l],[data-z],[data-r],[data-m],[data-kural],[data-kuyu],[data-gz]"); if (!b || !kok.contains(b)) return;
     const v = b.dataset;
