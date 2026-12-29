@@ -603,7 +603,7 @@ AYARLAR = [
     ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
     ("koy_canli", "Köy ekranı", "Köy görselinde gerçek arabalar ve insanlar",
-     "Bahçe kamerası araba yolunda gri ya da beyaz araba görürse görselde o yere araba konur, yoksa yol boş görünür. Görülen insanlar durdukları yerde figür olarak gösterilir, kim oldukları tanınmaz. Karanlıkta arabalar son haliyle kalır. \"Kameraları izle\" açık olmalı."),
+     "Bahçe kamerası araba yolunda gri ya da beyaz araba görürse görselde o yere araba konur, yoksa yol boş görünür. Görülen insanlar durdukları yerde figür olarak gösterilir, kim oldukları tanınmaz. Gece gelen arabanın rengi sabah belli olur. \"Kameraları izle\" açık olmalı."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
@@ -3029,9 +3029,7 @@ def api_koy3d_canli():
 def _koy3d_canli():
     if not (ayar("koy_canli") and ayar("kamera_tanima")) or koy3d_surum() != KOY3D_SHA[:8]:
         return {"var": False}
-    d = KCANLI.durum()
-    d["arac"] = d["arac"] if d["var"] else None
-    return d
+    return KCANLI.durum()
 
 
 # gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)

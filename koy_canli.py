@@ -263,7 +263,8 @@ class KoyCanli:
             for e in self.kisi["kumes"]:
                 if e.get("ok") and now - e["t"] < KISI_SN and all((e["x"] - b["x"]) ** 2 + (e["y"] - b["y"]) ** 2 > 9 for b in kisi):
                     kisi.append(e)
-            return {"var": bool(self.t_arac) and now - self.t_arac < 900, "arac": arac,
+            # Evim yeniden baslayinca ya da kamera kopunca son bilinen durum gosterilir (var=False iken ekran eski, arabali resmi cizer)
+            return {"var": True, "arac": arac,
                     "kisi": [[e["no"], e["x"], e["y"]] for e in kisi][:6]}
 
     def sakla(self):

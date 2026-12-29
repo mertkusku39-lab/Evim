@@ -1973,7 +1973,7 @@ function ev3dLamp(g, p, st, night) {
   return { s, hit: [fx, fy] };
 }
 /* ---- fotografli gorunum (Mert 2026-12-23, static/koy3d.js): gorseller sunucuda varsa cizimin yerine gelir ---- */
-let k3 = null, k3v = "", k3Bak = 0, k3Canli = null;
+let k3 = null, k3v = "", k3Bak = 0, k3Canli = { arac: { yakin: null, uzak: null }, kisi: [] };   // ilk cevap gelene kadar arabasiz
 const K3_DOKUN = false;   // Mert 2026-12-27: "dokunmali acmalari simdilik kapatalim": gorselde isik, kapi, su dokunmayla acilmaz (tuslar ve sekmeler ayni). Geri acmak icin true
 const K3_LAMBA = ["yol", "agac", "bahce", "spot", "kanarya", "projektor", "pkumes1", "pkumes2", "psacak", "pveranda", "vsacak", "aplik", "mcam"];   // EV3D ile ayni sira
 const K3_SU = { cim1: /cim 1/, cim2: /cim 2/, cit: /cit/, sebze: /sebze/, musluk: /musl/ };
