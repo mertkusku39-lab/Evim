@@ -22,6 +22,7 @@ GECE_GUVEN = 0.08                # gece goruntusu gunduz karesine az benzer; kay
 GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
 # gece: kapali levha dumduz (yayilim 3-17), acikken yerinde sokak, ev, arabalar var (79-108); 27 Aralik 18:11 acilisinda olculdu
 GECE_DUZ, GECE_KARISIK = 28, 45
+KARISIK = 40                     # kapi yerindeki parlaklik yayilimi bunun ustundeyse arkadaki sokak gorunuyor
 ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
 
 
@@ -43,20 +44,20 @@ def karar(olcum):
         return gece_karar(olcum)
     parlak = [max(1.0, sum(r) / 3) for r in olcum["r"]]
     yesil = [(r[1] - r[2]) / p for r, p in zip(olcum["r"], parlak)]      # r = [mavi, yesil, kirmizi]
-    if yesil[0] < 0.07 or parlak[1] / parlak[0] < 1.2:
-        if parlak[1] / parlak[0] >= 1.2 and gece_karar(olcum)[0]:   # direk yerinde ama yesil secilmiyor: aksam alacakaranligi
+    oran = [p / parlak[0] for p in parlak]
+    yay = olcum.get("yay") or [0] * 5
+    # Mert 2026-12-29: ogleden sonra gunes kameraya vurunca goruntu soluyor, yesil secilmiyor ve kapali kapi "acildi" saniliyordu.
+    # Kapali kapi duz bir levhadir; acilinca arkasindaki sokak hem cok daha parlak hem karisik gorunur (olculen: duz 3-8, sokak 60-100).
+    if oran[1] >= 1.2 and sum(1 for o, y in zip(oran[2:], yay[2:]) if o > 1.6 and y >= KARISIK or o > 2) >= 2:
+        return "acik", ""
+    duz = all(0.7 <= o <= 1.55 for o in oran[2:]) and yay[3] <= 15 and yay[4] <= 22 and yay[2] <= 38
+    if yesil[0] < 0.07 or oran[1] < 1.2:
+        if oran[1] >= 1.35 and duz:       # solgun goruntu: direk yerinde, levha duz
+            return "kapali", ""
+        if oran[1] >= 1.2 and gece_karar(olcum)[0]:   # direk yerinde ama yesil secilmiyor: aksam alacakaranligi
             return gece_karar(olcum)
         return None, "kapı görünmüyor (kamera oynamış ya da önü kapalı olabilir)"
-    acik = kapali = 0
-    for p, y in zip(parlak[2:], yesil[2:]):
-        oran = p / parlak[0]
-        if oran > 1.4 or y < 0.05:
-            acik += 1
-        elif 0.7 <= oran <= 1.3 and y >= 0.08:
-            kapali += 1
-    if acik >= 2:
-        return "acik", ""
-    if kapali == 3:
+    if duz or all(0.7 <= o <= 1.3 and y >= 0.08 for o, y in zip(oran[2:], yesil[2:])):
         return "kapali", ""
     return None, "arada"
 
@@ -66,6 +67,10 @@ def sure_yaz(sn):
     if dk < 1:
         return f"{max(1, int(sn))} sn"
     return f"{dk} dk" if dk < 60 else f"{dk // 60} saat" + (f" {dk % 60} dk" if dk % 60 else "")
+
+
+# 29.12.2026 ogleden sonra gunesin solgun gosterdigi kapali kapi "acildi" diye yazilmisti (goruntulerine tek tek bakildi)
+YANLIS = ((1798549400, 1798549430), (1798549850, 1798549860), (1798549985, 1798550035), (1798550055, 1798550135), (1798550985, 1798551010))
 
 
 class GarajKapi:
@@ -78,7 +83,7 @@ class GarajKapi:
         self.durum = k.get("durum")          # acik | kapali | None
         self.t = k.get("t") or 0             # bu duruma ne zaman gecti (0: bilinmiyor)
         self.hatirlat = k.get("hatirlat") or 0
-        self.olaylar = k.get("olaylar") or []    # [t, durum], yeni sonda
+        self.olaylar = [o for o in k.get("olaylar") or [] if not any(a <= o[0] <= b for a, b in YANLIS)]    # [t, durum], yeni sonda
         self.son_net = k.get("son_net") or 0     # son kesin bakis
         self.aday, self.aday_n, self.aday_t = None, 0, 0
         self.neden, self.olcum = "", None
@@ -142,6 +147,19 @@ class GarajKapi:
         with self.kilit:
             ac = next((o[0] for o in reversed(self.olaylar) if o[1] == "acik"), None)
             return ac, next((o[0] for o in self.olaylar if ac and o[1] == "kapali" and o[0] >= ac), None)
+
+    def acilislar(self, sinir=0, now=None):
+        """[{t, kapandi, arabalar}], yeni basta. Araba, kapi acikken ya da hemen once / sonra gecmisse yazilir."""
+        with self.kilit:
+            L = list(self.olaylar)
+        out = []
+        for i, (t, ne) in enumerate(L):
+            if ne != "acik" or t < sinir:
+                continue
+            kapa = next((o[0] for o in L[i + 1:] if o[1] == "kapali"), None)
+            son = min([kapa or t + 600] + [o[0] - 20 for o in L[i + 1:] if o[1] == "acik"])
+            out.append({"t": t, "kapandi": kapa, "arabalar": [o[1] for o in L if o[1] not in ("acik", "kapali") and t - 20 <= o[0] <= son + 15]})
+        return out[::-1]
 
     def araba_ekle(self, t, renk, yon):
         with self.kilit:

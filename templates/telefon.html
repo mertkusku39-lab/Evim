@@ -338,7 +338,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .kol .koli{flex:0 0 36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(127,211,255,.12)}
 .kol .koli.insan{background:rgba(255,120,100,.16)}
 .kol .kolt{flex:1;min-width:0}.kol .kolt b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kol .kolt small{display:block;font-size:12px;color:#8e99a8;margin-top:2px}
+#gkList .kolt b{white-space:normal}.kol .kolt small{display:block;font-size:12px;color:#8e99a8;margin-top:2px}
 .kol .kolz{font-size:13px;font-weight:700;color:#e9eef5;white-space:nowrap}.kol.yok{opacity:.55}
 .kolda{display:block;width:100%;margin-top:6px;font:inherit;font-size:13px;color:#7fd3ff;background:none;border:0;padding:8px;cursor:pointer}
 .kov{position:fixed;top:0;left:0;right:0;bottom:0;z-index:90;background:rgba(5,8,12,.97);display:none;flex-direction:column;justify-content:center;padding:16px}
@@ -739,6 +739,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
       <div class="kic">
       <div class="note">Kümes kamerası kapıyı izler. Açılınca, kapanınca ve 10, 30, 60 dakika açık kalınca bildirim gelir; araba geçerse rengini de yazar. Tuşu kapatırsan bildirim gelmez, rapora yazılmaya devam eder. Gece de bakar, ama görüntü siyah beyaz olduğu için arabanın rengini yazmaz.</div>
+      <div id="gkList"></div>
+      <button class="alanBtn" id="gkDaha" style="display:none" onclick="gkN+=8;gkCiz()">Daha eski açılışlar</button>
       <div class="note" id="gkNote" style="white-space:pre-line"></div>
       </div>
     </div>
@@ -1012,6 +1014,7 @@ function renderTanima() {
   $("gkKisa").textContent = (GK[g.durum] ? (eskiBakis ? "Son görülen: " + GK[g.durum].toLowerCase() + " · " + sz(g.son_bakis) : "Kapı " + GK[g.durum].toLowerCase() + (g.t ? " · " + sz(g.t) : "")) : "Henüz bakılmadı")
     + (eskiBakis && g.neden && g.neden !== "arada" ? " · " + g.neden : "");
   $("gkNote").textContent = (g.olaylar || []).length ? g.olaylar.slice(0, 10).map(o => sz(o[0]) + "  " + (o[1] === "acik" ? "Kapı açıldı" : o[1] === "kapali" ? "Kapı kapandı" : o[1].charAt(0).toLocaleUpperCase("tr") + o[1].slice(1))).join("\n") : "Henüz açılıp kapandığını görmedim.";
+  gkYukle();
   const sayi = (t.kameralar || []).filter(k => !k.salon).length;
   const o = (t.olaylar || [])[0];
   const ADI = { person: "insan", cat: "kedi", dog: "köpek", car: "araba", truck: "kamyon", motorcycle: "motosiklet", bird: "kuş/tavuk" };
@@ -1849,6 +1852,25 @@ async function kolYukle() {
     const r = await fetch("/api/telefon/kamera-olaylar?n=150", { cache: "no-store" }); if (!r.ok) return;
     KOL = (await r.json()).olaylar || []; $("kolKart").style.display = ""; kolCiz();
   } catch (e) { /* */ }
+}
+// Mert 2026-12-29: koy garaj kapisi acilinca kisa kaydi buradan izlenir
+let GKL = null, gkN = 5, gkBak = 0;
+const gkYukle = async () => {
+  if (Date.now() - gkBak < 20000 || kolAcik) return; gkBak = Date.now();
+  try { const r = await fetch("/api/telefon/garaj-kayit", { cache: "no-store" }); if (r.ok) { GKL = (await r.json()).olaylar || []; gkCiz(); } } catch (e) { /* sonra */ }
+};
+function gkCiz() {
+  const el = $("gkList"); if (!GKL) return; el.innerHTML = ""; $("gkNote").style.display = GKL.length ? "none" : "";
+  GKL.slice(0, gkN).forEach(o => {
+    const r = document.createElement("div"), sn = o.kapandi ? o.kapandi - o.t : 0; r.className = "kol" + (o.klip ? "" : " yok");
+    r.innerHTML = '<span class="koli">' + (o.arabalar.length ? "🚗" : "🚪") + '</span><div class="kolt"><b></b><small></small></div><span class="kolz"></span>';
+    r.querySelector("b").textContent = o.arabalar.length ? o.arabalar.map(kolBas).join(", ") : "Kapı açıldı";
+    r.querySelector("small").textContent = (sn ? (sn < 90 ? sn + " sn" : Math.round(sn / 60) + " dk") + " açık kaldı · " : "") + (o.klip ? "dokun, izle" : o.neden || "kayıt yok");
+    r.querySelector(".kolz").textContent = kolZaman(o.t);
+    r.onclick = () => o.klip ? kolOyna({ t: o.t, cid: o.cid, klip: o.klip, kamera: "Köy garaj kapısı", ne: o.arabalar.length ? o.arabalar : ["açıldı"] }) : toast(o.neden || "Bu ana ait kayıt yok");
+    el.appendChild(r);
+  });
+  $("gkDaha").style.display = GKL.length > gkN ? "" : "none";
 }
 function kolOyna(o) {
   kolAcik = o; kolParca = 0;

@@ -260,11 +260,20 @@
     const yeni = !!L[0] && store.get("koy-rapor") !== String(L[0].t);
     if (section === "rapor" && r) { if (yeni && r === L[0]) store.set("koy-rapor", L[0].t); }
     $("nRapB").querySelector("i").hidden = !yeni || section === "rapor";
-    yaz("nRap", !r ? '<div class="bos">Henüz rapor yok. Akşam 21:00\'e doğru ve sabah 10:00\'a doğru yazılır.</div>'
-      : (L.length > 1 ? `<div class="sek">${L.map(x => `<button class="b yes ${x === r ? "sec" : ""}" data-r="${x.t}">${rapAd(x)}</button>`).join("")}</div>` : "") + `<p class="oz">${esc(r.ozet)}</p>`
+    if (section === "rapor" && Date.now() - garBak > 30000) garYukle();
+    const sek = `<div class="sek">${L.map(x => `<button class="b yes ${x === r && !garSec ? "sec" : ""}" data-r="${x.t}">${rapAd(x)}</button>`).join("")}<button class="b yes ${garSec ? "sec" : ""}" data-r="garaj">Garaj kapısı</button></div>`;
+    if (garSec) {   // Mert 2026-12-29: kapi her acildiginda kisa kaydi
+      yaz("nRap", sek + (GAR.length ? GAR.slice(0, 15).map((o, i) => `<button class="m b ${o.klip ? "oyn" : ""}" data-m="g|${i}"><span><b>${gunF(o.t) === 0 ? "Bugün" : gunF(o.t) === 1 ? "Dün" : new Date(o.t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</b>${hhmm(o.t)}</span>${esc(garAd(o))}${o.klip ? ik("oyn") : ` · ${esc(o.neden || "kayıt yok")}`}</button>`).join("") : '<div class="bos">Son 7 günde kapının açıldığını görmedim.</div>'));
+      return;
+    }
+    yaz("nRap", !r ? sek + '<div class="bos">Henüz rapor yok. Akşam 21:00\'e doğru ve sabah 10:00\'a doğru yazılır.</div>'
+      : sek + `<p class="oz">${esc(r.ozet)}</p>`
         + r.maddeler.map((m, i) => `<button class="m b ${m.klip ? "oyn" : ""} ${m.onem ? "tur" : ""}" data-m="${r.t}|${i}">${m.t || m.cid ? `<span><b>${esc(kamAd(m.cid))}</b>${m.t ? hhmm(m.t) : ""}</span>` : ""}${esc(m.metin)}${m.klip ? ik("oyn") : ""}</button>`).join("")
         + `<div class="not">${hhmm(r.t)}'de yazıldı.${r.maddeler.some(m => m.klip) ? " Oklu satıra dokun, o anın kaydı açılsın." : ""}</div>`);
   }
+  let GAR = [], garSec = false, garBak = 0;
+  const garAd = o => o.arabalar.length ? o.arabalar.map(x => x.charAt(0).toLocaleUpperCase("tr") + x.slice(1)).join(", ") : "Kapı açıldı" + (o.kapandi ? `, ${o.kapandi - o.t < 90 ? o.kapandi - o.t + " sn" : Math.round((o.kapandi - o.t) / 60) + " dk"} sonra kapandı` : "");
+  async function garYukle() { garBak = Date.now(); try { const r = await fetch("/api/telefon/garaj-kayit", { cache: "no-store" }); if (r.ok) { GAR = (await r.json()).olaylar || []; rapor(); } } catch (e) { /* */ } }
   async function rapYukle() { try { const r = await fetch("/api/telefon/rapor", { cache: "no-store" }); if (r.ok) { RAP = (await r.json()).raporlar || []; rapor(); } } catch (e) { /* */ } }
   const V = oyn.querySelector("video"), [tekrar, kapat] = oyn.querySelectorAll("button"), not = oyn.querySelector("span"); let oy = null, parca = 0;
   function oynat(m) { oy = m; parca = 0; oyn.querySelector("p").textContent = `${kamAd(m.cid)} · ${hhmm(m.t)} · ${m.metin}`; oyn.classList.add("acik"); parcaAc(); }
@@ -333,7 +342,7 @@
     if (v.kural) kuralTamam(v.kural).then(render); else if (v.kuyu) wellAck(v.kuyu);
     else if (v.y) YAP[v.y](); else if (v.s === "") { section = ""; render(); } else if (v.s) openSection(v.s);
     else if (v.l) ev3dTap(IS[+v.l].g); else if (v.z) { sEdit = false; const x = SUL[+v.z]; x.g ? x.c ? ev3dTap(x.g) : toast("Kümes önü sulama vanası Tuya'da bulunamadı") : zoneTap(x.z); }
-    else if (v.r) { rapT = +v.r; rapor(); } else if (v.m) { const [t, i] = v.m.split("|"), m = RAP.find(x => x.t === +t).maddeler[+i]; if (m.klip) oynat(m); }
+    else if (v.r) { garSec = v.r === "garaj"; if (!garSec) rapT = +v.r; rapor(); } else if (v.m && v.m.startsWith("g|")) { const o = GAR[+v.m.slice(2)]; if (o.klip) oynat({ ...o, metin: garAd(o) }); else toast(o.neden || "Bu ana ait kayıt yok"); } else if (v.m) { const [t, i] = v.m.split("|"), m = RAP.find(x => x.t === +t).maddeler[+i]; if (m.klip) oynat(m); }
   });
   $("nHava").onclick = showWeek;
 
