@@ -1304,16 +1304,39 @@ _recent_cmd = {}   # (cihaz, kod) -> (zaman, deger): Tuya birkac sn eski durumu 
 
 def _apply_recent(raw):
     now = time.time()
-    for k in [k for k, (t, _) in _recent_cmd.items() if now - t > 6]:
+    for k in [k for k, (t, _) in _recent_cmd.items() if now - t > KOMUT_SUPHE]:
         _recent_cmd.pop(k, None)
+        _komut_sor.pop(k, None)
     if not _recent_cmd:
         return raw
     for d in raw:
         for x in d.get("status") or []:
-            hit = _recent_cmd.get((d.get("id"), x.get("code")))
-            if hit:
+            k = (d.get("id"), x.get("code"))
+            hit = _recent_cmd.get(k)
+            if not hit:
+                continue
+            if now - hit[0] <= 6:
+                x["value"] = hit[1]
+            elif x.get("value") != hit[1] and _komut_supheli(k, hit[0], now):
                 x["value"] = hit[1]
     return raw
+
+
+# Mert 2026-12-29: "Ketıl prizi açtım sonra kendi kapandı göründü, ama açıktı". Ard arda kapat-ac yapilinca onceki "kapali"
+# haberi gec gelip yeni durumu eziyor ve 2 dakika oyle kaliyordu. Komuttan hemen sonra ters haber gelirse gercek durum buluttan sorulur.
+KOMUT_SUPHE = 25
+_komut_sor = {}     # (cihaz, kod) -> (komut zamani, sorma zamani)
+
+
+def _komut_supheli(k, t, now):
+    """True: gercek durum daha belli degil, komutla verilen deger gosterilsin."""
+    if SL is None or not SL.has(k[0]):
+        return False
+    if _komut_sor.get(k, (0, 0))[0] != t:
+        _komut_sor[k] = (t, now)
+        SL.hemen_sor()
+    sor = _komut_sor[k][1]
+    return SL.light_done <= sor and now - sor < 8
 
 
 # Mert 2026-12-27: "Burgaz şerit ledi kim yaktı?" Her ışık/priz tusunun acilip kapanmasi, Evim'den geldiyse hangi ekrandan

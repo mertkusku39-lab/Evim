@@ -199,6 +199,13 @@ class SmartLife:
         except Exception:  # noqa: BLE001
             pass
 
+    light_done = 0      # son liste yenilemesinin bittigi an
+
+    def hemen_sor(self):
+        """Gercek durumu simdi buluttan sor (arkada)."""
+        self.last_light = time.time()
+        threading.Thread(target=self._light_refresh, daemon=True).start()
+
     def _light_refresh(self):
         """Ev basina tek sorgu: durumlar + yeni cihazlar (ozellik sorgusu yok)."""
         m = self.manager
@@ -224,6 +231,7 @@ class SmartLife:
                     dev.online = item.get("online", dev.online)
                     dev.name = item.get("name", dev.name)
             self.error = ""
+            self.light_done = time.time()
         except Exception as e:  # noqa: BLE001
             self.error = str(e)
 
