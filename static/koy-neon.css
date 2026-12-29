@@ -165,3 +165,4 @@ html.tel body.camwall .camwallbar { height:5rem; } html.tel body.camwall .camwal
 html.neon body:not(.camwall) #cams .cam.kus:not(.big) { display:none; } #nOda [data-y] { cursor:pointer; } #nOda em svg.i { width:1.5rem; height:1.5rem; margin-left:.7rem; vertical-align:-.25rem; color:#8fdcff; }
 html.neon body:not(.camwall) #cams .cam:not(.big) .ctop { padding:1.8rem .6rem .7rem .9rem; flex-wrap:wrap; gap:0 .8rem; } html.neon body:not(.camwall) #cams .cam:not(.big) .ctop > span:first-child { flex:0 0 auto; }
 #nDuv.dar { padding:1.4rem 2rem !important; } #nDuv.dar #nDuvU b { font-size:4rem; } #nDuv.dar .tus .b { height:4.2rem; }
+html.tel body.camwall #nKam #cams { align-content:start; }

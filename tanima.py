@@ -657,7 +657,7 @@ class KameraIzci:
     # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
     SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
-    KUYRUK_ARA = 12        # Xiaomi kameralari kac sn'de bir (2026-12-29: 6-8 sn'de laptop %78 calisip 90 dereceye cikti); biri varken 3
+    KUYRUK_ARA = 20        # Xiaomi kameralari kac sn'de bir (2026-12-29: 6-8 sn'de laptop %78 calisip 90 dereceye cikti); biri varken 3
     SICAK = 84             # bu derecenin ustunde iki kat seyrek
     DEGISIM = 0.001       # karenin bu kadari bile degismediyse YOLO calistirilmaz
     KUS_ARA = 600          # cimlerde tavuk hep var: listeye en fazla 10 dk'da bir
