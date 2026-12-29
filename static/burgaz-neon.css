@@ -84,3 +84,11 @@ html.neon body>.err{position:fixed;left:50%;bottom:8px;transform:translateX(-50%
 #nbw .askbox{max-width:760px;max-height:86vh;overflow-y:auto}
 #nbw .kuralkay{white-space:normal;padding:10px 14px}#nbw .kuralkay .pi{padding-left:0;-webkit-animation:none;animation:none}
 #nynot{padding:12px 14px;margin-bottom:10px;border-radius:12px;font-size:15px;line-height:1.4;background:rgba(255,93,108,.16);box-shadow:inset 0 0 0 1px rgba(255,120,130,.6)}#nynot b{display:block}
+/* kombi: koy ekranindaki termosifon gibi; isitirken kizarir, ustunden sicak dalgalar cikar */
+#ne .nkm{width:31px;height:41px;flex:none;margin:0 10px 0 -4px;overflow:visible}#ne .nkt2{fill:#2a3442;stroke:#5b6878;stroke-width:2.2}#ne .nkc,#ne .nkw{fill:none;stroke:#7d8b9e;stroke-width:2.6;stroke-linecap:round}#ne .nkw{stroke:#ff8a4d;opacity:0}
+#ne .nkya .nkt2{stroke:#ff9a5a}#ne .nkya .nkc{stroke:#ffb37a}
+#ne .nkis .nkt2{fill:#6b2c14;stroke:#ff7a3d;animation:nkgl 2s ease-in-out infinite}#ne .nkis .nkc{stroke:#ffcf6b}#ne .nkis .nkm{filter:drop-shadow(0 0 6px rgba(255,110,40,.75))}
+#ne .nkis .nkw{animation:nkwa 1.8s ease-in infinite}#ne .nkis .nkw2{animation-delay:.6s}#ne .nkis .nkw3{animation-delay:1.2s}
+@keyframes nkgl{0%,100%{fill:#5a2a17}50%{fill:#8a3a18}}@keyframes nkwa{0%{opacity:0;transform:translateY(5px)}35%{opacity:1}100%{opacity:0;transform:translateY(-5px)}}
+#ne #nkomb.nkya{background:linear-gradient(100deg,rgba(255,130,60,.36),rgba(255,120,60,.12)),#18212f;box-shadow:inset 0 0 0 1.5px #ff9f55,0 0 16px rgba(255,140,60,.28)}#ne #nkomb.nkya small{color:#ffb37a}
+#ne #net_kombi{height:auto;padding:3px 12px 3px 13px}#ne #net_kombi .nkm{width:27px;height:36px;margin-right:9px}

@@ -17,6 +17,8 @@
     pil: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4M14 10v4"/>', art: '<path d="M12 5v14M5 12h14"/>', ara: '<path d="M4 16v-3l2-6h12l2 6v3zM4 13h16"/><circle cx="7.500" cy="17.500" r="1.500"/><circle cx="16.500" cy="17.500" r="1.500"/>',
     yak: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M6 9h7M15 11h2a2 2 0 0 1 2 2v4a1.500 1.500 0 0 0 3 0V9l-3-3"/>', top: '<circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.500 4.500h-5L8 11zM12 3v5M20.500 10L16 11M17 19.500l-2.500-4M7 19.500l2.500-4M3.500 10L8 11"/>',
     dam: '<path d="M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11z"/>' };
+  // kombi: koy ekranindaki termosifonun cizimi (Mert 2026-12-29: "Köy ekranındaki ısıtıcı gibi olabilir")
+  const KOMBI = `<svg class="nkm" viewBox="0 0 44 58"><path class="nkw" d="M12 12 q3 -4 0 -8"/><path class="nkw nkw2" d="M22 12 q3 -4 0 -8"/><path class="nkw nkw3" d="M32 12 q3 -4 0 -8"/><rect class="nkt2" x="6" y="16" width="32" height="40" rx="10"/><path class="nkc" d="M14 46 v-16 q4 -5 8 0 v12 q4 5 8 0 v-12"/></svg>`;
   const ik = k => `<svg class="ni" viewBox="0 0 24 24">${SEM[k]}</svg>`;
   const dg = (id, r, i, ad, tik) => `<button class="nb n${r}" id="${id}" onclick="${tik}">${ik(i)}<span><b>${ad}</b><small></small></span></button>`;
   const e = document.createElement("main"); e.id = "ne";
@@ -27,7 +29,7 @@
     <div class="ngec"><button class="nb ntur" id="ngaz" onclick="showGaz()"></button><button class="nb namb" onclick="showBills()">Geçmiş faturalar</button></div></div>
     <div id="ns"><img id="nim_gece" alt=""><img id="nim_gunduz" alt="">${["ampul", "serit", "yatak", "giris"].map(k => `<img class="nl" id="nim_${k}" alt="">`).join("")}<svg id="nciz" viewBox="0 0 ${W} ${H}"></svg><div id="nkapn" style="left:${N.dis[0] * W}px;top:${N.dis[1] * H}px" hidden></div></div>
     <div id="nust"></div><button class="nb ngri" id="ngun" onclick="doUpdate()">Güncelle</button><div id="nbil" role="status"></div>
-    <div id="nsag">${dg("nkapb", "yes", "kap", "Dış kapı", "nKapi(0)")}${dg("ngarb", "mav", "gar", "Garaj kapısı", "nKapi(1)")}${dg("ntvb", "cam", "tv", "Televizyon", "tvOff()")}${dg("nketb", "tur", "ket", "Kettle", "kettleTap()")}${dg("nkomb", "mer", "ale", "Kombi", "kombiPower()")}${dg("nbilb", "gri", "zil", "Bildirimler", "nBildirim()")}</div>
+    <div id="nsag">${dg("nkapb", "yes", "kap", "Dış kapı", "nKapi(0)")}${dg("ngarb", "mav", "gar", "Garaj kapısı", "nKapi(1)")}${dg("ntvb", "cam", "tv", "Televizyon", "tvOff()")}${dg("nketb", "tur", "ket", "Kettle", "kettleTap()")}${dg("nkomb", "mer", "ale", "Kombi", "kombiPower()").replace(ik("ale"), KOMBI)}${dg("nbilb", "gri", "zil", "Bildirimler", "nBildirim()")}</div>
     <div id="nyer" class="nb ngri" onclick="srvData && srvData.yedek_not ? nBildirim() : toggleSec('srv')"></div><div id="nhar"></div>
     <div id="nara"><button class="nb ncam" id="nkamb" onclick="bzCamOpen()">${ik("vid")}Salon kamerası</button><button class="nb namb" onclick="softMode()">${ik("ay")}Soft ışık</button><button class="nb npem" onclick="leaveStart()">${ik("cik")}Evden ayrılıyorum</button></div>
     <div id="ndok">${dg("nd_l", "amb", "amp", "Işıklar", "toggleSec('lights')")}${dg("nd_c", "mer", "ter", "İklimlendirme", "toggleSec('clima')")}${dg("nd_r", "yes", "rob", "Robotlar", "toggleSec('robot')")}${dg("nd_t", "pem", "tv", "TV", "tvShow()")}${dg("nd_h", "tur", "zil", "Hatırlatmalar", "toggleSec('rem')")}${dg("nd_i", "mav", "net", "İnternet", "toggleSec('net')")}${dg("nd_s", "gri", "sun", "Sunucu", "toggleSec('srv')")}</div>
@@ -117,7 +119,7 @@
     const ks = !kd ? "Priz bulunamadı" : !kd.online ? "Çevrim dışı" : kay ? "Kaynatıyor" + w : kv ? "Açık" + w : "Kapalı";
     alt("nketb", ks); sinif("nketb", "non", kv); etiket("ketil", kd ? `<i></i>Kettle<b>${ks.toLocaleLowerCase("tr-TR").replace(/ w$/, " W")}</b>` : ""); renkKur("ketil", kv ? "tur" : "gri");
     const cd = kombiDev(), cv = cd && cd.online && cd.on, cs = !cd ? "Bulunamadı" : !cd.online ? "Çevrim dışı" : !cd.on ? "Kapalı" : cd.heating ? "Isıtıyor" : "Açık";
-    alt("nkomb", cs); sinif("nkomb", "non", cv); etiket("kombi", cd ? `<i></i>Kombi<b>${cs.toLocaleLowerCase("tr-TR")}</b>` : ""); renkKur("kombi", cv ? "kir" : "gri");
+    alt("nkomb", cs); sinif("nkomb", "nkya", cv); sinif("nkomb", "nkis", cv && cd.heating); etiket("kombi", cd ? `${KOMBI}Kombi<b>${cs.toLocaleLowerCase("tr-TR")}</b>` : ""); renkKur("kombi", cv ? "tur" : "gri"); sinif("net_kombi", "nkya", cv); sinif("net_kombi", "nkis", cv && cd.heating);
     const mut = devices.find(d => d.motion !== undefined && /mutfak/.test(lowTr(d.name)) && !/koy/.test(lowTr(d.name))), H3 = presDevs(), sal = H3.find(d => /insan/.test(lowTr(d.name)));
     etiket("hsalon", sal ? `<i></i>Salon hareket<b>${harYaz(sal)}</b>` : ""); if (sal) renkKur("hsalon", sal.online && sal.motion_now ? "yes" : "gri");
     etiket("hmutfak", mut ? `<i></i>Mutfak hareket<b>${harYaz(mut)}</b>` : ""); if (mut) renkKur("hmutfak", mut.online && mut.motion_now ? "yes" : "gri");
