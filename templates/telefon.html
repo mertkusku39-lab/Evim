@@ -742,6 +742,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <button class="kolda" id="kolDaha" onclick="kolN += 20; kolCiz()" style="display:none">Daha fazla göster</button>
       </div>
     </div>
+    <!-- Mert 2026-12-28: kameralarin gordugu kisinin koyde yurudugu yol -->
+    <div class="card kat" data-k="gz">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></svg></span>
+        <div class="tx"><div class="nm">Güzergah</div><div class="sub">Köyde yürünen yol</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic"><div id="gzKutu"></div><div class="note">Bahçe, Kamelya ve Kümes önü kameralarının gördüğü yerler, yaklaşık 1 metre hatayla. Kamera görmeyen yerde çizgi düz gider. 7 gün saklanır.</div></div>
+    </div>
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
     <div class="card kat" data-k="tn">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
@@ -852,6 +860,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/ev-gorsel.js?v=24"></script>
+<script src="/static/guzergah.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(), h = d.getHours();
@@ -1882,7 +1891,13 @@ function katAc(kart, ac) {
   document.querySelectorAll(".kat").forEach(x => { x.classList.toggle("acik", x === kart && ac); x.querySelector(".row").setAttribute("aria-expanded", x === kart && ac); });
   if (ac && kart.dataset.k === "kol") { kolN = 8; kolCiz(); }
   if (ac && kart.dataset.k === "rap") rapCiz();
+  if (ac && kart.dataset.k === "gz") (GZ = GZ || Guzergah($("gzKutu"), { tarih: gzGun })).yenile();
   if (ac && kart.getBoundingClientRect().top < 120) kart.scrollIntoView({ block: "start" });
+}
+let GZ = null;
+function gzGun(g) {   // "20261229" -> Bugün / Dün / 27 Ara
+  const t = new Date(+g.slice(0, 4), g.slice(4, 6) - 1, +g.slice(6)), n = new Date(), f = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - t) / 864e5);
+  return f === 0 ? "Bugün" : f === 1 ? "Dün" : t.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 }
 let KOL = [], kolN = 8, kolF = "", kolAcik = null, kolParca = 0;
 function kolZaman(t) {
