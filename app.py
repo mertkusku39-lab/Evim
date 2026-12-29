@@ -2972,11 +2972,12 @@ def api_telefon_burgaz_isik():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "9f9fc1c95d2a8ef7959d882653566683c932fb6cc75af7fd145635e736d39630"
+KOY3D_SHA = "2e6789d50f2ea84596acf69e539a904bc7484879e2e4a1f8e642259b10cbcd00"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
                                                    "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp",
                                                    "_bos.webp", "_beyaz_uzak.webp", "_beyaz_yakin.webp", "_gri_uzak.webp", "_kisi.webp",
+                                                   "_gri_yakin.webp", *(f"_{r}_{y}.webp" for r in ("gri", "beyaz") for y in ("s1", "s3", "s4")),
                                                    "_yol_b.jpg", "_pveranda_b.jpg", "_bahce_b.jpg", "_vsacak_b.jpg")} | {"maske.png", "cardak.webp"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
@@ -3033,7 +3034,7 @@ def api_koy3d_canli():
 def _koy3d_canli():
     if not (ayar("koy_canli") and ayar("kamera_tanima")) or koy3d_surum() != KOY3D_SHA[:8]:
         return {"var": False}
-    return KCANLI.durum()
+    return dict(KCANLI.durum(), kapi=GKAPI.canli() if ayar("garaj_kapi") else None)      # Mert 2026-12-29: gorseldeki garaj kapisi kameraya gore
 
 
 # gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)
@@ -9758,6 +9759,8 @@ def _garaj_araba_bak(t0, t1):
         if ilk["doygun"] < 8:      # gece goruntusu siyah beyaz: renk soylenemez
             x["renk"] = "bir"
         GKAPI.araba_ekle(x["t0"], x["renk"], x["yon"])
+        if x["yon"] in ("girdi", "çıktı"):
+            KCANLI.gecti(x["yon"], x["t0"])
         if x["yon"] == "çıktı":
             KCANLI.cikti()
         if ayar("garaj_kapi_bildirim"):

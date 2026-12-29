@@ -148,6 +148,14 @@ class GarajKapi:
             ac = next((o[0] for o in reversed(self.olaylar) if o[1] == "acik"), None)
             return ac, next((o[0] for o in self.olaylar if ac and o[1] == "kapali" and o[0] >= ac), None)
 
+    def canli(self, now=None):
+        """Koy gorseli icin: acik True / False / None (15 dakikadir secilemiyor) ve son acilis ani."""
+        now = now or time.time()
+        ac = self.son_acilis()[0]
+        with self.kilit:
+            taze = self.durum and now - self.son_net < 900
+            return {"acik": self.durum == "acik" if taze else None, "t": ac}
+
     def acilislar(self, sinir=0, now=None):
         """[{t, kapandi, arabalar}], yeni basta. Araba, kapi acikken ya da hemen once / sonra gecmisse yazilir."""
         with self.kilit:

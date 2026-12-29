@@ -2,7 +2,7 @@
    Ev gorseli depoda DEGIL (depo herkese acik): sadece sunucuda veri/koy3d/ icinde, /koy3d/resim?ad=... giris yapana verir.
    Her lamba grubu taban resmin ustune "screen" katmani olarak biner. Koordinatlar 2200x1720 gorsel pikseli. */
 (function () {
-  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230], "d_bos": [176, 648, 272, 268], "d_beyaz_uzak": [296, 984, 364, 456], "d_beyaz_yakin": [200, 676, 224, 264], "d_gri_uzak": [312, 1012, 264, 292], "n_bos": [176, 648, 272, 268], "n_beyaz_uzak": [296, 984, 364, 456], "n_beyaz_yakin": [196, 676, 228, 268], "n_gri_uzak": [312, 1012, 264, 292], "cardak": [256, 852, 504, 560]};
+  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230], "d_bos": [176, 648, 272, 268], "d_beyaz_uzak": [296, 984, 364, 456], "d_beyaz_yakin": [200, 676, 224, 264], "d_gri_uzak": [312, 1012, 264, 292], "n_bos": [176, 648, 272, 268], "n_beyaz_uzak": [296, 984, 364, 456], "n_beyaz_yakin": [196, 676, 228, 268], "n_gri_uzak": [312, 1012, 264, 292], "cardak": [256, 852, 504, 560], "d_gri_yakin": [192, 680, 188, 212], "d_beyaz_s1": [152, 544, 196, 216], "d_gri_s1": [132, 524, 196, 220], "d_beyaz_s3": [276, 840, 280, 384], "d_gri_s3": [256, 860, 244, 268], "d_beyaz_s4": [308, 1028, 396, 472], "d_gri_s4": [352, 1108, 268, 304], "n_gri_yakin": [192, 680, 188, 212], "n_beyaz_s1": [148, 544, 196, 216], "n_gri_s1": [132, 524, 196, 220], "n_beyaz_s3": [272, 840, 284, 384], "n_gri_s3": [256, 860, 244, 268], "n_beyaz_s4": [296, 1044, 408, 456], "n_gri_s4": [352, 1108, 268, 304]};
   const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]], "pveranda": [[372, 577]], "pkumes1": [[1452, 826]], "pkumes2": [[1758, 1094]], "psacak": [[1306, 695], [1363, 744], [1424, 797], [1489, 854], [1560, 915], [1637, 982], [1720, 1054], [1811, 1134]], "aplik": [[1338, 748], [1389, 793]], "mcam": [[1310, 720], [1412, 822]], "vsacak": [[437, 561], [481, 555], [526, 549], [570, 543], [615, 537], [659, 532], [704, 526]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46, pveranda: 46, pkumes1: 46, pkumes2: 46, psacak: 34, vsacak: 30, aplik: 26, mcam: 32 };
   const DOKUNMAZ = ["aplik", "mcam"];   // sadece gosterir, dokununca bir sey olmaz (Mert 2026-12-27); yandaki projektor de yanlislikla acilmaz
   const SIG = {"kuyu": [898, 559], "depo": [1100, 497], "hazir": [1015, 550], "calisiyor": [1033, 547]};
@@ -141,17 +141,17 @@
   // olay: {lamba(ad), kapi(), yaya(), su(ad), bilgi(ad)} - verilmeyen alan dokunulmaz olur
   window.Koy3D = function (kutu, surum, olay) {
     if (!document.getElementById("k3css")) { const s = document.createElement("style"); s.id = "k3css"; s.textContent = CSS; document.head.appendChild(s); }
-    const url = ad => `/koy3d/resim?ad=${ad}&v=${surum}`, UZ = ad => ad + (/_(on|kapi|yaya|bos|kisi|(gri|beyaz)_(uzak|yakin))$|^cardak$/.test(ad) ? ".webp" : ".jpg");
+    const url = ad => `/koy3d/resim?ad=${ad}&v=${surum}`, UZ = ad => ad + (/_(on|kapi|yaya|bos|kisi|(gri|beyaz)_(uzak|yakin|s1|s3|s4))$|^cardak$/.test(ad) ? ".webp" : ".jpg");
     kutu.classList.add("k3"); kutu.innerHTML = "";
     const ekle = (tag, cls, m) => { const e = document.createElement(tag); e.className = cls; if (m) pct(e, m); kutu.appendChild(e); return e; };
     const taban = ekle("img", "k3t"); taban.width = 1650; taban.height = 1290; taban.alt = "Köy evi";
     // Mert 2026-12-29: araba yolunda kameranin gordugu arabalar durur. Taban resimde evin yaninda gri araba zaten var; yoksa bos yol parcasi onu orter
     const AR = { bos: ekle("img", "k3l k3a") };
-    const AE = {}; for (const y of ["yakin", "uzak"]) { const e = AE[y] = ekle("div", "k3e"); e.hidden = true; }
+    const AE = {}; for (const y of ["ic", "yakin", "uzak", "kapi"]) { const e = AE[y] = ekle("div", "k3e"); e.hidden = true; }
     const SB = [130, 440, 1640, 1130], KB = [330, 1350, 860, 320], SO = .5, KO = .75;
     const su = ekle("canvas", "", SB), isik = {};
     for (const ad in HIT) isik[ad] = ekle("img", "k3l k3s");
-    for (const y of ["yakin", "uzak"]) AR[y] = ekle("img", "k3l k3a");   // arabalar isigin ustunde: yerdeki lamba isigi arabanin icinden gecmesin
+    for (const y of ["ic", "yakin", "uzak", "kapi"]) AR[y] = ekle("img", "k3l k3a");   // arabalar isigin ustunde: yerdeki lamba isigi arabanin icinden gecmesin
     const kap = ekle("canvas", "", KB);   // kapilar isigin ustunde: gece aydinlik yolun onunde secilsin
     su.width = SB[2] * SO; su.height = SB[3] * SO; kap.width = KB[2] * KO; kap.height = KB[3] * KO;
     const boru = olay.boru ? ekle("canvas", "", BB) : null, bN = {}, dolu = {};   // boru isik katmanlarinin ustunde
@@ -172,7 +172,14 @@
     const ana = kutu.parentElement; ana.querySelectorAll(":scope > .k3u").forEach(e => e.remove());
     const EU = document.createElement("div"); EU.className = "k3u"; EU.hidden = true; ana.insertBefore(EU, kutu.nextSibling);
     EU.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M300 505H490V566H548"/><circle cx="550" cy="566" r="7"/></svg><div style="left:${304 / W * 100}%;top:${505 / H * 100}%"></div>`;
-    const euYer = () => { EU.style.left = kutu.offsetLeft + "px"; EU.style.top = kutu.offsetTop + "px"; EU.style.width = kutu.offsetWidth + "px"; EU.style.height = kutu.offsetHeight + "px"; };
+    // garaj kapisinin yazisi kapinin altinda (Mert 2026-12-29)
+    const GU = document.createElement("div"); GU.className = "k3u k3gu"; GU.hidden = true; ana.insertBefore(GU, EU.nextSibling);
+    GU.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M556 1530V1640"/><circle cx="556" cy="1528" r="7"/></svg><div style="left:${556 / W * 100}%;top:${1640 / H * 100}%"></div>`;
+    const kapiYazi = (ad, acik, t) => {   // acik: true / false / null (kamera secemiyor)
+      const z = t && new Date(t * 1000), iki = n => ("0" + n).slice(-2), gun = z && Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z).setHours(0, 0, 0, 0)) / 864e5);
+      return (acik ? `<b>${ad} açık</b>` : ad + (acik === false ? " kapalı" : "")) + (z ? `<small>${acik ? "açıldı" : "son açılma"} ${gun < 1 ? "" : gun === 1 ? "dün " : z.getDate() + " " + z.toLocaleDateString("tr-TR", { month: "short" }) + " "}${iki(z.getHours())}:${iki(z.getMinutes())}</small>` : "");
+    };
+    const euYer = () => [EU, GU].forEach(e => { e.style.left = kutu.offsetLeft + "px"; e.style.top = kutu.offsetTop + "px"; e.style.width = kutu.offsetWidth + "px"; e.style.height = kutu.offsetHeight + "px"; });
     window.addEventListener("resize", euYer);
     const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
     let h = `<svg viewBox="0 0 ${W} ${H}"><defs>` + Object.keys(RENK).map(r => `<radialGradient id="k3${r}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${RENK[r][0]}"/><stop offset=".45" stop-color="${RENK[r][1]}"/><stop offset="1" stop-color="${RENK[r][2]}"/></radialGradient>`
@@ -194,13 +201,23 @@
     const res = {}, getir = ad => { if (!res[ad]) { const i = res[ad] = new Image(); i.onload = () => { i.hazir = true; kapiCiz(); }; i.src = url(UZ(ad)); } return res[ad]; };
     let D = { lamba: {}, su: {} }, mod = "", guc = {}, t0 = { kapi: 0, yaya: 0 }, zaman = null;
     const evre = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !t0[ne] || t > a + b + k ? "" : t < a ? "Açılıyor…" : t < a + b ? "Açık" : "Kapanıyor…"; };
-    const oran = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !evre(ne) ? 0 : t < a ? yum(t / a) : t < a + b ? 1 : yum(1 - (t - a - b) / k); };
+    const oran0 = ne => { const t = Date.now() - t0[ne], [a, b, k] = HAREKET[ne]; return !evre(ne) ? 0 : t < a ? yum(t / a) : t < a + b ? 1 : yum(1 - (t - a - b) / k); };
+    // Mert 2026-12-29: garaj kapisi kumes kamerasinin gordugu gibi durur. Tusa basinca kamera gorene kadar bilinen sureyle oynar.
+    let gk = null, gt = 0;
+    const kam = () => (D.arac && D.arac.kapi) || {}, gHedef = () => kam().acik === true ? 1 : oran0("kapi");
+    const gAdim = () => { const n = Date.now(), h = gHedef(), v = (n - gt) / 5000; gt = n; if (gk === null) gk = h; else gk += Math.max(-v, Math.min(v, h - gk)); };
+    const oran = ne => ne === "kapi" ? gk || 0 : oran0(ne);
     function kapiCiz() {
       if (!mod) return;
       if (boru) boruYap(0);
       const c = kap.getContext("2d"), a = getir(mod + "_kapi"), b = getir(mod + "_yaya"), d = getir(mod + "_on");
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, kap.width, kap.height); c.setTransform(KO, 0, 0, KO, -KB[0] * KO, -KB[1] * KO);
       const k = oran("kapi"), dx = 3.4 * k, g = dx * .0975 - .1 * Math.min(1, k * 8), y = oran("yaya") * 1.35, m = -3.46;
+      if (k > .02) {   // acikken kapinin yeri saydam kirmizi
+        const L = [[-7.4, 0], [-3.9, 0], [-3.9, 1.55], [-7.4, 1.55]].map(p => pr(p[0], duvar(p[0]) - .12, p[1]));
+        c.globalAlpha = Math.min(1, k * 2); c.fillStyle = "rgba(240,58,46,.42)"; c.strokeStyle = "rgba(240,58,46,.9)"; c.lineWidth = 4;
+        c.beginPath(); L.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); c.stroke(); c.globalAlpha = 1;
+      }
       if (a.hazir) levha(c, a, META[mod + "_kapi"], -7.45, -3.85, k ? 24 : 12, x => duvar(x) - .12, x => [x + dx, duvar(x) - .12 + g], 1.7);
       if (b.hazir) levha(c, b, META[mod + "_yaya"], -3.5, -2.57, 8, duvar, x => [m + (x - m) * Math.cos(y), duvar(m) + (x - m) * (.0975 * Math.cos(y) - Math.sin(y))], 1.55);
       if (d.hazir) { const q = META[mod + "_on"]; c.globalCompositeOperation = "destination-out"; c.drawImage(d, q[0], q[1], q[2], q[3]); c.globalCompositeOperation = "source-over"; }   // direk ve duvar kapinin onunde
@@ -219,18 +236,21 @@
         for (const z in BORU) { const e = dolu[z] || 0; dolu[z] = Math.max(0, Math.min(1, e + (D.su[z] ? .02 : -.04))); if (e || dolu[z]) oynar = true; }
         if (oynar) { akan = true; boruYap(t); }
       }
-      if (evre("kapi") || evre("yaya") || adim.son) { adim.son = !!(evre("kapi") || evre("yaya")); kapiCiz(); is = true; if (olay.evre) olay.evre(evre("kapi"), evre("yaya")); }
+      const oyna = !!(evre("kapi") || evre("yaya")) || Math.abs(gHedef() - gk) > .001;
+      if (oyna || adim.son) { adim.son = oyna; gAdim(); kapiCiz(); is = true; if (olay.evre) olay.evre(evre("kapi"), evre("yaya")); }
       zaman = akan || is ? setTimeout(adim, boru ? 50 : 80) : null;
     }
     /* ---- arabalar ve insanlar ---- */
     function aracCiz() {
       const a = D.arac, R = a && a.arac, m = mod;
-      const koy = (e, ad) => { if (!ad) { e.classList.remove("on"); return; } const u = url(ad + ".webp"); if (e.dataset.u !== u) { e.dataset.u = u; pct(e, META[ad]); e.onload = () => e.classList.toggle("on", e.dataset.u === u && !!e.dataset.ac); e.src = u; } else e.classList.add("on"); };
-      const hedef = R ? { bos: R.yakin !== "gri" && R.yakin !== "belirsiz" ? m + "_bos" : "", yakin: R.yakin === "beyaz" ? m + "_beyaz_yakin" : "", uzak: R.uzak ? `${m}_${R.uzak === "beyaz" ? "beyaz" : "gri"}_uzak` : "" } : {};
+      const koy = (e, ad) => { if (!ad) { e.classList.remove("on"); return; } const u = url(ad + ".webp"); if (e.dataset.u !== u) { e.dataset.u = u; pct(e, META[ad]); e.onload = () => e.classList.toggle("on", e.dataset.u === u && !!e.dataset.ac); e.src = u; } else if (e.complete && e.naturalWidth) e.classList.add("on"); };
+      // Mert 2026-12-29: 4 arabaya kadar. ic: evin yanindakinin ilerisi, kapi: sokak kapisinin dibi (o doluysa "uzak" biraz ileri kayar)
+      const res = (r, y) => r ? `${m}_${r === "beyaz" ? "beyaz" : "gri"}_${y}` : "";
+      const hedef = R ? { bos: R.yakin !== "gri" && R.yakin !== "belirsiz" ? m + "_bos" : "", ic: res(R.ic, "s1"), yakin: R.yakin === "beyaz" || R.ic ? res(R.yakin, "yakin") : "", uzak: res(R.uzak, R.kapi ? "s3" : "uzak"), kapi: res(R.kapi, "s4") } : {};
       for (const y in AR) { AR[y].dataset.ac = hedef[y] ? "1" : ""; koy(AR[y], hedef[y]); }
-      AR.uzak.classList.toggle("lam", D.lamba.yol === true); AR.yakin.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true);
-      const YE = { yakin: [272, 690], uzak: [495, 1328] };
-      for (const y in AE) { const c = R && R[y], ad = c && ((olay.aracAd || {})[c] || "Araba"); AE[y].hidden = !c; if (c) { AE[y].textContent = ad; AE[y].style.left = YE[y][0] / W * 100 + "%"; AE[y].style.top = YE[y][1] / H * 100 + "%"; } }
+      AR.uzak.classList.toggle("lam", D.lamba.yol === true); AR.kapi.classList.toggle("lam", D.lamba.yol === true); AR.ic.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true); AR.yakin.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true);
+      const YE = { ic: [118, 640], yakin: R && R.ic ? [292, 742] : [272, 690], uzak: R && R.kapi ? [470, 1002] : [495, 1328], kapi: [500, 1238] }, var_ = {};
+      for (const y of ["yakin", "uzak", "ic", "kapi"]) { const c = R && R[y], ad = c && (!var_[c] && (olay.aracAd || {})[c] || "Araba"); var_[c] = 1; AE[y].hidden = !c; if (c) { AE[y].textContent = ad; AE[y].style.left = YE[y][0] / W * 100 + "%"; AE[y].style.top = YE[y][1] / H * 100 + "%"; } }
     }
     function kisiAdim() {
       kisiZ = null; if (!kutu.isConnected || !kutu.offsetParent || document.hidden) { kisiZ = setTimeout(kisiAdim, 1000); return; }
@@ -273,9 +293,10 @@
           kapiCiz();
         }
         aracCiz();
+        if (gk === null) { gAdim(); kapiCiz(); } else if (gHedef() !== gk) { if (!adim.son) gt = Date.now(); adim.son = true; baslat(); }
+        const gz = kam().t; GU.hidden = !(kam().acik !== undefined && (gz || kam().acik !== null)); if (!GU.hidden) { GU.lastChild.innerHTML = kapiYazi("Garaj kapısı", kam().acik, gz); euYer(); }
         const ek = d.evkapi === true || d.evkapi === false; EK.hidden = d.evkapi !== true; EU.hidden = !ek;   // true: acik, false: kapali, digeri: bilinmiyor
-        if (ek) { const z = d.evkapi_t && new Date(d.evkapi_t * 1000), iki = n => ("0" + n).slice(-2), gun = z && Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z).setHours(0, 0, 0, 0)) / 864e5);
-          EU.lastChild.innerHTML = (d.evkapi ? "<b>Kapı açık</b>" : "Kapı kapalı") + (z ? `<small>${d.evkapi ? "açıldı" : "son açılma"} ${gun < 1 ? "" : gun === 1 ? "dün " : z.getDate() + " " + z.toLocaleDateString("tr-TR", { month: "short" }) + " "}${iki(z.getHours())}:${iki(z.getMinutes())}</small>` : ""); euYer(); }
+        if (ek) { EU.lastChild.innerHTML = kapiYazi("Kapı", d.evkapi, d.evkapi_t); euYer(); }
         for (const ad in isik) { const a = d.lamba[ad] === true; const b = ARABALI.test(ad) && AR.bos.dataset.ac ? "_b" : ""; if (a && isik[ad].dataset.b !== m + b) { isik[ad].dataset.b = m + b; isik[ad].src = url(m + "_" + ad + b + ".jpg"); } isik[ad].classList.toggle("on", a); }
         const S = { kuyu: [d.kuyu, "yesil", "kirmizi", 1], depo: [d.depo, "yesil", "kirmizi", 0], hazir: [d.hazir, "turuncu", "sonuk", 0], calisiyor: [d.calisiyor, "yesil", "sonuk", 1] };
         for (const ad in S) {

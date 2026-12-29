@@ -1,6 +1,8 @@
 """Koy gorselindeki gercek arabalar ve insanlar (Mert 2026-12-29).
 
 Bahce kamerasi araba yolunda iki yer gorur: "yakin" (evin yani, karenin sag kenari) ve "uzak" (kapi tarafi, cardagin alti).
+Mert 2026-12-29: garaja 3, hatta 4 araba girebilir. Uzak tarafta iki araba birden secilirse sokaga yakin olan "kapi" yerindedir.
+Evin yanindakinin de ilerisi ("ic") kameranin disinda kalir: garaj kapisindan giren / cikan sayisindan bulunur (_bekleyen).
 Gri araba "gri", beyaz araba "beyaz" olarak tutulur; adlari ekranda yazilir. Kim oldugu taninmaz, insanlar sadece sayilir.
 Kareler saklanmaz, burada yalnizca kutular ve renk olculeri vardir."""
 import threading
@@ -20,6 +22,8 @@ YERLER = {"yakin": [845, 130, 115, 110], "uzak": [670, 70, 170, 95]}     # 960x5
 KONTROL = [420, 330, 260, 170]     # cim ve yol: burasi da degistiyse degisen araba degil isik ya da kamera acisidir
 BOS, DOLU, AYNI, DURGUN = 0.88, 0.70, 0.75, 0.85
 GECE_N = 5               # karar icin ust uste bu kadar ayni bakis (~1 dk)
+AYRI = 0.055             # uzak taraftaki iki kutunun ortalari karenin bu kadarindan yakinsa ayni arabadir
+GECIS_SN = 420           # kapidan gecen araba bu surede bir yerde gorunmezse goremedigimiz yerdedir
 KAPI_SN = 900            # kapi kapandiktan sonra gelen araba yerine bu surede gecer
 
 # bahce karesi (0-1) -> dunya metresi (static/koy3d.js pr() ile ayni eksenler). Karsilikli dort nokta: tasli yolun kenari ve cimin uclari
@@ -63,7 +67,10 @@ class KoyCanli:
     def __init__(self, olc=None, kapi=None, bos=None, bos_yaz=None):
         self.olc = olc          # fn(kare, kutular, esler) -> {"r": [[b, g, r], ...], "b": [benzerlik | None, ...], "doygun": x, "isik": x}
         self.kilit = threading.Lock()
-        self.yerler = {k: {"renk": None, "son": [], "yok": 0, "hic": 0, "oy": [], "ref": None, "kutu": None, "t": 0} for k in ("yakin", "uzak")}
+        self.yerler = {k: {"renk": None, "son": [], "yok": 0, "hic": 0, "oy": [], "ref": None, "kutu": None, "t": 0} for k in ("yakin", "uzak", "kapi")}
+        self.ic = None          # evin yanindakinin ilerisinde, kameranin gormedigi araba: renk ya da None
+        self.gecis = []         # kapidan gecip henuz yerine eslenmeyen arabalar [t, yon]
+        self.bos_yakin = 0
         self.kisi = {"bahce": [], "kumes": []}   # [{x, y, t}]
         self.t_arac = self.t_bahce = 0
         self.gece = None
@@ -73,6 +80,52 @@ class KoyCanli:
         self.t_gunduz, self.sb_kare = 0, None
 
     # ---- arabalar ----
+    def _dagit(self, bulunan, W, H):
+        """Bulunan arabalari yerlere dagitir -> {yer: bulgu}. Uzak tarafta soldaki (sokaga yakin) ikinci araba "kapi" olur."""
+        en, uzak, orta = {}, [], lambda k: (k[0] + k[2] / 2) / W
+        for q in sorted((q for q in bulunan if q["s"] in ARAC), key=lambda q: -q["p"]):
+            k = self.hangi(q["k"], W, H)
+            if k == "yakin":
+                en.setdefault(k, q)
+            elif k and len(uzak) < 2 and all(abs(orta(q["k"]) - orta(u["k"])) >= AYRI for u in uzak):
+                uzak.append(q)
+        uzak.sort(key=lambda q: -orta(q["k"]))
+        if len(uzak) == 2:
+            en["uzak"], en["kapi"] = uzak
+        elif uzak:      # tek kutu: iki yer de doluysa kendi eski yerine en yakin olan
+            q, y = uzak[0], self.yerler
+            fark = {k: abs(orta(y[k]["kutu"]) - orta(q["k"])) for k in ("uzak", "kapi") if y[k]["renk"] and y[k]["kutu"]}
+            en["kapi" if "kapi" in fark and fark["kapi"] < fark.get("uzak", AYRI) else "uzak"] = q
+        return en
+
+    def gecti(self, yon, t):
+        """Garaj kapisindan araba gecti (kayittan): yon "girdi" | "çıktı"."""
+        with self.kilit:
+            self.gecis = (self.gecis + [[t, yon]])[-8:]
+
+    def _bekleyen(self, now):
+        """Kapidan gecen arabayi yerlerdeki degisimle eslestirir; esi yoksa kameranin goremedigi yerde sayar. Kilit icinde cagrilir."""
+        y = self.yerler
+        self.bos_yakin = 0 if y["yakin"]["renk"] or self.gece else self.bos_yakin or now
+        if self.ic and self.bos_yakin and now - self.bos_yakin > 1800:      # evin yani yarim saattir bossa ilerisi de bostur
+            self.ic = None
+        while self.gecis and now - self.gecis[0][0] > GECIS_SN:
+            t, yon = self.gecis.pop(0)
+            giren = yon == "girdi"
+            es = next((k for k in y if y[k]["t"] >= t - 60 and bool(y[k]["renk"]) == giren and y[k].get("es") != y[k]["t"]), None)
+            if es:
+                y[es]["es"] = y[es]["t"]
+                continue
+            ters = next((g for g in self.gecis if g[1] != yon and g[0] - t < 600), None)      # cikip hemen geri giren
+            if ters:
+                self.gecis.remove(ters)
+            elif not giren:
+                self.ic = None if not self.gece else self.ic      # karanlikta cikani _gece bosaltir
+            elif self.gece and y["yakin"]["renk"] and y["uzak"]["renk"] and not y["kapi"]["renk"]:
+                y["kapi"].update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, ref=None, son=[], t=int(now), es=int(now))
+            elif y["yakin"]["renk"]:
+                self.ic = "belirsiz"
+
     @staticmethod
     def hangi(kutu, W, H):
         x, y, w, h = kutu
@@ -86,12 +139,7 @@ class KoyCanli:
         if now - self.t_arac < ARA:
             return
         self.t_arac = now
-        en = {}
-        for q in bulunan:
-            if q["s"] in ARAC:
-                k = self.hangi(q["k"], W, H)
-                if k and (k not in en or q["p"] > en[k]["p"]):
-                    en[k] = q
+        en = self._dagit(bulunan, W, H)
         kutular = [(en[k]["k"] if k in en else self.yerler[k]["kutu"]) for k in self.yerler]
         o = self.olc(kare, kutular, [self.yerler[k]["ref"] for k in self.yerler])
         karanlik = o["doygun"] < GUNDUZ or o["isik"] < AYDIN
@@ -122,6 +170,7 @@ class KoyCanli:
                     y["ref"] = kare
                 if y["yok"] >= (GIT if y["ref"] else SABAH) or y["hic"] >= HIC:
                     self._bosalt(y, now)
+            self._bekleyen(now)
 
     @staticmethod
     def _bosalt(y, now):
@@ -149,6 +198,7 @@ class KoyCanli:
         b = {(n, a): v for (n, a, _), v in zip(ist, o["b"])}
         with self.kilit:
             self.gece = True
+            self.yerler["kapi"]["ref"] = None
             if mod == "sb":
                 self.sb_kare = kare
             isik = b["ref", "kontrol"] is not None and b["ref", "kontrol"] < AYNI      # lamba yandi / sondu ya da kamera dondu
@@ -189,12 +239,15 @@ class KoyCanli:
                     self._bos_ogren(a, kare)
             g["once"] = kare
             if g["cikti"] and now - g["cikti"] > 240:      # kayit "araba cikti" dedi ama yerlerde degisim gorulemedi: kapi tarafindaki gider
-                k = "uzak" if self.yerler["uzak"]["renk"] else "yakin"
-                if self.yerler[k]["renk"]:
+                k = next((k for k in ("kapi", "uzak", "yakin") if self.yerler[k]["renk"]), None)
+                if not k:
+                    self.ic = None
+                else:
                     self._bosalt(self.yerler[k], now)
                     g["ref"].pop(k, None)
                     g["kapi"][k] = acilis
                 g["cikti"] = 0
+            self._bekleyen(now)
 
     def _bos_ogren(self, a, kare):
         self.bos[a] = kare
@@ -259,6 +312,9 @@ class KoyCanli:
         now = now or time.time()
         with self.kilit:
             arac = {k: y["renk"] for k, y in self.yerler.items()}
+            if arac["kapi"] and not arac["uzak"]:       # tek araba varsa gorselde cardagin altinda durur
+                arac.update(uzak=arac["kapi"], kapi=None)
+            arac["ic"] = self.ic
             kisi = [e for e in self.kisi["bahce"] if e.get("ok") and now - e["t"] < KISI_SN]
             for e in self.kisi["kumes"]:
                 if e.get("ok") and now - e["t"] < KISI_SN and all((e["x"] - b["x"]) ** 2 + (e["y"] - b["y"]) ** 2 > 9 for b in kisi):
@@ -269,9 +325,10 @@ class KoyCanli:
 
     def sakla(self):
         with self.kilit:
-            return {k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"]} for k, y in self.yerler.items()}
+            return dict({k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"]} for k, y in self.yerler.items()}, ic=self.ic)
 
     def yukle(self, d):
+        self.ic = (d or {}).get("ic")
         for k, y in (d or {}).items():
             if k in self.yerler and isinstance(y, dict):
                 self.yerler[k].update(renk=y.get("renk"), kutu=y.get("kutu"), oy=y.get("oy") or [], t=y.get("t") or 0)
