@@ -3,6 +3,7 @@
 (function () {
   const H = document.documentElement;
   if (!H.classList.contains("neon")) return;
+  const TEL = H.classList.contains("tel");   // telefon yan (Mert 2026-12-29): tasarim yuksekligi 400, kameralar tusla acilir
   const CIZ = {
     gar: '<path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 16h10"/>', kap: '<path d="M6 21V4h12v17M3 21h18M14.5 12.5v.5"/>',
     amp: '<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.6-.9 1.2-1 2h-5c-.1-.8-.4-1.4-1-2z"/>', der: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 10v7"/>',
@@ -53,6 +54,11 @@
   function olc() {
     if (/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;   // klavye acikken ekran oynamasin
     if (!nEkran()) return;   // dik tutuldu: sayfa eski duzenle yeniden acilir
+    if (TEL) {
+      const k = Math.min(innerHeight / 400, innerWidth / 860), w = innerWidth / k, h = innerHeight / k, us = H.classList.contains("uyari") ? 46 : 0, yer = h - 76 - us, gen = Math.min(w - 392, yer * 2200 / 1720), s = $("nSahne").style, px = x => Math.round(x * k) + "px";
+      H.style.fontSize = k * 10 + "px"; s.width = px(gen); s.height = Math.floor(parseInt(s.width) * 1290 / 1650) + "px"; s.left = px(205 + (w - 392 - gen) / 2); s.top = px(8 + us + (yer - gen * 1720 / 2200) / 2);
+      $("cams").style.setProperty("--dw", Math.floor(Math.min((innerWidth - 34) / 2, (innerHeight - 70) / 2 * 16 / 9)) + "px"); return;
+    }
     const k = Math.min(innerWidth / 1180, innerHeight / 820), w = innerWidth / k, h = innerHeight / k;
     H.style.fontSize = k * 10 + "px";
     const kam = Math.min((w - 510 - 8 * (olc.n = Math.max(3, camList().length))) / olc.n * (olc.n > 3 ? .78 : .62), 142 + (h - 820) * .5), alt = kam + 90;   // kameralar (Mert 2026-12-25: buyuk; sagda kayitlar ve rapor) + menu cubugu
@@ -155,23 +161,24 @@
     }
     const kuyu = k3Cihaz("well"), depo = k3Cihaz("tank"), c = klima && klima.temp != null ? klima.temp : null; let h = "", s = "";
     const koy = (sl, l, t, sin, ic) => `<div class="etk ${sin}" style="left:${l}%;top:${t}%" ${sl}>${ic}</div>`;
-    if (k3 && c != null) { h += koy('data-s="klima"', 1.1, 4.1, "", `Ev içi <b style="color:#ffcb57">${nokta(c, 1)}°</b>`); s += '<path d="M417 92V103H518V143"/><circle cx="518" cy="145" r="2.5"/>'; }
+    if (k3 && c != null) { h += koy('data-s="klima"', 1.1, 4.1, "", `Ev içi <b style="color:#ffcb57">${nokta(c, 1)}°</b>`); s += '<path d="' + (TEL ? "M417 108V118" : "M417 92V103") + 'H518V143"/><circle cx="518" cy="145" r="2.5"/>'; }
     // Mert 2026-12-25: kuyu ve hidrofor da depo gibi okla sagda; cizgiler kesismesin diye sira soldaki hedeften baslar
+    const T = TEL ? [0, 8.8, 17.6] : [3.8, 10, 16.2], Y = TEL ? T.map(t => 61 + t * 5.785) : [76, 112, 148];
     const ok = (y, x, yol, cx, cy) => { s += `<path d="M738 ${y}H${x}${yol}"/><circle cx="${cx}" cy="${cy}" r="2.5"/>`; }, pompa = k3Cihaz("pump");
     if (k3 && kuyu) {
       const r = kuyu.online && kuyu.well.running, sn = r && kuyu.well_since ? Date.now() / 1000 - kuyu.well_since : 0;
-      h += koy('data-y="showWell"', 51.7, 3.8, !r ? "gri" : kuyu.well_alarm && ayar("kuyu_30dk") ? "kir" : "cya", `<i></i>Kuyu <b>${!kuyu.online ? "çevrim dışı" : !r ? "duruyor" : sn ? fmtMin(sn).trim() + "'dır" + (sn < 3600 ? " çalışıyor" : "") : "çalışıyor"}</b>`);
-      ok(76, 683.5, "V243H660", 658, 243);
+      h += koy('data-y="showWell"', 51.7, T[0], !r ? "gri" : kuyu.well_alarm && ayar("kuyu_30dk") ? "kir" : "cya", `<i></i>Kuyu <b>${!kuyu.online ? "çevrim dışı" : !r ? "duruyor" : sn ? fmtMin(sn).trim() + "'dır" + (sn < 3600 ? " çalışıyor" : "") : "çalışıyor"}</b>`);
+      ok(Y[0], 683.5, "V243H660", 658, 243);
     }
     if (k3 && pompa) {
       const p = pompa.pump, c2 = pompa.online && p.running, a = pompa.online && p.on;
-      h += koy('data-y="showPump"', 51.7, 10, c2 ? "cya" : a ? "amb" : "gri", `<i></i>Hidrofor <b>${!pompa.online ? "çevrim dışı" : c2 ? "çalışıyor" : a ? "hazır" : "kapalı"}</b>`);
-      ok(112, 699.5, "V226", 699.5, 228);
+      h += koy('data-y="showPump"', 51.7, T[1], c2 ? "cya" : a ? "amb" : "gri", `<i></i>Hidrofor <b>${!pompa.online ? "çevrim dışı" : c2 ? "çalışıyor" : a ? "hazır" : "kapalı"}</b>`);
+      ok(Y[1], 699.5, "V226", 699.5, 228);
     }
     if (k3 && depo) {
       const f = depo.online ? depo.tank.full : null;
-      h += koy('data-y="nDepo"', 51.7, 16.2, f ? "yes" : f === false ? "kir" : "gri", `<i></i>Depo <b>${f ? "dolu" : f === false ? "dolu değil" : "bilinmiyor"}</b>`);
-      ok(148, 719, "V201", 719, 203);
+      h += koy('data-y="nDepo"', 51.7, T[2], f ? "yes" : f === false ? "kir" : "gri", `<i></i>Depo <b>${f ? "dolu" : f === false ? "dolu değil" : "bilinmiyor"}</b>`);
+      ok(Y[2], 719, "V201", 719, 203);
     }
     yaz("nEtk", h); yaz("nCiz", s);
     const m = k3 && devices.filter(d => d.motion_now && isCam(d) && !ALERT_HIDE(d)).map(d => HAL.find(x => x[0].test(lowTr(d.name)))).find(Boolean);
@@ -200,7 +207,7 @@
     const c = u => `<div class="uy ${u.r}" ${u.y ? `data-y="${u.y}"` : ""}>${ik(u.i)}<span>${esc(u.b)}<small>${esc(u.k)}</small></span>${u.t}</div>`;
     yaz("nUyari", U.slice(0, 2).map(c).join("") + (U.length > 2 ? `<button class="b kir cok" data-s="uyari">+${U.length - 2}</button>` : ""));
     yaz("nUyL", U.map(c).join("") || '<div class="bos">Şu an uyarı yok.</div>');
-    H.classList.toggle("uyari", U.length > 0);
+    const once = H.classList.contains("uyari"); H.classList.toggle("uyari", U.length > 0); if (TEL && once !== U.length > 0) olc();   // telefonda serit gorseli asagi iter
   }
 
   /* ---- menuler ---- */
