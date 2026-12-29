@@ -135,4 +135,5 @@ class WebPush:
             except Exception as e:  # noqa: BLE001
                 hatalar.append(str(e)[:150])
         self.son = f"{time.strftime('%d.%m %H:%M')} {baslik}: {n} telefon" + (f" · {'; '.join(hatalar)}" if hatalar else "")
+        self.gecmis = (getattr(self, "gecmis", []) + [self.son])[-15:]
         return n, hatalar

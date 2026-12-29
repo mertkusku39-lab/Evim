@@ -10074,6 +10074,8 @@ def _rapor_ev(t0):
     if request.args.get("xidene") in XIAOMI_AD:
         _xiaomi_dene(request.args["xidene"])
     ekle("xiaomi_dene", lambda: dict(_xi_dene))
+    ekle("bildirim", lambda: {"garaj_kapi": ayar("garaj_kapi_bildirim"), "telefon": sum(1 for x in PUSH.subs() if x.get("grup", "mert") == "mert"),
+                              "son": [re.sub(r"https?://\S+", "*", x) for x in getattr(PUSH, "gecmis", [])]})
     if request.args.get("xi"):
         ekle("xiaomi", _xiaomi_yokla)
     if request.args.get("usb"):
@@ -10388,16 +10390,18 @@ def api_rapor_paket():
 @app.route("/api/rapor/kumes-kareler")
 def api_rapor_kumes_kareler():
     """Kumes kaydindan belli araliklarla kucuk kareler (Mert 2026-12-26: "tavuklar kacta kumesten cikti").
-    ?bas=<unix sn>&adim=<sn>&n=<en cok 24> -> zip, dosya adlari <unix sn>.jpg. Sadece kumes kamerasi."""
+    ?bas=<unix sn>&adim=<sn>&n=<en cok 24> -> zip, dosya adlari <unix sn>.jpg. Kumes kamerasi; &kam=bahce: bahce
+    kamerasi (Mert 2026-12-29: gece gelen araba neden gorulmedi). Baska kamera secilemez."""
     if not _rapor_yetki():
         return jsonify(error="Anahtar geçersiz"), 403
     try:
-        bas, adim, n = int(request.args["bas"]), max(5, int(request.args.get("adim", 600))), min(24, max(1, int(request.args.get("n", 24))))
+        bas, adim, n = int(request.args["bas"]), max(1, int(request.args.get("adim", 600))), min(24, max(1, int(request.args.get("n", 24))))
     except (KeyError, ValueError):
         return jsonify(error="bas, adim, n sayı olmalı"), 400
-    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and "kumes" in lower_tr(a).replace("ü", "u").replace("ş", "s")), None)
+    ara = "bahce" if request.args.get("kam") == "bahce" else "kumes"
+    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and ara in lower_tr(a).replace("ü", "u").replace("ş", "s").replace("ç", "c")), None)
     if KAYIT is None or not cid:
-        return jsonify(error="Kümes kamerasının kaydı yok"), 404
+        return jsonify(error="Kameranın kaydı yok"), 404
     if not _koy_kare_kilit.acquire(timeout=20):
         return jsonify(error="Meşgul, tekrar dene"), 503
     buf, son = io.BytesIO(), time.time() + 45   # laptop yorulmasin: tek ffmpeg, en fazla 45 sn
