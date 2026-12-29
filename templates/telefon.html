@@ -856,12 +856,19 @@ function tick() { const d = new Date(), h = d.getHours();
   $("selam").textContent = h < 5 ? "İyi geceler" : h < 11 ? "Günaydın" : h < 17 ? "İyi günler" : h < 22 ? "İyi akşamlar" : "İyi geceler"; $("clk").textContent = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " + d.toTimeString().slice(0, 5); }
 tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
+// Mert 2026-12-29 "benim uygulamada yine yok": Evim guncellenince acik sayfa kendini yeniler (annesininki gibi). Yazi yazarken, soru acikken ve kamera izlerken bekler.
+let surum0 = null;
+const mesgul = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || !!document.querySelector(".ask.show,.alanOv.show,.kov.show") || [...document.querySelectorAll("video")].some(v => !v.paused);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ping(); });
 async function ping() {
   const n = $("net"), uzak = /^100\./.test(location.hostname), web = /\.ts\.net$/.test(location.hostname);
   try {
     const r = await fetch("/api/surum", { cache: "no-store" });
     if (r.status === 401) { location.href = "/giris?next=/telefon"; return; }
     n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
+    const c = (await r.json()).running;
+    if (surum0 && c && c !== surum0 && !mesgul()) { location.reload(); return; }
+    surum0 = surum0 || c;
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
 }
 ping(); setInterval(ping, 30000);
@@ -1470,7 +1477,7 @@ async function doUpdate() {   // Mert 2026-12-17: tabletteki Guncelle'nin aynisi
   try {
     const d = await (await fetch("/api/guncelle", { method: "POST" })).json();
     if (d.error) toast(d.error);
-    else if (!d.updated) toast("Zaten en yeni sürüm.");
+    else if (!d.updated) { toast("Zaten en yeni sürüm, sayfa yenileniyor…"); setTimeout(() => location.reload(), 900); return; }   // laptop kendi guncellendiyse acik sayfa eski kalmasin
     else { toast("Yeni sürüm yüklendi, yeniden başlıyor…"); bekle(); return; }
   } catch (e) { toast("Evim yeniden başlıyor…"); bekle(); return; }
   b.disabled = false; b.textContent = "⟳ Güncelle";
