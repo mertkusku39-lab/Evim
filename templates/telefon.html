@@ -69,6 +69,8 @@
   .kcam video { width:100%; height:100%; object-fit:contain; display:block; }
   .kcam .kp { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:inherit; font-size:16px; font-weight:700; color:#fff; background:rgba(0,0,0,.35); border:0; cursor:pointer; }
   .kcam .kp.gizli { display:none; }
+  .kcam .kr { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; background:#000; display:none; }
+  .kcam .kr.on { display:block; }
   .kcam .kd { position:absolute; right:8px; top:8px; font:inherit; font-size:13px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border:0; border-radius:10px; padding:6px 10px; cursor:pointer; display:none; }
   .kcam .kd.on { display:block; }
   .srow { display:flex; align-items:center; gap:12px; background:#1f2636; border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:14px 16px; margin-bottom:10px; }
@@ -1113,7 +1115,7 @@ function kamHls() {
 function kamCiz() {
   if (!tn) return;
   const ks = tn.kameralar || [];   // salon = Burgaz ev, digerleri koyde (Mert 2026-12-27)
-  kamListe($("kamList"), ks.filter(k => !k.salon)); kamListe($("kamListB"), ks.filter(k => k.salon));
+  kamListe($("kamList"), ks.filter(k => !k.salon).concat(tn.xiaomi || [])); kamListe($("kamListB"), ks.filter(k => k.salon));
 }
 function kamListe(el, ks) {
   const anahtar = ks.map(k => k.id).join(",");
@@ -1122,9 +1124,9 @@ function kamListe(el, ks) {
   if (!ks.length) { el.innerHTML = '<div class="note">Açık kamera bulunamadı.</div>'; return; }
   ks.forEach(k => {
     const c = document.createElement("div"); c.className = "kcam";
-    c.innerHTML = '<div class="kh"><b></b><span>Dokun, canlı aç</span></div><div class="kv"><video muted playsinline></video><button class="kp">▶ Canlı izle</button><button class="kd">✕ Kapat</button></div>';
+    c.innerHTML = '<div class="kh"><b></b><span>Dokun, canlı aç</span></div><div class="kv"><video muted playsinline></video><img class="kr" alt=""><button class="kp">▶ Canlı izle</button><button class="kd">✕ Kapat</button></div>';
     c.querySelector("b").textContent = k.ad;
-    c.querySelector(".kp").onclick = () => kamAc(k, c);
+    c.querySelector(".kp").onclick = () => k.xi ? xiAc(k, c) : kamAc(k, c);
     c.querySelector(".kd").onclick = () => kamDur(k.id, c);
     c.id = "kc-" + k.id; el.appendChild(c);
   });
@@ -1144,11 +1146,41 @@ async function kamAc(k, c) {
     v.play().catch(() => {});
   } catch (e) { st.textContent = "Açılamadı: " + e.message; p.classList.remove("gizli"); c.querySelector(".kd").classList.remove("on"); }
 }
+// Koydeki Xiaomi kameralar (Mert 2026-12-29): koy telefonundan gelir. Video bu telefonda acilmazsa birkac saniyede bir resim.
+async function xiAc(k, c) {
+  const st = c.querySelector(".kh span"), v = c.querySelector("video");
+  kamDur(k.id, c); c.querySelector(".kp").classList.add("gizli"); c.querySelector(".kd").classList.add("on"); st.textContent = "Bağlanıyor…";
+  const o = {}; kamAcik[k.id] = o;
+  const resme = () => {
+    if (kamAcik[k.id] !== o || o.resim) return;
+    o.resim = true; clearTimeout(o.t); try { o.hls && o.hls.destroy(); } catch (e) { /* */ } o.hls = null;
+    v.pause(); v.removeAttribute("src"); v.load(); xiResim(k, c, o);
+  };
+  v.onplaying = () => { if (kamAcik[k.id] === o && !o.resim) { clearTimeout(o.t); st.textContent = "Canlı"; } };
+  o.t = setTimeout(resme, 20000);
+  const Hls = await kamHls().catch(() => null);
+  if (kamAcik[k.id] !== o || o.resim) return;
+  if (!Hls || !Hls.isSupported()) return resme();
+  // mp4 sart: onsuz go2rtc eski TS bicimini verir, H265 (bu kameralar) onunla tarayicida acilmaz
+  o.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0, manifestLoadingTimeOut: 20000 });
+  o.hls.on(Hls.Events.ERROR, (_, x) => { if (x.fatal) resme(); });
+  o.hls.loadSource("/g2r/api/stream.m3u8?src=" + encodeURIComponent(k.id) + "&mp4="); o.hls.attachMedia(v);
+  v.play().catch(() => {});
+}
+function xiResim(k, c, o) {
+  const st = c.querySelector(".kh span"), im = c.querySelector(".kr"), al = new Image();
+  const sonra = ms => { if (kamAcik[k.id] === o) o.t = setTimeout(() => xiResim(k, c, o), ms); };
+  if (!im.classList.contains("on")) st.textContent = "Resim alınıyor…";
+  al.onload = () => { if (kamAcik[k.id] !== o) return; im.src = al.src; im.classList.add("on"); st.textContent = "Resim " + new Date().toLocaleTimeString("tr-TR"); sonra(700); };
+  al.onerror = () => { if (kamAcik[k.id] !== o) return; st.textContent = im.classList.contains("on") ? "Koptu, tekrar deneniyor…" : "Kameradan görüntü gelmiyor"; sonra(5000); };
+  al.src = "/g2r/api/frame.jpeg?src=" + encodeURIComponent(k.id) + "&t=" + Date.now();
+}
 function kamDur(id, c) {
   const o = kamAcik[id]; delete kamAcik[id];
   if (o) { clearTimeout(o.t); try { o.hls && o.hls.destroy(); } catch (e) { /* */ } }
   c = c || $("kc-" + id); if (!c) return;
   const v = c.querySelector("video"); v.pause(); v.removeAttribute("src"); v.load();
+  const kr = c.querySelector(".kr"); kr.classList.remove("on"); kr.removeAttribute("src");
   c.querySelector(".kp").classList.remove("gizli"); c.querySelector(".kd").classList.remove("on"); c.querySelector(".kh span").textContent = "Dokun, canlı aç";
 }
 function kamHepsiDur() { Object.keys(kamAcik).forEach(id => kamDur(id)); }

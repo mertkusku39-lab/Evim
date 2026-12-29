@@ -67,10 +67,17 @@ function hlsYukle(){ return hlsLib || (hlsLib = new Promise((res,rej)=>{const sc
 async function canli(id, btn){
   const kutu = btn.closest(".kam"), img = kutu.querySelector("img");
   const v = document.createElement("video"); v.controls = true; v.muted = true; v.autoplay = true; v.playsInline = true;
-  img.replaceWith(v); btn.remove();
-  const url = "/g2r/api/stream.m3u8?src=" + encodeURIComponent(id);
-  if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = url; return; }
-  try { const Hls = await hlsYukle(); const h = new Hls(); h.loadSource(url); h.attachMedia(v); } catch(e) { v.src = url; }
+  img.replaceWith(v); btn.style.display = "none";
+  const d = kutu.querySelector("[data-d]"); d.textContent = "Bağlanıyor…";
+  let h = null, bitti = false, z = 0;
+  const resme = () => { if (bitti) return; bitti = true; clearTimeout(z); if (h) h.destroy(); v.replaceWith(img); img.dataset.yuk = ""; btn.style.display = "";
+    d.textContent = "Canlı açılamadı, resimlere dönüldü"; };
+  v.onplaying = () => { clearTimeout(z); d.textContent = "Canlı"; };
+  z = setTimeout(resme, 20000);
+  // mp4 sart: onsuz go2rtc eski TS bicimini verir, H265 (bu kameralar) onunla tarayicida acilmaz
+  const url = "/g2r/api/stream.m3u8?src=" + encodeURIComponent(id) + "&mp4=";
+  try { const Hls = await hlsYukle(); if (bitti) return; h = new Hls({ manifestLoadingTimeOut: 20000 });
+    h.on(Hls.Events.ERROR, (_, x) => { if (x.fatal) resme(); }); h.loadSource(url); h.attachMedia(v); v.play().catch(() => {}); } catch(e) { resme(); }
 }
 async function yukle(){
   const a = await (await fetch("/api/go2rtc-adres")).json();

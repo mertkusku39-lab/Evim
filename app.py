@@ -1688,6 +1688,41 @@ def xiaomi_kamera_sayfa():
     return render_template("xiaomi_kamera.html")
 
 
+# Kameralarin baktigi yer (Mert 2026-12-29)
+XIAOMI_AD = {"Kamera_1": "Evin kamelya girişi", "Kamera_2": "Kümes önü çimler", "Kamera_3": "Ev arka giriş"}
+
+
+def _xiaomi_kameralar():
+    """Koy telefonunun bildigi kameralar; telefona sormaz (kayitli liste)."""
+    return [{"id": a, "ad": XIAOMI_AD.get(a, a.replace("_", " ")), "xi": True}
+            for a in sorted(x["ad"] for x in (KOY_TELEFON.d.get("kameralar") or {}).values())]
+
+
+def _xiaomi_yokla():
+    """Rapor icin: her kameraya baglan, video bicimini ya da hatayi yaz. Adres ve numaralar yazilmaz."""
+    import requests
+    from concurrent.futures import ThreadPoolExecutor
+    kok = _g2r()
+
+    def bak(k):
+        t = time.time()
+        try:
+            r = requests.get(f"{kok}/api/streams", params={"src": k["id"], "video": "", "audio": ""}, auth=KOY_TELEFON.giris(kok), timeout=(4, 25))
+            if r.status_code == 200:
+                y = {"video": sorted({m for p in r.json().get("producers") or [] for m in p.get("medias") or []})}
+            else:
+                y = {"kod": r.status_code, "hata": r.text}
+        except Exception as e:  # noqa: BLE001
+            y = {"hata": type(e).__name__}
+        if y.get("hata"):
+            y["hata"] = re.sub(r"\S+://\S+|\d+(\.\d+){3}(:\d+)?|\d{6,}", "*", y["hata"])[:200]
+        return {"id": k["id"], "sure": round(time.time() - t, 1), **y}
+
+    ks = _xiaomi_kameralar()
+    with ThreadPoolExecutor(4) as h:
+        return list(h.map(bak, ks))
+
+
 @app.route("/api/go2rtc-kameralar")
 @login_required
 def api_go2rtc_cams():
@@ -1697,7 +1732,7 @@ def api_go2rtc_cams():
         st = requests.get(f"{_g2r()}/api/streams", auth=KOY_TELEFON.giris(_g2r()), timeout=3).json() or {}
     except Exception as e:  # noqa: BLE001
         return jsonify(ok=False, cams=[], error=str(e))
-    return jsonify(ok=True, cams=[{"id": k, "name": k.replace("_", " ")} for k in sorted(st)])
+    return jsonify(ok=True, cams=[{"id": k, "name": XIAOMI_AD.get(k, k.replace("_", " "))} for k in sorted(st)])
 
 
 @app.route("/g2r/api/<path:p>")
@@ -10021,6 +10056,8 @@ def _rapor_ev(t0):
     ekle("koy_telefon", lambda: {**KOY_TELEFON.durum(), "tani": KOY_TELEFON.d.get("tani")})
     ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
+    if request.args.get("xi"):
+        ekle("xiaomi", _xiaomi_yokla)
     if request.args.get("usb"):
         ekle("usb_ozet", _usb_ozet)
     if request.args.get("foto"):
@@ -10496,7 +10533,7 @@ def api_kamera_tanima():
     d.update(tanima=ayar("kamera_tanima"), tanima_bildirim=ayar("kamera_bildirim"), garaj_kapi_bildirim=ayar("garaj_kapi_bildirim"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
              garaj_kapi=ayar("garaj_kapi"), garaj=GKAPI.ozet(), kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
-             kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()])
+             kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tanima_kameralar()], xiaomi=_xiaomi_kameralar())
     return jsonify(d)
 
 
@@ -10970,7 +11007,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
