@@ -9663,6 +9663,7 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
                   lambda baslik, metin, etiket: bildirim(baslik, metin, etiket), ayar,
                   lambda: simdi_tr().strftime("%H:%M"),
                   lambda: (_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"))
+IZCI.sicaklik = lambda: _sicaklik()
 if KAYIT is not None:
     IZCI.kuyruk = {k: (lambda k=k: KAYIT.canli_yol(k)) for k in XIAOMI_AD}
 
@@ -10442,12 +10443,12 @@ def api_rapor_kumes_kareler():
         return jsonify(error="Meşgul, tekrar dene"), 503
     buf, son = io.BytesIO(), time.time() + 45   # laptop yorulmasin: tek ffmpeg, en fazla 45 sn
     try:
-        parca = [p for p in KAYIT.parcalar(cid, bas, bas + adim * n) if p.get("dosya")]
+        parca = [p for p in KAYIT.parcalar(cid, bas, bas + adim * n) if p.get("dosya") or p.get("simdi")]
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
             for i in range(n):
                 t = bas + i * adim
                 p = next((p for p in parca if p["t"] <= t < p["t"] + p["sure"] - 3), None)
-                yol = KAYIT.yol(cid, p["dosya"]) if p else None
+                yol = (KAYIT.yol(cid, p["dosya"]) if p.get("dosya") else KAYIT.canli_yol(cid)) if p else None   # suren parca da okunur
                 if not yol or time.time() > son:
                     continue
                 try:

@@ -650,8 +650,9 @@ class KameraIzci:
     # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
     SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
-    KUYRUK_ARA = 8         # Xiaomi kameralari kac sn'de bir (laptop isinmasin diye 5 degil)
-    DEGISIM = 0.0004       # karenin bu kadari bile degismediyse YOLO calistirilmaz
+    KUYRUK_ARA = 12        # Xiaomi kameralari kac sn'de bir (2026-12-29: 6-8 sn'de laptop %78 calisip 90 dereceye cikti); biri varken 3
+    SICAK = 84             # bu derecenin ustunde iki kat seyrek
+    DEGISIM = 0.001       # karenin bu kadari bile degismediyse YOLO calistirilmaz
     KUS_ARA = 600          # cimlerde tavuk hep var: listeye en fazla 10 dk'da bir
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
     UYKU_SN = 120          # 2 dk kipirdamazsa uyudu (Mert)
@@ -681,6 +682,7 @@ class KameraIzci:
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.kuyruk = {}        # cam id -> fn() -> yazilan kayit dosyasi (Xiaomi kameralari); app.py doldurur
         self.son_kus = {}
+        self.sicaklik = lambda: None   # app.py: laptopun derecesi
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
                       "kayip": 0, "hareket": 0, "son": None, "olcum": None, "not": ""}
@@ -892,7 +894,7 @@ class KameraIzci:
             sk = self.surekli[cid]
             t_son, k_son, gecmis = self.son_sk[cid]
             if kuy:   # az once kipirdayan bir sey goruldu ama tek bakista emin olunamadi: hemen tekrar bak
-                sk.ara = aralik = 2 if gecmis and gecmis[-1] else self.KUYRUK_ARA
+                sk.ara = aralik = 3 if any(gecmis[-2:]) else self.KUYRUK_ARA * (2 if (self.sicaklik() or 0) >= self.SICAK else 1)
             else:
                 sk.ara = aralik - 2 if aralik > 5 else 0
             if now - t_son < aralik:
