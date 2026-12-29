@@ -2109,6 +2109,22 @@ def page_xiaomi_login():
             + "<p><a href='/burgaz' style='color:#ffb648'>Burgaz ekranına dön</a></p></body>")
 
 
+def ev_yil_faturadan(donemler, yil):
+    """Burgaz evin gecmis aylari (Mert 2026-12-29: "bu yılki elektrik neden 2 aylık"). Evim'in sayimi 29 Kasim'da basladi; oncesi
+    kapanmis fatura donemlerinden gelir: her donem gunlerine esit bolunur, gunler takvim aylarina toplanir -> {"2026-03": [kWh, TL]}."""
+    import datetime
+    out = {}
+    for x in donemler or []:
+        a, n = datetime.date.fromisoformat(x["start"]), _gun_farki(x["start"], x["end"])
+        for i in range(n):
+            k = (a + datetime.timedelta(days=i)).isoformat()[:7]
+            if k.startswith(yil):
+                q = out.setdefault(k, [0.0, 0.0])
+                q[0] += x["kwh"] / n
+                q[1] += x["tl"] / n
+    return out
+
+
 @app.route("/api/enerji-yil")
 @login_required
 def api_energy_year():
@@ -2124,9 +2140,13 @@ def api_energy_year():
             tuya = {**{k: v for k, v in KOY_GECMIS.items() if k.startswith(year)}, **tuya}
         months = []
         ev = burgaz_analizor_mu(d)
+        fat = ev_yil_faturadan((d.get("bill") or {}).get("history"), year) if ev else {}
         for m in range(1, 13):
             key = f"{year}-{m:02d}"
             kwh = max(tuya.get(key, 0.0), mine.get(key, 0.0)) if (key in tuya or key in mine) else None
+            if key in fat and fat[key][0] > (kwh or 0):
+                months.append({"month": m, "kwh": round(fat[key][0], 2), "tl": round(fat[key][1], 2)})
+                continue
             months.append({"month": m, "kwh": None if kwh is None else round(kwh, 2),
                            "tl": None if kwh is None else round(ev_tutar(d["id"], kwh, 30) if ev else month_cost(d["id"], kwh), 2)})
         have = [x for x in months if x["kwh"] is not None]
