@@ -559,32 +559,42 @@ class SurekliKare:
         return son[1], eski[1]
 
 
+def _son_tam_kare(veri, bas):
+    """MPEG-TS parcasindaki en son bitmis tam (anahtar) karenin paketleri; basina dosyanin tablo paketleri eklenir.
+    Goruntu ilk akistir (pid 256). Laptop yavas: butun kareler yerine tek kare cozulur."""
+    video = [i for i in range(0, len(veri) - 187, 188) if veri[i] == 0x47 and ((veri[i + 1] & 0x1F) << 8 | veri[i + 2]) == 256 and veri[i + 1] & 0x40]
+    for n in range(len(video) - 2, -1, -1):       # sonuncusu yarim olabilir
+        i = video[n]
+        if veri[i + 3] & 0x20 and veri[i + 4] and veri[i + 5] & 0x40:      # rastgele erisim isareti
+            return bas + veri[i:video[n + 1] + 188]
+    return None
+
+
 def kuyruk_kare(yol, genislik=960):
     """Yazilmakta olan .ts kaydin sonundaki en yeni tam kare -> JPEG (yoksa None)."""
     boy = os.path.getsize(yol)
-    for sn in (6, 15):   # once son ~6 saniye, tam kare cikmazsa daha genis
-        with open(yol, "rb") as f:
-            n = min(boy, sn * 400000)   # en fazla ~3 Mbit/sn sayildi
-            f.seek((boy - n) // 188 * 188)
-            veri = f.read()
-        p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-skip_frame", "nokey", "-f", "mpegts",
-                              "-i", "pipe:0", "-an", "-vf", f"scale={genislik}:-2", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        try:
-            os.setpriority(os.PRIO_PROCESS, p.pid, 5)
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            out = p.communicate(veri, timeout=25)[0]
-        except subprocess.TimeoutExpired:
-            p.kill()
-            out = p.communicate()[0]
-        a = out.rfind(b"\xff\xd8\xff")
-        if a >= 0 and out.find(b"\xff\xd9", a) > 0:
-            return out[a:]
-        if n == boy:
-            break
-    return None
+    with open(yol, "rb") as f:
+        bas = f.read(188 * 3)          # tablolar (PAT, SDT, PMT)
+        for n in (1500000, 5000000):   # tam kareler birkac saniyede bir gelir
+            f.seek(max(0, boy - n) // 188 * 188)
+            veri = _son_tam_kare(f.read(), bas)
+            if veri or n >= boy:
+                break
+    if not veri:
+        return None
+    p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "2", "-skip_loop_filter", "all", "-f", "mpegts",
+                          "-i", "pipe:0", "-an", "-frames:v", "1", "-vf", f"scale={genislik}:-2:flags=fast_bilinear", "-q:v", "4", "-f", "image2pipe",
+                          "-vcodec", "mjpeg", "pipe:1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        os.setpriority(os.PRIO_PROCESS, p.pid, 5)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out = p.communicate(veri, timeout=25)[0]
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out = p.communicate()[0]
+    return out if out[:3] == b"\xff\xd8\xff" else None
 
 
 class KuyrukKare(SurekliKare):
@@ -640,7 +650,7 @@ class KameraIzci:
     # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
     SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
-    KUYRUK_ARA = 6         # Xiaomi kameralari kac sn'de bir (laptop isinmasin diye 5 degil)
+    KUYRUK_ARA = 8         # Xiaomi kameralari kac sn'de bir (laptop isinmasin diye 5 degil)
     DEGISIM = 0.0004       # karenin bu kadari bile degismediyse YOLO calistirilmaz
     KUS_ARA = 600          # cimlerde tavuk hep var: listeye en fazla 10 dk'da bir
     BEBEK_ARALIK = 5       # Mert 2026-12-17: 5 sn'de bir
