@@ -923,6 +923,8 @@ class KameraIzci:
             if self.kare_cb:
                 try:
                     self.kare_cb(cid, ad, kare, hepsi)
+                    if str(self.t.hata or "").startswith("garaj kapısı"):   # tek bozuk kareydi: hata yazisi kalmasin
+                        self.t.hata = ""
                 except Exception as e:  # noqa: BLE001
                     self.t.hata = f"garaj kapısı: {e}"[:160]
             for x in hepsi:
