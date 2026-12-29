@@ -2968,11 +2968,12 @@ def api_telefon_burgaz_isik():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "6862322ca486149e0ad3ef07e7959443046408da44662894ffe85500661582a0"
+KOY3D_SHA = "9f9fc1c95d2a8ef7959d882653566683c932fb6cc75af7fd145635e736d39630"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
                                                    "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp",
-                                                   "_bos.webp", "_beyaz_uzak.webp", "_beyaz_yakin.webp", "_gri_uzak.webp", "_kisi.webp")} | {"maske.png", "cardak.webp"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
+                                                   "_bos.webp", "_beyaz_uzak.webp", "_beyaz_yakin.webp", "_gri_uzak.webp", "_kisi.webp",
+                                                   "_yol_b.jpg", "_pveranda_b.jpg", "_bahce_b.jpg", "_vsacak_b.jpg")} | {"maske.png", "cardak.webp"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
 def koy3d_surum():
