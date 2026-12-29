@@ -1252,6 +1252,10 @@ def get_devices(force=False):
         track_pump(devs, now)
     except Exception:  # noqa: BLE001
         pass
+    try:
+        _koy_kapi_bak(devs, now)
+    except Exception:  # noqa: BLE001
+        pass
     for key, (name, ds) in outage_sites(devs).items():   # hangi evde: "Köy" / "Lüleburgaz ev" (Burgaz ekrani icin)
         for d in ds:
             d["site"] = name
@@ -3046,6 +3050,49 @@ KOY3D_COK = {"mcam": (("müşteminat 2", "switch_3"), ("müşteminat", "switch_1
 KOY3D_SU = {"cim1": "cim 1", "cim2": "cim 2", "cit": "cit", "sebze": "sebze", "musluk": "musl"}
 
 
+# Koy evinin verandadaki kapisi (Mert 2026-12-29): gorselde yesil / kirmizi, yaninda en son acildigi saat
+KOY_KAPI_PATH = os.path.join(DATA_DIR, "koy_ev_kapi.json")
+_koy_kapi = {"d": None, "dene": 0}
+
+
+def koy_ev_kapisi(devs):
+    return next((d for d in devs if "door_open" in d and "tank" not in d and is_koy(d["name"]) and "garaj" not in lower_tr(d["name"])), None)
+
+
+def _koy_kapi_gecmis(did):
+    """Evim kendisi hic gormediyse son acilmayi bir kez Tuya kaydindan (en fazla 7 gun) alir."""
+    try:
+        now_ms = int(time.time() * 1000)
+        logs = cloud.report_logs(did, "doorcontact_state", now_ms - 7 * 86400 * 1000, now_ms)
+        hits = [int(x.get("event_time", 0)) // 1000 for x in logs if str(x.get("value")).lower() in ("true", "1")]
+        if hits and not _koy_kapi["d"].get("son"):
+            _koy_kapi["d"]["son"] = max(hits)
+            _save_json(KOY_KAPI_PATH, _koy_kapi["d"])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _koy_kapi_bak(devs, now):
+    d = koy_ev_kapisi(devs)
+    if not d:
+        return
+    if _koy_kapi["d"] is None:
+        _koy_kapi["d"] = _load_json(KOY_KAPI_PATH)
+    k = _koy_kapi["d"]
+    if d["online"]:
+        acik = bool(d["door_open"])
+        if acik != k.get("acik"):
+            if acik and "acik" in k:
+                k["son"] = int(now)
+            k["acik"] = acik
+            _save_json(KOY_KAPI_PATH, k)
+    if not k.get("son") and not DEMO and now > _koy_kapi["dene"]:
+        _koy_kapi["dene"] = now + 6 * 3600
+        threading.Thread(target=_koy_kapi_gecmis, args=(d["id"],), daemon=True).start()
+    if k.get("son"):
+        d["last_open"] = k["son"]
+
+
 @app.route("/api/anne/koy3d")
 @login_required
 def api_anne_koy3d():
@@ -3097,8 +3144,9 @@ def api_anne_koy3d():
                                 "tl": round(b["kwh_today"] * b["price"], 2) if b.get("kwh_today") is not None and b.get("price") else None}
     g = koy_analizor()   # koyun genel anlik akimi (Mert 2026-12-26)
     koy = None if not g else {"a": g.get("current") if g.get("online") else None}
+    ek = koy_ev_kapisi(devs) or {}
     canli = _koy3d_canli()   # Mert 2026-12-29: gercek arabalar ve insanlar telefonlarda da
-    return jsonify(v=koy3d_surum(), arac=canli if canli["var"] else None, koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    return jsonify(v=koy3d_surum(), arac=canli if canli["var"] else None, evkapi=ek["door_open"] if ek.get("online") else None, evkapi_t=ek.get("last_open"), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
