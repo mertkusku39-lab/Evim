@@ -602,6 +602,8 @@ AYARLAR = [
      "Hava karanlıkken (gün batımından yaklaşık 20 dakika sonra başlar, sabah aydınlanınca biter; yaz kış kendi ayarlanır) köy garaj kapısı ekrandan ya da telefondan açılınca Bahçe RGB ampulü 30 saniye kırmızı yanar, sonra sarı %100 yanık kalır."),
     ("garaj_kapi_bildirim", "Arka plan", "Köy garaj kapısı açıldı / kapandı bildirimi",
      "Garaj kapısı açılınca, kapanınca, 10, 30, 60 dakika açık kalınca ve araba geçince telefona bildirim gelir. Kapatılırsa sadece bildirim gelmez, rapora yazılmaya devam eder."),
+    ("koy_canli", "Köy ekranı", "Köy görselinde gerçek arabalar ve insanlar",
+     "Bahçe kamerası araba yolunda gri ya da beyaz araba görürse görselde o yere araba konur, yoksa yol boş görünür. Görülen insanlar durdukları yerde figür olarak gösterilir, kim oldukları tanınmaz. Karanlıkta arabalar son haliyle kalır. \"Kameraları izle\" açık olmalı."),
     ("garaj_kapi", "Arka plan", "Köy garaj kapısını izle",
      "Kümes kamerasının canlı görüntüsünde garaj kapısı izlenir; açılma, kapanma ve geçen araba uygulamaya ve rapora yazılır. Gece de çalışır; gece görüntü siyah beyaz olduğu için arabanın rengi yazılmaz. \"Kameraları izle\" açık olmalı."),
     ("burcin_duzen", "Arka plan", "Burçin'in fotoğraflarını tek klasörde topla",
@@ -1539,6 +1541,7 @@ def api_ev_fatura_okuma():
 import datetime  # noqa: E402
 import dav  # noqa: E402
 import garaj_kapi  # noqa: E402
+import koy_canli  # noqa: E402
 import gaz  # noqa: E402
 GAZ = gaz.Gaz(os.path.join(HERE, "veri", "gaz.json"))
 
@@ -2965,10 +2968,11 @@ def api_telefon_burgaz_isik():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "a6bf8c946b4127d9652e015fcaf328d8b3400156fca6ff85570998ee358c6dd8"
+KOY3D_SHA = "6862322ca486149e0ad3ef07e7959443046408da44662894ffe85500661582a0"
 KOY3D_MAX = 4 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
-                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp")} | {"maske.png"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
+                                                   "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp",
+                                                   "_bos.webp", "_beyaz_uzak.webp", "_beyaz_yakin.webp", "_gri_uzak.webp", "_kisi.webp")} | {"maske.png", "cardak.webp"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
 def koy3d_surum():
@@ -3012,6 +3016,17 @@ def koy3d_resim():
 @login_required
 def api_koy3d():
     return jsonify(v=koy3d_surum())
+
+
+@app.route("/api/koy3d/canli")
+@login_required
+def api_koy3d_canli():
+    """Koy ekrani: bahce kamerasinin su an gordugu arabalar ve insanlar (koy_canli.py). Resimler henuz gelmediyse bos."""
+    if not (ayar("koy_canli") and ayar("kamera_tanima")) or koy3d_surum() != KOY3D_SHA[:8]:
+        return jsonify(var=False)
+    d = KCANLI.durum()
+    d["arac"] = d["arac"] if d["var"] else None
+    return jsonify(d)
 
 
 # gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)
@@ -9691,9 +9706,33 @@ def _garaj_araba_bak(t0, t1):
         if ilk["doygun"] < 8:      # gece goruntusu siyah beyaz: renk soylenemez
             x["renk"] = "bir"
         GKAPI.araba_ekle(x["t0"], x["renk"], x["yon"])
+        if x["yon"] == "çıktı":
+            KCANLI.cikti()
         if ayar("garaj_kapi_bildirim"):
             bildirim(f"{x['renk'][0].upper()}{x['renk'][1:]} araba {x['yon']}", f"Köy garaj kapısı · saat {GKAPI.saat(x['t0'])}", "garaj-araba", sayfa="kam")
         _tanima_olay_kaydet(cid, "Kümes kamerası", {"car": x["p"]}, x["kare"], t=x["t0"])
+
+
+# --- Koy gorselindeki gercek arabalar ve insanlar (Mert 2026-12-29), ayrintisi koy_canli.py'de
+KCANLI_PATH = os.path.join(DATA_DIR, "koy_canli.json")
+KCANLI = koy_canli.KoyCanli(lambda kare, kutular, esler: TANIMA.istek({"mod": "arac", "kutular": kutular, "esler": [bool(e) for e in esler]},
+                                                                      [kare] + [e for e in esler if e]))
+KCANLI.yukle(_load_json(KCANLI_PATH))
+_kcanli_son = {"d": KCANLI.sakla()}
+
+
+def _koy_canli_kare(cid, ad, kare, bulunan):
+    if not ayar("koy_canli"):
+        return
+    if "bahce" in lower_tr(ad).replace("ç", "c"):
+        KCANLI.insanlar("bahce", bulunan)
+        KCANLI.arabalar(kare, IZCI.zayif)
+        d = KCANLI.sakla()
+        if {k: y["renk"] for k, y in d.items()} != {k: y["renk"] for k, y in _kcanli_son["d"].items()}:
+            _kcanli_son["d"] = d
+            _save_json(KCANLI_PATH, d)
+    elif _kumes_kam(ad):
+        KCANLI.insanlar("kumes", bulunan)
 
 
 def _garaj_araba_loop():
@@ -9772,7 +9811,14 @@ def _kumes_esik(cid, ad, x):
     return 0.4 if (y + h) < o["boy"][1] * 0.5 and h > 1.5 * w else None
 
 
-IZCI.kare_cb = _garaj_kare
+def _kare_bak(cid, ad, kare, bulunan):
+    try:
+        _koy_canli_kare(cid, ad, kare, bulunan)
+    finally:
+        _garaj_kare(cid, ad, kare, bulunan)
+
+
+IZCI.kare_cb = _kare_bak
 IZCI.esik_cb = _kumes_esik
 IZCI.ara_cb = _izci_ara
 
@@ -9901,6 +9947,7 @@ def _rapor_ev(t0):
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("kumes_insan", lambda: IZCI.kumes_ham)
+    ekle("koy_canli", lambda: dict(KCANLI.durum(), acik=ayar("koy_canli"), son=[{k: y[k] for k in ("renk", "son", "yok", "hic", "oy")} for y in KCANLI.yerler.values()], karanlik=KCANLI.gece))
     ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi"), araba_bakis=_garaj_gec["son"], kay=_garaj_gec["kay"]))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})

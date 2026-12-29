@@ -87,6 +87,8 @@ def _isci(model):
     def coz(veri, renk=True):
         return cv2.imdecode(np.frombuffer(veri, np.uint8), cv2.IMREAD_COLOR if renk else cv2.IMREAD_GRAYSCALE)
 
+    zayif = []
+
     def tani(img):
         h, w = img.shape[:2]
         r = 640 / max(h, w)
@@ -96,6 +98,7 @@ def _isci(model):
         kutu[dy:dy + nh, dx:dx + nw] = cv2.resize(img, (nw, nh))
         net.setInput(cv2.dnn.blobFromImage(kutu, 1 / 255.0, (640, 640), swapRB=True))
         o = net.forward()[0]
+        ham = o[o[:, 4] > 0.15]
         o = o[o[:, 4] > 0.25]
         boxes, puan, sinif = [], [], []
         for row in o:
@@ -107,8 +110,37 @@ def _isci(model):
             boxes.append([int((cx - bw / 2 - dx) / r), int((cy - bh / 2 - dy) / r), int(bw / r), int(bh / r)])
             puan.append(p)
             sinif.append(c)
+        zayif.clear()   # %15-30 emin olunan araclar: uzakta, dallarin arkasinda park etmis araba (koy_canli.py)
+        for row in ham:
+            c = int(np.argmax(row[5:]))
+            p = float(row[4] * row[5 + c])
+            if COCO[c] in ("car", "truck", "bus") and p >= 0.15:
+                cx, cy, bw, bh = row[:4]
+                zayif.append({"s": COCO[c], "p": round(p, 2), "k": [int((cx - bw / 2 - dx) / r), int((cy - bh / 2 - dy) / r), int(bw / r), int(bh / r)]})
+        zayif[:] = sorted(zayif, key=lambda x: -x["p"])[:12]
         return [{"s": COCO[sinif[int(i)]], "p": round(puan[int(i)], 2), "k": boxes[int(i)]}
                 for i in (cv2.dnn.NMSBoxes(boxes, puan, 0.3, 0.45) if boxes else [])]
+
+    def arac_olc(kare, kutular, esler):
+        """Park yerleri: kutunun icindeki ortanca renk ve ayni yerin eski karesine benzerligi (-1..1)."""
+        img, r, b = coz(kare), [], []
+        k8 = img[::8, ::8].astype(int)
+        for k, e in zip(kutular, esler):
+            if not k:
+                r.append(None)
+                b.append(None)
+                continue
+            x, y, w, h = [max(0, int(v)) for v in k]
+            c = img[y + int(h * .35):y + max(1, int(h * .7)), x + int(w * .2):x + max(1, int(w * .8))].reshape(-1, 3)
+            r.append([round(float(v)) for v in np.median(c, axis=0)] if len(c) else None)
+            es = coz(e, False) if e else None
+            if es is None or es.shape != img.shape[:2] or not len(c):
+                b.append(None)
+                continue
+            p, q = [cv2.GaussianBlur(g[y:y + h, x:x + w], (5, 5), 0).astype(np.float32) for g in (es, cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))]
+            p, q = p - p.mean(), q - q.mean()
+            b.append(round(float((p * q).mean() / (p.std() * q.std() + 1e-3)), 3))
+        return {"r": r, "b": b, "doygun": round(float((k8.max(axis=2) - k8.min(axis=2)).mean()), 1), "isik": round(float(k8.mean()), 1)}
 
     def fark(j1, j2, kutu, maske=()):
         a, b = coz(j1, False), coz(j2, False)
@@ -173,8 +205,15 @@ def _isci(model):
                     else:
                         kay = [0, 0, kay[2]]
                 cevap = dict(renk_olc(img, kutular, np), ok=[], kay=kay)
+            elif ist.get("mod") == "arac":   # koy_canli.py: ilk kare simdiki, sonrakiler park yerlerinin eski kareleri
+                esler, i = [], 1
+                for var in ist["esler"]:
+                    esler.append(kareler[i] if var else None)
+                    i += bool(var)
+                cevap = dict(arac_olc(kareler[0], ist["kutular"], esler), ok=[])
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
+                cevap["zayif"] = list(zayif)
         except Exception as e:  # noqa: BLE001
             cevap = {"hata": str(e)}
         out.write(json.dumps(cevap).encode() + b"\n")
@@ -556,6 +595,7 @@ class KameraIzci:
         self.gorus_cb = None    # fn(cid, ad, insan, belki): surekli izlenen kameranin her bakisi (kumes gece isigi)
         self.kumes_ham = []
         self.esik_cb = None     # fn(cid, ad, x): bu bulgu icin kac puan yeter (yoksa ESIK); kumeste uzaktaki insan icin
+        self.zayif = []
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.ara_cb = None      # fn(ad, sn) -> sn: bakis araligi (gece kumese daha sik bakilir)
         self.bebek = {"durum": "kapalı", "kamera": None, "sakin_bas": None, "son_kare": None, "son_kutu": None,
@@ -768,7 +808,9 @@ class KameraIzci:
             if kare is None or kare is k_son:
                 self.surekli_durum[ad] = {"t": int(now), "not": sk.teshis()}
                 continue
-            hepsi = self.t.tani(kare)
+            cevap = self.t.istek({"mod": "tani"}, [kare])
+            hepsi = cevap["ok"]
+            self.zayif = cevap.get("zayif") or []   # kare_cb okur
             if self.kare_cb:
                 try:
                     self.kare_cb(cid, ad, kare, hepsi)

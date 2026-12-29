@@ -2,7 +2,7 @@
    Ev gorseli depoda DEGIL (depo herkese acik): sadece sunucuda veri/koy3d/ icinde, /koy3d/resim?ad=... giris yapana verir.
    Her lamba grubu taban resmin ustune "screen" katmani olarak biner. Koordinatlar 2200x1720 gorsel pikseli. */
 (function () {
-  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230]};
+  const W = 2200, H = 1720, META = {"d_bahce": [240, 536, 1816, 880], "d_yol": [56, 632, 760, 1072], "d_agac": [304, 1256, 240, 360], "d_spot": [360, 408, 576, 304], "d_kanarya": [464, 280, 152, 160], "d_projektor": [616, 304, 432, 560], "d_pveranda": [104, 496, 368, 472], "d_pkumes1": [1160, 760, 456, 328], "d_pkumes2": [1344, 1016, 520, 344], "d_psacak": [1256, 656, 592, 624], "d_aplik": [1248, 680, 216, 224], "d_mcam": [1224, 656, 272, 288], "d_vsacak": [304, 496, 456, 384], "n_bahce": [72, 504, 2064, 1040], "n_yol": [40, 576, 960, 1136], "n_agac": [264, 1224, 352, 424], "n_spot": [304, 352, 672, 392], "n_kanarya": [432, 256, 224, 208], "n_projektor": [520, 280, 616, 656], "n_pveranda": [56, 488, 472, 560], "n_pkumes1": [1080, 744, 616, 400], "n_pkumes2": [1248, 968, 728, 488], "n_psacak": [1224, 640, 632, 640], "n_aplik": [1224, 664, 248, 264], "n_mcam": [1168, 632, 344, 336], "n_vsacak": [248, 488, 568, 1224], "d_on": [340, 1100, 1800, 560], "d_kapi": [392, 1370, 384, 230], "d_yaya": [800, 1370, 112, 230], "n_on": [340, 1100, 1800, 560], "n_kapi": [392, 1370, 384, 230], "n_yaya": [800, 1370, 112, 230], "d_bos": [180, 668, 212, 240], "d_beyaz_uzak": [300, 972, 352, 448], "d_beyaz_yakin": [196, 676, 224, 296], "d_gri_uzak": [312, 1012, 264, 292], "n_bos": [180, 668, 212, 240], "n_beyaz_uzak": [300, 972, 352, 448], "n_beyaz_yakin": [196, 676, 224, 296], "n_gri_uzak": [312, 1012, 264, 292], "cardak": [256, 852, 504, 560]};
   const HIT = {"bahce": [[529, 917], [1171, 829], [1362, 951], [603, 988], [1617, 1056], [780, 1172], [1747, 1175], [424, 715], [918, 615]], "yol": [[202, 769], [283, 967], [376, 1215], [475, 1433]], "agac": [[421, 1379], [471, 1500]], "spot": [[823, 505], [640, 590], [480, 620]], "kanarya": [[545, 355]], "projektor": [[704, 385]], "pveranda": [[372, 577]], "pkumes1": [[1452, 826]], "pkumes2": [[1758, 1094]], "psacak": [[1306, 695], [1363, 744], [1424, 797], [1489, 854], [1560, 915], [1637, 982], [1720, 1054], [1811, 1134]], "aplik": [[1338, 748], [1389, 793]], "mcam": [[1310, 720], [1412, 822]], "vsacak": [[437, 561], [481, 555], [526, 549], [570, 543], [615, 537], [659, 532], [704, 526]]}, HR = { bahce: 42, yol: 44, agac: 74, spot: 78, kanarya: 78, projektor: 46, pveranda: 46, pkumes1: 46, pkumes2: 46, psacak: 34, vsacak: 30, aplik: 26, mcam: 32 };
   const DOKUNMAZ = ["aplik", "mcam"];   // sadece gosterir, dokununca bir sey olmaz (Mert 2026-12-27); yandaki projektor de yanlislikla acilmaz
   const SIG = {"kuyu": [898, 559], "depo": [1100, 497], "hazir": [1015, 550], "calisiyor": [1033, 547]};
@@ -131,6 +131,8 @@
   const CSS = `.k3{position:relative;line-height:0;overflow:hidden;isolation:isolate;cursor:pointer;background:#e0dbd8}.k3.gece{background:#2a3344}.k3 .k3t{display:block;width:100%;height:auto}
   .k3 img.k3l,.k3 canvas,.k3 svg{position:absolute;pointer-events:none}.k3 svg{left:0;top:0;width:100%;height:100%;pointer-events:auto;touch-action:manipulation}
   .k3 .k3s{mix-blend-mode:screen;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}.k3 .k3s.on{opacity:1;visibility:visible;transition:opacity .5s}
+  .k3 img.k3a{opacity:0;transition:opacity .8s}.k3 img.k3a.on{opacity:1}
+  .k3 .k3e{position:absolute;pointer-events:none;transform:translate(-50%,-100%);line-height:1;white-space:nowrap;font-size:13px;font-weight:600;color:#f3f6fb;background:rgba(22,31,48,.92);box-shadow:inset 0 0 0 1px rgba(150,185,235,.4);border-radius:8px;padding:5px 9px}.k3 .k3e[hidden]{display:none}.k3 .k3kisi{transform:translate(-50%,0);box-shadow:inset 0 0 0 1px rgba(95,240,168,.8);color:#8ff5c0}
   .k3 .yan{animation:k3yan 1.2s ease-in-out infinite}@keyframes k3yan{0%,100%{opacity:1}50%{opacity:.3}}`;
   const pct = (el, m) => { el.style.left = m[0] / W * 100 + "%"; el.style.top = m[1] / H * 100 + "%"; el.style.width = m[2] / W * 100 + "%"; el.style.height = m[3] / H * 100 + "%"; };
   const RENK = { yesil: ["#d9ffe6", "#2ed573", "#0f7a34"], kirmizi: ["#ffd9d2", "#f0392b", "#8e120d"], turuncu: ["#fff0d0", "#ffa726", "#a85c05"], sonuk: ["#c9ced4", "#7d8791", "#3c444d"] };
@@ -138,10 +140,13 @@
   // olay: {lamba(ad), kapi(), yaya(), su(ad), bilgi(ad)} - verilmeyen alan dokunulmaz olur
   window.Koy3D = function (kutu, surum, olay) {
     if (!document.getElementById("k3css")) { const s = document.createElement("style"); s.id = "k3css"; s.textContent = CSS; document.head.appendChild(s); }
-    const url = ad => `/koy3d/resim?ad=${ad}&v=${surum}`, UZ = ad => ad + (/_(on|kapi|yaya)$/.test(ad) ? ".webp" : ".jpg");
+    const url = ad => `/koy3d/resim?ad=${ad}&v=${surum}`, UZ = ad => ad + (/_(on|kapi|yaya|bos|kisi|(gri|beyaz)_(uzak|yakin))$|^cardak$/.test(ad) ? ".webp" : ".jpg");
     kutu.classList.add("k3"); kutu.innerHTML = "";
     const ekle = (tag, cls, m) => { const e = document.createElement(tag); e.className = cls; if (m) pct(e, m); kutu.appendChild(e); return e; };
     const taban = ekle("img", "k3t"); taban.width = 1650; taban.height = 1290; taban.alt = "Köy evi";
+    // Mert 2026-12-29: araba yolunda kameranin gordugu arabalar durur. Taban resimde evin yaninda gri araba zaten var; yoksa bos yol parcasi onu orter
+    const AR = {}; for (const y of ["bos", "yakin", "uzak"]) AR[y] = ekle("img", "k3l k3a");
+    const AE = {}; for (const y of ["yakin", "uzak"]) { const e = AE[y] = ekle("div", "k3e"); e.hidden = true; }
     const SB = [130, 440, 1640, 1130], KB = [330, 1350, 860, 320], SO = .5, KO = .75;
     const su = ekle("canvas", "", SB), isik = {};
     for (const ad in HIT) isik[ad] = ekle("img", "k3l k3s");
@@ -156,6 +161,8 @@
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, boru.width, boru.height); c.drawImage(bos, 0, 0); c.setTransform(BO, 0, 0, BO, -BB[0] * BO, -BB[1] * BO); boruSu(c, bN, dolu, t, mod === "n");
       if (on.hazir) { c.globalCompositeOperation = "destination-out"; c.drawImage(on, q[0], q[1], q[2], q[3]); c.globalCompositeOperation = "source-over"; }   // on duvar ve direkler borunun onunde
     }
+    const KC = [130, 420, 1700, 1180], KK = .6, kis = olay.kisi ? ekle("canvas", "", KC) : null, KE = kis ? ekle("div", "k3e k3kisi") : null; let kisiler = {}, kisiZ = null;
+    if (kis) { kis.width = KC[2] * KK; kis.height = KC[3] * KK; KE.hidden = true; }
     const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
     let h = `<svg viewBox="0 0 ${W} ${H}"><defs>` + Object.keys(RENK).map(r => `<radialGradient id="k3${r}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${RENK[r][0]}"/><stop offset=".45" stop-color="${RENK[r][1]}"/><stop offset="1" stop-color="${RENK[r][2]}"/></radialGradient>`
       + `<radialGradient id="k3h${r}"><stop offset="0" stop-color="${RENK[r][1]}" stop-opacity=".75"/><stop offset=".4" stop-color="${RENK[r][1]}" stop-opacity=".25"/><stop offset="1" stop-color="${RENK[r][1]}" stop-opacity="0"/></radialGradient>`).join("") + "</defs>";
@@ -204,6 +211,43 @@
       if (evre("kapi") || evre("yaya") || adim.son) { adim.son = !!(evre("kapi") || evre("yaya")); kapiCiz(); is = true; if (olay.evre) olay.evre(evre("kapi"), evre("yaya")); }
       zaman = akan || is ? setTimeout(adim, boru ? 50 : 80) : null;
     }
+    /* ---- arabalar ve insanlar ---- */
+    function aracCiz() {
+      const a = D.arac, R = a && a.arac, m = mod;
+      const koy = (e, ad) => { if (!ad) { e.classList.remove("on"); return; } const u = url(ad + ".webp"); if (e.dataset.u !== u) { e.dataset.u = u; pct(e, META[ad]); e.onload = () => e.classList.toggle("on", e.dataset.u === u && !!e.dataset.ac); e.src = u; } else e.classList.add("on"); };
+      const hedef = R ? { bos: R.yakin !== "gri" && R.yakin !== "belirsiz" ? m + "_bos" : "", yakin: R.yakin === "beyaz" ? m + "_beyaz_yakin" : "", uzak: R.uzak ? `${m}_${R.uzak === "beyaz" ? "beyaz" : "gri"}_uzak` : "" } : {};
+      for (const y in AR) { AR[y].dataset.ac = hedef[y] ? "1" : ""; koy(AR[y], hedef[y]); }
+      const YE = { yakin: [272, 690], uzak: [495, 1328] };
+      for (const y in AE) { const c = R && R[y], ad = c && ((olay.aracAd || {})[c] || "Araba"); AE[y].hidden = !c; if (c) { AE[y].textContent = ad; AE[y].style.left = YE[y][0] / W * 100 + "%"; AE[y].style.top = YE[y][1] / H * 100 + "%"; } }
+    }
+    function kisiAdim() {
+      kisiZ = null; if (!kutu.isConnected || !kutu.offsetParent || document.hidden) { kisiZ = setTimeout(kisiAdim, 1000); return; }
+      const L = Object.values(kisiler), img = getir(mod + "_kisi"), c = kis.getContext("2d"), t = performance.now() / 1000; let yuru = false;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, kis.width, kis.height);
+      if (!L.length) { KE.hidden = true; return; }
+      c.setTransform(KK, 0, 0, KK, -KC[0] * KK, -KC[1] * KK); c.imageSmoothingQuality = "high";
+      L.sort((a, b) => a.y - b.y).forEach(p => {
+        const dx = p.hx - p.x, dy = p.hy - p.y, u = Math.hypot(dx, dy), v = Math.min(u, Math.max(1.1, u / 4) * .066);
+        if (u > .12) {
+          p.x += dx / u * v; p.y += dy / u * v; p.yol += v; yuru = true;
+          const a = Math.atan2(-(s2 * dx + c2 * dy), c2 * dx - s2 * dy), e = Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a)); p.a += e * .25;
+        }
+        const q = pr(p.x, p.y, 0), BOY = 1.3, m = q[2] * BOY; p.ekr = q;
+        for (const j of [0, .5]) { const z = (t * .5 + j) % 1; c.strokeStyle = `rgba(${mod === "n" ? "110,240,225" : "255,255,255"},${.8 * (1 - z)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(q[0], q[1], m * (.3 + .7 * z), m * (.3 + .7 * z) * .47, 0, 0, 7); c.stroke(); }
+        if (!img.hazir) return;
+        const sw = img.naturalWidth / 8, sh = img.naturalHeight / 16, h = ((Math.round(p.a / (Math.PI / 8)) % 16) + 16) % 16, f = u > .12 ? Math.floor(p.yol / (1.45 * BOY) * 8) % 8 : 2, o = m / 101.5;
+        c.drawImage(img, f * sw, h * sh, sw, sh, q[0] - 99 * o, q[1] - 206.4 * o, 198 * o, 264 * o);
+      });
+      c.globalCompositeOperation = "destination-out"; const on = getir(mod + "_on"), cd = getir("cardak"), a = META[mod + "_on"], b = META.cardak;
+      if (on.hazir) c.drawImage(on, a[0], a[1], a[2], a[3]); if (cd.hazir) c.drawImage(cd, b[0], b[1], b[2], b[3]); c.globalCompositeOperation = "source-over";
+      const ilk = L[L.length - 1].ekr; KE.hidden = false; KE.textContent = L.length + " kişi"; KE.style.left = ilk[0] / W * 100 + "%"; KE.style.top = (ilk[1] + ilk[2] * .75) / H * 100 + "%";
+      kisiZ = setTimeout(kisiAdim, yuru ? 66 : 120);
+    }
+    function kisiCiz() {
+      if (!kis || !mod) return;
+      const yeni = {}; ((D.arac || {}).kisi || []).forEach(([no, x, y]) => { const e = kisiler[no]; yeni[no] = e ? Object.assign(e, { hx: x, hy: y }) : { x, y, hx: x, hy: y, a: -Math.PI / 2, yol: 0 }; });
+      const once = Object.keys(kisiler).length; kisiler = yeni; if ((once || Object.keys(yeni).length) && !kisiZ) kisiAdim();
+    }
     const baslat = () => { if (!zaman) zaman = setTimeout(adim, 0); };
     return {
       evre,
@@ -222,6 +266,7 @@
           const [v, a, b, y] = S[ad], r = v === true ? a : v === false ? b : "sonuk", g = kutuSvg.querySelector(`[data-s="${ad}"]`);
           g.lastChild.setAttribute("fill", `url(#k3${r})`); g.firstChild.setAttribute("fill", r === "sonuk" ? "none" : `url(#k3h${r})`); g.setAttribute("class", v === true && y ? "yan" : "");
         }
+        aracCiz(); kisiCiz();
         if (Object.keys(SU).some(z => D.su[z] || guc[z] > .02)) baslat();
       },
     };
