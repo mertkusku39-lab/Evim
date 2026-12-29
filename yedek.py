@@ -7,6 +7,7 @@ import time
 import zipfile
 
 YER = "/mnt/evim-yedek"
+IKINCI = "/mnt/evim-disk"      # Mert 2026-12-29: 64 GB'lik disk cikinca yedek buyuk USB diskte kendi klasorune yazilir; oteki dosyalara dokunulmaz
 KLASOR = "Evim yedek"
 ATLA_KLASOR = {"dosyalar", "dosyalar_cop", "dosyalar_kucuk", "rapor_kare", "kayitlar", "koy3d"}
 ATLA_SON = (".onnx", ".tmp", ".yedek")
@@ -17,24 +18,34 @@ durum = {"hata": None}
 
 
 def takili():
+    """64 GB'lik yedek diski takili mi."""
     return os.path.ismount(YER)
+
+
+def yer():
+    """Yedegin yazilacagi disk: once yedek diski, yoksa buyuk USB disk, o da yoksa None."""
+    return YER if takili() else IKINCI if os.path.isdir(YER) and os.path.ismount(IKINCI) else None
+
+
+def klasor():
+    return os.path.join(yer() or YER, KLASOR)
 
 
 def liste():
     try:
-        return sorted(f for f in os.listdir(os.path.join(YER, KLASOR)) if AD.match(f))
+        return sorted(f for f in os.listdir(klasor()) if AD.match(f))
     except OSError:
         return []
 
 
 def bilgi():
     """Dosyalarim'daki satir icin: None = yedek diski hic kurulmamis."""
-    if not takili():
+    if not yer():
         return {"yok": True} if os.path.isdir(YER) else None
     son = (liste() or [None])[-1]
-    out = {"hata": durum["hata"]}
+    out = {"hata": durum["hata"], "ikinci": not takili()}
     if son:
-        p = os.path.join(YER, KLASOR, son)
+        p = os.path.join(klasor(), son)
         try:
             out.update(son=int(os.path.getmtime(p)), boyut=os.path.getsize(p), adet=len(liste()))
         except OSError:
@@ -44,7 +55,7 @@ def bilgi():
 
 def al(kok, gun, atla_yol=lambda p: False):
     """kok = Evim klasoru, gun = 'YYYY-AA-GG'. Once .yarim dosyaya yazar, saglamsa adini verir."""
-    hedef = os.path.join(YER, KLASOR)
+    hedef = klasor()
     os.makedirs(hedef, exist_ok=True)
     son, gec = os.path.join(hedef, f"evim-{gun}.zip"), os.path.join(hedef, ".yarim.zip")
     veri = os.path.join(kok, "veri")
@@ -79,25 +90,26 @@ def al(kok, gun, atla_yol=lambda p: False):
     return son
 
 
-def eskit():
+def eskit(kls=None):
     """Son 30 yedek + her ayin ilk yedeginden 12 tane kalir. Sadece kendi yazdigi adlara dokunur."""
-    L, aylar = liste(), {}
+    kls, aylar = kls or klasor(), {}
+    L = liste()
     for f in L:
         aylar.setdefault(f[:12], f)
     tut = set(L[-GUN:]) | {aylar[a] for a in sorted(aylar)[-AY:]}
     for f in L:
         if f not in tut:
-            os.remove(os.path.join(YER, KLASOR, f))
+            os.remove(os.path.join(kls, f))
     L = liste()
-    while len(L) > 1 and sum(os.path.getsize(os.path.join(YER, KLASOR, f)) for f in L) > ENCOK:
-        os.remove(os.path.join(YER, KLASOR, L.pop(0)))
+    while len(L) > 1 and sum(os.path.getsize(os.path.join(kls, f)) for f in L) > ENCOK:
+        os.remove(os.path.join(kls, L.pop(0)))
 
 
 def dongu(kok, simdi, atla_yol=lambda p: False, bekle=600):
     time.sleep(120)
     while True:
         try:
-            if takili():
+            if yer():
                 t = simdi()
                 gun = t.strftime("%Y-%m-%d")
                 L = liste()

@@ -5736,7 +5736,7 @@ def _pump_onar(p, fiyat):
     simdi, kaynak, kuyu = time.time(), [], {}
     iz = _pump_onarim
     try:
-        kls = os.path.join(YEDEK.YER, YEDEK.KLASOR)
+        kls = YEDEK.klasor()
         for f in YEDEK.liste()[-8:]:
             with zipfile.ZipFile(os.path.join(kls, f)) as z:
                 ad = next((n for n in z.namelist() if n.endswith("veri/hidrofor.json")), None)

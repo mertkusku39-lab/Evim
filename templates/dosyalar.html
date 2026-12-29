@@ -252,7 +252,7 @@ async function yukle() {
       + (j.yedek_disk && j.yedek_disk.top ? "<br>SSD: " + boyut(j.yedek_disk.bos) + " boş (%" + Math.round((1 - j.yedek_disk.bos / j.yedek_disk.top) * 100) + " dolu)" : "")
       + (j.iphone && Date.now() / 1000 - j.iphone.t < 86400 ? "<br>iPhone kopyası: " + ({ liste: "sayılıyor", kopya: "%" + Math.floor(j.iphone.b / Math.max(1, j.iphone.toplam_b) * 100) + " (" + boyut(j.iphone.b) + " / " + boyut(j.iphone.toplam_b) + ")", bitti: "tamam ✓", eksik: esc(j.iphone.eksik) + " dosya eksik", durdu: '<span style="color:#ff8f8f">durdu</span>' }[j.iphone.durum] || "") : "")
       + (j.yedek ? "<br>" + (j.yedek.yok ? '<span style="color:#ff8f8f">Yedek diski takılı değil</span>' : j.yedek.hata ? '<span style="color:#ff8f8f">Yedek alınamadı: ' + esc(j.yedek.hata) + "</span>"
-        : j.yedek.son ? "Son yedek: " + new Date(j.yedek.son * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "İlk yedek birazdan alınacak") : "");
+        : j.yedek.son ? "Son yedek: " + new Date(j.yedek.son * 1000).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + (j.yedek.ikinci ? " (büyük USB diskte)" : "") : "İlk yedek birazdan alınacak") : "");
     if (j.telefon) {
       const gun = n => new Date(Date.now() - n * 864e5).toDateString(), ne = s => { if (!s) return "henüz yok"; const t = new Date(s * 1000), d = t.toDateString(), sa = t.toTimeString().slice(0, 5); return (d === gun(0) ? "Bugün" : d === gun(1) ? "Dün" : t.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })) + " " + sa; };
       const kt = (ad, s) => `<div class="${!s || Date.now() / 1000 - s > 3 * 86400 ? "eski" : ""}">${ad}<b>${ne(s)}</b></div>`;
