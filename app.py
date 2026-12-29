@@ -9716,8 +9716,26 @@ def _garaj_araba_bak(t0, t1):
 
 # --- Koy gorselindeki gercek arabalar ve insanlar (Mert 2026-12-29), ayrintisi koy_canli.py'de
 KCANLI_PATH = os.path.join(DATA_DIR, "koy_canli.json")
-KCANLI = koy_canli.KoyCanli(lambda kare, kutular, esler: TANIMA.istek({"mod": "arac", "kutular": kutular, "esler": [bool(e) for e in esler]},
-                                                                      [kare] + [e for e in esler if e]))
+KCANLI_BOS = os.path.join(DATA_DIR, "koy_canli_bos_%s.jpg")      # araba yerinin bos hali, siyah beyaz gece karesi (kendi alir)
+
+
+def _kcanli_bos_yaz(yer, kare):
+    with open(KCANLI_BOS % yer, "wb") as f:
+        f.write(kare)
+
+
+def _kcanli_bos_oku():
+    out = {}
+    for yer in koy_canli.YERLER:
+        if os.path.exists(KCANLI_BOS % yer):
+            with open(KCANLI_BOS % yer, "rb") as f:
+                out[yer] = f.read()
+    return out
+
+
+KCANLI = koy_canli.KoyCanli(lambda kare, kutular, esler, kay=0: TANIMA.istek({"mod": "arac", "kutular": kutular, "esler": [bool(e) for e in esler], "kay": kay},
+                                                                             [kare] + [e for e in esler if e]),
+                            kapi=lambda: GKAPI.son_acilis(), bos=_kcanli_bos_oku(), bos_yaz=_kcanli_bos_yaz)
 KCANLI.yukle(_load_json(KCANLI_PATH))
 _kcanli_son = {"d": KCANLI.sakla()}
 
@@ -9965,7 +9983,7 @@ def _rapor_ev(t0):
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("kumes_insan", lambda: IZCI.kumes_ham)
-    ekle("koy_canli", lambda: dict(KCANLI.durum(), acik=ayar("koy_canli"), son=[{k: y[k] for k in ("renk", "son", "yok", "hic", "oy")} for y in KCANLI.yerler.values()], karanlik=KCANLI.gece))
+    ekle("koy_canli", lambda: dict(KCANLI.durum(), acik=ayar("koy_canli"), son=[{k: y[k] for k in ("renk", "son", "yok", "hic", "oy")} for y in KCANLI.yerler.values()], karanlik=KCANLI.gece, gece=KCANLI.g["not"], bos=list(KCANLI.bos)))
     ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi"), araba_bakis=_garaj_gec["son"], kay=_garaj_gec["kay"]))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})

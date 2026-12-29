@@ -11,9 +11,16 @@ GOR, GIT = 3, 8          # araba icin: son 6 bakista 3 kez gorulurse var, ust us
 ARA = 12                 # araba olcumu arasi (sn)
 KISI_SN = 20             # son gorulmeden sonra insan bu kadar kalir
 BENZER = 0.55            # park yerinin eski karesiyle benzerligi: bunun ustu "hala orada"
-AYDIN, GUNDUZ = 112, 8   # renk ve "gitti" karari sadece aydinlik, renkli karede; karanlikta son durum tutulur, cikisi garaj kapisi soyler
+AYDIN, GUNDUZ = 112, 8   # renk ve tanima sadece aydinlik, renkli karede; karanlikta yerin goruntusu eski kareyle karsilastirilir (_gece)
 SABAH = 25               # karanliktan sonra elde eski kare yokken bu kadar bakis (~5 dk) beklenir
 HIC = 150                # aydinlikta bu kadar bakis (~30 dk) hic taninmazsa benzerlige bakilmadan gitti
+# Gece (Mert 2026-12-29: "gecede gorursun, renk onemli degil, sabah duzeltirsin"). Olculen kayitlar: siyah beyaz gece karesinde bos yer
+# bos kareye 0.96-0.99, arabali yer 0.44-0.50 benziyor; lambalar yanikken araba gelince / gidince benzerlik 0.41'e, yoksa 0.94+.
+YERLER = {"yakin": [845, 130, 115, 110], "uzak": [670, 70, 170, 95]}     # 960x540 karede
+KONTROL = [420, 330, 260, 170]     # cim ve yol: burasi da degistiyse degisen araba degil isik ya da kamera acisidir
+BOS, DOLU, AYNI, DURGUN = 0.88, 0.70, 0.75, 0.85
+GECE_N = 5               # karar icin ust uste bu kadar ayni bakis (~1 dk)
+KAPI_SN = 900            # kapi kapandiktan sonra gelen araba yerine bu surede gecer
 
 # bahce karesi (0-1) -> dunya metresi (static/koy3d.js pr() ile ayni eksenler). Karsilikli dort nokta: tasli yolun kenari ve cimin uclari
 _KARE = ((715 / 960, 1.0), (490 / 960, 172 / 540), (700 / 960, 118 / 540), (1.0, 235 / 540))
@@ -53,13 +60,17 @@ def yer(x, y):
 
 
 class KoyCanli:
-    def __init__(self, olc=None):
+    def __init__(self, olc=None, kapi=None, bos=None, bos_yaz=None):
         self.olc = olc          # fn(kare, kutular, esler) -> {"r": [[b, g, r], ...], "b": [benzerlik | None, ...], "doygun": x, "isik": x}
         self.kilit = threading.Lock()
         self.yerler = {k: {"renk": None, "son": [], "yok": 0, "hic": 0, "oy": [], "ref": None, "kutu": None, "t": 0} for k in ("yakin", "uzak")}
         self.kisi = {"bahce": [], "kumes": []}   # [{x, y, t}]
         self.t_arac = self.t_bahce = 0
         self.gece = None
+        self.kapi = kapi or (lambda: (None, None))      # fn() -> garaj kapisinin son (acilis, kapanis) ani
+        self.bos, self.bos_yaz = dict(bos or {}), bos_yaz or (lambda k, kare: None)     # yer -> bos halinin siyah beyaz karesi
+        self.g = {"mod": None, "ref": {}, "once": None, "say": {}, "kapi": {}, "cikti": 0, "not": {}}
+        self.t_gunduz, self.sb_kare = 0, None
 
     # ---- arabalar ----
     @staticmethod
@@ -84,26 +95,27 @@ class KoyCanli:
         kutular = [(en[k]["k"] if k in en else self.yerler[k]["kutu"]) for k in self.yerler]
         o = self.olc(kare, kutular, [self.yerler[k]["ref"] for k in self.yerler])
         karanlik = o["doygun"] < GUNDUZ or o["isik"] < AYDIN
+        if karanlik:
+            self._gece(kare, "sb" if o["doygun"] < 3 else "lamba", W, H, now)
+            return
+        self._gun_dogdu(now)
         with self.kilit:
-            self.gece = karanlik
+            self.gece = False
             for i, k in enumerate(self.yerler):
                 y, q, benzer = self.yerler[k], en.get(k), o["b"][i]
                 y["son"] = (y["son"] + [1 if q else 0])[-6:]
                 if q:
                     y["kutu"] = q["k"]
-                    if not karanlik and o["r"][i]:
+                    if o["r"][i]:
                         y["oy"] = (y["oy"] + ["beyaz" if min(o["r"][i]) >= 140 else "gri"])[-7:]
                 if y["renk"] is None:
                     if sum(y["son"]) >= GOR:
-                        y.update(renk=self._renk(y), yok=0, hic=0, t=int(now), ref=None if karanlik else kare)
+                        y.update(renk=self._renk(y), yok=0, hic=0, t=int(now), ref=kare)
                     elif not any(y["son"]):
                         y.update(oy=[], kutu=None, ref=None)
                     continue
                 if y["renk"] == "belirsiz" or len(y["oy"]) >= 3:
                     y["renk"] = self._renk(y) if y["oy"] else y["renk"]
-                if karanlik:
-                    y["ref"] = None
-                    continue
                 duruyor = bool(q) or (benzer is not None and benzer >= BENZER)
                 y["yok"], y["hic"] = 0 if duruyor else y["yok"] + 1, 0 if q else y["hic"] + 1
                 if q or (benzer is not None and benzer >= 0.8):
@@ -119,13 +131,98 @@ class KoyCanli:
     def _renk(y):
         return max(set(y["oy"]), key=y["oy"].count) if y["oy"] else "belirsiz"
 
+    # ---- gece ----
+    def _gece(self, kare, mod, W, H, now):
+        """Karanlikta araba taninmaz (golgeyi araba saniyor), yerin goruntusu karsilastirilir. Siyah beyaz karede bos yerin karesi
+        varsa kesin bakilir; yoksa ve lambalar yanikken yalnizca garaj kapisi acildiysa "degisti" sayilir."""
+        g, ac = self.g, (self.kapi() or (None, None))
+        acilis, kapanis = ac
+        if g["mod"] != mod or not self.gece:
+            g.update(mod=mod, ref={}, once=None, say={})
+        adlar = list(YERLER) + ["kontrol"]
+        olcek = lambda k: [int(k[0] * W / 960), int(k[1] * H / 540), int(k[2] * W / 960), int(k[3] * H / 540)]  # noqa: E731
+        kutu = {a: olcek(YERLER.get(a, KONTROL)) for a in adlar}
+        ist = [("ref", a, g["ref"].get(a)) for a in adlar] + [("once", a, g["once"]) for a in YERLER]
+        if mod == "sb":
+            ist += [("bos", a, self.bos.get(a)) for a in YERLER] + [("bosk", a, self.bos.get(a)) for a in YERLER]
+        o = self.olc(kare, [kutu["kontrol"] if n == "bosk" else kutu[a] for n, a, _ in ist], [e for _, _, e in ist], 3)
+        b = {(n, a): v for (n, a, _), v in zip(ist, o["b"])}
+        with self.kilit:
+            self.gece = True
+            if mod == "sb":
+                self.sb_kare = kare
+            isik = b["ref", "kontrol"] is not None and b["ref", "kontrol"] < AYNI      # lamba yandi / sondu ya da kamera dondu
+            if isik or b["ref", "kontrol"] is None or b["ref", "kontrol"] >= 0.9:
+                g["ref"]["kontrol"] = kare
+            for a in YERLER:
+                y, dolu = self.yerler[a], self.yerler[a]["renk"] is not None
+                y["ref"], yeni = None, None
+                durgun = b["once", a] is not None and b["once", a] >= DURGUN
+                son_kapi = (kapanis or acilis or 0)
+                kapi_yeni = bool(acilis) and g["kapi"].get(a) != acilis and now - son_kapi < KAPI_SN
+                kesin = b.get(("bos", a)) if (b.get(("bosk", a)) or 0) >= DURGUN else None
+                g["not"][a] = [mod, kesin, b["ref", a], b["ref", "kontrol"]]
+                if kesin is not None:
+                    # gelen araba icin kapinin bu yer bosaldigindan beri acilmis olmasi gerekir; giden icin gerekmez
+                    yeni = "bos" if kesin >= BOS and dolu else "dolu" if kesin <= DOLU and not dolu and son_kapi >= y["t"] - 180 and acilis else None
+                elif b["ref", a] is not None and b["ref", a] < AYNI and not isik and kapi_yeni:
+                    yeni = "bos" if dolu else "dolu"
+                if isik:
+                    g["ref"][a], g["say"][a] = kare, 0
+                    if kesin is None:
+                        continue
+                if yeni and durgun:
+                    g["say"][a] = g["say"].get(a, 0) + 1
+                    if g["say"][a] >= GECE_N:
+                        if yeni == "bos":
+                            self._bosalt(y, now)
+                        else:
+                            y.update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, t=int(now))
+                        g["kapi"][a], g["cikti"] = acilis, 0
+                        g["ref"][a], g["say"][a] = kare, 0
+                    continue
+                g["say"][a] = 0
+                if b["ref", a] is None or b["ref", a] >= AYNI or (durgun and not kapi_yeni):
+                    g["ref"][a] = kare
+                # bos karesi yoksa: gunduzden beri kapi hic acilmadiysa ve gunduz bossa bu kare bostur
+                if mod == "sb" and a not in self.bos and not dolu and self.t_gunduz and son_kapi < self.t_gunduz - 180:
+                    self._bos_ogren(a, kare)
+            g["once"] = kare
+            if g["cikti"] and now - g["cikti"] > 240:      # kayit "araba cikti" dedi ama yerlerde degisim gorulemedi: kapi tarafindaki gider
+                k = "uzak" if self.yerler["uzak"]["renk"] else "yakin"
+                if self.yerler[k]["renk"]:
+                    self._bosalt(self.yerler[k], now)
+                    g["ref"].pop(k, None)
+                    g["kapi"][k] = acilis
+                g["cikti"] = 0
+
+    def _bos_ogren(self, a, kare):
+        self.bos[a] = kare
+        self.bos_yaz(a, kare)
+
+    def _gun_dogdu(self, now):
+        """Aydinlik bakis. Gece karesinden ~10 dk sonra yer hala bossa ve kapi acilmadiysa o gece karesi "bos yer" olarak saklanir."""
+        ilk = self.t_gunduz
+        self.t_gunduz = now
+        self.g["cikti"] = 0
+        if self.gece:
+            self.t_sabah = now
+        if not (ilk and self.sb_kare and not self.gece and now - getattr(self, "t_sabah", now) > 600):
+            return
+        acilis, kapanis = self.kapi() or (None, None)
+        if (kapanis or acilis or 0) < self.t_sabah - 300:
+            for a in YERLER:
+                if self.yerler[a]["renk"] is None and not any(self.yerler[a]["son"]):
+                    self._bos_ogren(a, self.sb_kare)
+        self.sb_kare = None
+
     def cikti(self, now=None):
-        """Garaj kapisindan karanlikta bir araba cikti: en son giren (kapi tarafindaki) gider."""
+        """Garaj kapisindan karanlikta bir araba cikti (kayittan). Hangi yerin bosaldigina _gece bakar; goremezse 4 dk sonra kapi tarafindaki gider."""
         now = now or time.time()
         with self.kilit:
-            k = "uzak" if self.yerler["uzak"]["renk"] else "yakin"
-            if self.gece and self.yerler[k]["renk"]:
-                self._bosalt(self.yerler[k], now)
+            acilis = (self.kapi() or (None, None))[0]
+            if self.gece and not (acilis and acilis in self.g["kapi"].values()):
+                self.g["cikti"] = now
 
     # ---- insanlar ----
     def insanlar(self, kam, bulunan, W=960, H=540, now=None):

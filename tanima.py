@@ -121,7 +121,7 @@ def _isci(model):
         return [{"s": COCO[sinif[int(i)]], "p": round(puan[int(i)], 2), "k": boxes[int(i)]}
                 for i in (cv2.dnn.NMSBoxes(boxes, puan, 0.3, 0.45) if boxes else [])]
 
-    def arac_olc(kare, kutular, esler):
+    def arac_olc(kare, kutular, esler, kay=0):
         """Park yerleri: kutunun icindeki ortanca renk ve ayni yerin eski karesine benzerligi (-1..1)."""
         img, r, b = coz(kare), [], []
         k8 = img[::8, ::8].astype(int)
@@ -137,9 +137,16 @@ def _isci(model):
             if es is None or es.shape != img.shape[:2] or not len(c):
                 b.append(None)
                 continue
-            p, q = [cv2.GaussianBlur(g[y:y + h, x:x + w], (5, 5), 0).astype(np.float32) for g in (es, cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))]
-            p, q = p - p.mean(), q - q.mean()
-            b.append(round(float((p * q).mean() / (p.std() * q.std() + 1e-3)), 3))
+            gri, en = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), -1.0
+            for dy in ((-kay, 0, kay) if kay else (0,)):       # kay: kamera birkac piksel oynamis olabilir (gece)
+                for dx in ((-kay, 0, kay) if kay else (0,)):
+                    q = gri[max(0, y + dy):y + dy + h, max(0, x + dx):x + dx + w]
+                    p = es[y:y + q.shape[0], x:x + q.shape[1]]
+                    q = q[:p.shape[0], :p.shape[1]]
+                    p, q = [cv2.GaussianBlur(g, (5, 5), 0).astype(np.float32) for g in (p, q)]
+                    p, q = p - p.mean(), q - q.mean()
+                    en = max(en, float((p * q).mean() / (p.std() * q.std() + 1e-3)))
+            b.append(round(en, 3))
         return {"r": r, "b": b, "doygun": round(float((k8.max(axis=2) - k8.min(axis=2)).mean()), 1), "isik": round(float(k8.mean()), 1)}
 
     def fark(j1, j2, kutu, maske=()):
@@ -210,7 +217,7 @@ def _isci(model):
                 for var in ist["esler"]:
                     esler.append(kareler[i] if var else None)
                     i += bool(var)
-                cevap = dict(arac_olc(kareler[0], ist["kutular"], esler), ok=[])
+                cevap = dict(arac_olc(kareler[0], ist["kutular"], esler, ist.get("kay", 0)), ok=[])
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
                 cevap["zayif"] = list(zayif)
