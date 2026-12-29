@@ -356,8 +356,12 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .tabbar::-webkit-scrollbar { display:none; }
   .tabbar button { flex:none; width:100%; max-width:none; padding:10px 0 8px; border-radius:16px; font-size:9.5px; gap:4px; }
   .tabbar button span { line-height:1.15; text-align:center; }
-  .wrap { padding:20px 12px 40px 76px; max-width:580px; box-sizing:border-box; }
-  .hdr { margin-left:-60px; }
+  .wrap { padding:0 12px 40px 76px; max-width:580px; box-sizing:border-box; }
+  /* Mert 2026-12-29: ustteki "Evim" kismi kaydirinca yerinde kalir; zemini sayfanin zeminiyle ayni, kartlar altindan gecer */
+  .hdr { margin:0 0 8px -60px; padding:20px 0 10px; position:-webkit-sticky; position:sticky; top:0; z-index:5; }
+  .hdr::before { content:""; position:absolute; z-index:-1; top:0; bottom:0; left:-16px; right:-12px; pointer-events:none; background-color:#131b2b; background-repeat:no-repeat; background-size:100vw 100vh;
+    background-image:radial-gradient(circle at 12% 0%, rgba(80,130,255,.28), transparent 46%), radial-gradient(circle at 100% 38%, rgba(170,100,255,.20), transparent 42%), radial-gradient(circle at 0% 100%, rgba(255,130,70,.14), transparent 45%), linear-gradient(170deg, #121a29 0%, #171c2c 50%, #1d1828 100%); }
+  html { scroll-padding-top:128px; } body { overflow-x:visible; }   /* yana tasmayi html keser; body de kesseydi ust kisim sabit durmazdi */
   .toast { bottom:28px; }
   .srow.bosd { border-color:rgba(255,159,67,.4); } .srow.bosd .sl { background:#ff9f43; box-shadow:0 0 8px rgba(255,159,67,.6); } .srow.bosd .sv { color:#ffb56b; }
   .sulr { flex-wrap:wrap; padding:12px 14px; } .sulk { flex:1 1 100%; display:flex; align-items:center; gap:9px; cursor:default; }
@@ -825,7 +829,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </div>
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
-<script src="/static/koy3d.js?v=20"></script>
+<script src="/static/koy3d.js?v=21"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/ev-gorsel.js?v=23"></script>
 <script>
@@ -1815,7 +1819,7 @@ function katAc(kart, ac) {
   document.querySelectorAll(".kat").forEach(x => { x.classList.toggle("acik", x === kart && ac); x.querySelector(".row").setAttribute("aria-expanded", x === kart && ac); });
   if (ac && kart.dataset.k === "kol") { kolN = 8; kolCiz(); }
   if (ac && kart.dataset.k === "rap") rapCiz();
-  if (ac && kart.getBoundingClientRect().top < 0) kart.scrollIntoView({ block: "start" });
+  if (ac && kart.getBoundingClientRect().top < 120) kart.scrollIntoView({ block: "start" });
 }
 let KOL = [], kolN = 8, kolF = "", kolAcik = null, kolParca = 0;
 function kolZaman(t) {

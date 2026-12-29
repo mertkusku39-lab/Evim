@@ -246,7 +246,7 @@
       const koy = (e, ad) => { if (!ad) { e.classList.remove("on"); return; } const u = url(ad + ".webp"); if (e.dataset.u !== u) { e.dataset.u = u; pct(e, META[ad]); e.onload = () => e.classList.toggle("on", e.dataset.u === u && !!e.dataset.ac); e.src = u; } else if (e.complete && e.naturalWidth) e.classList.add("on"); };
       // Mert 2026-12-29: 4 arabaya kadar. ic: evin yanindakinin ilerisi, kapi: sokak kapisinin dibi (o doluysa "uzak" biraz ileri kayar)
       const res = (r, y) => r ? `${m}_${r === "beyaz" ? "beyaz" : "gri"}_${y}` : "";
-      const hedef = R ? { bos: R.yakin !== "gri" && R.yakin !== "belirsiz" ? m + "_bos" : "", ic: res(R.ic, "s1"), yakin: R.yakin === "beyaz" || R.ic ? res(R.yakin, "yakin") : "", uzak: res(R.uzak, R.kapi ? "s3" : "uzak"), kapi: res(R.kapi, "s4") } : {};
+      const hedef = R ? { bos: R.yakin !== "gri" && R.yakin !== "belirsiz" ? m + "_bos" : "", ic: res(R.ic, "s1"), yakin: R.yakin === "beyaz" || R.ic ? res(R.yakin, "yakin") : "", uzak: res(R.uzak, R.kapi ? "s3" : "uzak"), kapi: res(R.kapi, "s4") } : { bos: META[m + "_bos"] ? m + "_bos" : "" };   // bilgi yokken arabasiz
       for (const y in AR) { AR[y].dataset.ac = hedef[y] ? "1" : ""; koy(AR[y], hedef[y]); }
       AR.uzak.classList.toggle("lam", D.lamba.yol === true); AR.kapi.classList.toggle("lam", D.lamba.yol === true); AR.ic.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true); AR.yakin.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true);
       const YE = { ic: [118, 640], yakin: R && R.ic ? [292, 742] : [272, 690], uzak: R && R.kapi ? [470, 1002] : [495, 1328], kapi: [500, 1238] }, var_ = {};
