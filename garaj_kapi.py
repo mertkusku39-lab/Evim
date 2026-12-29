@@ -86,11 +86,13 @@ class GarajKapi:
         self.olaylar = [o for o in k.get("olaylar") or [] if not any(a <= o[0] <= b for a, b in YANLIS)]    # [t, durum], yeni sonda
         self.son_net = k.get("son_net") or 0     # son kesin bakis
         self.aday, self.aday_n, self.aday_t = None, 0, 0
+        self.yazildi = 0         # diske son yazma
         self.neden, self.olcum = "", None
         self.net_yok = 0         # kapi ne zamandan beri secilemiyor (0: seciliyor ya da gece)
         self.haber = False       # "kapiyi goremiyorum" denildi mi
 
     def _kaydet(self):
+        self.yazildi = time.time()
         self.yaz_({"durum": self.durum, "t": self.t, "hatirlat": self.hatirlat, "olaylar": self.olaylar[-200:], "son_net": self.son_net})
 
     def bak(self, olcum, now=None):
@@ -117,6 +119,8 @@ class GarajKapi:
                 return
             kopuk = now - self.son_net > KOPUK_SN
             self.son_net = now
+            if now - self.yazildi > 300:      # yeniden baslayinca son bakis saati eski kalmasin
+                self._kaydet()
             if yeni != self.durum:
                 eski, eski_t = self.durum, self.t
                 bilinen = eski is not None and not kopuk
@@ -149,12 +153,14 @@ class GarajKapi:
             return ac, next((o[0] for o in self.olaylar if ac and o[1] == "kapali" and o[0] >= ac), None)
 
     def canli(self, now=None):
-        """Koy gorseli icin: acik True / False / None (15 dakikadir secilemiyor) ve son acilis ani."""
+        """Koy gorseli icin: acik True / False / None ve son acilis ani. Mert 2026-12-29 "durumu yok": yeniden baslayinca ve
+        alacakaranlikta da son bilinen "kapali" yazilir, 15 dakikadan eskiyse ne zaman bakildigi da (bak). Kapi kendi kapandigi icin eski "acik" soylenmez."""
         now = now or time.time()
         ac = self.son_acilis()[0]
         with self.kilit:
-            taze = self.durum and now - self.son_net < 900
-            return {"acik": self.durum == "acik" if taze else None, "t": ac}
+            taze = now - self.son_net < 900
+            acik = None if not self.durum or (self.durum == "acik" and not taze) else self.durum == "acik"
+            return {"acik": acik, "t": ac, "bak": None if taze or acik is None else int(self.son_net) or None}
 
     def acilislar(self, sinir=0, now=None):
         """[{t, kapandi, arabalar}], yeni basta. Araba, kapi acikken ya da hemen once / sonra gecmisse yazilir."""

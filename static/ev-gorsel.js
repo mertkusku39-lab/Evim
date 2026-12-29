@@ -68,6 +68,7 @@
     function ciz() {
       const T = tuslar(), acik = T.filter(x => x.t.on && x.d.online !== false).length;
       if (o.say) o.say(acik, T.length);
+      if (D && o.kapiDurum) o.kapiDurum((D.arac && D.arac.kapi) || null);
       if (!o.acik()) return;
       if (D && gor) {
         const gece = koy3dGece(), y = sahne.lastChild, u = `/koy3d/resim?ad=${gece ? "n" : "d"}_cadde.webp&v=${surum}`;

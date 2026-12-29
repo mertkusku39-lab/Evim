@@ -498,7 +498,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="card" id="kpKart">
       <div class="row" role="button" onclick="koyGirdi=true;location.hash='#kapi'">
         <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
-        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub">Garaj ve tekli kapı</div></div>
+        <div class="tx"><div class="nm">Köy kapıları</div><div class="sub" id="kpDurum">Garaj ve tekli kapı</div></div>
         <svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
       </div>
     </div>
@@ -570,7 +570,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
       <div class="card"><div class="row">
         <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-9h10v9M7 15h10M7 18h10"/></svg></span>
-        <div class="tx"><div class="nm">Garaj kapısı</div><div class="sub" id="note-garaj">Basınca açılır</div></div>
+        <div class="tx"><div class="nm">Garaj kapısı</div><div class="sub" id="gkDurum" style="display:none"></div><div class="sub" id="note-garaj">Basınca açılır</div></div>
         <button class="btn" id="btn-garaj" onclick="koyIsik.kapi('garaj')">Aç</button></div></div>
       <div class="card"><div class="row">
         <span class="ico door"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r=".9" fill="currentColor"/></svg></span>
@@ -847,9 +847,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </div>
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
-<script src="/static/koy3d.js?v=21"></script>
+<script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/ev-gorsel.js?v=23"></script>
+<script src="/static/ev-gorsel.js?v=24"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(), h = d.getHours();
@@ -1720,7 +1720,13 @@ async function beYukle() {
 beYukle(); setInterval(() => { if ($("pg-bfat").classList.contains("show")) beYukle(); }, 10000);
 setInterval(() => { if ($("pg-ana").classList.contains("show")) beYukle(); }, 300000);
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
-const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy").classList.contains("show") || $("pg-koyev").classList.contains("show"), toast, sor, kapiOldu, renk: true,
+const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy").classList.contains("show") || $("pg-koyev").classList.contains("show") || $("pg-kapi").classList.contains("show"), toast, sor, kapiOldu, renk: true,
+  kapiDurum: k => {   // Mert 2026-12-29: garaj kapisinin durumu (kumes kamerasindan)
+    const s = t => new Date(t * 1000).toTimeString().slice(0, 5), gun = t => new Date(t * 1000).toDateString() === new Date().toDateString() ? "" : new Date(t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ";
+    const d = !k ? "" : k.acik === true ? "açık" : k.acik === false ? "kapalı" : "", a = k && k.t ? (k.acik ? "açıldı " : "son açılma ") + gun(k.t) + s(k.t) : "";
+    $("kpDurum").textContent = d ? "Garaj " + d + (a ? " · " + a : "") : "Garaj ve tekli kapı"; $("kpDurum").style.color = $("gkDurum").style.color = d === "açık" ? "#ff9d93" : "";
+    $("gkDurum").style.display = d || a ? "" : "none"; $("gkDurum").textContent = [d && (d === "açık" ? "Açık" : "Kapalı"), a, k && k.bak ? s(k.bak) + " bakıldı" : ""].filter(Boolean).join(" · ");
+  },
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;

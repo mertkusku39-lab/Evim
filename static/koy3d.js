@@ -175,6 +175,7 @@
     // garaj kapisinin yazisi kapinin altinda (Mert 2026-12-29)
     const GU = document.createElement("div"); GU.className = "k3u k3gu"; GU.hidden = true; ana.insertBefore(GU, EU.nextSibling);
     GU.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M556 1530V1640"/><circle cx="556" cy="1528" r="7"/></svg><div style="left:${556 / W * 100}%;top:${1640 / H * 100}%"></div>`;
+    const saat = t => { const z = new Date(t * 1000), i = n => ("0" + n).slice(-2); return i(z.getHours()) + ":" + i(z.getMinutes()); };
     const kapiYazi = (ad, acik, t) => {   // acik: true / false / null (kamera secemiyor)
       const z = t && new Date(t * 1000), iki = n => ("0" + n).slice(-2), gun = z && Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z).setHours(0, 0, 0, 0)) / 864e5);
       return (acik ? `<b>${ad} açık</b>` : ad + (acik === false ? " kapalı" : "")) + (z ? `<small>${acik ? "açıldı" : "son açılma"} ${gun < 1 ? "" : gun === 1 ? "dün " : z.getDate() + " " + z.toLocaleDateString("tr-TR", { month: "short" }) + " "}${iki(z.getHours())}:${iki(z.getMinutes())}</small>` : "");
@@ -294,7 +295,7 @@
         }
         aracCiz();
         if (gk === null) { gAdim(); kapiCiz(); } else if (gHedef() !== gk) { if (!adim.son) gt = Date.now(); adim.son = true; baslat(); }
-        const gz = kam().t; GU.hidden = !(kam().acik !== undefined && (gz || kam().acik !== null)); if (!GU.hidden) { GU.lastChild.innerHTML = kapiYazi("Garaj kapısı", kam().acik, gz); euYer(); }
+        const gz = kam().t; GU.hidden = !(kam().acik !== undefined && (gz || kam().acik !== null)); if (!GU.hidden) { GU.lastChild.innerHTML = kapiYazi("Garaj kapısı", kam().acik, gz) + (kam().bak ? `<small>${saat(kam().bak)} bakıldı</small>` : ""); euYer(); }
         const ek = d.evkapi === true || d.evkapi === false; EK.hidden = d.evkapi !== true; EU.hidden = !ek;   // true: acik, false: kapali, digeri: bilinmiyor
         if (ek) { EU.lastChild.innerHTML = kapiYazi("Kapı", d.evkapi, d.evkapi_t); euYer(); }
         for (const ad in isik) { const a = d.lamba[ad] === true; const b = ARABALI.test(ad) && AR.bos.dataset.ac ? "_b" : ""; if (a && isik[ad].dataset.b !== m + b) { isik[ad].dataset.b = m + b; isik[ad].src = url(m + "_" + ad + b + ".jpg"); } isik[ad].classList.toggle("on", a); }
