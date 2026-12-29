@@ -109,7 +109,8 @@ class KoyTelefon:
             d = self.d
             ip = ts_ip(str(b.get("ip") or ""))
             pil = str(b.get("pil") or "")
-            d.update(t=t, ts=bool(ip), g2r=str(b.get("g2r")) == "1", pil=int(pil) if re.fullmatch(r"\d{1,3}", pil) else None)
+            d.update(t=t, ts=bool(ip), g2r=str(b.get("g2r")) == "1", pil=int(pil) if re.fullmatch(r"\d{1,3}", pil) else None,
+                     sarj={"1": True, "0": False}.get(str(b.get("sarj"))))
             if b.get("tani"):
                 d["tani"] = str(b["tani"])[:2500]
             if ip and ip != d.get("ip"):
@@ -244,7 +245,7 @@ class KoyTelefon:
         if not d.get("t"):
             return {"kurulu": False}
         return {"kurulu": True, "t": int(d["t"]), "sessiz": t - d["t"] > 180, "tailscale": bool(d.get("ts")) and not d.get("kopuk_t"),
-                "kamera": bool(d.get("g2r")), "pil": d.get("pil"), "kameralar": sorted(x["ad"].replace("_", " ") for x in (d.get("kameralar") or {}).values()), "kamera_hata": self.kamera_hata,
+                "kamera": bool(d.get("g2r")), "pil": d.get("pil"), "sarj": d.get("sarj"), "kameralar": sorted(x["ad"].replace("_", " ") for x in (d.get("kameralar") or {}).values()), "kamera_hata": self.kamera_hata,
                 "bekleyen": bool(d.get("emir")) and t - d["emir"]["t"] <= EMIR_OMUR,
                 "onarildi": int(d["onarildi"]) if d.get("onarildi") else None}
 

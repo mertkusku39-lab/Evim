@@ -65,16 +65,37 @@ duzelt() {
 # Acilista kendi baslamiyorsa sebebini uzaktan anlamak icin: model, acilis kaydi, uygulama engelleyebilecek hazir programlar
 tani() {
   echo "$(getprop ro.product.model) | $(getprop ro.board.platform) | $(getprop ro.build.display.id) | sdk $(getprop ro.build.version.sdk)"
+  for n in 1 3; do LD_LIBRARY_PATH= LD_PRELOAD= timeout 10 /system/bin/service call batteryproperties $n i32 4 2>&1 | head -c 200; done
   uptime 2>/dev/null; tail -n 5 acilis.log 2>/dev/null; ls "$HOME/.termux/boot"
   LD_LIBRARY_PATH= LD_PRELOAD= timeout 20 /system/bin/pm list packages 2>&1 | sed 's/^package://' \
     | grep -iE 'dura|manag|secur|guard|clean|boost|power|save|freeze|start|boot|optimi|termux|tailscale|denied|error' | sort | head -60
   cat "$HOME/go2rtc/dura.log" 2>/dev/null
 }
+# Pil: Android 10 dosyadan okutmuyor; uygulamalara acik "batteryproperties" servisinden sorulur (4 = yuzde, 6 = durum).
+# Cevap: Parcel(istisna sonuc var deger ...). Islem numarasi surume gore 1 ya da 3. Olmazsa varsa Termux:API.
+pil_sor() {
+  local n v
+  for n in 1 3; do
+    v=$(LD_LIBRARY_PATH= LD_PRELOAD= timeout 10 /system/bin/service call batteryproperties $n i32 "$1" 2>/dev/null | tr '\n' ' ' \
+      | sed -nE 's/.*Parcel\( *(0x0+: *)?0{8} 0{8} 0{7}1 ([0-9a-f]{8}).*/\2/p')
+    [ -n "$v" ] && [ $((16#$v)) -le 100 ] && { echo $((16#$v)); return; }
+  done
+}
+pil() {
+  PIL=$(pil_sor 4); DURUM=$(pil_sor 6); SARJ=
+  case "$DURUM" in 2|4|5) SARJ=1 ;; 3) SARJ=0 ;; esac
+  if [ -z "$PIL" ] && command -v termux-battery-status >/dev/null; then
+    local j; j=$(timeout 15 termux-battery-status 2>/dev/null)
+    PIL=$(sed -nE 's/.*"percentage": *([0-9]+).*/\1/p' <<< "$j")
+    case "$j" in *UNPLUGGED*) SARJ=0 ;; *PLUGGED*) SARJ=1 ;; esac
+  fi
+}
 yolla() {
+  pil
   local T=(); [ $((TUR % 10)) -eq 0 ] && T=(--data-urlencode "tani=$(tani 2>&1 | head -c 2500)")
   curl -s -f -m 20 -H "X-Koy-Telefon: $ANAHTAR" --data-urlencode "ip=$(ts_ip)" \
     --data "g2r=$(pgrep -f 'go2rtc -config' >/dev/null && echo 1 || echo 0)" --data "son=$SON" \
-    --data "pil=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" "${T[@]}" "$EVIM/api/koy-telefon/nabiz"
+    --data "pil=$PIL" --data "sarj=$SARJ" "${T[@]}" "$EVIM/api/koy-telefon/nabiz"
 }
 
 while true; do

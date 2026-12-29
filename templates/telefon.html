@@ -974,7 +974,7 @@ loadKettle(); setInterval(loadKettle, 10000);
 function kytYaz(k) {
   $("kytKart").style.display = k.kurulu ? "" : "none"; if (!k.kurulu) return;
   const z = t => new Date(t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("kytKisa").textContent = k.sessiz ? "Ses yok · son haber " + z(k.t) : !k.tailscale ? "Tailscale bağlı değil" : !k.kamera ? "Kamera programı kapalı" : "Çalışıyor" + (k.pil != null ? " · pil %" + k.pil : "");
+  $("kytKisa").textContent = k.sessiz ? "Ses yok · son haber " + z(k.t) : !k.tailscale ? "Tailscale bağlı değil" : !k.kamera ? "Kamera programı kapalı" : "Çalışıyor" + (k.pil != null ? " · pil %" + k.pil + (k.sarj == null ? "" : k.sarj ? ", şarjda" : ", şarjda değil") : "");
   $("kytNote").textContent = "Son haber: " + z(k.t) + "\nTailscale: " + (k.tailscale ? "bağlı" : "bağlı değil") + "\nKamera programı: " + (k.kamera ? "açık" : "kapalı") + "\nKameralar: " + ((k.kameralar || []).join(", ") || "henüz eklenmedi") + (k.kamera_hata ? " (" + k.kamera_hata + ")" : "") + (k.onarildi ? "\nSon düzeltme: " + z(k.onarildi) : "")
     + "\nDüzelt'e basınca telefon 1 dakika içinde Tailscale'i ve kamera programını yeniden başlatır.";
   $("kytBtn").disabled = k.bekleyen; $("kytBtn").textContent = k.bekleyen ? "Telefon bekleniyor…" : "Köy telefonunu düzelt";

@@ -43,7 +43,7 @@ const saat = t => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digi
 function ktYaz(k){
   $("#ktDuz").style.display = k.kurulu ? "" : "none"; $("#ktDuz").disabled = k.bekleyen; $("#ktDuz").textContent = k.bekleyen ? "Düzeltiliyor…" : "Köy telefonunu düzelt";
   $("#kt").textContent = !k.kurulu ? "Henüz kurulmadı." : k.sessiz ? "Ses yok, son haber " + new Date(k.t * 1000).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : "Çalışıyor · Tailscale " + (k.tailscale ? "bağlı" : "bağlı değil") + " · kamera programı " + (k.kamera ? "açık" : "kapalı") + (k.pil != null ? " · pil %" + k.pil : "") + " · son haber " + saat(k.t);
+    : "Çalışıyor · Tailscale " + (k.tailscale ? "bağlı" : "bağlı değil") + " · kamera programı " + (k.kamera ? "açık" : "kapalı") + (k.pil != null ? " · pil %" + k.pil + (k.sarj == null ? "" : k.sarj ? ", şarjda" : ", şarjda değil") : "") + " · son haber " + saat(k.t);
 }
 async function ktYukle(){ try { const r = await fetch("/api/telefon/koy-telefon", { cache: "no-store" }); if (r.ok) ktYaz(await r.json()); } catch (e) { /* sonra */ } }
 async function duzelt(){
