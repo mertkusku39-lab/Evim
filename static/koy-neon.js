@@ -9,6 +9,7 @@
     amp: '<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.6-.9 1.2-1 2h-5c-.1-.8-.4-1.4-1-2z"/>', der: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 10v7"/>',
     dam: '<path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>', sen: '<path d="M12 12v.01M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
     kil: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>', cik: '<path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/>', kam: '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/>',
+    guz: '<circle cx="6" cy="19" r="2.500"/><circle cx="18" cy="5" r="2.500"/><path d="M8.500 19H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500"/>',
     kay: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', sim: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>', rap: '<path d="M6 3h9l4 4v14H6zM9.5 11h6M9.5 14.5h6M9.5 18h3.5"/>',
     oyn: '<path d="M8 5.5v13l10.5-6.5z"/>', uya: '<path d="M12 4 2.8 20h18.4zM12 10v4.500M12 17v.01"/>',
     ay: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>', gun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.400 1.400M5.6 18.400 7 17M17 7l1.400-1.400"/>',
@@ -25,16 +26,16 @@
   const kok = document.createElement("div"); kok.id = "neon";
   kok.innerHTML = `<section id="nSol"><div><div id="nSaat"></div><div id="nTarih"></div></div><div id="nHava"></div><div id="nOda"></div><div id="nMac"></div><div id="nDur"></div><div id="nEn"></div>
       <div id="nGec"><button class="b mor" data-y="showYear">Bu yıl</button><button class="b cya" data-y="showWell">Kuyu</button><button class="b amb" data-y="showPump">Hidrofor</button></div></section>
-    <div id="nSahne"><div id="nKoyu"></div><div id="nYolK"><img id="nYol" alt=""></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
+    <div id="nSahne"><div id="nKoyu"></div><div id="nYolK"><img id="nYol" alt=""></div><svg id="nCiz" viewBox="356 38 740 578.55"></svg><div id="nEtk"></div><svg id="nGz" viewBox="0 0 2200 1720"></svg><div id="nHal"><i></i><i></i><i></i><b>Hareket burada</b></div></div>
     <div id="nUst"></div><div id="nKapi"></div><div id="nUyari"></div>
     <div id="nSon"><button id="nSur" aria-pressed="false" aria-label="Kameralar sürekli açık" hidden>${ik("kam")}<i></i></button><button class="b amb" data-y="allLightsOff">${ik("amp")}Tüm ışıkları kapat</button><button class="b pem" data-y="leaveStart">${ik("cik")}Evden ayrılıyorum</button></div>
     <nav id="nDok"></nav>
-    <section id="nKam"><div id="nIki"><button class="b cya canli" data-y="camWallOpen">${ik("kam")}Hepsi canlı</button><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button></div></section>
+    <section id="nKam"><div id="nIki"><button class="b cya canli" data-y="camWallOpen">${ik("kam")}Hepsi canlı</button><a class="b kir" href="/kayitlar">${ik("kay")}Kayıtlar</a><button class="b yes" id="nRapB" data-s="rapor">${ik("rap")}Rapor<i hidden></i></button><button class="b cya" id="nGzB" data-s="guzergah">${ik("guz")}Güzergah</button></div></section>
     <aside id="nPan"><header><span id="nPanB" style="display:flex;align-items:center;gap:1rem"></span><button class="b" data-s="" aria-label="Kapat">✕</button></header>
       <div id="nPanG"><div data-p="fav"><div id="nIsik" style="display:flex;flex-direction:column;flex:1 0 auto"></div><button class="b amb alt" data-y="allLightsOff">Hepsini kapat</button></div>
         <div data-p="klima"></div><div data-p="sulama"><div id="nSu" style="display:flex;flex-direction:column"></div><button class="b alt" data-y="nHarita">Bölgeleri düzenle</button></div>
         <div data-p="sensor"><h4>Kapılar</h4><div id="nKapL"></div></div><div data-p="all"></div><div data-p="enerji"></div>
-        <div data-p="rapor"><div id="nRap"></div></div><div data-p="uyari"><div id="nUyL"></div></div></div></aside>`;
+        <div data-p="rapor"><div id="nRap"></div></div><div data-p="guzergah"><div id="nGzL"></div></div><div data-p="uyari"><div id="nUyL"></div></div></div></aside>`;
   document.body.insertBefore(kok, document.body.firstChild);
   const oyn = document.createElement("div"); oyn.id = "nOyn";
   oyn.innerHTML = '<p></p><video playsinline controls></video><div><span></span><button hidden>Tekrar izle</button><button>Kapat</button></div>'; document.body.appendChild(oyn);
@@ -239,14 +240,29 @@
     const pil = devices.filter(d => d.battery !== undefined && bLevel(d.battery) === "low").length, s = section;
     const T = [["fav", "amp", "Işıklar", "amb", acik ? acik + " açık" : ""], ["klima", "der", "İklimlendirme", "mer", klima && klima.ac_on ? "açık" : ""], ["sulama", "dam", "Sulama", "cya", suA ? suA + " açık" : ""], ["sensor", "sen", "Sensörler", "mor", pil ? pil + " pil" : ""], ["all", "kil", "Tüm cihazlar", "gri", ""]];
     yaz("nDok", T.map(t => `<button class="b ${t[3]} ${s === t[0] ? "sec" : ""}" data-s="${t[0]}">${ik(t[1])}${t[2]}<em>${t[4]}</em></button>`).join(""));
-    $("nRapB").classList.toggle("sec", s === "rapor");
+    $("nRapB").classList.toggle("sec", s === "rapor"); $("nGzB").classList.toggle("sec", s === "guzergah");
     yaz("nIsik", IS.map((x, i) => satir(x.ad, x.c.d, x.c.on, i, "l")).join("") || '<div class="bos">Işık bulunamadı.</div>');
     yaz("nSu", SUL.map((x, i) => satir(x.ad, x.c && x.c.d, x.c && x.c.on, i, "z")).join(""));
     yaz("nKapL", kapilar().map(d => `<div class="kap ${d.online && d.door_open ? "ac" : ""}">${esc(kapiAd(d))}<b>${!d.online ? "Çevrim dışı" : d.door_open ? "Açık" : "Kapalı"}</b></div>`).join("") || '<div class="bos">Kapı sensörü yok.</div>');
-    const B = { enerji: ["", "sim", "Elektrik", "amb"], rapor: ["", "rap", "Kamera raporu", "yes"], uyari: ["", "uya", "Uyarılar", "kir"] }[s] || T.find(t => t[0] === s);
+    const B = { enerji: ["", "sim", "Elektrik", "amb"], rapor: ["", "rap", "Kamera raporu", "yes"], guzergah: ["", "guz", "Güzergah", "cya"], uyari: ["", "uya", "Uyarılar", "kir"] }[s] || T.find(t => t[0] === s);
     H.classList.toggle("panel", !!B); if (!s) H.classList.remove("harita");
     if (B) { yaz("nPanB", ik(B[1]) + B[2]); $("nPan").className = B[3]; }
     kok.querySelectorAll("#nPanG > div").forEach(e => { const a = e.dataset.p === s; if (a && !e.classList.contains("acik")) $("nPanG").scrollTop = 0; e.classList.toggle("acik", a); });
+  }
+
+  /* ---- guzergah (Mert 2026-12-29): kameralarin gordugu yuruyus, buyuk koy resminin ustune cizilir ---- */
+  let GZ = { gunler: [], gezinti: [] }, gzGun = "", gzT = 0, gzBak = 0, gzCizili = "", gzDur = null;
+  const gzAd = g => { const f = gunF(new Date(+g.slice(0, 4), g.slice(4, 6) - 1, +g.slice(6)) / 1000); return f === 0 ? "Bugün" : f === 1 ? "Dün" : new Date(+g.slice(0, 4), g.slice(4, 6) - 1, +g.slice(6)).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
+  async function gzYukle() { gzBak = Date.now(); try { const r = await fetch("/api/telefon/guzergah?gun=" + gzGun, { cache: "no-store" }); if (r.ok) { GZ = await r.json(); gzGun = GZ.gun; guzergah(); } } catch (e) { /* sonra */ } }
+  function guzergah() {
+    const ac = section === "guzergah"; H.classList.toggle("guzergah", ac);
+    if (ac && Date.now() - gzBak > 30000) gzYukle();
+    const g = ac && (GZ.gezinti.find(x => x.t0 === gzT) || GZ.gezinti[0]), k = g ? g.t0 + "|" + g.t1 : "";
+    if (k !== gzCizili) { gzCizili = k; if (gzDur) gzDur(); gzDur = null; $("nGz").innerHTML = ""; if (g) gzDur = Guzergah.yol($("nGz"), g, 0, 0, .75); }
+    if (!ac) return;
+    yaz("nGzL", `<div class="sek gun">${GZ.gunler.map(x => `<button class="b cya ${x === GZ.gun ? "sec" : ""}" data-gz="g${x}">${gzAd(x)}</button>`).join("")}</div>`
+      + (GZ.gezinti.map(x => `<button class="m b gzs ${x === g ? "acik" : ""}" data-gz="${x.t0}"><b>${Guzergah.sa(x.t0)} – ${Guzergah.sa(x.t1)}</b><span>${Guzergah.sure(x.t1 - x.t0)} · ${x.metre} m</span></button>`).join("") || '<div class="bos">Bu gün için kayıtlı yürüyüş yok.</div>')
+      + '<div class="not">Yeşil nokta başlangıç, kırmızı nokta bitiş. Yaklaşık 1 metre hata olabilir. Kamera görmeyen yerde çizgi düz gider. 7 gün saklanır.</div>');
   }
 
   /* ---- kamera raporu ---- */
@@ -337,9 +353,10 @@
   /* ---- dokunma ---- */
   const YAP = { nHarita() { sEdit = true; H.classList.add("harita"); render(); }, nDepo() { k3Bilgi("depo"); }, showYear, showWell, showPump, allLightsOff, leaveStart, camWallOpen() { camWallOpen(); duvar(); }, heaterTap, frostOff, frostLater() { frostLater(); render(); }, showOutages };
   kok.addEventListener("click", e => {
-    const b = e.target.closest("[data-y],[data-s],[data-l],[data-z],[data-r],[data-m],[data-kural],[data-kuyu]"); if (!b || !kok.contains(b)) return;
+    const b = e.target.closest("[data-y],[data-s],[data-l],[data-z],[data-r],[data-m],[data-kural],[data-kuyu],[data-gz]"); if (!b || !kok.contains(b)) return;
     const v = b.dataset;
-    if (v.kural) kuralTamam(v.kural).then(render); else if (v.kuyu) wellAck(v.kuyu);
+    if (v.gz) { if (v.gz[0] === "g") { gzGun = v.gz.slice(1); gzT = 0; gzYukle(); } else { gzT = +v.gz; guzergah(); } }
+    else if (v.kural) kuralTamam(v.kural).then(render); else if (v.kuyu) wellAck(v.kuyu);
     else if (v.y) YAP[v.y](); else if (v.s === "") { section = ""; render(); } else if (v.s) openSection(v.s);
     else if (v.l) ev3dTap(IS[+v.l].g); else if (v.z) { sEdit = false; const x = SUL[+v.z]; x.g ? x.c ? ev3dTap(x.g) : toast("Kümes önü sulama vanası Tuya'da bulunamadı") : zoneTap(x.z); }
     else if (v.r) { garSec = v.r === "garaj"; if (!garSec) rapT = +v.r; rapor(); } else if (v.m && v.m.startsWith("g|")) { const o = GAR[+v.m.slice(2)]; if (o.klip) oynat({ ...o, metin: garAd(o) }); else toast(o.neden || "Bu ana ait kayıt yok"); } else if (v.m) { const [t, i] = v.m.split("|"), m = RAP.find(x => x.t === +t).maddeler[+i]; if (m.klip) oynat(m); }
@@ -352,7 +369,7 @@
   renderMusluk = function () { _mus(); const t = $("musName"), h = t.parentNode.querySelector(".ghint"), b = $("musBtn"); if (eski.mus !== b.className + t.textContent) { eski.mus = b.className + t.textContent; const on = b.classList.contains("on"), off = b.classList.contains("off"); t.textContent = "Ev musluğu"; h.textContent = off ? "Çevrim dışı" : on ? "Açık" : "Kapalı"; eski.mus = b.className + "Ev musluğu"; } };
   renderEv3d = sahne;   // hareket ve kapi kodlari da bunu cagirir
   renderMatches = function () { _macY(); ciz(); };
-  function ciz() { for (const f of [sol, sahne, uyarilar, menuler, rapor, kameralar, duvar]) try { f(); } catch (e) { console.error("neon", e); } }
+  function ciz() { for (const f of [sol, sahne, uyarilar, menuler, rapor, guzergah, kameralar, duvar]) try { f(); } catch (e) { console.error("neon", e); } }
   render = function () { _render(); [...$("energy").children].forEach(e => { if (/Lüleburgaz/.test(e.querySelector(".ename").textContent)) e.remove(); }); ciz(); };   // Mert: Burgaz ev elektrigi bu ekranda yok
   const puan = async () => { try { puanlar = (await (await fetch("/api/puan")).json()).takimlar || []; sol(); } catch (e) { /* */ } };
   olc(); saat(); setInterval(saat, 5000); puan(); setInterval(puan, 2 * 60000); rapYukle(); setInterval(rapYukle, 2 * 60000);
