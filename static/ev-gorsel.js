@@ -16,7 +16,7 @@
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
   .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:#161f30;color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}.evg .sahne>.bah{top:16.4%;font-size:10px;line-height:1.4;padding:3px 7px}.evg .sahne>.bah b{color:#5ff0a8}.evg .sahne>.gen{right:auto;left:2.2%;top:2.6%;font-size:10px;line-height:1.4;padding:3px 7px}.evg .sahne>.gen b{color:#7fd3ff;font-size:1.25em}
   .evg .k3 .k3e{font-size:7.5px;padding:2px 4px;border-radius:4px}
-  .evg .k3 .k3eky{font-size:7px;transform:translate(-22%,-100%)}.evg .k3 .k3eky small{margin-top:2px}   /* solda Köy genel okunun ucu var */
+  .evg .k3u div{font-size:6.5px;padding:2px 3px;border-radius:4px}.evg .k3u small{margin-top:1.5px}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
   .evg .dur{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.evg .dur span{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 7px;border-radius:9px;background:rgba(255,255,255,.06);color:#c9d1dc}
   .evg .dur i{width:8px;height:8px;border-radius:50%;background:#7d8791}

@@ -133,7 +133,7 @@
   .k3 img.k3l,.k3 canvas,.k3 svg{position:absolute;pointer-events:none}.k3 svg{left:0;top:0;width:100%;height:100%;pointer-events:auto;touch-action:manipulation}
   .k3 .k3s{mix-blend-mode:screen;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}.k3 .k3s.on{opacity:1;visibility:visible;transition:opacity .5s}
   .k3 img.k3a{opacity:0;transition:opacity .8s}.k3 img.k3a.on{opacity:1}.k3.gece .k3a.lam{filter:sepia(.5) saturate(1.5) brightness(2.1)}
-  .k3 .k3e{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-100%);line-height:1;white-space:nowrap;font-size:13px;font-weight:600;color:#f3f6fb;background:rgba(22,31,48,.92);box-shadow:inset 0 0 0 1px rgba(150,185,235,.4);border-radius:8px;padding:5px 9px}.k3 .k3e[hidden]{display:none}.k3 .k3ek{position:absolute;pointer-events:none;color:#3df08a}.k3 .k3ek.acik{color:#ff4b3e}.k3 .k3ek[hidden]{display:none}.k3 .k3ek svg{display:block;width:100%;height:100%;overflow:visible}.k3 .k3ek .cam{fill:currentColor;fill-opacity:.38;stroke:currentColor;stroke-width:4;stroke-linejoin:round;filter:drop-shadow(0 0 7px currentColor)}.k3 .k3ek .ok{fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.k3 .k3eky{text-align:center;color:#8ff5c0;box-shadow:inset 0 0 0 1px rgba(95,240,168,.8)}.k3 .k3eky small{display:block;margin-top:3px;font-size:.8em;font-weight:500;text-align:center;color:#d3dbe8}.k3 .k3eky.acik{color:#ffb3ab;box-shadow:inset 0 0 0 1px #ff4b3e}.k3 .k3kisi{transform:translate(-50%,0);box-shadow:inset 0 0 0 1px rgba(95,240,168,.8);color:#8ff5c0}
+  .k3 .k3e{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-100%);line-height:1;white-space:nowrap;font-size:13px;font-weight:600;color:#f3f6fb;background:rgba(22,31,48,.92);box-shadow:inset 0 0 0 1px rgba(150,185,235,.4);border-radius:8px;padding:5px 9px}.k3 .k3e[hidden]{display:none}.k3 .k3ek{position:absolute;pointer-events:none}.k3 .k3ek[hidden],.k3u[hidden]{display:none}.k3 .k3ek svg{display:block;width:100%;height:100%;overflow:visible}.k3 .k3ek path{fill:#ff5a4d;fill-opacity:.2;stroke:#ff6b5e;stroke-opacity:.65;stroke-width:2.5;stroke-linejoin:round}.k3u{position:absolute;z-index:3;pointer-events:none}.k3u svg{position:absolute;left:0;top:0;width:100%;height:100%}.k3u path{fill:none;stroke:#e6edf7;stroke-opacity:.6;stroke-width:2.6}.k3u circle{fill:#fff}.k3u div{position:absolute;transform:translate(-100%,-50%);font-size:11px;line-height:1;font-weight:600;white-space:nowrap;text-align:center;padding:4px 7px;border-radius:7px;color:#f3f6fb;background:rgba(22,31,48,.92);box-shadow:inset 0 0 0 1px rgba(150,185,235,.4)}.k3u b{color:#ff9d93}.k3u small{display:block;margin-top:3px;font-size:.88em;font-weight:500;color:#c3cddb}.k3 .k3kisi{transform:translate(-50%,0);box-shadow:inset 0 0 0 1px rgba(95,240,168,.8);color:#8ff5c0}
   .k3 .yan{animation:k3yan 1.2s ease-in-out infinite}@keyframes k3yan{0%,100%{opacity:1}50%{opacity:.3}}`;
   const pct = (el, m) => { el.style.left = m[0] / W * 100 + "%"; el.style.top = m[1] / H * 100 + "%"; el.style.width = m[2] / W * 100 + "%"; el.style.height = m[3] / H * 100 + "%"; };
   const RENK = { yesil: ["#d9ffe6", "#2ed573", "#0f7a34"], kirmizi: ["#ffd9d2", "#f0392b", "#8e120d"], turuncu: ["#fff0d0", "#ffa726", "#a85c05"], sonuk: ["#c9ced4", "#7d8791", "#3c444d"] };
@@ -165,10 +165,15 @@
     }
     const KC = [130, 420, 1700, 1180], KK = .6, kis = olay.kisi ? ekle("canvas", "", KC) : null, KE = kis ? ekle("div", "k3e k3kisi") : null; let kisiler = {}, kisiZ = null;
     if (kis) { kis.width = KC[2] * KK; kis.height = KC[3] * KK; KE.hidden = true; }
-    // Mert 2026-12-29: verandadaki camli evin kapisi (Köy Kapı Sensörü): kapali yesil, acik kirmizi; ok ve yazi veranda catisinin ustunde
-    const EK = ekle("div", "k3ek"), EKY = ekle("div", "k3e k3eky"); EK.hidden = EKY.hidden = true; pct(EK, [480, 450, 160, 250]);
-    EK.innerHTML = '<svg viewBox="480 450 160 250"><path class="cam" d="M516 545L606 532L606 595L516 606Z"/><path class="ok" d="M561 482V523M552 513L561 526L570 513"/></svg>';
-    EKY.style.left = 561 / W * 100 + "%"; EKY.style.top = 484 / H * 100 + "%";
+    // Mert 2026-12-29: verandadaki camli evin kapisi (Köy Kapı Sensörü): sadece acikken hafif kirmizi; durum ve son acilma kucuk yaziyla, ince cizgi sola cikar.
+    // Yazi gorselin sol kenarindan tasabilir, yol resminin altinda kalmasin diye gorselin ustunde ayri katmanda durur (EU)
+    const EK = ekle("div", "k3ek"); EK.hidden = true; pct(EK, [500, 520, 120, 100]);
+    EK.innerHTML = '<svg viewBox="500 520 120 100"><path d="M516 545L606 532L606 595L516 606Z"/></svg>';
+    const ana = kutu.parentElement; ana.querySelectorAll(":scope > .k3u").forEach(e => e.remove());
+    const EU = document.createElement("div"); EU.className = "k3u"; EU.hidden = true; ana.insertBefore(EU, kutu.nextSibling);
+    EU.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M300 505H490V566H548"/><circle cx="550" cy="566" r="7"/></svg><div style="left:${304 / W * 100}%;top:${505 / H * 100}%"></div>`;
+    const euYer = () => { EU.style.left = kutu.offsetLeft + "px"; EU.style.top = kutu.offsetTop + "px"; EU.style.width = kutu.offsetWidth + "px"; EU.style.height = kutu.offsetHeight + "px"; };
+    window.addEventListener("resize", euYer);
     const kutuSvg = document.createElement("div"); kutu.appendChild(kutuSvg);
     let h = `<svg viewBox="0 0 ${W} ${H}"><defs>` + Object.keys(RENK).map(r => `<radialGradient id="k3${r}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${RENK[r][0]}"/><stop offset=".45" stop-color="${RENK[r][1]}"/><stop offset="1" stop-color="${RENK[r][2]}"/></radialGradient>`
       + `<radialGradient id="k3h${r}"><stop offset="0" stop-color="${RENK[r][1]}" stop-opacity=".75"/><stop offset=".4" stop-color="${RENK[r][1]}" stop-opacity=".25"/><stop offset="1" stop-color="${RENK[r][1]}" stop-opacity="0"/></radialGradient>`).join("") + "</defs>";
@@ -268,10 +273,9 @@
           kapiCiz();
         }
         aracCiz();
-        const ek = d.evkapi === true || d.evkapi === false; EK.hidden = EKY.hidden = !ek;   // true: acik, false: kapali, digeri: bilinmiyor
-        if (ek) { const z = d.evkapi_t && new Date(d.evkapi_t * 1000), gun = z && Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z).setHours(0, 0, 0, 0)) / 864e5);
-          const ne = z && (gun < 1 ? "" : gun === 1 ? "dün " : z.getDate() + " " + z.toLocaleDateString("tr-TR", { month: "short" }) + " ") + ("0" + z.getHours()).slice(-2) + ":" + ("0" + z.getMinutes()).slice(-2);
-          EKY.innerHTML = (d.evkapi ? "Kapı açık" : "Kapı kapalı") + (z ? `<small>${d.evkapi ? "açıldı" : "son açılma"} ${ne}</small>` : ""); EK.classList.toggle("acik", d.evkapi); EKY.classList.toggle("acik", d.evkapi); }
+        const ek = d.evkapi === true || d.evkapi === false; EK.hidden = d.evkapi !== true; EU.hidden = !ek;   // true: acik, false: kapali, digeri: bilinmiyor
+        if (ek) { const z = d.evkapi_t && new Date(d.evkapi_t * 1000), iki = n => ("0" + n).slice(-2), gun = z && Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z).setHours(0, 0, 0, 0)) / 864e5);
+          EU.lastChild.innerHTML = (d.evkapi ? "<b>Kapı açık</b>" : "Kapı kapalı") + (z ? `<small>${d.evkapi ? "açıldı" : "son açılma"} ${gun < 1 ? "" : gun === 1 ? "dün " : z.getDate() + " " + z.toLocaleDateString("tr-TR", { month: "short" }) + " "}${iki(z.getHours())}:${iki(z.getMinutes())}</small>` : ""); euYer(); }
         for (const ad in isik) { const a = d.lamba[ad] === true; const b = ARABALI.test(ad) && AR.bos.dataset.ac ? "_b" : ""; if (a && isik[ad].dataset.b !== m + b) { isik[ad].dataset.b = m + b; isik[ad].src = url(m + "_" + ad + b + ".jpg"); } isik[ad].classList.toggle("on", a); }
         const S = { kuyu: [d.kuyu, "yesil", "kirmizi", 1], depo: [d.depo, "yesil", "kirmizi", 0], hazir: [d.hazir, "turuncu", "sonuk", 0], calisiyor: [d.calisiyor, "yesil", "sonuk", 1] };
         for (const ad in S) {
