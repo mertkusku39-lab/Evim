@@ -3023,11 +3023,15 @@ def api_koy3d():
 @login_required
 def api_koy3d_canli():
     """Koy ekrani: bahce kamerasinin su an gordugu arabalar ve insanlar (koy_canli.py). Resimler henuz gelmediyse bos."""
+    return jsonify(_koy3d_canli())
+
+
+def _koy3d_canli():
     if not (ayar("koy_canli") and ayar("kamera_tanima")) or koy3d_surum() != KOY3D_SHA[:8]:
-        return jsonify(var=False)
+        return {"var": False}
     d = KCANLI.durum()
     d["arac"] = d["arac"] if d["var"] else None
-    return jsonify(d)
+    return d
 
 
 # gorseldeki lamba grubu -> (Tuya cihaz adi, tus); tus None = tum tuslar birlikte (index.html EV3D ile ayni)
@@ -3095,7 +3099,8 @@ def api_anne_koy3d():
                                 "tl": round(b["kwh_today"] * b["price"], 2) if b.get("kwh_today") is not None and b.get("price") else None}
     g = koy_analizor()   # koyun genel anlik akimi (Mert 2026-12-26)
     koy = None if not g else {"a": g.get("current") if g.get("online") else None}
-    return jsonify(v=koy3d_surum(), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    canli = _koy3d_canli()   # Mert 2026-12-29: gercek arabalar ve insanlar telefonlarda da
+    return jsonify(v=koy3d_surum(), arac=canli if canli["var"] else None, koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
