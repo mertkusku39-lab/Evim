@@ -379,6 +379,15 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .kl10 { left:16px; top:202px; } .kl30 { right:16px; top:202px; }
   .kt { padding-left:10px; padding-right:8px; gap:8px; } .kt b { white-space:nowrap; font-size:19px; }
 </style>
+<style>/* Mert 2026-12-29: Otomasyon ve iki kamera sayfasinda yazilar kucuk */
+  .minik .nm { font-size:14px; } .minik .sub { font-size:11px; line-height:1.35; margin-top:2px; } .minik .note { font-size:11px; line-height:1.4; margin-top:8px; }
+  .minik > .card { padding:10px 12px; border-radius:16px; margin-bottom:8px; } .minik > .card > .row { gap:10px; }
+  .minik > .card .ico { width:34px; height:34px; flex-basis:34px; border-radius:11px; } .minik > .card .ico svg { width:18px; height:18px; }
+  .minik .sw { width:46px; height:27px; flex-basis:46px; } .minik .sw::after { width:19px; height:19px; } .minik .sw.on::after { left:22px; }
+  .minik .sgo { padding:7px 10px; } .minik .sgo .ad { font-size:13px; } .minik .sgo .ad small, .minik .sgo label { font-size:11px; } .minik .sgo input { width:60px; font-size:16px; padding:4px; }
+  .minik .kol .kolt b { font-size:13px; } .minik .kol .kolt small { font-size:11px; } .minik .kol .kolz { font-size:12px; } .minik .kfil button { font-size:11.5px; } .minik .kolda { font-size:12px; } .minik .kat .yeni { font-size:11px; }
+  .minik .alanBtn { font-size:12.5px; padding:8px 13px; } .minik .kh b { font-size:14px; } .minik .kh span { font-size:11px; } .minik .kp, .minik .kd { font-size:13px; } .minik .rapo { font-size:13px; } .minik .ptl { font-size:19px; margin-bottom:10px; }
+</style>
 <style>/* Mert 2026-12-29 "soldaki menü penceresiyle bir bütünlük getir": ust kisim ile sol menu ayni renkte tek cerceve; icerik ic kosesi yuvarlak. --hb: ust kismin boyu (asagida olculur) */
   .hdr { margin-bottom:14px; padding-top:16px; }
   .hdr::before { background:#161c2c; border-bottom:1px solid rgba(150,170,235,.16); }
@@ -612,7 +621,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
     </div>
     <!-- Mert 2026-12-17: otomasyon sayfasi (kaydirmali tuslar) -->
-    <div class="pg" id="pg-oto">
+    <div class="pg minik" id="pg-oto">
       <div class="ptl">Otomasyon</div>
     <!-- Mert 2026-12-19: Burgaz ev soguk uyarisi (salon / yatak odasi sinirin altina dusunce bildirim), sinirlari Mert yazar -->
     <div class="card" id="soguk">
@@ -691,7 +700,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div id="sulList"><div class="note">Yükleniyor…</div></div>
     </div>
     <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
-    <div class="pg" id="pg-kam">
+    <div class="pg minik" id="pg-kam">
       <div class="ptl">Köy kameralar</div>
       <div id="kamList"></div>
     <!-- Mert 2026-12-25: aksam raporu (Claude ajani kameralarin gordugunu yorumlar) -->
@@ -783,7 +792,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     </div>
     <!-- Mert 2026-12-27: Burgaz kameralar (salon + bebek izleme) koyden ayri -->
-    <div class="pg" id="pg-bkam">
+    <div class="pg minik" id="pg-bkam">
       <div class="ptl">Burgaz kameralar</div>
       <div id="kamListB"></div>
     <div class="card kat" data-k="bb">
