@@ -320,7 +320,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .sa1 div{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sa1 i{display:block;height:100%;border-radius:3px;background:#35b8f0}
 .sa1 em{flex:0 0 40px;text-align:right;font-style:normal;font-weight:700;color:#e9eef5}.sa1.bel i{opacity:.55}.sa1.bel em{color:#9aa6b6}.sa1.az i{background:#ff6b5a}.sa1.az em{color:#ff9b8f}
 /* Mert 2026-12-26: koy isiklari, annesinin uygulamasindaki gibi; karta basinca kendi sayfasi acilir */
-#isKart>.row,#kpKart>.row{cursor:pointer}#isKart .ok,#kpKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koy .cer{margin:0 -16px}
+#isKart>.row,#kpKart>.row{cursor:pointer}#isKart .ok,#kpKart .ok{flex:0 0 auto;color:#8e99a8}#pg-koyev .cer{margin:0 -16px 12px}
 .koyb{display:flex;align-items:center;gap:12px;margin:0 2px 12px}.koyb b{font-size:19px}
 .koyb button{display:flex;align-items:center;gap:4px;font:inherit;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px 12px 8px 8px;background:rgba(255,255,255,.07);color:#dfe6f0;cursor:pointer}
 #isKart .ico.yan,#bzIco.yan{color:#fff;background:linear-gradient(140deg,#ffc94d,#ff9a3e);box-shadow:0 0 18px rgba(255,190,70,.4)}
@@ -370,7 +370,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   #dcKart small { white-space:normal; line-height:1.2; margin-bottom:2px; } #dcKart em { display:block; margin:1px 0 0; }
   .sgo { flex-wrap:wrap; } .sgo .ad { flex:1 1 100%; } .sgo label:first-of-type { margin-right:auto; }
   .kat > .row .sub { white-space:normal; }
-  #pg-koy .cer { margin:0 -12px 0 -6px; } #pg-koy .tus { grid-template-columns:repeat(2, 1fr); }
+  #pg-koyev .cer { margin:0 -12px 10px -6px; } #pg-koy .tus { grid-template-columns:repeat(2, 1fr); }
   .kevd { font-size:21px; white-space:nowrap; } #pg-klima .row { gap:10px; }
   .kl10 { left:16px; top:202px; } .kl30 { right:16px; top:202px; }
   .kt { padding-left:10px; padding-right:8px; gap:8px; } .kt b { white-space:nowrap; font-size:19px; }
@@ -463,6 +463,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-27: sol menude "Köy" bolumu; koy isiklari, koy kapilari ve kanarya suyu ana sayfadan buraya tasindi -->
     <div class="pg kucuk" id="pg-koyev">
       <div class="ptl">Köy</div>
+      <!-- Mert 2026-12-29: "köy ışıklarına koyma, direk köye girince görelim" -->
+      <div id="koyGor"></div>
     <!-- Mert 2026-12-26: koy isiklari (annesinin uygulamasindaki liste) -->
     <div class="card" id="isKart">
       <div class="row" onclick="koyGirdi=true;location.hash='#koy'">
@@ -825,7 +827,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/koy3d.js?v=18"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/ev-gorsel.js?v=20"></script>
+<script src="/static/ev-gorsel.js?v=21"></script>
 <script>
 const $ = id => document.getElementById(id);
 function tick() { const d = new Date(), h = d.getHours();
@@ -1563,7 +1565,7 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
   kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === ust));
-  if (p === "koy") setTimeout(() => koyIsik.yenile(), 30);
+  if (p === "koy" || p === "koyev") setTimeout(() => koyIsik.yenile(), 30);
   if (p === "bfat") setTimeout(() => { beSek(0); beAlt(1); beYukle(); }, 30);
   if (p === "kelek") setTimeout(() => { keSek(0); keYukle(); }, 30); else if (p === "koyev") setTimeout(() => { keYukle(); kmYukle(); }, 30); else if (p === "kmot") setTimeout(kmYukle, 30);
   try { localStorage.telSayfa = ust; } catch (e) { /* */ }
@@ -1696,7 +1698,7 @@ async function beYukle() {
 beYukle(); setInterval(() => { if ($("pg-bfat").classList.contains("show")) beYukle(); }, 10000);
 setInterval(() => { if ($("pg-ana").classList.contains("show")) beYukle(); }, 300000);
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
-const koyIsik = EvGorsel($("isGor"), { acik: () => $("pg-koy").classList.contains("show"), toast, sor, kapiOldu, renk: true,
+const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy").classList.contains("show") || $("pg-koyev").classList.contains("show"), toast, sor, kapiOldu, renk: true,
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;

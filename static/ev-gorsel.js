@@ -44,6 +44,7 @@
     kutu.classList.add("evg");
     kutu.innerHTML = `<div class="cer"></div><div class="not">Yükleniyor…</div><div class="dur"></div><div class="tus"></div><div class="rgb"></div><button class="kapat" style="display:none">Köydeki tüm ışıkları kapat</button>`;
     const cer = kutu.children[0], not = kutu.children[1], dur = kutu.children[2], tus = kutu.children[3], rgb = kutu.children[4], kapat = kutu.children[5];
+    if (o.ust) { o.ust.classList.add("evg"); o.ust.append(cer, not); }   // Mert 2026-12-29: onun telefonunda görsel Köy menüsünün başında, tuşlar ayrı sayfada
     // Mert 2026-12-26: görselin zemini köy ekranındaki gibi koyu. Maske gelmeden açılmaz, yoksa ev de kararır.
     const zemin = (s, v, n) => {
       const u = "/koy3d/resim?ad=maske.png&v=" + v, i = new Image();
