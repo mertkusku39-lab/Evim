@@ -2,7 +2,7 @@
    Annemlerin uygulaması (anne.html) ve Mert'in telefon sayfası (telefon.html) aynı kodu kullanır. Görseli static/koy3d.js çizer.
    EvGorsel(kutu, { acik, toast, sor, say, kapiOldu }) -> { yenile, kapi }
    o.renk: renkli ampulün renk ve parlaklık kutusu da çıkar (Mert 2026-12-27; sadece onun telefon sayfasında).
-   Aynı seçenek görselde su borusu hattını da çizer (Mert 2026-12-27; annesininki aynı kaldı).
+   Su borusu hattı ikisinde de çizilir (Mert 2026-12-29; önce sadece onundaydı).
    Sulama, kuyu, depo ve hidrofor sadece gösterilir. Kapı tuşu yok (Mert 2026-12-26), kapılar görselde dokununca sorup açılır. */
 (function () {
   // Mert 2026-12-26: köy ekranındaki yol ve sokak lambaları burada da var; gece resminde lambalar yanık. Ölçüler ev görselinin enine (G) göre:
@@ -128,7 +128,7 @@
           sahne.lastChild.onload = e => e.target.classList.add("var");
           sahne.lastChild.onerror = e => { const y = e.target; setTimeout(() => { y.dataset.u = ""; }, 60000); };
           zemin(sahne, b.v, 0);
-          gor = Koy3D(sahne.firstChild, b.v, { boru: o.renk, kisi: true, aracAd: { gri: "Mert", beyaz: "Baba" }, lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
+          gor = Koy3D(sahne.firstChild, b.v, { boru: true, kisi: true, aracAd: { gri: "Mert", beyaz: "Baba" }, lamba: lamba, kapi: () => kapi("garaj"), yaya: () => kapi("tekli"),
           su: ad => o.toast(AD[ad] + ": " + acikMi(D.su[ad])),
           bilgi: ne => { const m = sinyal()[{ kuyu: 0, depo: 1, hidrofor: 2 }[ne]]; o.toast(m[0] + ": " + (m[1] === true ? m[2] : m[1] === false ? m[3] : "bilinmiyor")); },
           evre: () => {} }); }
