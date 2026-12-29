@@ -68,6 +68,7 @@ tani() {
   uptime 2>/dev/null; tail -n 5 acilis.log 2>/dev/null; ls "$HOME/.termux/boot"
   LD_LIBRARY_PATH= LD_PRELOAD= timeout 20 /system/bin/pm list packages 2>&1 | sed 's/^package://' \
     | grep -iE 'dura|manag|secur|guard|clean|boost|power|save|freeze|start|boot|optimi|termux|tailscale|denied|error' | sort | head -60
+  cat "$HOME/go2rtc/dura.log" 2>/dev/null
 }
 yolla() {
   local T=(); [ $((TUR % 10)) -eq 0 ] && T=(--data-urlencode "tani=$(tani 2>&1 | head -c 2500)")
@@ -113,7 +114,26 @@ while true; do
   echo "go2rtc durdu, 5 sn sonra tekrar"; sleep 5
 done
 EOS
-chmod +x baslat.sh nabiz.sh
+# MediaTek telefonlarda gizli "DuraSpeed" acilista Termux:Boot ve Tailscale'i engelliyor (Mert 2026-12-29). Ayar ekranini acar,
+# izin telefondan elle verilir; hicbir sey degistirmez. Bulunanlar dura.log'a yazilir, Evim'e tani ile gider.
+cat > dura.sh <<'EOS'
+#!/data/data/com.termux/files/usr/bin/bash
+P=com.mediatek.duraspeed
+sis() { LD_LIBRARY_PATH= LD_PRELOAD= timeout 20 "/system/bin/$@" 2>&1; }
+sis pm list packages "$P" | grep -q "$P" || { echo "DuraSpeed bu telefonda yok."; exit 0; }
+{
+  echo "dura $(date '+%d.%m %H:%M') ayar: $(sis settings get global setting.duraspeed.enabled) / $(sis settings get system setting.duraspeed.enabled)"
+  getprop | grep -i duraspeed; sis pm list packages -d | grep -i dura | sed 's/^/kapali: /'
+  L=$(sis cmd package query-activities --brief -p "$P" | grep -o "$P/[A-Za-z0-9_.\$]*" | sort -u)
+  echo "ekranlar:" $L
+  for a in $L; do
+    C=$(timeout 20 am start -n "$a" 2>&1 | tail -n 2 | tr '\n' ' '); echo "$a -> $C"
+    case "$C" in *rror*|*xception*|*enied*) ;; *) echo "acildi"; break ;; esac
+  done
+} > "$HOME/go2rtc/dura.log" 2>&1
+grep -q '^acildi' "$HOME/go2rtc/dura.log" && echo "DuraSpeed ekrani acildi." || echo "DuraSpeed ekrani acilamadi, bilgisi Evim'e gonderiliyor."
+EOS
+chmod +x baslat.sh nabiz.sh dura.sh
 # Elektrik gidip gelince: Termux:Boot uygulamasi (bir kez acilmis olmali) bunu telefon acilinca calistirir
 mkdir -p "$HOME/.termux/boot"
 printf '#!/data/data/com.termux/files/usr/bin/sh\ndate "+%%d.%%m %%H:%%M:%%S Termux:Boot baslatti" >> "$HOME/go2rtc/acilis.log"\nexec bash "$HOME/go2rtc/baslat.sh" >/dev/null 2>&1\n' > "$HOME/.termux/boot/evim-kamera"
@@ -131,4 +151,5 @@ echo ""
 echo "TAMAM. Kamera programi basladi. Termux'u arka plana al, bildirimdeki EXIT'e basma."
 echo "Simdi telefonda Chrome'da ac:  http://localhost:1984"
 echo ""
+bash dura.sh </dev/null || true
 exec bash "$HOME/go2rtc/baslat.sh"
