@@ -7,7 +7,7 @@
     aksam:    { ad: "Akşam raporcusu", renk: "#ff9f5a", is: "Köy kameralarının gün boyu gördüklerine bakar, akşam raporunu yazar.", ne: "Her gün 21:00 gibi", rapor: 1 },
     gece:     { ad: "Gece raporcusu", renk: "#8f8cff", is: "Gece kameralarda ne olduğuna bakar, tavukların çıkış saatini bulur, sabah raporunu yazar.", ne: "Her gün 10:00 gibi", rapor: 1 },
     kanarya:  { ad: "Kanarya bakıcısı", renk: "#ffd84d", is: "Kanaryaların suluklarına kameradan bakar, su azaldıysa bildirim yollar.", ne: "Her gün 21:15 gibi" },
-    foto:     { ad: "Yedek kontrolcüsü", renk: "#5fd3a5", is: "Fotoğraf yedekleri ve gece yedeği sağlam mı diye bakar. Sorun varsa Burgaz ekranına not düşer.", ne: "Her gün 13:30 gibi" },
+    foto:     { ad: "Yedek bakıcısı", renk: "#5fd3a5", is: "Fotoğraf yedekleri ve gece yedeği sağlam mı diye bakar. Sorun varsa Burgaz ekranına not düşer.", ne: "Her gün 13:30 gibi" },
     guvenlik: { ad: "Güvenlik devriyesi", renk: "#5aa9ff", is: "Sunucuda virüs, dışarı veri kaçışı ve açık kapı var mı diye gezer, sonucu sohbete yazar.", ne: "3 günde bir 19:25 gibi" },
     durum:    { ad: "Durum raporcusu", renk: "#ff7fa8", is: "Kameralar, laptop, yedekler, boş yer ve elektriğe bakar, sohbete kısa bir rapor yazar.", ne: "2 günde bir 13:18 gibi" },
     nobet:    { ad: "Laptop nöbetçisi", renk: "#63d8e8", is: "Laptopun içinde durur. Tanımadığı program, yeni bağlantı ve yanlış PIN denemelerine bakar.", ne: "Durmadan çalışır" },
