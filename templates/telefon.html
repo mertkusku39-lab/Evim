@@ -724,6 +724,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="pg" id="pg-sul">
       <div class="ptl">Sulama</div>
       <div id="sulList"><div class="note">Yükleniyor…</div></div>
+      <!-- Mert 2026-12-30: "sulama otomasyonu diye bir bolum acalim en altina, basinca asagi dogru yayilsin"; kurallari Mert yazar -->
+      <div class="card kat" id="sulOto" data-k="so">
+        <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+          <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5C6.500 7 4 9.600 4 12.800a5 5 0 0 0 5.500 5"/><path d="M9 3.500c1.200 1.700 2.400 3.200 3.400 4.700"/><circle cx="16" cy="15" r="5"/><path d="M16 12.500V15l1.800 1.200"/></svg></span>
+          <div class="tx"><div class="nm">Sulama otomasyonu</div><div class="sub" id="soKisa">Henüz kural yok</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="kic"><div class="note" id="soList" style="margin-top:12px">Yazdığın otomasyonlar burada tek tek açma kapama tuşuyla duracak.</div></div>
+      </div>
     </div>
     <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
     <div class="pg minik" id="pg-kam">
