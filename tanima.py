@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 MODEL_URL = "https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n.onnx"
 MODEL_SHA = "04f0e55c26f58d17145b36045780fe1250d5bd2187543e11568e5141d05b3262"
@@ -229,7 +230,7 @@ def _isci(model):
                 cevap = {"ok": tani(coz(kareler[0]))}
                 cevap["zayif"] = list(zayif)
         except Exception as e:  # noqa: BLE001
-            cevap = {"hata": str(e)}
+            cevap = {"hata": f"{e} [{ist.get('mod')}:{traceback.extract_tb(e.__traceback__)[-1].lineno}]"}
         out.write(json.dumps(cevap).encode() + b"\n")
         out.flush()
 
@@ -926,7 +927,8 @@ class KameraIzci:
                     if str(self.t.hata or "").startswith("garaj kapısı"):   # tek bozuk kareydi: hata yazisi kalmasin
                         self.t.hata = ""
                 except Exception as e:  # noqa: BLE001
-                    self.t.hata = f"garaj kapısı: {e}"[:160]
+                    yer = " < ".join(f"{os.path.basename(q.filename)}:{q.lineno}" for q in reversed(traceback.extract_tb(e.__traceback__)[-3:]))
+                    self.t.hata = f"garaj kapısı: {ad}: {e} ({yer})"[:240]
             for x in hepsi:
                 x["esik"] = (self.esik_cb and self.esik_cb(cid, ad, x)) or ESIK.get(x["s"], 9)
             liste = [x for x in hepsi if x["p"] >= x["esik"]
