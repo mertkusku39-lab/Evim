@@ -1547,6 +1547,11 @@ async function heaterTap() {
 async function toggle(d) {
   if (!d.online) { toast(d.name + " çevrim dışı"); return; }
   if (!d.switch_code) { toast(d.name + ": aç/kapa komutu bulunamadı"); return; }
+  if (d.category === "wk" || lowTr(d.name).includes("kombi")) {   // Mert 2026-12-30: kombi her yerde "Emin misin?" sorar
+    const ac = !d.on;
+    if (!(await askConfirm(`${d.name} ${ac ? "açılsın" : "kapatılsın"} mı?`))) return;
+    d = devices.find(x => x.id === d.id) || d; d.on = !ac;
+  }
   const v = !d.on; d.on = v; render();
   if (!(await send(d, d.switch_code, v))) { d.on = !v; render(); }
 }

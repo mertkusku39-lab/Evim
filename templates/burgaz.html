@@ -1587,8 +1587,12 @@ function renderKombi() {
   $("sKombi").textContent = !d.online ? "Çevrim dışı" : !d.on ? "Kapalı · dokun" : d.heating ? "Isıtıyor" : "Açık";
 }
 async function kombiPower() {
-  const d = kombiDev(); if (!d || !d.switch_code) return;
-  d.on = !d.on; renderKombi(); toast(d.on ? "Kombi açıldı" : "Kombi kapatıldı");
+  let d = kombiDev(); if (!d || !d.switch_code) return;
+  if (!d.online) return toast("Kombi çevrim dışı");
+  const ac = !d.on;   // Mert 2026-12-30: "emin misin" sorusu; soru acikken liste yenilenebilir, cihaz yeniden bulunur
+  if (!(await askConfirm(`<b>Kombi</b> ${ac ? "açılsın" : "kapatılsın"} mı?<br><small>Emin misin?</small>`))) return;
+  d = kombiDev(); if (!d) return;
+  d.on = ac; renderKombi(); toast(d.on ? "Kombi açıldı" : "Kombi kapatıldı");
   try { await send(d.id, d.switch_code, d.on); } catch (e) { d.on = !d.on; renderKombi(); toast("Komut gönderilemedi: " + e.message); }
   setTimeout(load, 2500);
 }
