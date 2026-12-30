@@ -90,6 +90,25 @@
       + (filtre === "dis" ? '<p class="ajn">Bunlar Evim\'den basılmadı: duvardaki tuş, kumanda, Tuya uygulaması ya da cihazın kendisi. Hangisi olduğunu Evim göremez.</p>' : "")
       + (l.length ? l.map(function (x) { var b = gun(x.t), s = b !== g ? '<div class="ajg2">' + b + "</div>" : ""; g = b; return s + satir(x); }).join("") : '<p class="ajn">Henüz kayıt yok.</p>');
   }
+  // mudurun su bekcisi: hidroforu kapatma yetkisi (Mert: "daha sonra mudurden yetkiyi alabiliyor muyuz")
+  function suHtml() {
+    var s = D.su; if (!s) return "";
+    var say = function (sn) { return sn < 90 ? sn + " saniye" : Math.round(sn / 60) + " dakika"; }, ADI = { hidrofor: "Hidroforu", kuyu: "Kuyuyu" };
+    var kutular = ["hidrofor", "kuyu"].map(function (h) {
+      var u = s.uyari[h], k = s.kesildi[h], b = function (is, y) { return '<button data-su="' + h + "." + is + '">' + y + "</button>"; };
+      return u ? '<div class="ajsu">' + u.baslik + ". " + ADI[h] + " " + (u.kalan > 5 ? kalan(u.kalan) + " içinde kapatacağım." : "kapatıyorum.") + b("kalsin", "Kapatma, açık kalsın") + "</div>"
+        : k ? '<div class="ajsu">' + ADI[h] + " kapattım (" + gun(k.t) + " " + saat(k.t) + "). " + k.baslik + ", kontrol etmeden açma." + b("ac", ADI[h] + " aç") + "</div>" : ""; }).join("");
+    var yet = function (h, y) { return '<label class="ajsy"><span>' + ADI[h] + " kapatma yetkisi<small>" + (s.yetki[h] ? y : "Yetkisi yok, sadece haber verir.") + '</small></span><button data-su="' + h + '.yetki" role="switch" aria-label="' + ADI[h] + ' kapatma yetkisi" aria-checked="' + !!s.yetki[h] + '" class="ajsw' + (s.yetki[h] ? " on" : "") + '"><i></i></button></label>'; };
+    var hal2 = function (h) { var c = s.cihaz[h]; return !c || !c.online ? "çevrim dışı" : s.calisiyor[h] ? "çalışıyor" : c.fis ? "bekliyor" : "kapalı"; };
+    return kutular + yet("hidrofor", "Köyde kimse yok, sulama kapalı ama hidrofor çalışıyorsa önce haber verir, 3 dakika sonra kapatır.") + yet("kuyu", "Köyde kimse yokken depo dolmuyorsa ya da taşıyorsa önce haber verir, 3 dakika sonra kapatır.")
+      + '<div class="ajdt"><small>Suyun durumu</small><span>Hidrofor ' + hal2("hidrofor") + (s.hidrofor_sn != null ? ", normalde " + say(s.hidrofor_sn) + " çalışıp duruyor" : "") + ".<br>Kuyu " + hal2("kuyu") + (s.kuyu_dk ? ", depo normalde " + s.kuyu_dk + " dakikada doluyor." : ". Dolum süresini öğreniyor, " + s.dolum + " / 3 dolum gördü.")
+      + "<br>Köyde son insan izi: " + (s.biri ? once(s.biri) : "bilinmiyor") + "." + ["hidrofor", "kuyu"].map(function (h) { return s.izin[h] ? "<br>" + ADI[h] + " " + gun(s.izin[h]) + " " + saat(s.izin[h]) + "'a kadar kapatmayacak." : ""; }).join("") + "</span></div>";
+  }
+  function suBas(x) {
+    var h = x.split(".")[0], is = x.split(".")[1];
+    var git = function () { return fetch("/api/telefon/su-bekci", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ne: h, is: is, on: !D.su.yetki[h] }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error(j.error); D.su = j.su; if (acik) pencere(); ciz(); }).catch(function (e) { if (typeof toast === "function") toast(e.message || "Olmadı"); }); };
+    if (is === "ac" && typeof sor === "function") { kutu.classList.remove("show"); sor((h === "kuyu" ? "Kuyu" : "Hidrofor") + " açılsın mı? Boruyu kontrol ettin mi?", "Evet, aç").then(function (v) { kutu.classList.add("show"); if (v) git(); }); } else git();
+  }
   // mudurun / bahcivanin yazisi: ozet + maddeler (renk: bilgi hangi ajandan geldiyse)
   function yazi(y) {
     return '<div class="ajoz">' + esc(y.ozet) + "</div>" + (y.maddeler || []).map(function (m) {
@@ -101,6 +120,7 @@
     else {
       var sat = function (k, v) { return '<div class="ajdt"><small>' + k + "</small><span>" + v + "</span></div>"; };
       ic = sat("Görevi", a.is) + sat("Ne zaman", a.ne);
+      if (acik === "mudur") ic = suHtml() + ic;
       if (x) ic += (x.bit ? sat(h.calis ? "Şu an" : "Sıradaki rapor", h.calis ? "Çalışıyor" : gun(x.bit) + " " + saat(x.bit) + " · <b>" + h.yazi + "</b>") : "")
         + (x.yazilar ? x.yazilar.map(function (y, i) { var b = gun(y.t) + " " + saat(y.t); return i ? '<details class="ajes"><summary>' + b + "</summary>" + yazi(y) + "</details>" : '<div class="ajdt"><small>Son yazısı · ' + b + "</small></div>" + yazi(y) + (x.yazilar[1] ? '<div class="ajg2">Öncekiler</div>' : ""); }).join("")
           : ODA[acik] ? sat("Son yazısı", acik === "mudur" ? "İlk özetini " + (x.bit ? gun(x.bit) + " " + saat(x.bit) + " gibi yazacak." : "bekliyor.") : "Yazın başlayacak.") : sat("Son rapor", x.son ? gun(x.son) + " " + saat(x.son) + (x.yazi ? "<br>" + esc(x.yazi) : "") : x.onceki ? gun(x.onceki) + " " + saat(x.onceki) + " turu" : "Henüz yok"));
@@ -114,14 +134,17 @@
   function kapat() { kutu.classList.remove("show"); acik = null; }
   kutu.addEventListener("click", function (e) {
     var f = e.target.closest("[data-f]");
+    var su = e.target.closest("[data-su]");
     if (e.target === kutu || e.target.closest(".ajx")) kapat();
+    else if (su) { e.preventDefault(); suBas(su.dataset.su); }
     else if (f) { filtre = f.dataset.f; pencere(); }
     else if (e.target.closest("[data-r]")) { kapat(); location.hash = "#rapor"; }
   });
 
   function mudurNot() {
-    var x = bul("mudur"), y = x && x.yazilar && x.yazilar[0]; if (!y) return "";
-    return '<div class="ajmn" data-aj="mudur" role="button"><small>' + gun(y.t) + " " + saat(y.t) + "</small>" + esc(y.ozet) + (y.maddeler.length ? "<em>" + y.maddeler.length + " not daha ›</em>" : "") + "</div>";
+    var x = bul("mudur"), y = x && x.yazilar && x.yazilar[0], s = D.su, u = !s ? "" : ["hidrofor", "kuyu"].map(function (h) { var a = h === "kuyu" ? "kuyuyu" : "hidroforu"; return s.uyari[h] ? s.uyari[h].baslik + ", " + a + " kapatmak üzereyim. İstemezsen dokun." : s.kesildi[h] ? s.kesildi[h].baslik + " diye " + a + " kapattım. Dokun." : ""; }).filter(Boolean).join("<br>");
+    if (u) u = '<div class="ajmn u" data-aj="mudur" role="button">' + u + "</div>";
+    return u + (!y ? "" : '<div class="ajmn" data-aj="mudur" role="button"><small>' + gun(y.t) + " " + saat(y.t) + "</small>" + esc(y.ozet) + (y.maddeler.length ? "<em>" + y.maddeler.length + " not daha ›</em>" : "") + "</div>");
   }
   function ciz() {
     var el = document.getElementById("ajOfis"); if (!el || !D) return;
@@ -149,7 +172,8 @@
   if (document.querySelector("#pg-ajan.show")) window.Ajanlar.goster(true);
 
   var st = document.createElement("style");
-  st.textContent = ".ajmn{padding:10px 13px 11px;background:#1c2336;font-size:13px;line-height:1.45;color:#eef2fb;text-align:left;cursor:pointer}.ajmn small{display:block;font-size:11px;color:#ffd27a;margin-bottom:2px}.ajmn em{display:block;font-style:normal;font-size:12px;font-weight:600;color:#9fd8ff;margin-top:4px}.ajoz{font-size:14px;line-height:1.5;text-align:left;margin:4px 0 8px}.ajes{border-top:1px solid rgba(150,170,235,.1);text-align:left}.ajes summary{padding:9px 0;font-size:12.5px;color:#c4cede}.ajo{border-radius:18px;overflow:hidden;border:1px solid rgba(150,170,235,.2);margin-bottom:8px;font-family:inherit}.ajo text{font-family:inherit}.ajo g{outline:none}"
+  st.textContent = ".ajmn.u{background:#7d2230;font-weight:600}.ajsu{background:#7d2230;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;text-align:left;margin:4px 0 8px}.ajsu button{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:10px;background:#fff;color:#7d2230;font:inherit;font-weight:700}.ajsy{display:flex;align-items:center;text-align:left;font-size:13.5px;font-weight:600;padding:8px 0 10px}.ajsy span{flex:1;padding-right:10px}.ajsy small{display:block;font-size:11px;font-weight:400;color:#9aa6b6;line-height:1.4;margin-top:2px}.ajsw{flex:0 0 46px;height:26px;border:0;border-radius:13px;background:#465069;padding:3px;text-align:left}.ajsw i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;transition:margin .2s}.ajsw.on{background:#2fae66}.ajsw.on i{margin-left:20px}"
+    + ".ajmn{padding:10px 13px 11px;background:#1c2336;font-size:13px;line-height:1.45;color:#eef2fb;text-align:left;cursor:pointer}.ajmn small{display:block;font-size:11px;color:#ffd27a;margin-bottom:2px}.ajmn em{display:block;font-style:normal;font-size:12px;font-weight:600;color:#9fd8ff;margin-top:4px}.ajoz{font-size:14px;line-height:1.5;text-align:left;margin:4px 0 8px}.ajes{border-top:1px solid rgba(150,170,235,.1);text-align:left}.ajes summary{padding:9px 0;font-size:12.5px;color:#c4cede}.ajo{border-radius:18px;overflow:hidden;border:1px solid rgba(150,170,235,.2);margin-bottom:8px;font-family:inherit}.ajo text{font-family:inherit}.ajo g{outline:none}"
     + ".ajk1{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;cursor:pointer}.ajk1 small{display:block;font-size:11px;font-weight:500;color:#9aa6b6;margin-bottom:1px}.ajk1 b{font-size:17px;white-space:nowrap;margin-left:8px}"
     + ".ajs{display:flex;align-items:center;padding:7px 0;border-top:1px solid rgba(150,170,235,.1);text-align:left}.ajs i{flex:0 0 8px;height:8px;border-radius:50%;margin-right:10px}.ajs div{flex:1;min-width:0}.ajs b,.alanOv .ajs b{display:block;font-size:12.5px;font-weight:600;margin:0;line-height:1.3}.ajs small{display:block;font-size:11px;color:#9aa6b6;line-height:1.35}.ajs em{font-style:normal;font-size:12px;color:#c4cede;margin-left:8px;font-variant-numeric:tabular-nums}"
     + ".ajg2{font-size:12px;font-weight:700;color:#9fb0d6;margin:12px 0 5px;text-align:left}.ajg2+.ajs{border-top:0}.ajt{cursor:pointer}.ajh2{font-size:12px;font-weight:600;color:#9fd8ff;padding-top:8px;border-top:1px solid rgba(150,170,235,.1)}.ajn{font-size:12px;color:#9aa6b6;line-height:1.45;margin:6px 0;text-align:left}"

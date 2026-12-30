@@ -38,6 +38,7 @@ from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 from webpush import WebPush
 from ajan_yazi import AjanYazi
+from su_bekci import SuBekci
 from rapor import Rapor, izinli_kamera
 from tanima import KameraIzci, Tanima
 
@@ -568,6 +569,10 @@ AYARLAR = [
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
     ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
+    ("su_bekci", "Arka plan", "Müdür patlak boruda hidroforu kapatsın",
+     "Köyde bir saattir kimse yokken ve sulama kapalıyken hidrofor 3 dakikadan uzun çalışırsa haber verir, 3 dakika sonra kapatır. Kapalıyken sadece haber verir."),
+    ("kuyu_bekci", "Arka plan", "Müdür kaçakta kuyuyu kapatsın",
+     "Köyde bir saattir kimse yokken depo normalin iki katı sürede dolmazsa ya da doluyken kuyu durmazsa haber verir, 3 dakika sonra kapatır. Normal süreyi kendi öğrenir."),
     ("mudur_bildirim", "Telefon", "Müdürün akşam özeti",
      "Müdür ajan her akşam bütün ajanların yazdıklarını okur, tek özet olarak telefona yollar."),
     ("bahce_bildirim", "Telefon", "Bahçıvanın önerileri",
@@ -4457,6 +4462,122 @@ def api_telefon_sulama_program():
         bekle += [{"bolge": zid, "prog": x["prog"], "ad": "insan", "son": x["son"], "kalan": max(1, round(x["kalan"] / 60)), "kutu": (ENGEL.son.get(zid) or {}).get("kutu")} for zid, x in _sula["dur"].items()]
     return jsonify(liste=out, bolge=bolge, acik=ayar("sulama_program"), simdi=now, bekle=bekle, engel=ENGEL.hepsi(), engel_acik=ayar("sulama_engel"),
                    kamera=[{"id": c, "ad": a} for c, a in _engel_kameralar()])
+
+
+# --- Mudurun su bekcisi (Mert 2026-12-30), kurallar su_bekci.py'de. Yetkisi: hidroforun fisini kapatmak; Mert istedigi an geri alir.
+def _su_cihaz(ne, devs):
+    if ne == "hidrofor":
+        p = _koy_pump([d for d in devs if "well" not in d])       # kuyu pompasi hidrofor sanilmasin
+        return p if p and "tank" not in p else None
+    return next((d for d in sorted(devs, key=lambda d: d.get("online") is False) if "well" in d), None)
+
+
+def _su_tus(d):
+    """(kod, acik mi)"""
+    g = (d.get("gangs") or [None])[0]
+    return (g["code"], bool(g["on"])) if g else (d.get("switch_code"), bool(d.get("on")))
+
+
+def _su_kapat(ne):
+    d = _su_cihaz(ne, get_devices())
+    if d and _su_tus(d)[0]:
+        send_command(d["id"], _su_tus(d)[0], False)
+
+
+SU_BEKCI = SuBekci(os.path.join(DATA_DIR, "su_bekci.json"), lambda b, m: bildirim(b, m, "su-bekci", sayfa="mudur"), _su_kapat)
+SU_VANA = re.compile(r"sula|vana|valf|valve|rotor|musluk")
+_su_iz = {"goz": False, "t": 0}
+
+
+def _su_biri(devs, now):
+    """(koyde son insan izi, goren var mi). Kaynak: koy hareket / kapi sensorleri, kameralardaki insan, garaj, koy ve anne ekranindan basilan tuslar.
+    "Evim disi" acilan cihazlar sayilmaz: Tuya'nin kendi zamanlayicisi da olabilir."""
+    koy = [d for d in devs if (d.get("site") == "Köy" or is_koy(d["name"])) and d.get("category") != "sp"]
+    sens = [d for d in koy if "motion" in d or d.get("category") == "pir" or "insan" in lower_tr(d["name"])]
+    t = [_last_motion.get(d["id"], 0) for d in sens] + [now for d in sens if d.get("motion_now")]
+    t += [now for d in koy if d.get("door_open") and "tank" not in d and not d.get("garage")]
+    kam = {a: IZCI.surekli_durum.get(a) or {} for _, a, salon in _tanima_kameralar() if not salon and izinli_kamera(a)}
+    t += [x["t"] for x in kam.values() if "person" in (x.get("gordu") or [])]
+    for o in ((_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [])[-80:]:
+        if "person" in o["s"] and izinli_kamera(o["ad"]):
+            t.append(o.get("son", o["t"]))
+    t += [x[0] for x in GKAPI.olaylar[-5:] if "geçti" not in x[1]]
+    t += [x[0] for x in _kim_oku()[-60:] if x[3] in ("Köy ekranı", "Annemlerin uygulaması")]
+    goren = sum(now - (x.get("t") or 0) < 600 for x in kam.values())
+    return max([x for x in t if x <= now + 5] or [0]), goren >= 2 and not _cache.get("error")
+
+
+def _su_adim():
+    if DEMO and not CONFIG.get("su_bekci_dene"):
+        return
+    now, devs = time.time(), get_devices()
+    p = _su_cihaz("hidrofor", devs) or {}
+    acik, belirsiz = [], []
+    zid = {z.get("device_id") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []}
+    for d in devs:
+        ad = _tr_ascii(d["name"])
+        if d["id"] == p.get("id") or d.get("pump") or d.get("well") or d.get("tank") or d.get("category") == "sp" or not (d.get("switch_code") or d.get("gangs")) \
+                or not (d["id"] in zid or SU_VANA.search(ad)):
+            continue
+        if d.get("online") is False:
+            belirsiz.append(d["name"].strip())
+        elif any(g.get("on") for g in d["gangs"]) if d.get("gangs") else d.get("on"):
+            acik.append(d["name"].strip())
+    depo = next((d["tank"].get("full") for d in devs if "tank" in d and "pump" not in d and d.get("online") is not False), None)
+    biri, goz = _su_biri(devs, now)
+    kuyu = _su_cihaz("kuyu", devs)
+    o = {"sulama": acik, "belirsiz": belirsiz, "biri": biri, "goz": goz, "dolu": depo,
+         "yetki": {"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci")}}
+    for h, d, alan in (("hidrofor", p, "pump"), ("kuyu", kuyu, "well")):
+        ac = bool(d and d.get("online") is not False)
+        o[h] = {"acik": ac and _su_tus(d)[1], "calisiyor": d[alan].get("running") if ac else None}
+        _su_iz[h] = {"online": ac, "fis": o[h]["acik"]}
+    _su_iz.update(biri=biri, goz=goz)
+    SU_BEKCI.adim(now, o)
+
+
+def _su_loop():
+    while True:
+        try:
+            _su_adim()
+        except Exception as e:  # noqa: BLE001
+            print("su bekcisi:", str(e)[:200])
+        time.sleep(4)
+
+
+@app.route("/api/telefon/su-bekci", methods=["POST"])
+@login_required
+def api_telefon_su_bekci():
+    """{ne: hidrofor | kuyu, is: yetki, on} yetkiyi ver / al; {is: kalsin} uyari varken kapatma; {is: ac} mudurun kapattigini geri ac."""
+    b = request.get_json(silent=True) or {}
+    ne, now = b.get("ne"), time.time()
+    if ne not in ("hidrofor", "kuyu"):
+        return jsonify(error="?"), 400
+    if b.get("is") == "yetki":
+        kayit = _load_json(_ayar_path()) or {}
+        kayit["su_bekci" if ne == "hidrofor" else "kuyu_bekci"] = bool(b.get("on"))
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _save_json(_ayar_path(), kayit)
+        if not b.get("on"):
+            SU_BEKCI.iptal(ne)
+    elif b.get("is") == "kalsin":
+        SU_BEKCI.kalsin(ne, now)
+    elif b.get("is") == "ac":
+        if not SU_BEKCI.oku()["kesildi"].get(ne):
+            return jsonify(error="Bunu müdür kapatmamış."), 409
+        d = _su_cihaz(ne, get_devices())
+        if not d or d.get("online") is False or not _su_tus(d)[0]:
+            return jsonify(error="Cihaz cevap vermiyor."), 409
+        send_command(d["id"], _su_tus(d)[0], True)
+        SU_BEKCI.kalsin(ne, now, True)
+    else:
+        return jsonify(error="?"), 400
+    return jsonify(ok=True, su=_su_durum())
+
+
+def _su_durum():
+    return dict(SU_BEKCI.durum(time.time()), biri=_su_iz.get("biri") or None, goz=_su_iz["goz"], cihaz={h: _su_iz.get(h) for h in ("hidrofor", "kuyu")},
+                yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci")})
 
 
 def _sula_loop():
@@ -11546,7 +11667,8 @@ def api_rapor_mudur():
         yedek_notu={"saat": s(yn.get("t")), "not": yn.get("not")},
         bahcivan=[dict(x, saat=s(x["t"])) for x in AJAN_YAZI.yazilar("bahce")[:1]],
         ev={k: ev.get(k) for k in MUDUR_EV}, garaj_kapi=[[s(t), n] for t, n in ((ev.get("garaj_kapi") or {}).get("olaylar") or []) if t >= t0],
-        gunler=dict(sorted(gun.items())[-45:]), hava=_ajan_hava(),
+        gunler=dict(sorted(gun.items())[-45:]), hava=_ajan_hava(), su_bekcisi=dict(_su_durum(), son_calismalar=(SU_BEKCI.oku().get("calisma") or [])[-40:], dolumlar=(SU_BEKCI.oku().get("dolum") or [])[-20:],
+                                                                            kesimler=(SU_BEKCI.oku().get("kesimler") or [])[-5:]),
         onceki_yazilar=[dict(x, saat=s(x["t"])) for x in AJAN_YAZI.yazilar("mudur")[:7]])
 
 
@@ -11622,7 +11744,7 @@ def api_telefon_ajanlar():
     n = NOBETCI.ozet()
     gun0 = int(simdi_tr().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     tus = [{"t": x[0], "ad": x[1], "acik": x[2], "kim": x[3]} for x in _kim_oku()[-400:]][::-1]
-    return jsonify(simdi=now, liste=liste, nobet={"acik": ayar("nobetci"), "son": n["son_bakis"], "hata": bool(n["hata"])},
+    return jsonify(simdi=now, liste=liste, su=_su_durum(), nobet={"acik": ayar("nobetci"), "son": n["son_bakis"], "hata": bool(n["hata"])},
                    tus=tus, bugun=sum(x["t"] >= gun0 and x["kim"] != "Evim dışı" for x in tus))
 
 
@@ -12209,7 +12331,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -12293,6 +12415,7 @@ if __name__ == "__main__":
         threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
+        threading.Thread(target=_su_loop, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, _kare_adres), daemon=True).start()
     if not DEMO:
         threading.Thread(target=YEDEK.dongu, args=(HERE, simdi_tr, lambda p: _kilit_icinde(os.path.realpath(p))), daemon=True).start()
