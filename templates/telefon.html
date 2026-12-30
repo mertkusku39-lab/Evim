@@ -1413,12 +1413,12 @@ function soEdHtml() {
 function soCiz() {
   if (!SO) return;
   const ac = SO.liste.filter(p => p.acik), su = SO.liste.filter(p => p.suan.length), so = ac.filter(p => p.sonraki).sort((a, b) => a.sonraki - b.sonraki)[0];
-  $("soKisa").textContent = SO.bekle.length ? soAd(SO.bekle[0].bolge) + " ertelendi · " + SO.bekle[0].ad + " göründü" : !SO.liste.length ? "Henüz program yok" : !SO.acik ? "Ayarlardan kapatılmış" : su.length ? "Şu an suluyor · " + su[0].bit + "'e kadar" : so ? "Sıradaki " + soNe(so.sonraki) : "Hepsi kapalı";
+  $("soKisa").textContent = SO.bekle.length ? soAd(SO.bekle[0].bolge) + (SO.bekle[0].kalan ? " durdu · " : " ertelendi · ") + SO.bekle[0].ad + " göründü" : !SO.liste.length ? "Henüz program yok" : !SO.acik ? "Ayarlardan kapatılmış" : su.length ? "Şu an suluyor · " + su[0].bit + "'e kadar" : so ? "Sıradaki " + soNe(so.sonraki) : "Hepsi kapalı";
   $("soList").innerHTML = SO.liste.map(p => soEd && soEd.id === p.id ? soEdHtml() :
     `<div class="sop ${p.acik ? "" : "kpl"}"><div class="sox" role="button" data-p="${p.id}"><b>${p.bas} – ${p.bit}</b><span>${suEsc(p.bolge.map(soAd).join(", "))}</span><small>${soGun(p.gun)} · ${p.suan.length ? "<u>şu an suluyor</u>" : soSure(soDk(p))}</small></div>
       <div class="sw ${p.acik ? "on" : ""}" role="switch" aria-checked="${p.acik}" aria-label="Program ${p.bas}" data-s="${p.id}"></div></div>`).join("") +
     (soEd ? soEd.id ? "" : soEdHtml() : `<button class="soy">+ Program ekle</button>`) + enHtml();
-  if (SO.bekle.length) $("soList").insertAdjacentHTML("afterbegin", SO.bekle.map(b => `<div class="sobk"><div class="sox"><span><b>${suEsc(soAd(b.bolge))} ertelendi</b></span><small>${suEsc(b.ad)} göründü · en geç ${soNe(b.son).split(" ")[1]} saatine kadar bekler</small></div><button data-r="${suEsc(b.bolge)}">Resme bak</button></div>`).join(""));
+  if (SO.bekle.length) $("soList").insertAdjacentHTML("afterbegin", SO.bekle.map(b => `<div class="sobk"><div class="sox"><span><b>${suEsc(soAd(b.bolge))} ${b.kalan ? "durdu" : "ertelendi"}</b></span><small>${suEsc(b.ad)} göründü · ${b.kalan ? "gidince kalan " + b.kalan + " dk sulanır, " : ""}en geç ${soNe(b.son).split(" ")[1]} saatine kadar bekler</small></div><button data-r="${suEsc(b.bolge)}">Resme bak</button></div>`).join(""));
   const L = $("soList"), her = (q, f) => L.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
   const al = () => { if ($("soBas")) { soEd.bas = $("soBas").value; soEd.bit = $("soBit").value; } };
   her(".soy", () => { enEd = null; soEd = { id: "", bolge: [], gun: [], bas: "06:00", bit: "06:30" }; soCiz(); L.lastElementChild.scrollIntoView({ block: "nearest" }); });
@@ -1459,10 +1459,10 @@ function enHtml() {
   // Mert 2026-12-30: engel yalniz Çim 1 ve Çim 2 icin; baska bolgeye onceden konmus engel varsa kaldirilabilsin diye gorunur kalir
   const L = SO.bolge.filter(b => /^çim ?[12]$/.test(b.ad.trim().toLocaleLowerCase("tr")) || SO.engel[b.id]);
   if (!L.length) return "";
-  return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + L.map(b => {
+  return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular. Tavuk, kuş, kedi ve köpeğe aldırmaz.</div>` + L.map(b => {
     const e = SO.engel[b.id];
     if (enEd && enEd.bolge === b.id) return enEdHtml(b);
-    return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + enTur(e)[2] + " · en çok " + soSure(e.en_cok) : "Engel yok, kameraya bakmaz"}</small></div>
+    return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + enTur(e)[2] + " · en çok " + soSure(e.en_cok) + (e.izle ? " · sularken de bakar" : "") : "Engel yok, kameraya bakmaz"}</small></div>
       <button class="enx" data-${e ? "d" : "e"}="${suEsc(b.id)}">${e ? "Dene" : "Ekle"}</button></div>`; }).join("");
 }
 function enEdHtml(b) {
@@ -1471,6 +1471,7 @@ function enEdHtml(b) {
     <div class="sob">Nereye baksın</div><div class="soc"><button data-c="1" class="${e.alan ? "on" : ""}">${e.alan ? "Alan seçildi, değiştir" : "Kamerada alanı çiz"}</button></div>
     <div class="sob">Ne görürse ertelesin</div><div class="soc">${EN_T.map(t => `<button data-n="${t[0]}" class="${enTur(e)[0] === t[0] ? "on" : ""}">${t[1]}</button>`).join("")}</div><div class="ena" style="margin:6px 0 0">${enTur(e)[3]}</div>
     <div class="sob">En çok ne kadar beklesin</div><div class="soc">${EN_S.map(([d, a]) => `<button data-m="${d}" class="${e.en_cok === d ? "on" : ""}">${a}</button>`).join("")}</div>
+    <div class="sob">Sulama sürerken biri gelirse</div><div class="soc"><button data-z="" class="${e.izle ? "" : "on"}">Sulamaya devam et</button><button data-z="1" class="${e.izle ? "on" : ""}">Suyu durdur</button></div><div class="ena" style="margin:6px 0 0">${e.izle ? "Alanda insan görürse suyu kapatır, gidince kalan süreyi tamamlar. Eşyaya bakmaz, elle açtığın sulamaya karışmaz." : "Kameraya yalnız su açılmadan önce bakar."}</div>
     <div class="soa">${var_ ? '<button data-j="sil" class="k">Kaldır</button>' : ""}<button data-j="vaz">Vazgeç</button><button data-j="kay" class="m">Kaydet</button></div></div>`;
 }
 async function enIste(b) {
@@ -1478,10 +1479,11 @@ async function enIste(b) {
   let j = {}; try { j = await r.json(); } catch (e) { /* json degil */ } if (!r.ok) throw new Error(j.error || "Olmadı, tekrar dene"); return j;
 }
 function enBagla(her) {
-  her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok } : { bolge: z, kam: enOner(z), alan: null, insan: true, malzeme: true, en_cok: 120 }; soCiz(); });
+  her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok, izle: e.izle } : { bolge: z, kam: enOner(z), alan: null, insan: true, malzeme: true, en_cok: 120, izle: false }; soCiz(); });
   her("[data-k]", b => { if (enEd.kam !== b.dataset.k) { enEd.kam = b.dataset.k; enEd.alan = null; } soCiz(); });
   her("[data-n]", b => { enEd.insan = b.dataset.n !== "esya"; enEd.malzeme = b.dataset.n !== "insan"; soCiz(); });
   her("[data-m]", b => { enEd.en_cok = +b.dataset.m; soCiz(); });
+  her("[data-z]", b => { enEd.izle = !!b.dataset.z; soCiz(); });
   her("[data-c]", () => { if (!enEd.kam) { toast("Önce kamerayı seç"); return; } enCiz(); });
   her("[data-j]", async b => {
     if (b.dataset.j === "vaz") { enEd = null; soCiz(); return; }
@@ -1526,9 +1528,9 @@ function enCiz() {
 })();
 function enGoster(z, j, bekliyor) {      // son bakisin resmi; bekliyor: su an ertelenmis
   const yap = (ne, m) => async b => { b.disabled = true; try { await enIste({ ne, bolge: z }); toast(m); enKapat(); soYukle().catch(() => {}); } catch (x) { b.disabled = false; toast(x.message); } };
-  const dolu = j && j.ne, btn = bekliyor ? [["Beklesin", "n", enKapat], ["Bugün atla", "n", yap("atla", "Bugün sulanmayacak")], ["Boş, sula", "y", yap("bos", "Öğrendim, su birazdan açılır")]]
+  const yarim = bekliyor && (SO.bekle.find(b => b.bolge === z) || {}).kalan, dolu = j && j.ne, btn = bekliyor ? [["Beklesin", "n", enKapat], [yarim ? "Kalanı bırak" : "Bugün atla", "n", yap("atla", yarim ? "Kalan süre sulanmayacak" : "Bugün sulanmayacak")], ["Boş, sula", "y", yap("bos", "Öğrendim, su birazdan açılır")]]
     : dolu ? [["Kapat", "n", enKapat], ["Yanlış, burası boş", "y", yap("ogren", "Öğrendim")]] : [["Kapat", "n", enKapat]];
-  enAc(soAd(z) + (bekliyor ? " ertelendi" : dolu ? ": " + j.ad + " göründü, ertelenirdi" : ": boş, sulanırdı"), "/api/telefon/sulama-engel-kare?bolge=" + encodeURIComponent(z) + "&t=" + Date.now(), btn).then(ok => {
+  enAc(soAd(z) + (yarim ? " durdu" : bekliyor ? " ertelendi" : dolu ? ": " + j.ad + " göründü, ertelenirdi" : ": boş, sulanırdı"), "/api/telefon/sulama-engel-kare?bolge=" + encodeURIComponent(z) + "&t=" + Date.now(), btn).then(ok => {
     if (!ok) return; const e = SO.engel[z]; enPol(e && e.alan); const k = j ? j.kutu : (SO.bekle.find(b => b.bolge === z) || {}).kutu, q = $("engKut");
     if (k) { q.setAttribute("x", k[0] * 100); q.setAttribute("y", k[1] * 100); q.setAttribute("width", k[2] * 100); q.setAttribute("height", k[3] * 100); }
     if (j && j.ilk && !j.ne) $("engNot").textContent = (j.gunduz ? "Gündüz" : "Gece") + " ilk kez baktım, bu görüntüyü boş hali diye öğrendim. Alanda eşya vardıysa kaldırıp alanı yeniden çiz.";

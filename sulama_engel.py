@@ -61,8 +61,10 @@ def karar(olcumler, alan, insan=True, malzeme=True, bilinen=()):
         return {"ne": "insan", "ad": "insan", "kutu": max(kisi)[1]}
     if malzeme and len(esya) >= n:
         return {"ne": "malzeme", "ad": max(esya)[2], "kutu": max(esya)[1]}
-    if malzeme and len(leke) >= n:
-        return {"ne": "malzeme", "ad": "eşya", "kutu": leke[-1]}
+    # esya yerinde durur: leke iki karede ayni yerde olmali (Mert 2026-12-30: gecen tavuk, konan kus ertelemesin)
+    dur = [b for b in leke if sum(_ust_uste(b, c) > .25 for c in leke) >= n]
+    if malzeme and dur:
+        return {"ne": "malzeme", "ad": "eşya", "kutu": dur[-1]}
     return {"ne": "", "ad": "", "kutu": None}
 
 
@@ -76,6 +78,7 @@ class Engel:
         self._yukle = yukle
         self.son = {}                          # bolge -> {"t", "ne", "ad", "kutu", "hata", "kare"}
         self.calisan = set()
+        self.izle = {}                         # sulama surerken insan var mi: bolge -> {"t", "ne", "ad", "kutu", "hata", "kare"}
 
     def _oku(self):
         if self.d is None:
@@ -90,15 +93,15 @@ class Engel:
 
     def hepsi(self):
         with self.kilit:
-            return {z: {k: v[k] for k in ("kam", "alan", "insan", "malzeme", "en_cok")} for z, v in self._oku().items()}
+            return {z: dict({k: v[k] for k in ("kam", "alan", "insan", "malzeme", "en_cok")}, izle=bool(v.get("izle"))) for z, v in self._oku().items()}
 
-    def kaydet(self, zid, kam, alan, insan, malzeme, en_cok, kare=None):
+    def kaydet(self, zid, kam, alan, insan, malzeme, en_cok, kare=None, izle=False):
         with self.kilit:
             eski = self._oku().get(zid) or {}
             ayni = eski.get("kam") == kam and eski.get("alan") == alan
             if not ayni:
                 self._ref_sil(eski)
-            self.d[zid] = {"kam": kam, "alan": alan, "insan": bool(insan), "malzeme": bool(malzeme), "en_cok": en_cok, "ref": eski.get("ref", []) if ayni else []}
+            self.d[zid] = {"kam": kam, "alan": alan, "insan": bool(insan), "malzeme": bool(malzeme), "en_cok": en_cok, "izle": bool(izle), "ref": eski.get("ref", []) if ayni else []}
             self.son.pop(zid, None)
             self.yaz(self.d)
         if kare and not ayni:
@@ -172,7 +175,7 @@ class Engel:
                 son["gunduz"], son["olcu"] = o.get("gunduz"), [x.get("leke") for x in olcum] + [o.get("sinir")]
                 # bu isikta (gunduz / gece) ilk kez bakiliyor: karsilastiracak bos kare yok. Kimse / bilinen esya yoksa bu kare bos hali sayilir.
                 son["ilk"] = not o.get("ref")
-                if bos and (son["ilk"] or (o.get("leke", 0) > .5 * o.get("sinir", 1e9))):
+                if bos and (son["ilk"] or .5 * o.get("sinir", 1e9) < o.get("leke", 0) < o.get("sinir", 1e9)):
                     self.ogren(zid, kareler[-1], o)
             except Exception as e:  # noqa: BLE001
                 son["hata"] = str(e)[:120] or "görüntü alınamadı"
@@ -180,8 +183,27 @@ class Engel:
             self.son[zid] = son
             return son
 
-    def arkada(self, zid):
+    def insana_bak(self, zid):
+        """Sulama surerken: alanda insan var mi. Islak cim karsilastirmayi bozar, bu yuzden esyaya bakilmaz ve hicbir sey ogrenilmez."""
+        v = self.al(zid)
+        if not v:
+            return None
+        with self.bak_kilit:
+            son = {"t": time.time(), "ne": "", "ad": "", "kutu": None, "hata": "", "kare": None}
+            try:
+                kareler = [k for k in self.kareler(v["kam"]) or [] if k][-3:]
+                if not kareler:
+                    raise RuntimeError("görüntü yok")
+                son.update(karar([self.olc(k, [], v["alan"]) for k in kareler], v["alan"], True, False, [b for x in v["ref"] for b in x.get("kutu") or []]))
+                son["kare"] = kareler[-1]
+            except Exception as e:  # noqa: BLE001
+                son["hata"] = str(e)[:120] or "görüntü alınamadı"
+            self.izle[zid] = son
+            return son
+
+    def arkada(self, zid, is_=None):
         """Bakis kamerayi beklerken vanalarin zamanlayicisi durmasin: ayri is parcaciginda."""
+        bak = is_ or self.bak
         with self.kilit:
             if zid in self.calisan:
                 return
@@ -189,7 +211,7 @@ class Engel:
 
         def is_():
             try:
-                self.bak(zid)
+                bak(zid)
             finally:
                 with self.kilit:
                     self.calisan.discard(zid)

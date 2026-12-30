@@ -576,9 +576,9 @@ AYARLAR = [
     ("sulama_program", "Arka plan", "Haftalık sulama programı",
      "Telefonda Sulama sayfasındaki programlar bölgeleri kendiliğinden açar, aralık bitince kapatır. Kapatırsan hiçbir program su açmaz."),
     ("sulama_engel", "Arka plan", "Sulamada çalışma engeli (kamera)",
-     "Program saatinde bölgenin kamerasına bakılır; seçtiğin alanda insan ya da malzeme varsa sulama ertelenir. Kapatırsan bakmadan açar."),
+     "Program saatinde bölgenin kamerasına bakılır; seçtiğin alanda insan ya da malzeme varsa sulama ertelenir. Bölgede açtıysan sulama sürerken insan gelince de su durur. Kapatırsan bakmadan açar."),
     ("sulama_ertele", "Arka plan", "Sulama ertelenince bildirim",
-     "Kamera engeli yüzünden sulama ertelenince, sonra başlayınca ya da o gün atlanınca bildirim gelir."),
+     "Kamera engeli yüzünden sulama ertelenince ya da yarıda durunca, sonra başlayınca ya da o gün atlanınca bildirim gelir."),
     ("sulama_acilmadi", "Arka plan", "Sulama programı açılamazsa bildirim",
      "Program saatinde vana 4 denemede açılmazsa (yaklaşık 3 dakika) bildirim gelir."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
@@ -3912,7 +3912,7 @@ SULA_PATH = os.path.join(DATA_DIR, "sulama_sure.json")
 SULA_EN_COK = 180          # dakika; yanlis yazilan sayi suyu gunlerce acik birakmasin
 SULA_KONTROL = 25          # kapat komutundan bu kadar sn sonra vana gercekten kapandi mi bakilir
 _sula_lock = threading.RLock()
-_sula = {"acik": {}, "dk": {}}      # acik: bolge -> {did, code, ad, bas, bit, kapat, deneme, haber}; dk: bolge -> son yazilan dakika
+_sula = {"acik": {}, "dk": {}, "dur": {}}      # dur: insan geldigi icin yarida duran program sulamasi (_sizle); acik: bolge -> {did, code, ad, bas, bit, kapat, deneme, haber}; dk: bolge -> son yazilan dakika
 
 
 def _sula_yaz():
@@ -3981,6 +3981,7 @@ def api_telefon_sulama_komut():
     with _sula_lock:
         now = int(time.time())
         _sula["dk"][zid] = dk
+        _sula["dur"].pop(zid, None)
         _sula["acik"][zid] = {"did": d["id"], "code": code, "ad": ad, "bas": now, "bit": now + dk * 60, "kapat": 0, "deneme": 0, "haber": False}
         _sula_yaz()                # once sure yazilir, sonra su acilir: tam bu anda yeniden baslarsa acik unutulmasin
         try:
@@ -4083,6 +4084,9 @@ def _sprog_sonraki(p, now):
 def _sprog_birak(pid):
     """Program kapatildi, silindi ya da degisti: su an onun actigi su varsa kapat."""
     _sprog["iz"].pop(pid, None)
+    for z in [z for z, x in _sula["dur"].items() if x["prog"] == pid]:
+        _sula["dur"].pop(z)
+        _sula_yaz()
     for k in _sula["acik"].values():
         if k.get("prog") == pid and k["bit"] > time.time():
             k.update(bit=int(time.time()), kapat=0)
@@ -4092,6 +4096,7 @@ def _sprog_birak(pid):
 def _sprog_elle_kapat(zid):
     """Mert bolgeyi elle kapatti: bu aralikta program yeniden acmasin."""
     now = time.time()
+    _sula["dur"].pop(zid, None)
     for p in _sprog_oku():
         ar = _sprog_simdi(p, now)
         if ar and zid in p["bolge"]:
@@ -4146,6 +4151,85 @@ def _sprog_engel(p, zid, z, ar, now):
     if ayar("sulama_ertele"):
         bildirim(f"{ad} bugün sulanmadı", f"{p['bas']} programında alan boşalmadı ({z.get('ad') or 'engel'}).", f"sulama-engel-{zid}", sayfa="sul")
     return None
+
+
+# Mert 2026-12-30: "sulama varken biri gelirse ne yapar" -> bolgede secildiyse program sulamasi surerken de alana bakilir; insan
+# gorulurse su kapanir, alan art arda iki bakista bossa kalan sure tamamlanir. Elle acilan sulamaya karismaz.
+SIZLE_ARA, SIZLE_BOS_ARA = 30, 45      # sn: su akarken / durmusken bakis araligi
+
+
+def _sizle_kontrol():
+    now = time.time()
+    with _sula_lock:
+        acik_mi = ayar("sulama_engel")
+        for zid, k in list(_sula["acik"].items()):
+            if k.get("prog") and k["bit"] > now and zid in _sula["dur"]:      # baska bir program bolgeyi yeniden acti
+                _sula["dur"].pop(zid)
+                _sula_yaz()
+            if k.get("yeniden") and k["bit"] - now > 20:      # devam komutu vanaya ulasti mi
+                b = _sula_bolge(zid)
+                if b and b[3] and b[1].get("online") is not False:
+                    k["yeniden"] = 0
+                elif now - k["yeniden"] > 25:
+                    k["n"] = k.get("n", 1) + 1
+                    if k["n"] > 4:
+                        k["yeniden"] = 0
+                        if ayar("sulama_acilmadi"):
+                            bildirim(f"{k['ad']} yeniden açılamadı", "Alan boşaldı ama vana cevap vermiyor, kalan süre sulanmadı.", "sulama-ac", sayfa="sul")
+                    else:
+                        k["yeniden"], k["bas"] = int(now), int(now)
+                        try:
+                            send_command(k["did"], k["code"], True)
+                        except Exception:  # noqa: BLE001
+                            pass
+            e = ENGEL.al(zid) if k.get("prog") and acik_mi and not k.get("izleme") else None
+            if not e or not e.get("izle") or k["bit"] - now < 45:
+                continue
+            son = ENGEL.izle.get(zid)
+            if son and son["t"] > k["bas"] and son["ne"]:
+                kalan = int(k["bit"] - now)
+                _sula["dur"][zid] = {"prog": k["prog"], "did": k["did"], "code": k["code"], "ad": k["ad"], "kalan": kalan, "bas": int(now),
+                                     "son": int(k.get("dur_son") or now + e["en_cok"] * 60), "bos": 0, "t": int(now)}
+                z = ((_sprog["iz"].get(k["prog"]) or {}).get("z") or {}).get(zid)
+                if z:                              # acilis henuz dogrulanmadiysa program ac komutunu tekrarlamasin
+                    z["tamam"] = 1
+                    _sprog_yaz()
+                k.update(bit=int(now), kapat=0)
+                ENGEL.son[zid] = dict(son)         # "Resme bak" bu kareyi gosterir
+                _sula_yaz()
+                if not k.get("dur_son") and ayar("sulama_ertele"):
+                    bildirim(f"{k['ad']} sulaması durdu", f"Alanda insan göründü. Gidince kalan {max(1, round(kalan / 60))} dakikayı tamamlarım.", f"sulama-engel-{zid}", sayfa="sul")
+            elif not son or now - son["t"] > SIZLE_ARA:
+                ENGEL.arkada(zid, ENGEL.insana_bak)
+        for zid, x in list(_sula["dur"].items()):
+            e = ENGEL.al(zid)
+            if not ayar("sulama_program"):
+                _sula["dur"].pop(zid)
+                _sula_yaz()
+                continue
+            devam = not acik_mi or not e or not e.get("izle") or x.get("yine")
+            if not devam and now > x["son"]:
+                _sula["dur"].pop(zid)
+                _sula_yaz()
+                if ayar("sulama_ertele"):
+                    bildirim(f"{x['ad']} yarım kaldı", f"Alan boşalmadı, kalan {max(1, round(x['kalan'] / 60))} dakika sulanmadı.", f"sulama-engel-{zid}", sayfa="sul")
+                continue
+            son = ENGEL.izle.get(zid)
+            if not devam and son and son["t"] > x["t"]:
+                x["t"] = son["t"]
+                x["bos"] = 0 if son["ne"] or son["hata"] else x["bos"] + 1
+                devam = x["bos"] >= 2
+            if devam:
+                _sula["dur"].pop(zid)
+                _sula["acik"][zid] = {"did": x["did"], "code": x["code"], "ad": x["ad"], "bas": int(now), "bit": int(now + x["kalan"]), "kapat": 0, "deneme": 0, "haber": False,
+                                      "prog": x["prog"], "dur_son": x["son"], "yeniden": int(now), "izleme": 1 if x.get("yine") else 0}
+                _sula_yaz()                        # once kapanis yazilir, sonra su acilir
+                try:
+                    send_command(x["did"], x["code"], True)
+                except Exception:  # noqa: BLE001
+                    pass
+            elif now - (son or x)["t"] > SIZLE_BOS_ARA:
+                ENGEL.arkada(zid, ENGEL.insana_bak)
 
 
 def _saat_yaz(t):
@@ -4221,7 +4305,7 @@ def api_sulama_engel():
             return jsonify(error="İnsan ya da eşyadan birini seç"), 400
         t, kare = _engel_cizim.get(kam, (0, None))
         try:
-            ENGEL.kaydet(zid, kam, alan, v.get("insan"), v.get("malzeme"), v["en_cok"] if v.get("en_cok") in (30, 60, 120, 180) else 120, kare if time.time() - t < 900 else None)
+            ENGEL.kaydet(zid, kam, alan, v.get("insan"), v.get("malzeme"), v["en_cok"] if v.get("en_cok") in (30, 60, 120, 180) else 120, kare if time.time() - t < 900 else None, bool(v.get("izle")))
         except Exception as e:  # noqa: BLE001
             return jsonify(error=f"Kaydedildi ama boş hali öğrenilemedi: {e}"[:150]), 502
         return jsonify(ok=True)
@@ -4244,6 +4328,12 @@ def api_sulama_engel():
                 print("engel ogren:", e)
         if ne != "ogren":
             with _sula_lock:
+                if zid in _sula["dur"]:            # yarida duran sulama: devam et ya da kalani birak
+                    if ne == "bos":
+                        _sula["dur"][zid]["yine"] = 1
+                    else:
+                        _sula["dur"].pop(zid)
+                    _sula_yaz()
                 for iz in _sprog["iz"].values():
                     z = iz["z"].get(zid)
                     if z and z.get("engel") and not z.get("tamam") and not z["n"]:
@@ -4346,6 +4436,7 @@ def api_telefon_sulama_program():
                for p in sorted(_sprog_oku(), key=lambda p: (p["bas"], p["gun"]))]
         bekle = [{"bolge": zid, "prog": p["id"], "ad": z.get("ad"), "son": z.get("son"), "kutu": (ENGEL.son.get(zid) or {}).get("kutu")} for p in _sprog["liste"] if p.get("acik")
                  for zid, z in (_sprog["iz"].get(p["id"]) or {"z": {}})["z"].items() if z.get("engel") and not z.get("tamam") and not z["n"]]
+        bekle += [{"bolge": zid, "prog": x["prog"], "ad": "insan", "son": x["son"], "kalan": max(1, round(x["kalan"] / 60)), "kutu": (ENGEL.son.get(zid) or {}).get("kutu")} for zid, x in _sula["dur"].items()]
     return jsonify(liste=out, bolge=bolge, acik=ayar("sulama_program"), simdi=now, bekle=bekle, engel=ENGEL.hepsi(), engel_acik=ayar("sulama_engel"),
                    kamera=[{"id": c, "ad": a} for c, a in _engel_kameralar()])
 
@@ -4353,7 +4444,7 @@ def api_telefon_sulama_program():
 def _sula_loop():
     k = _load_json(SULA_PATH) or {}
     with _sula_lock:
-        for alan in ("acik", "dk"):
+        for alan in ("acik", "dk", "dur"):
             for z, v in (k.get(alan) or {}).items():
                 _sula[alan].setdefault(z, v)
     while True:
@@ -4361,6 +4452,10 @@ def _sula_loop():
             _sprog_kontrol()      # once: ucu uca iki aralikta su kapanip acilmasin
         except Exception as e:  # noqa: BLE001
             print("sulama programi:", e)
+        try:
+            _sizle_kontrol()
+        except Exception as e:  # noqa: BLE001
+            print("sulama izleme:", e)
         try:
             _sula_kontrol()
         except Exception:  # noqa: BLE001
