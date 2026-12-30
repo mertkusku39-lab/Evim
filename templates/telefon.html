@@ -1418,6 +1418,10 @@ function soCiz() {
 // ---- Calisma engeli (Mert 2026-12-30): bolge basina kamera, alan, insan / malzeme, en cok erteleme ----
 const EN_S = [[30, "30 dk"], [60, "1 saat"], [120, "2 saat"], [180, "3 saat"]];
 const enKam = id => (SO.kamera.find(k => k.id === id) || { ad: "kamera kapalı" }).ad;
+const enOner = z => {      // Mert 2026-12-30: Cim 1 = Evin kamelya girisi, Cim 2 = Kumes onu cimler
+  const a = soAd(z).toLocaleLowerCase("tr"), w = /çim ?1/.test(a) ? "kamelya" : /çim ?2/.test(a) ? "kümes önü" : null, k = w && SO.kamera.find(k => k.ad.toLocaleLowerCase("tr").includes(w));
+  return k ? k.id : "";
+};
 function enHtml() {
   if (!SO.bolge.length) return "";
   return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + SO.bolge.map(b => {
@@ -1439,7 +1443,7 @@ async function enIste(b) {
   let j = {}; try { j = await r.json(); } catch (e) { /* json degil */ } if (!r.ok) throw new Error(j.error || "Olmadı, tekrar dene"); return j;
 }
 function enBagla(her) {
-  her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok } : { bolge: z, kam: SO.kamera.length === 1 ? SO.kamera[0].id : "", alan: null, insan: true, malzeme: true, en_cok: 120 }; soCiz(); });
+  her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok } : { bolge: z, kam: enOner(z), alan: null, insan: true, malzeme: true, en_cok: 120 }; soCiz(); });
   her("[data-k]", b => { if (enEd.kam !== b.dataset.k) { enEd.kam = b.dataset.k; enEd.alan = null; } soCiz(); });
   her("[data-n]", b => { enEd[b.dataset.n] = !enEd[b.dataset.n]; b.classList.toggle("on"); });
   her("[data-m]", b => { enEd.en_cok = +b.dataset.m; soCiz(); });
@@ -1492,7 +1496,7 @@ function enGoster(z, j, bekliyor) {      // son bakisin resmi; bekliyor: su an e
   enAc(soAd(z) + (bekliyor ? " ertelendi" : dolu ? ": " + j.ad + " göründü, ertelenirdi" : ": boş, sulanırdı"), "/api/telefon/sulama-engel-kare?bolge=" + encodeURIComponent(z) + "&t=" + Date.now(), btn).then(ok => {
     if (!ok) return; const e = SO.engel[z]; enPol(e && e.alan); const k = j ? j.kutu : (SO.bekle.find(b => b.bolge === z) || {}).kutu, q = $("engKut");
     if (k) { q.setAttribute("x", k[0] * 100); q.setAttribute("y", k[1] * 100); q.setAttribute("width", k[2] * 100); q.setAttribute("height", k[3] * 100); }
-    if (j && j.ilk && !j.gunduz) $("engNot").textContent = "Gece ilk kez baktım, bu görüntüyü boş hali diye öğrendim.";
+    if (j && j.ilk && !j.ne) $("engNot").textContent = (j.gunduz ? "Gündüz" : "Gece") + " ilk kez baktım, bu görüntüyü boş hali diye öğrendim. Alanda eşya vardıysa kaldırıp alanı yeniden çiz.";
   });
 }
 setInterval(() => { if ($("pg-sul").classList.contains("show") && !soEd && !enEd) soYukle().catch(() => {}); }, 20000);

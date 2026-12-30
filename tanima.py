@@ -83,8 +83,8 @@ def engel_olc(img, refler, alan, cv2, np):
     mk = mk[::S, ::S] > 0
 
     def renkli(i):
-        k = i[::8, ::8].astype(int)
-        return (k.max(axis=2) - k.min(axis=2)).mean() > 6
+        k = i[::8, ::8].astype(int)            # lambayla aydinlanan renkli gece karesi de (Xiaomi, ortalama ~48) gece sayilir; gunduz 86+
+        return (k.max(axis=2) - k.min(axis=2)).mean() > 6 and k.mean() > 68
 
     def ozel(i):
         b = cv2.GaussianBlur(i, (0, 0), 2.2).astype(np.float32)[::S, ::S]
@@ -98,13 +98,15 @@ def engel_olc(img, refler, alan, cv2, np):
     y, k, L = ozel(img)
     my, mk_, mL = (float(np.median(v[mk])) for v in (y, k, L)) if mk.any() else (0, 0, 1)
     ok = {"gunduz": gunduz, "ref": len(refler), "yesil": round(my, 3), "leke": 0, "kutu": None}
+    if not refler:
+        return ok              # bu isikta bos kare yok: esya olculemez, once ogrenilir
     if gunduz:
         aday = (((my - y > max(.07, .6 * my)) & (L > .45 * mL)) | ((k - mk_ > .09) & (L > .4 * mL))) & mk
         for q in refler:       # bosken de yesil olmayan yer (cali dibi, tas) esya degildir
             ry, rk, _ = ozel(q)
             a, b = float(np.median(ry[mk])), float(np.median(rk[mk]))
             aday &= cv2.dilate((((a - ry) > max(.05, .45 * a)) | (rk - b > .06)).astype(np.uint8), G5) == 0
-    elif refler:
+    else:
         alt = ust = None
         for q in refler:
             g = ozel(q)[2]
@@ -112,8 +114,6 @@ def engel_olc(img, refler, alan, cv2, np):
             a, b = cv2.erode(g, G5), cv2.dilate(g, G5)
             alt, ust = (a, b) if alt is None else (np.minimum(alt, a), np.maximum(ust, b))
         aday = ((L > ust + .16 * mL) | (L < alt - .16 * mL)) & mk
-    else:
-        return ok              # gece icin bos kare yok: esya olculemez
     m = cv2.morphologyEx(cv2.morphologyEx(aday.astype(np.uint8), cv2.MORPH_OPEN, G3), cv2.MORPH_CLOSE, G5)
     st = cv2.connectedComponentsWithStats(m)[2][1:]
     if len(st):
