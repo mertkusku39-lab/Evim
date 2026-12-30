@@ -39,63 +39,11 @@
     return { yazi: kalan(k) + " kaldı", uyku: k > 43200, yakin: k < 3600 };
   }
 
-  // ---- cizim: her masa 128 x 126, robot masanin arkasinda ----
-  var ESYA = {
-    aksam: '<g transform="translate(88 40)"><rect x="0" y="0" width="22" height="13" rx="3" fill="#e9edf6"/><path d="M22 4l7-3v11l-7-3z" fill="#b9c2d6"/><circle cx="7" cy="6.500" r="3.600" fill="#27304a"/><circle cx="7" cy="6.500" r="1.500" fill="#ff9f5a"/><circle class="ajy" cx="17" cy="3.500" r="1.500" fill="#ff4d4d"/><path d="M11 13v7M5 21h12" stroke="#b9c2d6" stroke-width="2.500" stroke-linecap="round"/></g>',
-    gece: '<g transform="translate(90 34)"><circle cx="11" cy="9" r="15" fill="#ffe9a0" opacity=".13"/><path d="M15 1a9 9 0 1 0 4.500 13A8 8 0 0 1 15 1z" fill="#ffe28a"/><path d="M11 18v8M4 27h14" stroke="#8a93ab" stroke-width="2.500" stroke-linecap="round"/></g>',
-    kanarya: '<g transform="translate(86 26)"><path d="M2 34V13a12 12 0 0 1 24 0v21z" fill="rgba(255,255,255,.07)" stroke="#d9c07a" stroke-width="1.600"/><path d="M8 33V4.500M14 33V1M20 33V4.500" stroke="#d9c07a" stroke-width="1"/><g class="ajk"><ellipse cx="14" cy="21" rx="6.500" ry="5" fill="#ffdf3f"/><circle cx="18.500" cy="16" r="3.800" fill="#ffdf3f"/><path d="M22 15.500l3.500 1-3.500 1.400z" fill="#ff8f2e"/><circle cx="19.300" cy="15.400" r=".9" fill="#222"/><path d="M8 20l-5-1.500 4 5z" fill="#f2c420"/></g><path d="M1 34.500h26" stroke="#d9c07a" stroke-width="2.500" stroke-linecap="round"/></g>',
-    foto: '<g transform="translate(86 36)"><rect x="6" y="-1" width="23" height="19" rx="2" fill="#cfd6e6" transform="rotate(9 17 8)"/><rect x="0" y="3" width="25" height="20" rx="2" fill="#fff"/><rect x="2.500" y="5.500" width="20" height="13" fill="#7fc6ff"/><path d="M2.500 18.500l6-7 4.500 4.500 3.500-3 6 5.500z" fill="#3f9e6b"/><circle cx="17.500" cy="9" r="2" fill="#ffe27a"/></g>',
-    guvenlik: '<g transform="translate(90 34)"><path d="M12 0l11 4v8c0 7-4.500 11.500-11 14C5.500 23.500 1 19 1 12V4z" fill="#3d86e8"/><path d="M12 3l8 3v6c0 5.400-3.300 8.900-8 11z" fill="#6cb0ff"/><path d="M7 12.500l3.600 3.600L17.500 9" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></g>',
-    durum: '<g transform="translate(90 32)"><rect x="0" y="2" width="22" height="28" rx="3" fill="#b9825a"/><rect x="2.500" y="5" width="17" height="23" rx="1.500" fill="#fff"/><rect x="7" y="0" width="8" height="5" rx="2" fill="#8f98ad"/><path d="M5.500 24v-5M9.500 24v-9M13.500 24v-6M17 24V12" stroke="#ff7fa8" stroke-width="2.600"/></g>',
-    nobet: '<g transform="translate(83 40)"><rect x="3" y="0" width="28" height="18" rx="2" fill="#3a4562"/><rect x="5" y="2" width="24" height="14" rx="1" fill="#0f1a2c"/><path class="ajr" d="M7 10h5l2.500-5 3.500 8 2-3h7" fill="none" stroke="#63d8e8" stroke-width="1.500" stroke-linejoin="round"/><path d="M0 19h34l-2 3H2z" fill="#8f98ad"/></g>',
-    tus: '<g transform="translate(88 34)"><rect x="0" y="0" width="24" height="28" rx="4" fill="#f1f3f9"/><rect x="3" y="3" width="8" height="22" rx="2" fill="#d5dbe8"/><rect x="13" y="3" width="8" height="22" rx="2" fill="#d5dbe8"/><circle class="ajy" cx="7" cy="8" r="1.700" fill="#36d97c"/><circle cx="17" cy="8" r="1.700" fill="#9aa3b8"/></g>'
-  };
-  var SAPKA = {
-    gece: '<path d="M38 20c2-15 20-20 32-8l9 9-6 2-9-6c2 2 3 4 3 5z" fill="#5b57c9"/><circle cx="78" cy="23" r="3.500" fill="#fff"/><rect x="36" y="17" width="34" height="5.500" rx="2.700" fill="#e9e8ff"/>',
-    guvenlik: '<path d="M35 18c-1-9 6-13 17-13s18 4 17 13z" fill="#23407a"/><path d="M33 18h38c1 3-3 5-6 4.500H39c-3 .5-7-1.500-6-4.500z" fill="#16294f"/><path d="M52 8l1.600 3.200 3.500.5-2.500 2.500.6 3.500-3.200-1.700-3.200 1.700.6-3.500-2.500-2.500 3.500-.5z" fill="#ffd45e"/>',
-    tus: '<path d="M34 34c-3-32 39-32 36 0" fill="none" stroke="#8e5fd0" stroke-width="3.500"/><rect x="29" y="28" width="7" height="13" rx="3.500" fill="#8e5fd0"/><rect x="68" y="28" width="7" height="13" rx="3.500" fill="#8e5fd0"/>'
-  };
-  function masa(id, x, y) {
-    var a = AJ[id], h = hal(id), r = a.renk, uyku = h.uyku && !h.calis;
-    var goz = uyku ? '<path d="M43 33q3 3 6 0M55 33q3 3 6 0" fill="none" stroke="' + r + '" stroke-width="2" stroke-linecap="round"/>'
-      : '<g class="ajg"><rect x="43.500" y="29" width="5" height="7" rx="2.500" fill="' + r + '"/><rect x="55.500" y="29" width="5" height="7" rx="2.500" fill="' + r + '"/></g>' + '<path d="M49 39.500q3 2.500 6 0" fill="none" stroke="' + r + '" stroke-width="1.600" stroke-linecap="round"/>';
-    return '<g class="ajm' + (h.calis ? " ajc" : "") + '" data-aj="' + id + '" role="button" tabindex="0" aria-label="' + a.ad + ", " + h.yazi + '" transform="translate(' + x + " " + y + ')" style="cursor:pointer">'
-      + '<rect width="128" height="126" fill="transparent"/><ellipse cx="64" cy="121" rx="60" ry="5" fill="#000" opacity=".28"/>'
-      + '<rect x="31" y="36" width="42" height="34" rx="12" fill="#2a3350"/>'                                     // koltuk
-      + (h.calis ? '<ellipse cx="52" cy="40" rx="42" ry="34" fill="' + r + '" opacity=".13"/>' : "")
-      + '<g class="ajb"><rect x="37" y="46" width="30" height="24" rx="9" fill="' + r + '"/><rect x="37" y="46" width="30" height="24" rx="9" fill="#000" opacity=".12"/><circle cx="52" cy="57" r="3.300" fill="#fff" opacity=".8"/>'
-      + (SAPKA[id] && id !== "tus" ? "" : '<path d="M52 19v-7" stroke="#aeb7cc" stroke-width="2.200"/><circle class="' + (h.calis ? "ajy" : "") + '" cx="52" cy="10" r="3.200" fill="' + r + '"/>')
-      + '<rect x="34" y="18" width="36" height="28" rx="11" fill="#e8ecf6"/><rect x="34" y="34" width="36" height="12" rx="6" fill="#c3cbdd" opacity=".55"/><rect x="38" y="23" width="28" height="19" rx="8" fill="#141b2e"/>' + goz + (SAPKA[id] || "") + "</g>"
-      + (uyku ? '<g class="ajz" fill="#b9c4e6" font-weight="800"><text x="73" y="22" font-size="10">z</text><text x="80" y="13" font-size="13">z</text></g>' : "")
-      + ESYA[id]
-      + '<path d="M4 65h120l4 8H0z" fill="#c99a6b"/><path d="M4 65h120l1 2H3z" fill="#e3b98b"/>'                    // masa ustu
-      + '<g class="aje1"><rect x="31" y="61" width="13" height="7" rx="3.500" fill="' + r + '"/></g><g class="aje2"><rect x="60" y="61" width="13" height="7" rx="3.500" fill="' + r + '"/></g>'
-      + '<g transform="translate(9 52)"><path d="M0 2h11v9a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z" fill="#fff" opacity=".9"/><path d="M11 4c5-1 5 6 0 5" fill="none" stroke="#fff" stroke-width="1.800" opacity=".9"/></g>'
-      + '<rect x="3" y="73" width="122" height="45" rx="4" fill="#7d5636"/><rect x="3" y="73" width="122" height="5" fill="#000" opacity=".18"/>'
-      + '<rect x="8" y="79" width="112" height="35" rx="7" fill="#141a2b"/><rect x="8" y="79" width="3.500" height="35" rx="1.700" fill="' + r + '"/>'
-      + '<text x="65.500" y="93" text-anchor="middle" font-size="11.300" font-weight="700" fill="#eef2fa">' + a.ad + '</text>'
-      + '<text x="65.500" y="107.500" text-anchor="middle" font-size="11.300" font-weight="700" fill="' + (h.calis ? "#4ade80" : h.yakin ? "#ffc46b" : "#9fb0d6") + '" data-yz="' + id + '">' + h.yazi + "</text></g>";
-  }
-  function ofis() {
-    var d = trz(simdi()), s = d.getUTCHours() + d.getUTCMinutes() / 60, gece = s < 7 || s >= 18.5, alaca = (s >= 7 && s < 8.5) || (s >= 17 && s < 18.5);
-    var gok = gece ? ["#0b1230", "#25306a"] : alaca ? ["#4a5a9c", "#ff9e6b"] : ["#4aa3ee", "#bfe3ff"], ev = "", W = 280, i;
-    for (i = 0; i < 9; i++) ev += '<rect x="' + (14 + i * 14) + '" y="' + (58 - [14, 22, 10, 26, 17, 12, 24, 15, 19][i]) + '" width="12" height="40" fill="' + (gece ? "#0a0f22" : "#3f5a86") + '" opacity=".85"/>' + (gece ? '<path d="M' + (17 + i * 14) + " " + (52 - [8, 14, 4, 17, 9, 5, 15, 8, 11][i]) + 'h3m2 5h3" stroke="#ffd98a" stroke-width="2"/>' : "");
-    var ust = '<rect width="' + W + '" height="98" fill="#33406a"/><rect y="92" width="' + W + '" height="6" fill="#222b49"/>'
-      + '<svg x="12" y="12" width="132" height="62" viewBox="12 12 132 62"><rect x="12" y="12" width="132" height="62" rx="5" fill="url(#ajGok)"/>'
-      + (gece ? '<circle cx="122" cy="26" r="6.500" fill="#ffeeb5"/><circle cx="119" cy="24.500" r="6" fill="#141c43"/><path d="M30 22h.1M52 18h.1M74 27h.1M96 19h.1" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/>' : '<circle cx="122" cy="28" r="8" fill="#ffe27a"/><path d="M34 28h18a4 4 0 0 0-3-7 7 7 0 0 0-13 1 4 4 0 0 0-2 6z" fill="#fff" opacity=".85"/>') + ev + "</svg>"
-      + '<rect x="12" y="12" width="132" height="62" rx="5" fill="none" stroke="#dfe5f3" stroke-width="4"/><path d="M78 12v62" stroke="#dfe5f3" stroke-width="3"/><rect x="7" y="74" width="142" height="5" rx="2" fill="#dfe5f3"/>'
-      + '<g transform="translate(182 42)"><circle r="21" fill="#f5f7fc"/><circle r="21" fill="none" stroke="#1b2340" stroke-width="3.500"/><path d="M0-16v3M16 0h-3M0 16v-3M-16 0h3" stroke="#1b2340" stroke-width="2"/><path d="M0 0V-9" id="ajAk" stroke="#1b2340" stroke-width="3" stroke-linecap="round" transform="rotate(' + (s % 12) * 30 + ')"/><path d="M0 0V-14" id="ajYe" stroke="#e2543f" stroke-width="2" stroke-linecap="round" transform="rotate(' + d.getUTCMinutes() * 6 + ')"/><circle r="2" fill="#1b2340"/></g>'
-      + '<g transform="translate(219 14)"><rect width="50" height="58" rx="4" fill="#f3e9d2"/><rect width="50" height="58" rx="4" fill="none" stroke="#a87445" stroke-width="3"/><path d="M8 13h22M8 21h34" stroke="#a49a83" stroke-width="2.500"/><rect x="8" y="29" width="14" height="12" fill="#ffd84d"/><rect x="27" y="27" width="14" height="12" fill="#8fd3ff"/><rect x="18" y="43" width="14" height="10" fill="#ff9db8"/></g>'
-      + '<g transform="translate(150 68)"><path d="M2 12h14l-2 15H4z" fill="#d97b4f"/><path d="M9 12C7 2 1 0-2-1 0 6 4 10 9 12c0-9 6-13 10-14 0 7-4 12-10 14-1-9 0-14 1-18 4 6 3 12-1 18z" fill="#4fb87b"/></g>';
-    var H = 104 + Math.ceil(SIRA.length / 2) * 130 + 4, zemin = "";
-    for (i = 98; i < H; i += 22) zemin += '<path d="M0 ' + i + "h" + W + '" stroke="#000" stroke-opacity=".13"/>';
-    return '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" style="display:block"><defs><linearGradient id="ajGok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + gok[0] + '"/><stop offset="1" stop-color="' + gok[1] + '"/></linearGradient><linearGradient id="ajYer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f5c"/><stop offset="1" stop-color="#272c45"/></linearGradient></defs>'
-      + '<rect width="' + W + '" height="' + H + '" fill="url(#ajYer)"/>' + zemin + ust + SIRA.map(function (id, n) { return masa(id, n % 2 ? 146 : 6, 102 + Math.floor(n / 2) * 130); }).join("") + "</svg>";
-  }
-
-
   // ---- gercekci ofis: Blender resmi (static/ajan-ofis.jpg) + canli gozler, saat ve isim levhalari ----
   var YER = {"aksam":{"l":[34.7,190.3,128.1,220.1],"g":[[75.2,127.5],[87.8,127.5]],"z":[109.3,116.5],"k":[29.7,96.2,133.1,227.3]},"gece":{"l":[152.0,190.3,244.6,220.1],"g":[[192.2,127.5],[204.8,127.5]],"z":[226.0,116.5],"k":[146.9,96.2,249.5,227.3]},"kanarya":{"l":[28.6,312.6,127.4,343.3],"g":[[71.5,245.9],[84.8,245.9]],"z":[107.5,234.0],"k":[23.3,213.0,132.7,350.6]},"foto":{"l":[152.7,312.6,250.5,343.3],"g":[[195.2,245.9],[208.5,245.9]],"z":[230.9,234.0],"k":[147.3,213.0,255.7,350.6]},"guvenlik":{"l":[21.9,449.8,126.7,481.2],"g":[[67.3,378.8],[81.4,378.8]],"z":[105.5,365.7],"k":[16.2,344.1,132.3,488.9]},"durum":{"l":[153.4,449.8,257.2,481.2],"g":[[198.6,378.8],[212.7,378.8]],"z":[236.4,365.7],"k":[147.8,344.1,262.7,488.9]},"nobet":{"l":[14.2,604.8,125.8,637.1],"g":[[62.6,528.8],[77.6,528.8]],"z":[103.3,514.5],"k":[8.1,492.3,131.8,645.0]},"tus":{"l":[154.3,604.8,264.8,637.1],"g":[[202.4,528.8],[217.4,528.8]],"z":[242.7,514.5],"k":[148.3,492.3,270.6,645.0]},"saat":[[189.5,79.0],[204.0,79.0],[189.6,66.5]]}, OH = 655.2;
+  // Trakya'da ay ay gunes dogus / batis saati (UTC+3, yaklasik)
+  var DOGUS = [8.4, 8, 7.2, 6.4, 5.8, 5.5, 5.7, 6.2, 6.7, 7.2, 7.8, 8.3], BATIS = [17.9, 18.5, 19.1, 19.7, 20.2, 20.7, 20.6, 20.1, 19.2, 18.4, 17.7, 17.6];
+  function resim() { var d = trz(simdi()), s = d.getUTCHours() + d.getUTCMinutes() / 60, m = d.getUTCMonth(); return s >= DOGUS[m] && s < BATIS[m] ? "/static/ajan-ofis-gunduz.jpg?v=1" : "/static/ajan-ofis.jpg?v=1"; }
   function masa3(id) {
     var a = AJ[id], h = hal(id), y = YER[id], r = a.renk, uyku = h.uyku && !h.calis, g = y.g, b = (g[1][0] - g[0][0]) / 13, my = (g[0][0] + g[1][0]) / 2, l = y.l, mx = (l[0] + l[2]) / 2 + 1.5, lh = l[3] - l[1];
     var goz = g.map(function (q) { return uyku ? '<path d="M' + (q[0] - 3.6 * b) + " " + q[1] + "q" + 3.6 * b + " " + 3.4 * b + " " + 7.2 * b + ' 0" fill="none" stroke="' + r + '" stroke-width="' + 1.9 * b + '" stroke-linecap="round"/>'
@@ -107,12 +55,12 @@
   }
   function yuz3(id) {
     var y = YER[id], gx = (y.g[0][0] + y.g[1][0]) / 2, b = (y.g[1][0] - y.g[0][0]) / 13, w = 74 * b;
-    return '<svg viewBox="' + (gx - w / 2) + " " + (y.g[0][1] - 29 * b) + " " + w + " " + w + '" width="56" height="56" style="border-radius:14px">' + '<image href="/static/ajan-ofis.jpg?v=1" width="280" height="' + OH + '" preserveAspectRatio="none"/>' + masa3(id) + "</svg>";
+    return '<svg viewBox="' + (gx - w / 2) + " " + (y.g[0][1] - 29 * b) + " " + w + " " + w + '" width="56" height="56" style="border-radius:14px">' + '<image href="' + resim() + '" width="280" height="' + OH + '" preserveAspectRatio="none"/>' + masa3(id) + "</svg>";
   }
   function ofis3() {
     var d = trz(simdi()), dk = d.getUTCMinutes(), s = d.getUTCHours() % 12 + dk / 60, c = YER.saat[0], R = YER.saat[1][0] - c[0], RY = c[1] - YER.saat[2][1];
     var ibre = function (aci, boy, kal, renk) { return '<path d="M' + c[0] + " " + c[1] + "L" + (c[0] + Math.sin(aci) * R * boy) + " " + (c[1] - Math.cos(aci) * RY * boy) + '" stroke="' + renk + '" stroke-width="' + kal + '" stroke-linecap="round"/>'; };
-    return '<svg viewBox="0 0 280 ' + OH + '" width="100%" style="display:block"><defs><filter id="ajIs" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><image href="/static/ajan-ofis.jpg?v=1" width="280" height="' + OH + '" preserveAspectRatio="none"/>'
+    return '<svg viewBox="0 0 280 ' + OH + '" width="100%" style="display:block"><defs><filter id="ajIs" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><image href="' + resim() + '" width="280" height="' + OH + '" preserveAspectRatio="none"/>'
       + [0, 3, 6, 9].map(function (i) { var a = i * Math.PI / 6; return '<path d="M' + (c[0] + Math.sin(a) * R * .8) + " " + (c[1] - Math.cos(a) * RY * .8) + "L" + (c[0] + Math.sin(a) * R * .95) + " " + (c[1] - Math.cos(a) * RY * .95) + '" stroke="#333b52" stroke-width="1.2"/>'; }).join("")
       + ibre(s * Math.PI / 6, .5, 2, "#1b2340") + ibre(dk * Math.PI / 30, .78, 1.3, "#d8452f") + SIRA.map(masa3).join("") + "</svg>";
   }
@@ -160,9 +108,10 @@
   function ciz() {
     var el = document.getElementById("ajOfis"); if (!el || !D) return;
     var z = D.liste.filter(function (x) { return x.bit; }).sort(function (a, b) { return a.bit - b.bit; })[0], h = z && hal(z.id), l = satirlar(D.tus.filter(function (x) { return x.kim !== DIS && OTO.indexOf(x.kim) < 0; })).slice(0, 3);
-    el.innerHTML = (z ? '<div class="card ajk1" data-aj="' + z.id + '" role="button"><span><small>' + (h.calis ? "Şu an çalışıyor" : "Sıradaki rapor · " + gun(z.bit) + " " + saat(z.bit)) + "</small>" + AJ[z.id].ad + '</span><b style="color:' + (h.calis ? "#4ade80" : AJ[z.id].renk) + '">' + (h.calis ? "Yazıyor" : kalan(z.bit - simdi())) + "</b></div>" : "")
+    var h0 = (z ? '<div class="card ajk1" data-aj="' + z.id + '" role="button"><span><small>' + (h.calis ? "Şu an çalışıyor" : "Sıradaki · " + gun(z.bit) + " " + saat(z.bit)) + "</small>" + AJ[z.id].ad + '</span><b style="color:' + (h.calis ? "#4ade80" : AJ[z.id].renk) + '">' + (h.calis ? "Yazıyor" : kalan(z.bit - simdi())) + "</b></div>" : "")
       + '<div class="ajo">' + ofis3() + "</div>"
       + '<div class="card ajt" data-aj="tus" role="button"><div class="ajg2" style="margin-top:0">Son basılan tuşlar</div>' + (l.length ? l.map(satir).join("") : '<p class="ajn">Henüz kayıt yok.</p>') + '<div class="ajh2">Hepsini gör</div></div>';
+    if (el.ajSon !== h0) { el.ajSon = h0; el.innerHTML = h0; }      // degismediyse dokunma: resim yanip sonmesin
   }
   document.addEventListener("click", function (e) { var m = e.target.closest && e.target.closest("#ajOfis [data-aj]"); if (m) ac(m.getAttribute("data-aj")); });
   function yukle() {
