@@ -327,7 +327,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 #bev .ba svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #bev .bk{display:grid;grid-template-columns:1fr 1.1fr;font-size:12px;color:#a9b6ca}#bev .bk>span{display:flex;align-items:center;min-width:0;height:30px;padding:0 11px;border-top:1px solid rgba(150,185,235,.14);white-space:nowrap}#bev .bk>span:nth-child(even){border-left:1px solid rgba(150,185,235,.14)}
 #bev .bk b{margin-left:auto;padding-left:5px;color:#f3f6fb;font-weight:600;font-variant-numeric:tabular-nums}#bev .bk em{font-style:normal;margin-left:6px;font-size:11px;color:#8493aa}#bev .bk i{flex:0 0 7px;height:7px;border-radius:50%;margin-right:6px;background:#5b6778}
-#bev .bk .ac{color:#ff9d93;background:rgba(255,80,70,.13)}#bev .bk .ac b{color:#ff7f73}
+#bev .bk.b3{grid-template-columns:auto auto auto}#bev .bk.b3>span{padding:0 4px;font-size:11px;border-left:1px solid rgba(150,185,235,.14)}#bev .bk.b3>span:first-child{border-left:0}#bev .bk.b3 i{margin-right:4px}#bev .bk.b3 b{padding-left:3px}#bev .bk .ac{color:#ff9d93;background:rgba(255,80,70,.13)}#bev .bk .ac b{color:#ff7f73}
 .kucuk>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}.kucuk>.card>.row{gap:11px}
 .kucuk>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}.kucuk>.card .ico svg{width:19px;height:19px}
 .kucuk>.card .nm{font-size:15px}.kucuk>.card .sub{font-size:12px;margin-top:1px}.kucuk>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
@@ -448,7 +448,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
     <div class="card" id="bev" style="display:none">
       <div class="bs" id="bevS"><div class="bb">Burgaz ev</div><div class="bg" id="bevA" style="display:none"><svg viewBox="0 0 10 14"><path d="M6 0L0 8h4l-1 6 7-9H5.500z"/></svg><span></span></div></div>
-      <div class="bk"><span>Salon<b id="bev-salon">–</b><em id="bevN-salon"></em></span><span>Yatak<b id="bev-yatak">–</b><em id="bevN-yatak"></em></span><span id="bevKapi"><i></i>Dış kapı<b>–</b></span><span id="bevKombi"><i></i>Kombi<b>–</b></span></div>
+      <div class="bk"><span>Salon<b id="bev-salon">–</b><em id="bevN-salon"></em></span><span>Yatak<b id="bev-yatak">–</b><em id="bevN-yatak"></em></span></div><div class="bk b3"><span id="bevKapi"><i></i>Kapı<b>–</b></span><span id="bevKombi"><i></i>Kombi<b>–</b></span><span id="bevKet"><i></i>Kettle<b>–</b></span></div>
     </div>
     <div class="card" id="dcKart">   <!-- ev resmi yoksa gorunur -->
       <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
@@ -1626,6 +1626,11 @@ async function alanKaydet(a) {
 let ketBusy = 0;
 function renderKetil() {   // Ana sayfa kettle karti (priz ac/kapat)
   const k = ket; if (!k || Date.now() < ketBusy) return;
+  {   // Mert 2026-12-30: Burgaz resminin altinda kettle durumu da yazar
+    const v = !ket.cihaz ? 0 : ket.online === false ? 1 : !ket.acik ? 2 : ket.guc > 100 ? 4 : 3;
+    $("bevKet").querySelector("b").textContent = ["–", "kopuk", "kapalı", "açık", "kaynıyor"][v];
+    $("bevKet").querySelector("i").style.background = ["", "", "", "#ffc45e", "#ff8a4d"][v];
+  }
   $("ktSw").className = "sw" + (k.acik ? " on" : "");
   $("ktIco").className = "ico" + (k.acik && k.guc > 100 ? " hot" : "");
   $("ktNote").textContent = !k.cihaz ? "Kettle prizi bulunamadı."
