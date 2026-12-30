@@ -1456,8 +1456,10 @@ const enOner = z => {      // Mert 2026-12-30: Cim 1 = Evin kamelya girisi, Cim 
   return k ? k.id : "";
 };
 function enHtml() {
-  if (!SO.bolge.length) return "";
-  return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + SO.bolge.map(b => {
+  // Mert 2026-12-30: engel yalniz Çim 1 ve Çim 2 icin; baska bolgeye onceden konmus engel varsa kaldirilabilsin diye gorunur kalir
+  const L = SO.bolge.filter(b => /^çim ?[12]$/.test(b.ad.trim().toLocaleLowerCase("tr")) || SO.engel[b.id]);
+  if (!L.length) return "";
+  return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + L.map(b => {
     const e = SO.engel[b.id];
     if (enEd && enEd.bolge === b.id) return enEdHtml(b);
     return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + enTur(e)[2] + " · en çok " + soSure(e.en_cok) : "Engel yok, kameraya bakmaz"}</small></div>
