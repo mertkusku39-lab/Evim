@@ -199,7 +199,7 @@ def topla(hedef, durum=lambda v: None, bekle=600):
     ust, hedef_ad = os.path.dirname(hedef), os.path.basename(hedef)
     ky, py = os.path.join(hedef, ".kopya-kaydi.json"), os.path.join(hedef, ".tasima.json")
     kayit = _json(ky)
-    if not kayit:
+    if kayit is None:
         raise OSError("kopya kaydı okunamadı")
     onar = _ayni_yer(ust, hedef_ad, kayit)
     if onar[0]:
@@ -328,13 +328,20 @@ def kalanlar(ust):
 def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
     """Kablo kopyasi surmuyorsa calistirir. Durum: veri/iphone_ayla.json"""
     k, dy = _json(os.path.join(veri, "iphone_kopya.json")) or {}, os.path.join(veri, "iphone_ayla.json")
-    if k.get("durum") not in ("bitti", "eksik", "durdu") or not os.path.ismount(disk):
-        return
+    if k.get("durum") not in ("bitti", "eksik", "durdu"):
+        return "kablo kopyası sürüyor"
+    if not os.path.ismount(disk):
+        return "disk bağlı değil"
     hedef = os.path.join(disk, "Evim", k.get("yer") or "", "iPhone kabloyla")
-    if not k.get("yer") or not os.path.isfile(os.path.join(hedef, ".kopya-kaydi.json")):
-        return
-    if not all(os.access(y, os.W_OK) for y in (hedef, os.path.dirname(hedef))):   # kopyayi root yazdi: bir kez chown gerekir
-        return _yaz(dy, {"durum": "izin", "t": int(time.time())})
+    if not k.get("yer") or not os.path.isdir(os.path.dirname(hedef)):
+        return "yedek klasörü yok"
+    if not all(os.access(y, os.W_OK) for y in (hedef, os.path.dirname(hedef)) if os.path.isdir(y)):   # kopyayi root yazdi: bir kez chown gerekir
+        _yaz(dy, {"durum": "izin", "t": int(time.time())})
+        return "yazma izni yok"
+    kayitsiz = not os.path.exists(os.path.join(hedef, ".kopya-kaydi.json"))   # bosalan klasor silinmis olabilir: kayit bos baslar, sonradan gelenler yine yerine konur
+    if kayitsiz:
+        os.makedirs(hedef, exist_ok=True)
+        _yaz(os.path.join(hedef, ".kopya-kaydi.json"), {})
     son = [0.0]
 
     def durum(v):
@@ -353,6 +360,7 @@ def bir_kez(veri, disk="/mnt/evim-disk", bekle=600):
         eski = _json(yy) or {}
         _yaz(yy, {**y, "toplam_silinen": eski.get("toplam_silinen", 0) + y["silinen"], "toplam_b": eski.get("toplam_b", 0) + y["silinen_b"],
                   "kalanlar": kalanlar(ust), "t": int(time.time())})
+    return "kablo kaydı yoktu, boş başladı" if kayitsiz else None
 
 
 _kume = {"iz": None, "v": set()}
@@ -391,8 +399,8 @@ def dongu(veri, acik=lambda: True):
             a = bool(acik())
             _iz(veri, acik=a, adim="basladi" if a else "kapali")
             if a:
-                bir_kez(veri)
-                _iz(veri, acik=a, adim="bitti")
+                neden = bir_kez(veri)
+                _iz(veri, acik=a, adim="bitti", neden=neden)
         except Exception as e:  # noqa: BLE001
             print("iphone_ayla:", e)
             _iz(veri, adim="hata", hata=type(e).__name__, yer=[f"{x.name}:{x.lineno}" for x in traceback.extract_tb(e.__traceback__)][-4:])
