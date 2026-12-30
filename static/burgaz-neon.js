@@ -4,7 +4,7 @@
   if (!document.documentElement.classList.contains("neon")) return;
   const W = 880, H = 528;
   // gorseldeki yerler (0-1): Blender kamerasindan hesaplandi
-  const N = { ampul: [.7393, .6187], salon: [.6659, .4898], yatak: [.6518, .2005], giris: [.4839, .6538], mutfak: [.2905, .7732], dis: [.5437, .628], tv: [.6174, .3099], ketil: [.3927, .7033], kombi: [.139, .868], kamera: [.6285, .659] };
+  const N = { ampul: [.7393, .6187], salon: [.6659, .4898], yatak: [.6518, .2005], giris: [.4839, .6538], mutfak: [.2905, .7732], dis: [.5437, .628], tv: [.6174, .3099], ketil: [.3927, .7033], kombi: [.139, .868], kamera: [.6285, .659], klima: [.8409, .5631], bpriz: [.4099, .1107], bhar: [.4212, .2476], bfan: [.5434, .1298], ayna: [.4535, .16] };
   const SEM = {
     amp: '<path d="M9 18h6M10 21h4M8.500 15c-1.600-1.200-2.500-3-2.500-5a6 6 0 0 1 12 0c0 2-.9 3.800-2.500 5z"/>', ser: '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7.500 12h.01M12 12h.01M16.500 12h.01"/>',
     kap: '<path d="M6 21V4h12v17M3.500 21h17M14.500 12.500h.01"/>', gar: '<path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 16h10"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
@@ -30,7 +30,7 @@
     <div id="nmac" hidden></div><div class="noda" id="noda"></div>
     <div class="nel"><h3>Elektrik <span id="nelh">son 1 saat</span></h3>${olcu("v", "Voltaj", "amb")}${olcu("a", "Akım", "cam")}${olcu("g", "Güç", "mor")}</div><div id="ntk"></div>
     <div class="ngec"><button class="nb ntur" id="ngaz" onclick="showGaz()"></button><button class="nb namb" onclick="showBills()">Geçmiş faturalar</button></div></div>
-    <div id="ns"><img id="nim_gece" alt=""><img id="nim_gunduz" alt="">${["serit", "yatak", "giris"].map(k => `<img class="nl" id="nim_${k}" alt="">`).join("")}<svg id="nciz" viewBox="0 0 ${W} ${H}"></svg><div id="nkapn" style="left:${N.dis[0] * W}px;top:${N.dis[1] * H}px" hidden></div></div>
+    <div id="ns"><img id="nim_gece" alt=""><img id="nim_gunduz" alt="">${["serit", "yatak", "ayna"].map(k => `<img class="nl" id="nim_${k}" alt="">`).join("")}<svg id="nciz" viewBox="0 0 ${W} ${H}"></svg><div id="nkapn" style="left:${N.dis[0] * W}px;top:${N.dis[1] * H}px" hidden></div></div>
     <div id="nust"></div><button class="nb ngri" id="ngun" onclick="doUpdate()">Güncelle</button><div id="nbil" role="status"></div>
     <div id="nsag">${dg("nkapb", "yes", "kap", "Dış kapı", "nKapi(0)")}${dg("ngarb", "mav", "gar", "Garaj kapısı", "nKapi(1)")}${dg("ntvb", "cam", "tv", "Televizyon", "tvOff()")}${dg("nketb", "tur", "ket", "Kettle", "kettleTap()").replace(ik("ket"), KETIL)}${dg("nkomb", "mer", "ale", "Kombi", "kombiPower()").replace(ik("ale"), KOMBI)}${dg("nbilb", "gri", "zil", "Bildirimler", "nBildirim()")}</div>
     <div id="nyer" class="nb ngri" onclick="srvData && srvData.yedek_not ? nBildirim() : toggleSec('srv')"></div><div id="nhar"></div>
@@ -60,12 +60,14 @@
   const bzD = f => devices.find(d => !lowTr(d.name).includes("koy") && d.category !== "sp" && (d.switch_code || d.gangs) && f(lowTr(d.name), d));
   function lamba(k) {   // {d, code, on}
     const tus = c => { const d = bzD((n, d) => n.includes("salon") && (d.gangs || []).some(g => g.code === c)); return d && { d, code: c, on: d.gangs.find(g => g.code === c).on }; };
+    const wc = c => { const d = bzD((n, d) => /(^|[^a-z])wc /.test(n) && (d.gangs || []).some(g => g.code === c)); return d && { d, code: c, on: d.gangs.find(g => g.code === c).on }; };   // "Wc sistemi": Tus 1 = ayna arkasi LED, Tus 2 = fan (Mert 2026-12-30)
     const tek = f => { const d = bzD(f); return d && { d, code: d.switch_code || d.gangs[0].code, on: !!d.on }; };
+    if (k === "ayna" || k === "fan") return wc(k === "ayna" ? "switch_1" : "switch_2");
     return k === "serit" ? tus("switch_1") || tek(n => n.includes("salon") && n.includes("serit")) : k === "ampul" ? tus("switch_2") || tek(n => n.includes("salon") && n.includes("ampul"))
-      : k === "yatak" ? tek(n => n.includes("yatak") && /isi[gk]/.test(n)) || tek(n => n.includes("yatak") && !NOT_LIGHT.some(x => n.includes(x))) : tek(n => n.includes("giris") && n.includes("spot"));
+      : k === "yatak" ? tek(n => n.includes("yatak") && /isi[gk]/.test(n)) || tek(n => n.includes("yatak") && !NOT_LIGHT.some(x => n.includes(x))) : null;   // "Giriş kapısı spotlar" koyde, burada yok (Mert 2026-12-30)
   }
   // Mert 2026-12-29: salonu aydinlatan serit LED'dir (ampul.jpg genis salon isigi); ampul yalniz kendi yerinde parlar
-  const LAMBA = [["ampul", "ampul", "amb", "amp", "Salon ampul"], ["serit", "salon", "amb", "ser", "Şerit LED"], ["yatak", "yatak", "amb", "amp", "Yatak odası ışığı"], ["giris", "giris", "amb", "amp", "Giriş spotları"]];
+  const LAMBA = [["ampul", "ampul", "amb", "amp", "Salon ampul"], ["serit", "salon", "amb", "ser", "Şerit LED"], ["yatak", "yatak", "amb", "ser", "Yatak odası ışığı"], ["ayna", "ayna", "amb", "ser", "Banyo ayna ışığı"]];
   LAMBA.forEach(([k, yer, r, i, ad]) => {
     const b = document.createElement("button"); b.className = "nam n" + r; b.id = "nam_" + k; b.setAttribute("aria-label", ad); b.hidden = true;
     b.style.left = N[yer][0] * W + "px"; b.style.top = N[yer][1] * H + "px"; b.innerHTML = `<span>${ik(i)}</span>`;
@@ -82,19 +84,19 @@
   let resimV = "";
   async function resimler() {
     let v = ""; try { v = (await (await fetch("/api/burgaz3d")).json()).v || ""; } catch (x) { return; }
-    if (v && v !== resimV) { resimV = v; [["gece", "webp"], ["gunduz", "webp"], ["serit", "jpg", "ampul"], ["yatak", "jpg"], ["giris", "jpg"]].forEach(([k, u, dosya]) => { $("nim_" + k).src = `/burgaz3d/resim?ad=${dosya || k}.${u}&v=${v}`; }); }
+    if (v && v !== resimV) { resimV = v; [["gece", "webp"], ["gunduz", "webp"], ["serit", "jpg", "ampul"], ["yatak", "jpg"], ["ayna", "jpg"]].forEach(([k, u, dosya]) => { $("nim_" + k).src = `/burgaz3d/resim?ad=${dosya || k}.${u}&v=${v}`; }); }
   }
   resimler(); setInterval(resimler, 60000);
 
   /* ---- evin ustundeki etiketler: [ad, renk, sol, ust, hedef, cizgi (0 alttan, 1 ustten, 2 sagdan), cizgi kaymasi] ---- */
-  const ET = { salon: ["amb", 716, 322], yatak: ["yes", 560, 2], dis: ["yes", 346, 430, "dis", 1], ketil: ["gri", 300, 474, "ketil", 1], tv: ["gri", 352, 14, "tv", 2], hsalon: ["yes", 588, 452, "kamera", 1], hmutfak: ["gri", 44, 482, "mutfak", 1, 205], kombi: ["gri", 14, 340, "kombi", 0] };
+  const ET = { salon: ["amb", 716, 322], yatak: ["yes", 560, 2], dis: ["yes", 346, 430, "dis", 1], ketil: ["gri", 300, 474, "ketil", 1], tv: ["gri", 708, 75, "tv", 3], hsalon: ["yes", 588, 452, "kamera", 1], hmutfak: ["gri", 44, 482, "mutfak", 1, 205], kombi: ["gri", 14, 340, "kombi", 0], klima: ["gri", 700, 158, "klima", 0], banyo: ["gri", 204, 4, "bpriz", 2], bfan: ["gri", 380, 4, "bfan", 2], bhar: ["gri", 30, 45, "bhar", 2] };
   Object.keys(ET).forEach(k => { const [r, x, y] = ET[k], d = document.createElement(k === "tv" ? "button" : "div"); d.className = "net n" + r; d.id = "net_" + k; d.hidden = true; d.style.left = x + "px"; d.style.top = y + "px"; $("ns").appendChild(d); });
   $("net_tv").onclick = () => tvOff();
   function cizgi() {
     let o = "";
     Object.keys(ET).forEach(k => {
       const [, , , t, tur, kay] = ET[k], d = $("net_" + k); if (!t || d.hidden) return;
-      const x = N[t][0] * W, y = N[t][1] * H, X = d.offsetLeft + (kay || (tur === 2 ? d.offsetWidth - 18 : 18)), Y = tur === 1 ? d.offsetTop : d.offsetTop + 33, m = (tur === 2 ? y - 34 : (Y + y) / 2).toFixed(1);
+      const x = N[t][0] * W, y = N[t][1] * H, X = d.offsetLeft + (kay || (tur === 2 ? d.offsetWidth - 18 : 18)), Y = tur === 1 ? d.offsetTop : d.offsetTop + 33, m = (tur > 1 ? y - 34 : (Y + y) / 2).toFixed(1);
       o += `<path d="M${X} ${Y}V${m}H${x.toFixed(1)}V${y.toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`;
     });
     yaz("nciz", o);
@@ -118,12 +120,20 @@
     etiket("dis", kp ? `<i></i>Dış kapı<b>${!kp.online ? "çevrim dışı" : ac ? "açık" : "kapalı"}</b>${kt ? `<span>${ac ? "" : "son "}${zaman(kt)}</span>` : ""}` : "");
     sinif("net_dis", "nka", ac); sinif("nkapb", "nka", ac); gizle("nkapn", !ac);
     alt("nkapb", ac ? "Açık" + (kt ? " · " + zaman(kt) : "") : kt ? (gunFark(kt) > 0 ? "Son: " : "Son açılma ") + zaman(kt) : "Aç / kapa");
-    alt("ngarb", "Aç / kapa"); alt("ntvb", "Aç / kapa"); etiket("tv", "Televizyon<b>aç / kapa</b>");
+    alt("ngarb", "Aç / kapa"); alt("ntvb", "Aç / kapa"); etiket("tv", "TV<b>aç / kapa</b>");
     const kd = kettleDev(), kv = kd && kd.online && kd.on, kay = kv && kd.power > 100, w = kv && typeof kd.power === "number" ? " · " + Math.round(kd.power) + " W" : "";
     const ks = !kd ? "Priz bulunamadı" : !kd.online ? "Çevrim dışı" : kay ? "Kaynatıyor" + w : kv ? "Açık" + w : "Kapalı";
     alt("nketb", ks); sinif("nketb", "nkya", kv); sinif("nketb", "nkis", kay); etiket("ketil", kd ? `${KETIL}Kettle<b>${ks.toLocaleLowerCase("tr-TR").replace(/ w$/, " W")}</b>` : ""); renkKur("ketil", kv ? "tur" : "gri"); sinif("net_ketil", "nkya", kv); sinif("net_ketil", "nkis", kay);
     const cd = kombiDev(), cv = cd && cd.online && cd.on, cs = !cd ? "Bulunamadı" : !cd.online ? "Çevrim dışı" : !cd.on ? "Kapalı" : cd.heating ? "Isıtıyor" : "Açık";
     alt("nkomb", cs); sinif("nkomb", "nkya", cv); sinif("nkomb", "nkis", cv && cd.heating); etiket("kombi", cd ? `${KOMBI}Kombi<b>${cs.toLocaleLowerCase("tr-TR")}</b>` : ""); renkKur("kombi", cv ? "tur" : "gri"); sinif("net_kombi", "nkya", cv); sinif("net_kombi", "nkis", cv && cd.heating);
+    // Mert 2026-12-30: klima ve banyo prizi yalniz durum yazar, dokununca bir sey acmaz
+    const kl = bzAc && !bzAc.error, ka = kl && bzAc.on;
+    etiket("klima", kl ? `Klima<b>${ka ? "açık" + (bzAc.temp ? " " + bzAc.temp + "°" : "") : "kapalı"}</b>` : ""); renkKur("klima", !ka ? "gri" : bzAc.mode === "heat" ? "tur" : "cam");
+    const bp = bzD(n => n.includes("banyo")), ba = bp && bp.online && (bp.gangs && bp.gangs.length ? bp.gangs.some(g => g.on) : bp.on);
+    etiket("banyo", bp ? `Banyo prizi<b>${!bp.online ? "kopuk" : ba ? "açık" : "kapalı"}</b>` : ""); renkKur("banyo", ba ? "tur" : "gri");
+    const fn = lamba("fan"), fa = fn && fn.d.online && fn.on; etiket("bfan", fn ? `Fan<b>${!fn.d.online ? "kopuk" : fa ? "açık" : "kapalı"}</b>` : ""); renkKur("bfan", fa ? "cam" : "gri");
+    const bh = devices.find(d => d.motion !== undefined && /(^|[^a-z])wc |banyo/.test(lowTr(d.name)) && !/koy/.test(lowTr(d.name)));
+    etiket("bhar", bh ? `<i></i>Banyo hareket<b>${harYaz(bh)}</b>` : ""); if (bh) renkKur("bhar", bh.online && bh.motion_now ? "yes" : "gri");
     const mut = devices.find(d => d.motion !== undefined && /mutfak/.test(lowTr(d.name)) && !/koy/.test(lowTr(d.name))), H3 = presDevs(), sal = H3.find(d => /insan/.test(lowTr(d.name)));
     etiket("hsalon", sal ? `<i></i>Salon hareket<b>${harYaz(sal)}</b>` : ""); if (sal) renkKur("hsalon", sal.online && sal.motion_now ? "yes" : "gri");
     etiket("hmutfak", mut ? `<i></i>Mutfak hareket<b>${harYaz(mut)}</b>` : ""); if (mut) renkKur("hmutfak", mut.online && mut.motion_now ? "yes" : "gri");

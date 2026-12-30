@@ -3233,10 +3233,10 @@ def _burgaz_ev_resim():
     ad = {d["id"]: _tr_ascii(d["name"]) for d in devs}
     lamba = [d for d in devs if d.get("switch_code") or d.get("gangs")]
 
-    def tus(kod):
+    def tus(kod, kelime="salon"):
         for d in lamba:
             g = next((g for g in d.get("gangs") or [] if g["code"] == kod), None)
-            if g and "salon" in ad[d["id"]]:
+            if g and kelime in (ad[d["id"]] if kelime == "salon" else ad[d["id"]].split()):
                 return {"id": d["id"], "code": kod, "on": bool(g["on"]), "online": d.get("online") is not False}
 
     def tek(kosul):
@@ -3246,7 +3246,8 @@ def _burgaz_ev_resim():
     isik = {"serit": tus("switch_1") or tek(lambda n: "salon" in n and "serit" in n),
             "ampul": tus("switch_2") or tek(lambda n: "salon" in n and "ampul" in n),
             "yatak": tek(lambda n: "yatak" in n and ("isig" in n or "isik" in n)) or tek(lambda n: "yatak" in n and not any(x in n for x in BZ_ISIK_DEGIL)),
-            "giris": tek(lambda n: "giris" in n and "spot" in n)}
+            "ayna": tus("switch_1", "wc")}   # "Wc sistemi" Tuş 1 = banyo aynasının arkasındaki LED
+    # "Giriş kapısı spotlar" köyde (Mert 2026-12-30)
     kapilar = api_bz_door_state().get_json()["doors"]
     kapi = next((k for k in kapilar if "dis" in _tr_ascii(k["name"]) and "garaj" not in _tr_ascii(k["name"])), None) \
         or next((k for k in kapilar if "garaj" not in _tr_ascii(k["name"])), None)
@@ -3334,8 +3335,8 @@ def api_koy3d_paket():
 
 # Burgaz evinin gorseli (Mert 2026-12-29): koydekiyle ayni yol, depoya konmaz
 BURGAZ3D_DIR = os.path.join(DATA_DIR, "burgaz3d")
-BURGAZ3D_SHA = "5aea5fc126381388554cd83b5d8fdfa5ff568c969ad1e5d4a665c50250d9f771"
-BURGAZ3D_DOSYA = {"gece.webp", "gunduz.webp", "ampul.jpg", "serit.jpg", "yatak.jpg", "giris.jpg"}
+BURGAZ3D_SHA = "080d4a79e359104991831d06cb7a690c615ffa87ee3c131d09cb37be7d467aa3"
+BURGAZ3D_DOSYA = {"gece.webp", "gunduz.webp", "ampul.jpg", "serit.jpg", "yatak.jpg", "ayna.jpg"}
 
 
 def burgaz3d_surum():

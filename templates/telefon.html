@@ -2051,7 +2051,7 @@ const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy")
 let bzL = [], bzBekle = 0;
 // Mert 2026-12-30: Burgaz ev resmi. Yanan isik resimde parlar; gunduz/gece gunese gore. Resimler gerektikce iner.
 let bevD = null, bevV = "";
-const BEV_L = { serit: [.6659, .4898, "ampul.jpg"], ampul: [.7393, .6187], yatak: [.6518, .2005, "yatak.jpg"], giris: [.4839, .6538, "giris.jpg"] };
+const BEV_L = { serit: [.6659, .4898, "ampul.jpg"], ampul: [.7393, .6187], yatak: [.6518, .2005, "yatak.jpg"], ayna: [.4535, .16, "ayna.jpg"] };
 function gunesYuk() {
   const t = Date.now() / 864e5 + 2440587.5 - 2451545, r = Math.PI / 180, g = (357.529 + .98560028 * t) * r, q = 280.459 + .98564736 * t;
   const L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, eg = 23.439 * r, ra = Math.atan2(Math.cos(eg) * Math.sin(L), Math.cos(L)), de = Math.asin(Math.sin(eg) * Math.sin(L));
@@ -2079,7 +2079,7 @@ function bevCiz() {
     const [x, y, dosya] = BEV_L[k], a = e.isik[k]; let n = $("bevA-" + k);
     if (!n && a) {
       n = document.createElement("span"); n.className = "ba"; n.id = "bevA-" + k; n.style.left = (-3 + x * 106) + "%"; n.style.top = y * 100.8 + "%";
-      n.innerHTML = k === "serit" ? '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15C6.900 13.800 6 12 6 10a6 6 0 0 1 12 0c0 2-.9 3.800-2.500 5z"/></svg>';
+      n.innerHTML = k !== "ampul" ? '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15C6.900 13.800 6 12 6 10a6 6 0 0 1 12 0c0 2-.9 3.800-2.500 5z"/></svg>';
       $("bevS").appendChild(n);
     }
     if (n) n.style.display = a ? "" : "none";
