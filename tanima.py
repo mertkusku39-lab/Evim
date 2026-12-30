@@ -72,6 +72,57 @@ def kayma_olc(img, ref, cv2, np):
     return [round(dx / W, 5), round(dy / H, 5), round(float(guven), 3)]
 
 
+def engel_olc(img, refler, alan, cv2, np):
+    """Sulama engeli (sulama_engel.py): cizilen alanda, bosken cekilen karelerde olmayan esya lekesi.
+    29-30 Aralik'ta bahce kamerasinin 69 bos karesinde olculdu. Gunduz: agac golgesi cimi karartir ama yesil birakir, bu yuzden
+    'cim kadar yesil olmayan ve karanlik da olmayan' yere bakilir. Gece (siyah beyaz): bos karelerdeki parlaklik araliginin disi."""
+    H, W = img.shape[:2]
+    S, G5, G3 = 3, np.ones((5, 5), np.uint8), np.ones((3, 3), np.uint8)
+    mk = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(mk, [np.array([[x * W, y * H] for x, y in alan], np.int32)], 1)
+    mk = mk[::S, ::S] > 0
+
+    def renkli(i):
+        k = i[::8, ::8].astype(int)
+        return (k.max(axis=2) - k.min(axis=2)).mean() > 6
+
+    def ozel(i):
+        b = cv2.GaussianBlur(i, (0, 0), 2.2).astype(np.float32)[::S, ::S]
+        t = b.sum(axis=2) + 1
+        yesil, kirmizi = (2 * b[..., 1] - b[..., 2] - b[..., 0]) / t, (b[..., 2] - b[..., 1]) / t
+        return yesil, kirmizi, t / 3
+
+    gunduz = bool(renkli(img))
+    refler = [i if i.shape[:2] == (H, W) else cv2.resize(i, (W, H)) for i in refler if i is not None]
+    refler = [i for i in refler if bool(renkli(i)) == gunduz]
+    y, k, L = ozel(img)
+    my, mk_, mL = (float(np.median(v[mk])) for v in (y, k, L)) if mk.any() else (0, 0, 1)
+    ok = {"gunduz": gunduz, "ref": len(refler), "yesil": round(my, 3), "leke": 0, "kutu": None}
+    if gunduz:
+        aday = (((my - y > max(.07, .6 * my)) & (L > .45 * mL)) | ((k - mk_ > .09) & (L > .4 * mL))) & mk
+        for q in refler:       # bosken de yesil olmayan yer (cali dibi, tas) esya degildir
+            ry, rk, _ = ozel(q)
+            a, b = float(np.median(ry[mk])), float(np.median(rk[mk]))
+            aday &= cv2.dilate((((a - ry) > max(.05, .45 * a)) | (rk - b > .06)).astype(np.uint8), G5) == 0
+    elif refler:
+        alt = ust = None
+        for q in refler:
+            g = ozel(q)[2]
+            g = g * (mL / max(1.0, float(np.median(g[mk]))))
+            a, b = cv2.erode(g, G5), cv2.dilate(g, G5)
+            alt, ust = (a, b) if alt is None else (np.minimum(alt, a), np.maximum(ust, b))
+        aday = ((L > ust + .16 * mL) | (L < alt - .16 * mL)) & mk
+    else:
+        return ok              # gece icin bos kare yok: esya olculemez
+    m = cv2.morphologyEx(cv2.morphologyEx(aday.astype(np.uint8), cv2.MORPH_OPEN, G3), cv2.MORPH_CLOSE, G5)
+    st = cv2.connectedComponentsWithStats(m)[2][1:]
+    if len(st):
+        b = max(st, key=lambda v: v[4])
+        ok.update(leke=int(b[4]), kutu=[round(float(v) * S / d, 4) for v, d in zip(b[:4], (W, H, W, H))])
+    ok["sinir"] = int(max(40, .005 * mk.sum()))
+    return ok
+
+
 def _isci(model):
     import cv2
     import numpy as np
@@ -220,6 +271,9 @@ def _isci(model):
                     else:
                         kay = [0, 0, kay[2]]
                 cevap = dict(renk_olc(img, kutular, np), ok=[], kay=kay)
+            elif ist.get("mod") == "engel":   # sulama_engel.py: ilk kare simdiki, sonrakiler alan bosken cekilenler
+                img = coz(kareler[0])
+                cevap = dict(engel_olc(img, [coz(k) for k in kareler[1:]], ist["alan"], cv2, np), ok=tani(img), boy=[img.shape[1], img.shape[0]])
             elif ist.get("mod") == "arac":   # koy_canli.py: ilk kare simdiki, sonrakiler park yerlerinin eski kareleri
                 esler, i = [], 1
                 for var in ist["esler"]:

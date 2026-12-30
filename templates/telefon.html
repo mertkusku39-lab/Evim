@@ -280,6 +280,16 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 .rap{display:flex;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.06);font-size:14.5px;line-height:1.45}
 .rap b{flex:0 0 42px;font-size:13px;line-height:21px;color:#9aa6b8}.rap span{flex:1;min-width:0}
 .rap.onem span{color:#ffc27a}.rap.izle{cursor:pointer}.rap i{flex:0 0 auto;font-style:normal;font-size:12.5px;line-height:21px;color:#7fd3ff}
+.sop{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}#soList{margin-top:12px}.sox{flex:1;min-width:0;cursor:pointer}
+.sox b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.sox span{display:block;font-size:13px;margin-top:2px;color:#dbe3ee}.sox small{display:block;font-size:12px;color:#9aa6b6;margin-top:2px}.sox u{color:#6cc8ff;text-decoration:none}
+.sop.kpl .sox{opacity:.5}.enb{font-size:14px;font-weight:700;margin:18px 0 2px}.ena{font-size:12px;color:#9aa6b6;line-height:1.4;margin-bottom:8px}.enx,.sobk button{flex:0 0 auto;font:inherit;font-size:12px;font-weight:600;color:#9fd8ff;background:rgba(80,170,255,.14);border:0;border-radius:10px;padding:8px 12px;cursor:pointer}
+.sobk{display:flex;align-items:center;gap:10px;background:rgba(255,170,60,.14);border:1px solid rgba(255,170,60,.4);border-radius:12px;padding:10px 12px;margin-bottom:8px}.sobk b{font-size:14px}.sobk .sox{cursor:default}
+#engSvg{position:absolute;top:0;left:0;width:100%;height:100%}#engPol{fill:rgba(60,180,255,.22);stroke:#4cc3ff;stroke-width:2;vector-effect:non-scaling-stroke}#engKut{fill:none;stroke:#ff7a4a;stroke-width:3;vector-effect:non-scaling-stroke}.engNot{font-size:12px;color:#aeb8c8;line-height:1.4;margin-top:9px}#engBas{font-size:15px}#engImg.var{min-height:0}#engBtn button{font-size:14px}.soy{width:100%;font:inherit;font-size:14px;font-weight:600;color:#9fd8ff;background:rgba(80,170,255,.12);border:1px dashed rgba(120,190,255,.4);border-radius:12px;padding:11px;margin-top:8px;cursor:pointer}
+.soed{background:rgba(0,0,0,.22);border-radius:14px;padding:12px;margin:8px 0 0}.sob{font-size:12px;color:#9aa6b6;margin:10px 0 6px}.sob:first-child{margin-top:0}
+.soc{display:flex;flex-wrap:wrap;margin:-3px}.soc button{font:inherit;font-size:13px;font-weight:600;color:#c5cfdc;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 11px;margin:3px;cursor:pointer}
+.soc button.on{background:#2f9be8;border-color:#2f9be8;color:#fff}.sog{flex-wrap:nowrap;margin:0 -2px}.sog button{flex:1;padding:8px 0;margin:0 2px;font-size:12px;min-width:0}
+.sot{display:flex;align-items:center}.sot input{font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 6px;width:88px;text-align:center;color-scheme:dark}.sot input::-webkit-calendar-picker-indicator{display:none}.sot i{margin:0 7px;font-style:normal}.sot em{font-style:normal;font-size:12px;color:#9fd8ff;margin-left:9px}
+.soa{display:flex;margin-top:14px}.soa button{flex:1;font:inherit;font-size:13px;font-weight:700;color:#e9eef5;background:rgba(255,255,255,.12);border:0;border-radius:10px;padding:10px 0;cursor:pointer}.soa button+button{margin-left:7px}.soa .m{background:#2f9e62}.soa .k{color:#ff9b8f}
 .sul1{display:flex;align-items:center;gap:12px;padding:9px 2px;border-top:1px solid rgba(255,255,255,.06)}.sul1:first-child{border-top:0}
 .sul1 .sr{position:relative;flex:0 0 58px;height:84px;border-radius:10px;overflow:hidden;background:#000}.sul1 .sr img{position:absolute;max-width:none}
 .sul1 .sr i{position:absolute;height:2px;background:#35d0ff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
@@ -728,9 +738,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="card kat" id="sulOto" data-k="so">
         <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
           <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5C6.500 7 4 9.600 4 12.800a5 5 0 0 0 5.500 5"/><path d="M9 3.500c1.200 1.700 2.400 3.200 3.400 4.700"/><circle cx="16" cy="15" r="5"/><path d="M16 12.500V15l1.800 1.200"/></svg></span>
-          <div class="tx"><div class="nm">Sulama otomasyonu</div><div class="sub" id="soKisa">Henüz kural yok</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          <div class="tx"><div class="nm">Sulama otomasyonu</div><div class="sub" id="soKisa">Haftalık program</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </div>
-        <div class="kic"><div class="note" id="soList" style="margin-top:12px">Yazdığın otomasyonlar burada tek tek açma kapama tuşuyla duracak.</div></div>
+        <div class="kic" id="soList"></div>
       </div>
     </div>
     <!-- Mert 2026-12-18: Kameralar sekmesi (canli goruntu + tanima + bebek izleme) -->
@@ -880,6 +890,15 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="alanBtns"><button class="n" onclick="deneKapat()">Kapat</button></div>
   </div>
 </div>
+<!-- Mert 2026-12-30: sulama calisma engeli, kameradaki alani parmakla cevirme ve son bakisin resmi -->
+<div class="alanOv" id="engOv">
+  <div class="alanBox">
+    <b id="engBas"></b>
+    <div class="alanImg" id="engImg"><img id="engResim" alt=""><svg id="engSvg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="engPol"/><rect id="engKut"/></svg><span id="engYaz"></span></div>
+    <div class="engNot" id="engNot"></div>
+    <div class="alanBtns" id="engBtn"></div>
+  </div>
+</div>
 <div class="alanOv" id="alanOv">
   <div class="alanBox">
     <b>Beşiğin olduğu alanı parmağınla çiz</b>
@@ -903,7 +922,7 @@ tick(); setInterval(tick, 15000);
 // Evim'e ulasiyor muyuz? (Tailscale ile disaridan da ayni)
 // Mert 2026-12-29 "benim uygulamada yine yok": Evim guncellenince acik sayfa kendini yeniler (annesininki gibi). Yazi yazarken, soru acikken ve kamera izlerken bekler.
 let surum0 = null;
-const mesgul = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || !!document.querySelector(".ask.show,.alanOv.show,.kov.show") || [...document.querySelectorAll("video")].some(v => !v.paused);
+const mesgul = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || !!document.querySelector(".pg.show .soed,.ask.show,.alanOv.show,.kov.show") || [...document.querySelectorAll("video")].some(v => !v.paused);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ping(); });
 async function ping() {
   const n = $("net"), uzak = /^100\./.test(location.hostname), web = /\.ts\.net$/.test(location.hostname);
@@ -1338,6 +1357,145 @@ async function loadSul() {
   } catch (e) { /* sonra tekrar */ }
 }
 setInterval(loadSul, 20000); setTimeout(loadSul, 1500);
+// ---- Haftalik sulama programi (Mert 2026-12-30): bolge + gun + saat araligi; sureyi laptop tutar ----
+const SO_G = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+let SO = null, soEd = null, enEd = null;      // enEd: duzenlenen calisma engeli
+// soEd: duzenlenen program ({id: ""} = yeni)
+const soDk = p => { const f = x => +x.slice(0, 2) * 60 + +x.slice(3); return p.bas && p.bit ? (f(p.bit) - f(p.bas) + 1440) % 1440 : 0; };
+const soSure = d => d >= 60 ? Math.floor(d / 60) + " saat" + (d % 60 ? " " + d % 60 + " dk" : "") : d + " dk";
+const soGun = g => g.length === 7 ? "Her gün" : g.join() === "0,1,2,3,4" ? "Hafta içi" : g.join() === "5,6" ? "Hafta sonu" : g.map(x => SO_G[x]).join(", ");
+const soAd = z => (SO.bolge.find(b => b.id === z) || { ad: "silinmiş bölge" }).ad;
+function soNe(t) {      // epoch -> "bugün 06:00" / "yarın 06:00" / "Cum 06:00"
+  const d = new Date(t * 1000), g = new Date(), y = new Date(Date.now() + 864e5), s = d.toTimeString().slice(0, 5);
+  return (d.toDateString() === g.toDateString() ? "bugün" : d.toDateString() === y.toDateString() ? "yarın" : SO_G[(d.getDay() + 6) % 7]) + " " + s;
+}
+async function soYukle(b) {
+  const r = await fetch("/api/telefon/sulama-program", b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : { cache: "no-store" });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || "Kaydedilemedi");
+  SO = j; soCiz(); if (b) setTimeout(loadSul, 1500);
+}
+function soEdHtml() {
+  const e = soEd, d = soDk(e);
+  return `<div class="soed"><div class="sob">Bölgeler</div><div class="soc">${SO.bolge.map(b => `<button data-b="${suEsc(b.id)}" class="${e.bolge.includes(b.id) ? "on" : ""}">${suEsc(b.ad)}</button>`).join("")}</div>
+    <div class="sob">Günler</div><div class="soc sog">${SO_G.map((g, i) => `<button data-g="${i}" class="${e.gun.includes(i) ? "on" : ""}">${g}</button>`).join("")}</div>
+    <div class="sob">Saat aralığı</div><div class="sot"><input type="time" id="soBas" value="${e.bas}"><i>–</i><input type="time" id="soBit" value="${e.bit}"><em id="soSr">${d ? soSure(d) : ""}</em></div>
+    <div class="soa">${e.id ? '<button data-i="sil" class="k">Sil</button>' : ""}<button data-i="vaz">Vazgeç</button><button data-i="kay" class="m">Kaydet</button></div></div>`;
+}
+function soCiz() {
+  if (!SO) return;
+  const ac = SO.liste.filter(p => p.acik), su = SO.liste.filter(p => p.suan.length), so = ac.filter(p => p.sonraki).sort((a, b) => a.sonraki - b.sonraki)[0];
+  $("soKisa").textContent = SO.bekle.length ? soAd(SO.bekle[0].bolge) + " ertelendi · " + SO.bekle[0].ad + " göründü" : !SO.liste.length ? "Henüz program yok" : !SO.acik ? "Ayarlardan kapatılmış" : su.length ? "Şu an suluyor · " + su[0].bit + "'e kadar" : so ? "Sıradaki " + soNe(so.sonraki) : "Hepsi kapalı";
+  $("soList").innerHTML = SO.liste.map(p => soEd && soEd.id === p.id ? soEdHtml() :
+    `<div class="sop ${p.acik ? "" : "kpl"}"><div class="sox" role="button" data-p="${p.id}"><b>${p.bas} – ${p.bit}</b><span>${suEsc(p.bolge.map(soAd).join(", "))}</span><small>${soGun(p.gun)} · ${p.suan.length ? "<u>şu an suluyor</u>" : soSure(soDk(p))}</small></div>
+      <div class="sw ${p.acik ? "on" : ""}" role="switch" aria-checked="${p.acik}" aria-label="Program ${p.bas}" data-s="${p.id}"></div></div>`).join("") +
+    (soEd ? soEd.id ? "" : soEdHtml() : `<button class="soy">+ Program ekle</button>`) + enHtml();
+  if (SO.bekle.length) $("soList").insertAdjacentHTML("afterbegin", SO.bekle.map(b => `<div class="sobk"><div class="sox"><span><b>${suEsc(soAd(b.bolge))} ertelendi</b></span><small>${suEsc(b.ad)} göründü · en geç ${soNe(b.son).split(" ")[1]} saatine kadar bekler</small></div><button data-r="${suEsc(b.bolge)}">Resme bak</button></div>`).join(""));
+  const L = $("soList"), her = (q, f) => L.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
+  const al = () => { if ($("soBas")) { soEd.bas = $("soBas").value; soEd.bit = $("soBit").value; } };
+  her(".soy", () => { enEd = null; soEd = { id: "", bolge: [], gun: [], bas: "06:00", bit: "06:30" }; soCiz(); L.lastElementChild.scrollIntoView({ block: "nearest" }); });
+  her("[data-p]", b => { enEd = null; const p = SO.liste.find(x => x.id === b.dataset.p); soEd = { id: p.id, bolge: [...p.bolge], gun: [...p.gun], bas: p.bas, bit: p.bit }; soCiz(); });
+  const sec = (l, x) => { const i = l.indexOf(x); if (i < 0) l.push(x); else l.splice(i, 1); l.sort(); };
+  her("[data-b]", b => { sec(soEd.bolge, b.dataset.b); b.classList.toggle("on"); });
+  her("[data-g]", b => { sec(soEd.gun, +b.dataset.g); b.classList.toggle("on"); });
+  L.querySelectorAll("input").forEach(i => i.oninput = () => { al(); const d = soDk(soEd); $("soSr").textContent = d ? soSure(d) : ""; });
+  her("[data-i]", async b => {
+    al();
+    if (b.dataset.i === "vaz") { soEd = null; soCiz(); return; }
+    const e = soEd, sil = b.dataset.i === "sil"; if (sil && !b.dataset.e) { b.dataset.e = 1; b.textContent = "Emin misin?"; return; }
+    b.disabled = true; soEd = null;
+    try {
+      await soYukle(sil ? { ne: "sil", id: e.id } : Object.assign({ ne: "kaydet" }, e));
+      const so = SO.liste.filter(p => p.acik && p.sonraki).sort((a, c) => a.sonraki - c.sonraki)[0];
+      toast(sil ? "Program silindi" : "Kaydedildi" + (so ? " · sıradaki " + soNe(so.sonraki) : ""));
+    } catch (x) { soEd = e; soCiz(); toast(x.message); }
+  });
+  enBagla(her);
+  her("[data-s]", async b => {
+    const p = SO.liste.find(x => x.id === b.dataset.s); b.classList.toggle("on");
+    try { await soYukle({ ne: "ac", id: p.id, acik: !p.acik }); } catch (x) { soCiz(); toast(x.message); }
+  });
+}
+// ---- Calisma engeli (Mert 2026-12-30): bolge basina kamera, alan, insan / malzeme, en cok erteleme ----
+const EN_S = [[30, "30 dk"], [60, "1 saat"], [120, "2 saat"], [180, "3 saat"]];
+const enKam = id => (SO.kamera.find(k => k.id === id) || { ad: "kamera kapalı" }).ad;
+function enHtml() {
+  if (!SO.bolge.length) return "";
+  return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + SO.bolge.map(b => {
+    const e = SO.engel[b.id];
+    if (enEd && enEd.bolge === b.id) return enEdHtml(b);
+    return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + [e.insan && "insan", e.malzeme && "malzeme"].filter(Boolean).join(", ") + " · en çok " + soSure(e.en_cok) : "Engel yok, kameraya bakmaz"}</small></div>
+      <button class="enx" data-${e ? "d" : "e"}="${suEsc(b.id)}">${e ? "Dene" : "Ekle"}</button></div>`; }).join("");
+}
+function enEdHtml(b) {
+  const e = enEd, var_ = !!SO.engel[b.id];
+  return `<div class="soed"><div class="sob">${suEsc(b.ad)} · hangi kamera baksın</div><div class="soc">${SO.kamera.map(k => `<button data-k="${suEsc(k.id)}" class="${e.kam === k.id ? "on" : ""}">${suEsc(k.ad)}</button>`).join("") || "<small>Açık kamera yok</small>"}</div>
+    <div class="sob">Nereye baksın</div><div class="soc"><button data-c="1" class="${e.alan ? "on" : ""}">${e.alan ? "Alan seçildi, değiştir" : "Kamerada alanı çiz"}</button></div>
+    <div class="sob">Ne görürse ertelesin</div><div class="soc"><button data-n="insan" class="${e.insan ? "on" : ""}">İnsan</button><button data-n="malzeme" class="${e.malzeme ? "on" : ""}">Malzeme</button></div>
+    <div class="sob">En çok ne kadar beklesin</div><div class="soc">${EN_S.map(([d, a]) => `<button data-m="${d}" class="${e.en_cok === d ? "on" : ""}">${a}</button>`).join("")}</div>
+    <div class="soa">${var_ ? '<button data-j="sil" class="k">Kaldır</button>' : ""}<button data-j="vaz">Vazgeç</button><button data-j="kay" class="m">Kaydet</button></div></div>`;
+}
+async function enIste(b) {
+  const r = await fetch("/api/telefon/sulama-engel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+  let j = {}; try { j = await r.json(); } catch (e) { /* json degil */ } if (!r.ok) throw new Error(j.error || "Olmadı, tekrar dene"); return j;
+}
+function enBagla(her) {
+  her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok } : { bolge: z, kam: SO.kamera.length === 1 ? SO.kamera[0].id : "", alan: null, insan: true, malzeme: true, en_cok: 120 }; soCiz(); });
+  her("[data-k]", b => { if (enEd.kam !== b.dataset.k) { enEd.kam = b.dataset.k; enEd.alan = null; } soCiz(); });
+  her("[data-n]", b => { enEd[b.dataset.n] = !enEd[b.dataset.n]; b.classList.toggle("on"); });
+  her("[data-m]", b => { enEd.en_cok = +b.dataset.m; soCiz(); });
+  her("[data-c]", () => { if (!enEd.kam) { toast("Önce kamerayı seç"); return; } enCiz(); });
+  her("[data-j]", async b => {
+    if (b.dataset.j === "vaz") { enEd = null; soCiz(); return; }
+    const sil = b.dataset.j === "sil";
+    if (!sil && !enEd.alan) { toast("Önce kamerada alanı çiz"); return; }
+    b.disabled = true;
+    try { await enIste(Object.assign({ ne: sil ? "sil" : "kaydet" }, enEd)); enEd = null; toast(sil ? "Engel kaldırıldı" : "Kaydedildi"); await soYukle(); } catch (x) { b.disabled = false; toast(x.message); }
+  });
+  her("[data-d]", async b => {
+    const z = b.dataset.d; b.disabled = true; b.textContent = "Bakıyor…";
+    try { const j = await enIste({ ne: "dene", bolge: z }); enGoster(z, j, false); } catch (x) { toast(x.message); }
+    b.disabled = false; b.textContent = "Dene";
+  });
+  her("[data-r]", b => enGoster(b.dataset.r, null, true));
+}
+const enPol = a => $("engPol").setAttribute("points", (a || []).map(p => p[0] * 100 + "," + p[1] * 100).join(" "));
+let enCizim = null;       // cizilen noktalar; null: cizim modu kapali
+function enAc(baslik, url, btn) {
+  $("engOv").classList.add("show"); $("engBas").textContent = baslik; $("engNot").textContent = ""; enPol(null); $("engKut").setAttribute("width", 0);
+  $("engImg").classList.remove("var"); $("engYaz").textContent = "Görüntü alınıyor…"; $("engYaz").style.display = ""; $("engResim").removeAttribute("src");
+  $("engBtn").innerHTML = btn.map((b, i) => `<button class="${b[1]}" data-x="${i}">${b[0]}</button>`).join("");
+  $("engBtn").querySelectorAll("button").forEach(b => b.onclick = () => btn[+b.dataset.x][2](b));
+  return fetch(url, { cache: "no-store" }).then(async r => {
+    if (!r.ok) { let m = "görüntü alınamadı"; try { m = (await r.json()).error || m; } catch (e) { /* */ } throw new Error(m); }
+    const u = URL.createObjectURL(await r.blob()); await new Promise((ok, no) => { $("engResim").onload = ok; $("engResim").onerror = no; $("engResim").src = u; }); $("engYaz").style.display = "none"; $("engImg").classList.add("var"); return true;
+  }).catch(e => { $("engYaz").textContent = "Olmadı: " + (e.message || "resim açılmadı"); return false; });
+}
+function enKapat() { $("engOv").classList.remove("show"); enCizim = null; }
+function enCiz() {
+  const e = enEd; enCizim = null;
+  enAc("Bakılacak alanı parmağınla çevrele", "/api/telefon/sulama-engel-kare?kam=" + encodeURIComponent(e.kam) + "&t=" + Date.now(),
+    [["Vazgeç", "n", enKapat], ["Tamam", "y", () => { if (!enCizim || enCizim.length < 3) { toast("Alanı parmağınla çevrele"); return; } e.alan = enCizim; enKapat(); soCiz(); }]])
+    .then(ok => { if (!ok || !$("engOv").classList.contains("show")) return; enCizim = e.alan ? e.alan.slice() : []; enPol(enCizim); $("engNot").textContent = "Şu an alan boş olsun: bu görüntü \"boş hali\" diye öğrenilir. Çalıları dışarıda bırakırsan daha iyi görür."; });
+}
+(function () {
+  const el = $("engImg"); let ciz = false;
+  const nok = e => { const r = $("engResim").getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))].map(v => +v.toFixed(4)); };
+  const bit = () => { if (!ciz) return; ciz = false; while (enCizim.length > 60) enCizim = enCizim.filter((_, i) => i % 2 === 0); enPol(enCizim); };
+  el.addEventListener("pointerdown", e => { if (!enCizim) return; ciz = true; enCizim = [nok(e)]; try { el.setPointerCapture(e.pointerId); } catch (x) { /* */ } e.preventDefault(); });
+  el.addEventListener("pointermove", e => { if (!ciz) return; const p = nok(e), s = enCizim[enCizim.length - 1]; if (Math.hypot(p[0] - s[0], p[1] - s[1]) < .012) return; enCizim.push(p); enPol(enCizim); });
+  el.addEventListener("pointerup", bit); el.addEventListener("pointercancel", bit);
+})();
+function enGoster(z, j, bekliyor) {      // son bakisin resmi; bekliyor: su an ertelenmis
+  const yap = (ne, m) => async b => { b.disabled = true; try { await enIste({ ne, bolge: z }); toast(m); enKapat(); soYukle().catch(() => {}); } catch (x) { b.disabled = false; toast(x.message); } };
+  const dolu = j && j.ne, btn = bekliyor ? [["Beklesin", "n", enKapat], ["Bugün atla", "n", yap("atla", "Bugün sulanmayacak")], ["Boş, sula", "y", yap("bos", "Öğrendim, su birazdan açılır")]]
+    : dolu ? [["Kapat", "n", enKapat], ["Yanlış, burası boş", "y", yap("ogren", "Öğrendim")]] : [["Kapat", "n", enKapat]];
+  enAc(soAd(z) + (bekliyor ? " ertelendi" : dolu ? ": " + j.ad + " göründü, ertelenirdi" : ": boş, sulanırdı"), "/api/telefon/sulama-engel-kare?bolge=" + encodeURIComponent(z) + "&t=" + Date.now(), btn).then(ok => {
+    if (!ok) return; const e = SO.engel[z]; enPol(e && e.alan); const k = j ? j.kutu : (SO.bekle.find(b => b.bolge === z) || {}).kutu, q = $("engKut");
+    if (k) { q.setAttribute("x", k[0] * 100); q.setAttribute("y", k[1] * 100); q.setAttribute("width", k[2] * 100); q.setAttribute("height", k[3] * 100); }
+    if (j && j.ilk && !j.gunduz) $("engNot").textContent = "Gece ilk kez baktım, bu görüntüyü boş hali diye öğrendim.";
+  });
+}
+setInterval(() => { if ($("pg-sul").classList.contains("show") && !soEd && !enEd) soYukle().catch(() => {}); }, 20000);
 // ---- TV kumandasi (Mert 2026-12-18) ----
 async function tvYukle() {
   try {
@@ -1704,7 +1862,7 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
   const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "oto" && window.Cihazlar) Cihazlar.ciz($("cihazKart"));
   if (p === "fon") setTimeout(loadFon, 30);
-  if (p === "sul") setTimeout(loadSul, 30);
+  if (p === "sul") setTimeout(() => { loadSul(); if (!soEd && !enEd) soYukle().catch(() => {}); }, 30);
   kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.p === ust));
@@ -2008,6 +2166,7 @@ function katAc(kart, ac) {
   if (ac === undefined) ac = !kart.classList.contains("acik");
   document.querySelectorAll(".kat").forEach(x => { x.classList.toggle("acik", x === kart && ac); x.querySelector(".row").setAttribute("aria-expanded", x === kart && ac); });
   if (ac && kart.dataset.k === "kol") { kolN = 8; kolCiz(); }
+  if (ac && kart.dataset.k === "so") { soEd = enEd = null; soYukle().catch(x => toast(x.message)); }
   if (ac && kart.dataset.k === "rap") rapCiz();
   if (ac && kart.dataset.k === "gz") (GZ = GZ || Guzergah($("gzKutu"), { tarih: gzGun })).yenile();
   if (ac && kart.getBoundingClientRect().top < 120) kart.scrollIntoView({ block: "start" });

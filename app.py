@@ -572,6 +572,14 @@ AYARLAR = [
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_kapanmadi", "Arka plan", "Süreli sulama kapanmazsa bildirim",
      "Telefondan dakika yazarak açtığın sulama süresi dolunca kapatılamazsa bildirim gelir."),
+    ("sulama_program", "Arka plan", "Haftalık sulama programı",
+     "Telefonda Sulama sayfasındaki programlar bölgeleri kendiliğinden açar, aralık bitince kapatır. Kapatırsan hiçbir program su açmaz."),
+    ("sulama_engel", "Arka plan", "Sulamada çalışma engeli (kamera)",
+     "Program saatinde bölgenin kamerasına bakılır; seçtiğin alanda insan ya da malzeme varsa sulama ertelenir. Kapatırsan bakmadan açar."),
+    ("sulama_ertele", "Arka plan", "Sulama ertelenince bildirim",
+     "Kamera engeli yüzünden sulama ertelenince, sonra başlayınca ya da o gün atlanınca bildirim gelir."),
+    ("sulama_acilmadi", "Arka plan", "Sulama programı açılamazsa bildirim",
+     "Program saatinde vana 4 denemede açılmazsa (yaklaşık 3 dakika) bildirim gelir."),
     ("sulama_hidrofor", "İki ekran", "Sulama açık ama hidrofor çalışmıyor",
      "Köyde bir sulama vanası açıkken hidrofor 1 dakika boyunca 100 W'ın altında kalırsa uyarı (Çit boyu ve Ev musluğu hariç)."),
     ("planli_kesinti_koy", "Köy ekranı", "Planlı elektrik kesintisi · Turgutbey",
@@ -3928,6 +3936,7 @@ def api_telefon_sulama_komut():
     ad, d, code, _ = b
     if v.get("ne") == "kapat":
         with _sula_lock:
+            _sprog_elle_kapat(zid)
             k = _sula["acik"].setdefault(zid, {"did": d["id"], "code": code, "ad": ad, "bas": int(time.time()), "deneme": 0, "haber": False})
             k.update(bit=int(time.time()), kapat=0)
             _sula_yaz()
@@ -4011,6 +4020,319 @@ def _sula_kontrol():
                 _sula_kapat(zid, k)
 
 
+# --- Haftalik sulama programi (Mert 2026-12-30: "haftalik program ve saat araligi, hangilerinin ne zaman acilacagini seceyim")
+# Program: {id, bolge: [zid], gun: [0=Pazartesi..6], bas: "06:00", bit: "06:30", acik, gec: bu andan once baslayan araligi sayma}
+# Bolgeyi _sula["acik"] kaydiyla acar: kapatma, yeniden deneme ve geri sayim sureli sulamayla ayni yoldan gider.
+SPROG_PATH = os.path.join(DATA_DIR, "sulama_program.json")
+SPROG_EN_COK = 360         # dakika
+_sprog = {"liste": None, "iz": {}}  # iz: program -> {"b": araligin basi, "z": {bolge: {n: deneme, t: son deneme, tamam}}}
+
+
+def _sprog_oku():
+    if _sprog["liste"] is None:
+        d = _load_json(SPROG_PATH) or {}
+        _sprog["liste"], _sprog["iz"] = list(d.get("liste") or []), dict(d.get("iz") or {})
+    return _sprog["liste"]
+
+
+def _sprog_yaz():
+    _save_json(SPROG_PATH, _sprog)
+
+
+def _sprog_araliklar(p, now, gunler):
+    """Programin bugune gore verilen gunlerdeki (bas, bit) zamanlari (epoch, Turkiye saati)."""
+    gun0 = int((now + 10800) // 86400)            # 1 Ocak 1970 Persembe = 3
+    b, e = (int(x[:2]) * 3600 + int(x[3:]) * 60 for x in (p["bas"], p["bit"]))
+    for g in gunler:
+        if (gun0 + g + 3) % 7 in p["gun"]:
+            t = (gun0 + g) * 86400 - 10800
+            yield t + b, t + e + (86400 if e <= b else 0)      # gece yarisini gecen aralik ertesi gun biter
+
+
+def _sprog_simdi(p, now):
+    """Su an gecerli aralik (bas, bit); kamera engeli yuzunden bekleyen bolge varsa araligi bitmis olsa da doner."""
+    if not p.get("acik"):
+        return None
+    iz = _sprog["iz"].get(p["id"])
+    if iz and any(z.get("engel") and not z.get("tamam") and now < (z.get("bit") if z["n"] else iz["b"] + 4 * 3600) for z in iz["z"].values()):
+        b, e = (int(x[:2]) * 60 + int(x[3:]) for x in (p["bas"], p["bit"]))
+        return iz["b"], iz["b"] + ((e - b) % 1440) * 60
+    return next(((b, e) for b, e in _sprog_araliklar(p, now, (0, -1)) if b <= now < e and b >= p.get("gec", 0)), None)
+
+
+def _sprog_sonraki(p, now):
+    return next((b for b, _ in _sprog_araliklar(p, now, range(8)) if b > now), None) if p.get("acik") else None
+
+
+def _sprog_birak(pid):
+    """Program kapatildi, silindi ya da degisti: su an onun actigi su varsa kapat."""
+    _sprog["iz"].pop(pid, None)
+    for k in _sula["acik"].values():
+        if k.get("prog") == pid and k["bit"] > time.time():
+            k.update(bit=int(time.time()), kapat=0)
+            _sula_yaz()
+
+
+def _sprog_elle_kapat(zid):
+    """Mert bolgeyi elle kapatti: bu aralikta program yeniden acmasin."""
+    now = time.time()
+    for p in _sprog_oku():
+        ar = _sprog_simdi(p, now)
+        if ar and zid in p["bolge"]:
+            iz = _sprog["iz"].setdefault(p["id"], {"b": ar[0], "z": {}})
+            iz["z"].setdefault(zid, {"n": 0, "t": 0})["tamam"] = 1
+            _sprog_yaz()
+
+
+def _sprog_engel(p, zid, z, ar, now):
+    """Su acilabilir mi? Acilacaksa kapanma zamani, degilse None (bakiliyor / ertelendi / bugun atlandi)."""
+    e = ENGEL.al(zid)
+    if not e or not ayar("sulama_engel") or z.get("yine"):
+        return max(ar[1], now + ar[1] - ar[0]) if z.get("engel") else ar[1]
+    if z.get("sonraki", 0) > now:
+        return None
+    if not z.get("bakis"):
+        z["bakis"] = now
+        ENGEL.arkada(zid)
+        return None
+    son = ENGEL.son.get(zid)
+    if not son or son["t"] < z["bakis"]:
+        if now - z["bakis"] > 180:            # bakis takildi (Evim yeniden baslamis da olabilir): yeniden
+            z["bakis"] = 0
+        return None
+    z["bakis"] = 0
+    ad = next((x.get("name") for x in (_load_json(SULAMA_PATH) or {}).get("zones") or [] if str(x.get("id")) == zid), None) or "Bölge"
+    if son["hata"]:
+        z["hata"] = z.get("hata", 0) + 1
+        z["sonraki"] = now + 45
+        if z["hata"] < 3 or z.get("engel"):   # engel goruldukten sonra kamera koptuysa acma, beklemeye devam
+            if not z.get("engel") or now < ar[0] + e["en_cok"] * 60:
+                return None
+        else:
+            if ayar("sulama_ertele"):
+                bildirim(f"{ad}: kamera görüntü vermedi", "Engel var mı bakamadım, sulamayı yine de açtım.", f"sulama-engel-{zid}", sayfa="sul")
+            return ar[1]
+    elif not son["ne"]:
+        if z.get("engel") and ayar("sulama_ertele"):
+            bildirim(f"{ad} sulaması başladı", f"Alan boşaldı, {p['bas']} programı şimdi başladı.", f"sulama-engel-{zid}", sayfa="sul")
+        return max(ar[1], now + ar[1] - ar[0]) if z.get("engel") else ar[1]
+    else:
+        ilk, z["engel"], z["ad"], z["hata"] = not z.get("engel"), son["ne"], son["ad"], 0
+        z["sonraki"], z["son"] = now + 300, ar[0] + e["en_cok"] * 60
+        if now < z["son"]:
+            _sprog_yaz()
+            if ilk and ayar("sulama_ertele"):
+                bildirim(f"{ad} sulaması ertelendi", f"Kamerada {son['ad']} göründü. Boşalınca açarım, en geç {_saat_yaz(z['son'])}. Yanlışsa dokun, 'Boş, sula' de.",
+                         f"sulama-engel-{zid}", sayfa="sul")
+            return None
+    z["tamam"], z["atla"] = 1, 1
+    _sprog_yaz()
+    if ayar("sulama_ertele"):
+        bildirim(f"{ad} bugün sulanmadı", f"{p['bas']} programında alan boşalmadı ({z.get('ad') or 'engel'}).", f"sulama-engel-{zid}", sayfa="sul")
+    return None
+
+
+def _saat_yaz(t):
+    return time.strftime("%H:%M", time.gmtime(t + 10800))
+
+
+def _engel_kameralar():
+    return [(c, a) for c, a, salon in _tanima_kameralar() if not salon and (c in XIAOMI_AD or not _salon_kam_mi(c))]
+
+
+def _engel_kareler(kam):
+    """Son 3 kare: surekli izlenen kameradan hazir, yoksa yayindan. Salon kamerasi hic verilmez."""
+    k = next((x for x in _engel_kameralar() if x[0] == kam), None)
+    if not k:
+        raise RuntimeError("kamera çevrim dışı")
+    sk = IZCI.surekli.get(kam)
+    hazir = [j for t, j in (sk.kareler if sk else []) if time.time() - t < 60]
+    if hazir:
+        return hazir[-3:]
+    a = _kare_adres(kam)
+    if isinstance(a, bytes):
+        return [a]
+    from tanima import kare_al
+    return kare_al(a, 3, sure=35)
+
+
+from sulama_engel import Engel  # noqa: E402
+ENGEL_PATH = os.path.join(DATA_DIR, "sulama_engel.json")
+ENGEL = Engel(os.path.join(DATA_DIR, "sulama_engel"), lambda: _load_json(ENGEL_PATH), lambda d: _save_json(ENGEL_PATH, d), lambda k: _engel_kareler(k),
+              lambda kare, ref, alan: TANIMA.istek({"mod": "engel", "alan": alan}, [kare, *ref]))
+_engel_cizim = {}        # kamera -> (zaman, jpeg): alan cizilirken gosterilen kare, kaydedince bos hali olarak kullanilir
+
+
+@app.route("/api/telefon/sulama-engel-kare")
+@login_required
+def api_sulama_engel_kare():
+    """?kam= : alan cizmek icin o anki kare; ?bolge= : son bakistaki kare. Diske yazilmaz."""
+    if request.args.get("bolge"):
+        kare = (ENGEL.son.get(request.args["bolge"]) or {}).get("kare")
+        if not kare:
+            return jsonify(error="Resim yok"), 404
+    else:
+        kam = request.args.get("kam", "")
+        try:
+            kare = _engel_kareler(kam)[-1]
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=str(e)[:120] or "Görüntü alınamadı"), 502
+        _engel_cizim[kam] = (time.time(), kare)
+    return app.response_class(kare, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/telefon/sulama-engel", methods=["POST"])
+@login_required
+def api_sulama_engel():
+    v = request.get_json(silent=True) or {}
+    zid, ne = str(v.get("bolge") or ""), v.get("ne")
+    if not any(str(z.get("id")) == zid for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []):
+        return jsonify(error="Bölge bulunamadı"), 404
+    if ne == "kaydet":
+        alan = v.get("alan")
+        try:
+            alan = [[round(min(1.0, max(0.0, float(x))), 4) for x in p[:2]] for p in alan]
+            assert 3 <= len(alan) <= 80 and all(len(p) == 2 for p in alan)
+            yuz = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(alan, alan[1:] + alan[:1]))) / 2
+            assert yuz > .004
+        except Exception:  # noqa: BLE001
+            return jsonify(error="Kameradaki alanı parmağınla çevrele"), 400
+        kam = str(v.get("kam") or "")
+        if not any(c == kam for c, _ in _engel_kameralar()):
+            return jsonify(error="Kamera bulunamadı"), 404
+        if not v.get("insan") and not v.get("malzeme"):
+            return jsonify(error="İnsan ya da malzemeden birini seç"), 400
+        t, kare = _engel_cizim.get(kam, (0, None))
+        try:
+            ENGEL.kaydet(zid, kam, alan, v.get("insan"), v.get("malzeme"), v["en_cok"] if v.get("en_cok") in (30, 60, 120, 180) else 120, kare if time.time() - t < 900 else None)
+        except Exception as e:  # noqa: BLE001
+            return jsonify(error=f"Kaydedildi ama boş hali öğrenilemedi: {e}"[:150]), 502
+        return jsonify(ok=True)
+    if ne == "sil":
+        ENGEL.sil(zid)
+        return jsonify(ok=True)
+    if ne == "dene":
+        son = ENGEL.bak(zid)
+        if not son:
+            return jsonify(error="Bu bölgede engel ayarı yok"), 404
+        if son["hata"]:
+            return jsonify(error=son["hata"]), 502
+        return jsonify(ne=son["ne"], ad=son["ad"], kutu=son["kutu"], ilk=son.get("ilk"), gunduz=son.get("gunduz"), olcu=son.get("olcu"))
+    if ne in ("bos", "atla", "ogren"):
+        kare = (ENGEL.son.get(zid) or {}).get("kare")
+        if ne in ("bos", "ogren") and kare:
+            try:
+                ENGEL.ogren(zid, kare)
+            except Exception as e:  # noqa: BLE001
+                print("engel ogren:", e)
+        if ne != "ogren":
+            with _sula_lock:
+                for iz in _sprog["iz"].values():
+                    z = iz["z"].get(zid)
+                    if z and z.get("engel") and not z.get("tamam") and not z["n"]:
+                        z.update({"yine": 1, "sonraki": 0} if ne == "bos" else {"tamam": 1, "atla": 1})
+                _sprog_yaz()
+        return jsonify(ok=True)
+    return jsonify(error="?"), 400
+
+
+def _sprog_kontrol():
+    now = time.time()
+    with _sula_lock:
+        if not _sprog_oku() or not ayar("sulama_program"):
+            return
+        for p in _sprog["liste"]:
+            ar = _sprog_simdi(p, now)
+            if not ar:
+                continue
+            iz = _sprog["iz"].get(p["id"])
+            if not iz or iz["b"] != ar[0]:
+                iz = _sprog["iz"][p["id"]] = {"b": ar[0], "z": {}}
+            for zid in p["bolge"]:
+                z = iz["z"].setdefault(zid, {"n": 0, "t": 0})
+                if z.get("tamam") or now - z["t"] < (45 if z["n"] < 4 else 300):
+                    continue
+                bit = z.get("bit") or ar[1]
+                if not z["n"]:
+                    if not z.get("engel") and ar[1] - now < 45:
+                        continue
+                    bit = _sprog_engel(p, zid, z, ar, now)      # calisma engeli: kameraya bak
+                    if not bit:
+                        continue
+                    z["bit"] = bit
+                elif bit - now < 45:
+                    continue
+                b = _sula_bolge(zid)
+                hata = "vana bulunamadı" if not b or not b[2] else "vana çevrim dışı" if b[1].get("online") is False else ""
+                if not hata and z["n"] and b[3]:      # komuttan sonra acik goruldu
+                    z["tamam"] = 1
+                    _sprog_yaz()
+                    continue
+                z["n"], z["t"] = z["n"] + 1, int(now)
+                if not hata:
+                    k = _sula["acik"].get(zid)
+                    if not k or k["bit"] < bit:       # elle daha uzun sure verilmisse o kalir
+                        _sula["acik"][zid] = {"did": b[1]["id"], "code": b[2], "ad": b[0], "bas": int(now), "bit": int(bit), "kapat": 0, "deneme": 0, "haber": False, "prog": p["id"]}
+                    _sula_yaz()                       # once kapanis yazilir, sonra su acilir
+                    try:
+                        send_command(b[1]["id"], b[2], True)
+                    except Exception as e:  # noqa: BLE001
+                        hata = str(e)[:80]
+                _sprog_yaz()
+                if z["n"] == 4 and ayar("sulama_acilmadi"):
+                    bildirim(f"{b[0] if b else 'Sulama bölgesi'} açılamadı", f"{p['bas']} - {p['bit']} programı: {hata or 'vana cevap vermiyor'}. Aralık bitene kadar denerim.", "sulama-ac", sayfa="sul")
+
+
+@app.route("/api/telefon/sulama-program", methods=["GET", "POST"])
+@login_required
+def api_telefon_sulama_program():
+    now = time.time()
+    # Ev muslugu eve su verir, programa girmez
+    bolge = [{"id": str(z.get("id")), "ad": z.get("name") or "Bölge"} for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []
+             if z.get("device_id") and "muslu" not in _tr_ascii(z.get("name") or "")]
+    if request.method == "POST":
+        v = request.get_json(silent=True) or {}
+        with _sula_lock:
+            lst = _sprog_oku()
+            p = next((x for x in lst if x["id"] == v.get("id")), None)
+            if v.get("ne") == "kaydet":
+                sec = [x["id"] for x in bolge if x["id"] in [str(y) for y in v.get("bolge") or []]]
+                gun = sorted({g for g in v.get("gun") or [] if isinstance(g, int) and 0 <= g <= 6})
+                bas, bit = str(v.get("bas") or ""), str(v.get("bit") or "")
+                if not sec or not gun:
+                    return jsonify(error="En az bir bölge seç" if not sec else "En az bir gün seç"), 400
+                if not all(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in (bas, bit)) or bas == bit:
+                    return jsonify(error="Başlangıç ve bitiş saatini yaz"), 400
+                b, e = (int(x[:2]) * 60 + int(x[3:]) for x in (bas, bit))
+                if (e - b) % 1440 > SPROG_EN_COK:
+                    return jsonify(error="Aralık en fazla 6 saat olabilir"), 400
+                if v.get("id") and not p:
+                    return jsonify(error="Program bulunamadı"), 404
+                if not p:
+                    if len(lst) >= 30:
+                        return jsonify(error="En fazla 30 program"), 400
+                    p = {"id": os.urandom(4).hex(), "acik": True}
+                    lst.append(p)
+                _sprog_birak(p["id"])
+                p.update(bolge=sec, gun=gun, bas=bas, bit=bit, gec=int(now))
+            elif p and v.get("ne") == "sil":
+                _sprog_birak(p["id"])
+                lst.remove(p)
+            elif p and v.get("ne") == "ac":
+                _sprog_birak(p["id"])
+                p.update(acik=bool(v.get("acik")), gec=int(now))
+            else:
+                return jsonify(error="Program bulunamadı"), 404
+            _sprog_yaz()
+    with _sula_lock:
+        out = [dict(p, sonraki=_sprog_sonraki(p, now), suan=[z for z in p["bolge"] if (_sula["acik"].get(z) or {}).get("prog") == p["id"] and _sula["acik"][z]["bit"] > now])
+               for p in sorted(_sprog_oku(), key=lambda p: (p["bas"], p["gun"]))]
+        bekle = [{"bolge": zid, "prog": p["id"], "ad": z.get("ad"), "son": z.get("son"), "kutu": (ENGEL.son.get(zid) or {}).get("kutu")} for p in _sprog["liste"] if p.get("acik")
+                 for zid, z in (_sprog["iz"].get(p["id"]) or {"z": {}})["z"].items() if z.get("engel") and not z.get("tamam") and not z["n"]]
+    return jsonify(liste=out, bolge=bolge, acik=ayar("sulama_program"), simdi=now, bekle=bekle, engel=ENGEL.hepsi(), engel_acik=ayar("sulama_engel"),
+                   kamera=[{"id": c, "ad": a} for c, a in _engel_kameralar()])
+
+
 def _sula_loop():
     k = _load_json(SULA_PATH) or {}
     with _sula_lock:
@@ -4018,6 +4340,10 @@ def _sula_loop():
             for z, v in (k.get(alan) or {}).items():
                 _sula[alan].setdefault(z, v)
     while True:
+        try:
+            _sprog_kontrol()      # once: ucu uca iki aralikta su kapanip acilmasin
+        except Exception as e:  # noqa: BLE001
+            print("sulama programi:", e)
         try:
             _sula_kontrol()
         except Exception:  # noqa: BLE001
@@ -11521,7 +11847,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/static/cihazlar.js", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/cihazlar.js", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
