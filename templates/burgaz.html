@@ -943,13 +943,27 @@ function renderTemp() {
   }).join("");
 }
 
+// Mert 2026-12-30: "ampulü kapattım, kendi geri açılır gibi oldu, 3 saniye sonra kapandı". Komuttan once yola cikan liste
+// komuttan sonra gelip eski durumu basiyordu. Gonderilen deger, komut bittikten 6 sn sonrasina ve o listeler bitene kadar korunur.
+const komut = {};   // "cihaz|kod" -> {id, code, v, son: komutun bittigi an (0: suruyor)}
+function komutKoru(list, bas) {
+  for (const k in komut) {
+    const p = komut[k];
+    if (p.son && bas > p.son && Date.now() - p.son > 6000) { delete komut[k]; continue; }
+    const d = list.find(x => x.id === p.id); if (!d) continue;
+    const g = (d.gangs || []).find(x => x.code === p.code);
+    if (g) { g.on = p.v; d.on = d.gangs.some(x => x.on); } else if (p.code === d.switch_code) d.on = p.v;
+  }
+  return list;
+}
 async function load() {
+  const bas = Date.now();
   try {
     const r = await fetch("/api/devices");
     if (r.status === 401) { location.href = "/giris"; return; }
     const d = await r.json();
     if (d.error) throw new Error(d.error);
-    devices = d.devices || [];
+    devices = komutKoru(d.devices || [], bas);
     if (d.leave_burgaz) leave = d.leave_burgaz;
     kurallar = d.kurallar || [];
     $("err").style.display = "none";
@@ -1552,9 +1566,13 @@ function softTargets(rules) {
   return out.filter((t, i) => out.findIndex(u => u.d.id === t.d.id && u.code === t.code) === i);
 }
 async function send(id, code, value) {
-  const r = await (await fetch("/api/devices/" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, value }) })).json();
-  if (r.error) throw new Error(r.error);
+  const k = id + "|" + code, p = typeof value === "boolean" ? (komut[k] = { id, code, v: value, son: 0 }) : null;
+  try {
+    const r = await (await fetch("/api/devices/" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, value }) })).json();
+    if (r.error) throw new Error(r.error);
+    if (p) p.son = Date.now();
+  } catch (e) { if (p && komut[k] === p) delete komut[k]; throw e; }
 }
 async function softMode() {
   const off = softTargets(SOFT_OFF), on = softTargets(SOFT_ON);
