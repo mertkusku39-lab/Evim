@@ -3695,7 +3695,8 @@ def api_telefon_sulama():
             on = g.get("on") if g else on
         out.append({"tur": "sulama", "ad": z.get("name") or d["name"], "online": d.get("online", True), "acik": bool(on),
                     "id": d["id"], "cihaz": d["name"], "zid": str(z.get("id")), "tus": bool(_sula_tus(z, d)[0]),
-                    "bit": _sula_bit(str(z.get("id")), on), "dk": _sula["dk"].get(str(z.get("id")))})
+                    "bit": _sula_bit(str(z.get("id")), on), "dk": _sula["dk"].get(str(z.get("id"))),
+                    "musluk": "muslu" in _tr_ascii(z.get("name") or d["name"])})
     # Mert 2026-12-19: "Tuya'da cevrimici ama burada cevrim disi" -> satira dokununca Tuya'daki tur / urun / ev / son veri
     for x in out:
         d = by_id.get(x.get("id")) or next((y for y in devs if y["name"] == (x.get("cihaz") or x["ad"])), None)
@@ -3775,6 +3776,18 @@ def api_telefon_sulama_komut():
         dk = int(v.get("dk"))
     except (TypeError, ValueError):
         dk = 0
+    # Mert 2026-12-30: ev muslugu eve su verir, dakikasi yok; kapatilana kadar acik kalir
+    if v.get("ne") == "ac" and v.get("dk") is None and "muslu" in _tr_ascii(ad):
+        if d.get("online") is False:
+            return jsonify(error="Vana çevrim dışı, açılamıyor"), 409
+        with _sula_lock:
+            if _sula["acik"].pop(zid, None):      # eski sureden ya da kapatma denemesinden kalan kayit suyu kesmesin
+                _sula_yaz()
+            try:
+                send_command(d["id"], code, True)
+            except Exception as e:  # noqa: BLE001
+                return jsonify(error=f"Açılamadı: {str(e)[:120]}"), 502
+        return jsonify(ok=True)
     if v.get("ne") != "ac" or not 1 <= dk <= SULA_EN_COK:
         return jsonify(error=f"1 ile {SULA_EN_COK} arasında dakika yaz"), 400
     if d.get("online") is False:

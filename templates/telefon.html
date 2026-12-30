@@ -373,12 +373,23 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     background-image:radial-gradient(circle at 12% 0%, rgba(80,130,255,.28), transparent 46%), radial-gradient(circle at 100% 38%, rgba(170,100,255,.20), transparent 42%), radial-gradient(circle at 0% 100%, rgba(255,130,70,.14), transparent 45%), linear-gradient(170deg, #121a29 0%, #171c2c 50%, #1d1828 100%); }
   html { scroll-padding-top:128px; } body { overflow-x:visible; }   /* yana tasmayi html keser; body de kesseydi ust kisim sabit durmazdi */
   .toast { bottom:28px; }
+/* Mert 2026-12-30: Sulama sayfasi: su sistemi tek kutuda cizim, bolgeler tek kutuda */
+#sulList .skt{border-radius:18px;background:linear-gradient(160deg,rgba(74,144,226,.17),rgba(24,32,52,.72) 60%);border:1px solid rgba(140,190,255,.17);margin-bottom:12px;overflow:hidden}
+#sulList .bas{display:flex;align-items:center;padding:11px 13px 0;font-size:14px;font-weight:600;color:#eaf1fb}#sulList .bas span{margin-left:auto;font-size:11.5px;font-weight:500;color:#8fa2bf}
+#sulList svg.sm{display:block;width:100%}
+#sulList .dr{display:grid;grid-template-columns:repeat(4,1fr);padding:0 2px 11px;text-align:center}#sulList .dr b{display:block;font-size:12px;font-weight:600;color:#dfe8f5}#sulList .dr small{display:block;font-size:11px;color:#8495b0;margin-top:1px}#sulList .dr small.y{color:#5fd0ff}#sulList .dr small.u{color:#ffb35c}#sulList .dr small.g{color:#6fe0a8}
+#sulList .mus{display:flex;align-items:center;padding:10px 13px;border-top:1px solid rgba(140,190,255,.13);background:rgba(10,16,30,.25)}#sulList .mus b{font-size:13.5px;font-weight:600;color:#eaf1fb}#sulList .mus small{display:block;font-size:11.5px;color:#8495b0;margin-top:1px}#sulList .mus small.y{color:#5fd0ff}
+#sulList .an{border:0;padding:0;cursor:pointer;flex:none;margin-left:auto;width:46px;height:27px;border-radius:14px;background:rgba(255,255,255,.14);position:relative}#sulList .an:after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#e4eaf4}#sulList .an.a{background:#2fa4f2}#sulList .an.a:after{left:22px;background:#fff}
+#sulList .z{position:relative;display:flex;align-items:center;padding:10px 12px;border-top:1px solid rgba(140,190,255,.1)}#sulList .bas+.z{border-top:0}#sulList .z.a{background:linear-gradient(90deg,rgba(47,164,242,.2),rgba(47,164,242,.04))}
+#sulList .z .ic{flex:0 0 32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(111,224,168,.12);color:#74d9a4;margin-right:9px}#sulList .z.a .ic{background:#2fa4f2;color:#fff}#sulList .z.o .ic{background:rgba(255,255,255,.06);color:#66748c}
+#sulList .z .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#sulList .z .ad{min-width:0;flex:1}#sulList .z b{display:block;font-size:13px;font-weight:600;color:#eaf1fb;line-height:1.2}#sulList .z small{font-size:11.5px;color:#8495b0}#sulList .z.a small{color:#7fd4ff;font-variant-numeric:tabular-nums}
+#sulList .dk{display:flex;align-items:center;height:34px;width:52px;box-sizing:border-box;border-radius:10px;background:rgba(255,255,255,.07);margin-right:6px;padding:0 7px 0 4px}#sulList .dk input{width:26px;flex:1;min-width:0;height:32px;padding:0;font:inherit;font-size:16px;font-weight:600;text-align:right;color:#eaf1fb;background:none;border:0;outline:0}#sulList .dk:focus-within{box-shadow:inset 0 0 0 1px #6cc4ff}#sulList .dk i{font-style:normal;font-size:10.5px;color:#8fa2bf;margin-left:3px}
+#sulList .bt{border:0;font-family:inherit;cursor:pointer;height:34px;line-height:34px;padding:0 13px;border-radius:10px;background:#2f86ee;color:#fff;font-size:13px;font-weight:600}#sulList .bt.k{background:rgba(255,95,109,.2);color:#ffa1aa}
+#sulList .cb{position:absolute;left:0;bottom:0;height:2px;background:#4cc0ff}
+#sulList .bt:disabled,#sulList .an:disabled{opacity:.5}#sulList .dr>div,#sulList .ad{cursor:pointer}#sulList .skt .sdet{margin:0 11px 11px;font-size:12px}#sulList .dr small.x{color:#ff9d93}
+#sulList .ak{animation:suak 1.1s linear infinite}@keyframes suak { to { stroke-dashoffset:-11; } }
+@media (prefers-reduced-motion:reduce) { #sulList .ak { animation:none; } }
   .srow.bosd { border-color:rgba(255,159,67,.4); } .srow.bosd .sl { background:#ff9f43; box-shadow:0 0 8px rgba(255,159,67,.6); } .srow.bosd .sv { color:#ffb56b; }
-  .sulr { flex-wrap:wrap; padding:12px 14px; } .sulk { flex:1 1 100%; display:flex; align-items:center; gap:9px; cursor:default; }
-  .sulk input { width:62px; box-sizing:border-box; height:42px; font:inherit; font-size:18px; font-weight:700; text-align:center; color:#e9eef5; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:11px; }
-  .sulk input:focus { outline:0; border-color:#6cc4ff; } .sulk label { font-size:13px; color:#9aa6b8; } .sulk .kal { font-size:16px; font-weight:700; color:#8fe3b4; font-variant-numeric:tabular-nums; }
-  .sulb { margin-left:auto; height:42px; min-width:84px; font:inherit; font-size:15px; font-weight:700; color:#fff; border:0; border-radius:12px; cursor:pointer; background:linear-gradient(140deg, #35a7f0, #3f7bf0); }
-  .sulb.kapat { background:rgba(255,95,109,.18); color:#ff9aa4; border:1px solid rgba(255,95,109,.4); } .sulb:disabled { opacity:.55; }
   .ico { width:44px; height:44px; flex:0 0 44px; }
   .card { padding-left:14px; padding-right:14px; }
   #dcKart small { white-space:normal; line-height:1.2; margin-bottom:2px; } #dcKart em { display:block; margin:1px 0 0; }
@@ -1218,7 +1229,7 @@ const sulAcik = new Set(), sulDk = {}, sulMesgul = new Set();
 let sulFark = 0;   // telefon saati ile laptop saati arasindaki fark (sn)
 const sulKalan = bit => { const k = Math.max(0, Math.round(bit - Date.now() / 1000 - sulFark)); return k ? Math.floor(k / 60) + ":" + String(k % 60).padStart(2, "0") + " kaldı" : "Kapanıyor…"; };
 async function sulKomut(x, ne, dk) {
-  sulMesgul.add(x.zid); loadSul();
+  sulMesgul.add(x.zid); sulCiz();
   try {
     const r = await fetch("/api/telefon/sulama-komut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.zid, ne, dk }) });
     const j = await r.json().catch(() => ({}));
@@ -1227,62 +1238,93 @@ async function sulKomut(x, ne, dk) {
   } catch (e) { toast(e.message === "Failed to fetch" ? "Bağlantı yok, tekrar dene" : e.message); }
   sulMesgul.delete(x.zid); loadSul();
 }
-function sulTus(x) {   // bolge satirinin altindaki dakika + Aç / Kapat
-  const k = document.createElement("div"), b = document.createElement("button"), m = sulMesgul.has(x.zid); k.className = "sulk"; k.onclick = e => e.stopPropagation();
-  if (x.acik || x.bit) {
-    const s = document.createElement("span"); s.className = "kal";
-    if (x.bit) { s.dataset.bit = x.bit; s.textContent = sulKalan(x.bit); } else s.textContent = "Süresiz açık";
-    b.className = "sulb kapat"; b.textContent = "Kapat"; b.onclick = () => sulKomut(x, "kapat"); k.append(s, b);
-  } else {
-    const i = document.createElement("input"), l = document.createElement("label"); i.type = "text"; i.inputMode = "numeric"; i.maxLength = 3; i.setAttribute("aria-label", x.ad + " dakika");
-    i.value = sulDk[x.zid] ?? x.dk ?? 10; i.oninput = () => { i.value = i.value.replace(/\D/g, ""); sulDk[x.zid] = i.value; }; i.onfocus = () => i.select();
-    l.textContent = "dakika"; b.className = "sulb"; b.textContent = "Aç";
-    b.onclick = () => { const d = parseInt(i.value, 10); if (!(d >= 1 && d <= 180)) return toast("1 ile 180 arasında dakika yaz"); i.blur(); sulKomut(x, "ac", d); }; k.append(i, l, b);
-  }
-  if (m) { b.disabled = true; b.textContent = "Bekle…"; }
-  return k;
+// Mert 2026-12-30: kuyu, depo, hidrofor ve ev muslugu tek kutuda cizim (hidrofordan eve ve bahceye iki cikis); ev muslugu dakikasiz
+const suBoru = (d, a, ak) => `<path d="${d}" fill="none" stroke="#2b3a57" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${a?'#3fb4ff':'#3c4f72'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${a && ak?`<path d="${d}" fill="none" stroke="#c9ecff" stroke-width="1.6" stroke-dasharray="4 7" stroke-linecap="round" class="ak"/>`:''}`;
+const suSema = s => `<svg class="sm" viewBox="0 0 272 130">
+<defs><linearGradient id="suM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc8ff"/><stop offset="1" stop-color="#1f74d6"/></linearGradient><linearGradient id="suT" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#31415f"/><stop offset=".45" stop-color="#4a5d82"/><stop offset="1" stop-color="#26344e"/></linearGradient><linearGradient id="suP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8fe0"/><stop offset="1" stop-color="#2c55a0"/></linearGradient><linearGradient id="suK" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a96ac"/><stop offset="1" stop-color="#4d586e"/></linearGradient></defs>
+<g transform="translate(0,26)"><line x1="8" y1="93" x2="264" y2="93" stroke="rgba(140,190,255,.16)" stroke-width="1.5"/>
+${suBoru('M34 66V30Q34 24 40 24H84Q90 24 90 30V34',s.k,1)}${suBoru('M118 82H146',s.h,1)}${suBoru('M201 82H226',s.b,s.h)}${suBoru('M190 82H201',s.b||s.m,s.h)}${suBoru('M201 82V28Q201 22 207 22H216',s.m,s.h)}
+<ellipse cx="34" cy="69" rx="21" ry="6" fill="#141d30" stroke="#6f7d96" stroke-width="2"/><path d="M13 69V88Q13 93 34 93T55 88V69Q55 75 34 75T13 69Z" fill="url(#suK)"/><path d="M14 81Q34 88 54 81M24 75V83M44 75V83M34 77V92" stroke="#333e53" stroke-width="1.3" fill="none"/><ellipse cx="34" cy="69" rx="15" ry="3.6" fill="${s.k?'#3fb4ff':'#24497a'}"/>
+<path d="M74 40H118V88Q118 93 96 93T74 88Z" fill="url(#suT)"/><clipPath id="suDp"><path d="M77 42H115V87Q115 90 96 90T77 87Z"/></clipPath><g clip-path="url(#suDp)">${s.sv == null ? "" : `<path d="M77 ${s.sv}Q86 ${s.sv - 3} 96 ${s.sv}T115 ${s.sv}V92H77Z" fill="url(#suM)" opacity=".92"/>`}</g><path d="M80 46V84" stroke="#fff" stroke-opacity=".25" stroke-width="2.5" stroke-linecap="round"/><rect x="71" y="35" width="50" height="7" rx="3.5" fill="#61749b"/>
+<rect x="146" y="50" width="42" height="28" rx="14" fill="url(#suP)"/><rect x="151" y="54" width="26" height="4" rx="2" fill="#fff" opacity=".25"/><rect x="148" y="79" width="38" height="11" rx="4" fill="#3b4964"/><path d="M152 90V93M182 90V93" stroke="#5a6985" stroke-width="4"/><circle cx="167" cy="39" r="9" fill="#e9eff8" stroke="#5a6985" stroke-width="2"/><path d="M167 39L${s.h?'172 35':'162 36'}" stroke="#e0483e" stroke-width="1.8" stroke-linecap="round"/><path d="M167 48V51" stroke="#5a6985" stroke-width="4"/>${s.h?'<circle cx="180" cy="64" r="3.5" fill="#6fe0a8"/><circle cx="180" cy="64" r="6.5" fill="#6fe0a8" opacity=".25"/>':'<circle cx="180" cy="64" r="3" fill="#26406e"/>'}
+<circle cx="201" cy="50" r="8" fill="${s.m?'#2fa4f2':'#3a4763'}" stroke="${s.m?'#bfe6ff':'#8593ab'}" stroke-width="1.5"/><path d="${s.m?'M201 45V55':'M196 50H206'}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></g>
+<path d="M219 34H261V62H219Z" fill="#c9d4e6"/><path d="M219 34H240V62H219Z" fill="#e2e9f4"/><path d="M213 36L240 13L267 36L262 38L240 20L218 38Z" fill="#c8604f"/><path d="M219 37L240 20L261 37Z" fill="#dbe3f0"/><rect x="224" y="41" width="10" height="9" rx="1.5" fill="${s.m?'#5cc8ff':'#6b7b98'}"/><rect x="246" y="41" width="10" height="9" rx="1.5" fill="${s.m?'#5cc8ff':'#6b7b98'}"/><path d="M236 62V48H244V62Z" fill="#7a5a48"/><path d="M213 62H267" stroke="rgba(140,190,255,.3)" stroke-width="1.5"/>
+<text x="240" y="76" text-anchor="middle" font-size="11" font-weight="600" fill="#dfe8f5">Ev<tspan font-weight="400" fill="${s.m?'#5fd0ff':'#8495b0'}"> ${s.my}</tspan></text>
+<path d="M214 119Q226 111 242 114T266 119Z" fill="#2f7d4f"/><path d="M220 118V112M225 118V110M259 118V111M264 118V114" stroke="#58c983" stroke-width="2" stroke-linecap="round"/><path d="M252 117V104" stroke="#4aa86c" stroke-width="2"/><circle cx="252" cy="101" r="5" fill="#ff9ab0"/><circle cx="252" cy="101" r="1.8" fill="#ffd970"/><path d="M236 116V104" stroke="#aab7cc" stroke-width="3.5" stroke-linecap="round"/><path d="M231 103H241" stroke="#aab7cc" stroke-width="3.5" stroke-linecap="round"/>${s.b?'<g fill="none" stroke="#5cc8ff" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="2.5 3.5"><path d="M236 100Q229 84 215 101"/><path d="M236 100Q232 90 223 104"/><path d="M236 100Q243 84 257 95"/><path d="M236 100Q240 91 247 102"/></g>':''}
+</svg>`;
+const SU_YAP = '<svg viewBox="0 0 24 24"><path d="M12 21V11M12 13c0-5 3-8 8-8 0 5-3 8-8 8zM12 16c0-3.5-2.5-6-7-6 0 4 2.5 6 7 6z"/></svg>', SU_DAM = '<svg viewBox="0 0 24 24"><path d="M12 3C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11z"/></svg>';
+const suEsc = t => String(t).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+let sulL = [], sulCizilen = "", musBek = null;   // musBek: komuttan sonra vana durumu gelene kadar istenen hal
+async function musBas(x) {
+  const ac = !musAcik(x);
+  if (!(await sor(ac ? "Ev musluğu açılsın mı?" : "Ev musluğu kapatılsın mı? Evin suyu kesilir.", ac ? "Evet, aç" : "Evet, kapat"))) return;
+  sulMesgul.add(x.zid); musBek = { ac, t: Date.now() }; sulCiz();
+  try {
+    const r = await fetch("/api/telefon/sulama-komut", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.zid, ne: ac ? "ac" : "kapat" }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Laptop cevap vermedi");
+    toast(ac ? "Ev musluğu açıldı" : "Ev musluğu kapatıldı");
+  } catch (e) { musBek = null; toast(e.message === "Failed to fetch" ? "Bağlantı yok, tekrar dene" : e.message); }
+  sulMesgul.delete(x.zid); sulCiz(); setTimeout(loadSul, 16000);
 }
-setInterval(() => document.querySelectorAll("#sulList .kal[data-bit]").forEach(e => { e.textContent = sulKalan(+e.dataset.bit); }), 1000);
+// Evim muslugu ancak 10 sn kesintisiz acik kalinca "acik" sayar: komuttan sonra 25 sn istenen hal gosterilir
+function musAcik(x) { if (musBek && (Date.now() - musBek.t > 25000 || (x.acik === musBek.ac && Date.now() - musBek.t > 5000))) musBek = null; return musBek ? musBek.ac : !!x.acik; }
+function sulDetay(x) {   // Mert 2026-12-19: dokununca Tuya bilgisi (ne cihazi, hangi evde, son veri)
+  const bi = x.bilgi; if (!bi || !sulAcik.has(x.ad)) return "";
+  const zs = t => new Date(t * (t > 1e11 ? 1 : 1000)).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return '<div class="sdet">' + suEsc([x.ad, bi.tur && ("Tür: " + bi.tur + (bi.kategori ? " (" + bi.kategori + ")" : "")), bi.urun && ("Ürün: " + bi.urun), x.cihaz && x.cihaz !== x.ad && ("Tuya adı: " + x.cihaz), bi.ev && ("Ev: " + bi.ev),
+    bi.alt_cihaz && "Ağ geçidine bağlı alt cihaz", bi.guncelleme && ("Son güncelleme: " + zs(bi.guncelleme)), bi.mq && ("Son anlık bildirim: " + zs(bi.mq)),
+    "Tuya bulutu: " + (x.online ? "çevrimiçi" : "çevrim dışı diyor"), "Kimlik sonu: " + bi.id_son].filter(Boolean).join("\n")) + "</div>";
+}
+function sulBolge(x) {
+  const ac = x.online && (x.acik || x.bit), m = sulMesgul.has(x.zid), z = suEsc(x.zid), sn = x.bit && x.dk ? x.dk * 60 : 0;
+  const alt = !x.online ? "Çevrim dışı" : ac ? (x.bit ? `<span class="kal" data-bit="${+x.bit}" data-sn="${+sn}">${sulKalan(x.bit)}</span>` : "Süresiz açık") : "Kapalı";
+  const tus = !x.online || !x.tus ? "" : ac ? `<button class="bt k" data-kapat="${z}"${m ? " disabled" : ""}>${m ? "Bekle…" : "Kapat"}</button>${sn ? '<div class="cb"></div>' : ""}`
+    : `<label class="dk"><input type="text" inputmode="numeric" maxlength="3" data-dk="${z}" value="${suEsc(sulDk[x.zid] ?? x.dk ?? 10)}" aria-label="${suEsc(x.ad)} dakika"><i>dk</i></label><button class="bt" data-ac="${z}"${m ? " disabled" : ""}>${m ? "…" : "Aç"}</button>`;
+  return `<div class="z${ac ? " a" : ""}${x.online ? "" : " o"}"><div class="ic">${ac ? SU_DAM : SU_YAP}</div><div class="ad" data-det="${suEsc(x.ad)}"><b>${suEsc(x.ad)}</b><small>${alt}</small></div>${tus}</div>${sulDetay(x)}`;
+}
+function sulSayac() {
+  document.querySelectorAll("#sulList .kal[data-bit]").forEach(e => {
+    e.textContent = sulKalan(+e.dataset.bit);
+    const c = e.closest(".z").querySelector(".cb"); if (c) c.style.width = Math.max(0, Math.min(100, (+e.dataset.bit - Date.now() / 1000 - sulFark) / +e.dataset.sn * 100)) + "%";
+  });
+}
+function sulCiz() {
+  const el = $("sulList"), l = sulL; if (!l.length) { el.innerHTML = '<div class="note">Kuyu, hidrofor ya da sulama bulunamadı.</div>'; sulCizilen = ""; return; }
+  const ilk = t => { const a = l.filter(x => x.tur === t); return a.find(x => x.online) || a[0]; };
+  const ku = ilk("kuyu"), de = ilk("depo"), hi = l.filter(x => x.tur === "hidrofor" && !(ku && x.ad === ku.ad)).sort((a, b) => !!b.online - !!a.online)[0], mu = l.find(x => x.musluk), bol = l.filter(x => x.tur === "sulama" && x !== mu);
+  const s = { k: !!(ku && ku.online && ku.calisiyor), h: !!(hi && hi.online && hi.calisiyor), m: !!(mu && mu.online && musAcik(mu)) }, dolu = de && de.online ? de.dolu : null, acikB = bol.filter(x => x.online && x.acik);
+  s.b = acikB.length > 0; s.my = !mu ? "" : !mu.online ? "–" : s.m ? "açık" : "kapalı";
+  s.sv = de && de.online && de.yuzde != null ? Math.round(88 - de.yuzde * .42) : dolu === true ? 46 : dolu === false ? 66 : null;
+  const w = x => x && x.online && x.calisiyor && typeof x.guc === "number" ? `<small>${Math.round(x.guc)} W</small>` : "";
+  const sut = (ad, x, yazi, c) => `<div${x ? ` data-det="${suEsc(x.ad)}"` : ""}><b>${ad}</b><small class="${x && !x.online ? "x" : c}">${!x ? "–" : !x.online ? "Çevrim dışı" : yazi}</small>${w(x)}</div>`;
+  const ust = s.k ? (dolu === false ? "Kuyu depoyu dolduruyor" : "Kuyu çalışıyor") : dolu === true ? "Depo dolu" : dolu === false ? "Depo dolu değil" : "";
+  let h = `<div class="skt"><div class="bas">Su sistemi<span>${ust}</span></div>${suSema(s)}<div class="dr">`
+    + sut("Kuyu", ku, s.k ? "Çalışıyor" : "Kapalı", s.k ? "y" : "") + sut("Depo", de, dolu === true ? "Dolu" : dolu === false ? "Dolu değil" : "Bilinmiyor", dolu === true ? "g" : dolu === false ? "u" : "")
+    + sut("Hidrofor", hi, hi && !hi.acik ? "Kapalı" : s.h ? "Çalışıyor" : hi && hi.calisiyor === false ? "Beklemede" : "Açık", s.h ? "y" : "") + `<div><b>Bahçe</b><small class="${s.b ? "y" : ""}">${s.b ? "Sulanıyor" : "Kapalı"}</small></div></div>`
+    + [ku, de, hi].filter(Boolean).map(sulDetay).join("");
+  if (mu) h += `<div class="mus"><div class="ad" data-det="${suEsc(mu.ad)}"><b>${suEsc(mu.ad)}</b><small class="${s.m ? "y" : ""}">${!mu.online ? "Çevrim dışı" : s.m ? "Eve su gidiyor" : "Eve su kapalı"}</small></div>${mu.online && mu.tus ? `<button class="an${s.m ? " a" : ""}" id="musAn" role="switch" aria-checked="${s.m}" aria-label="${suEsc(mu.ad)}"${sulMesgul.has(mu.zid) ? " disabled" : ""}></button>` : ""}</div>${sulDetay(mu)}`;
+  h += "</div>";
+  if (bol.length) h += `<div class="skt"><div class="bas" style="padding-bottom:8px">Sulama bölgeleri<span>${acikB.length ? acikB.length + " bölge açık" : "Hepsi kapalı"}</span></div>${bol.map(sulBolge).join("")}</div>`;
+  const anahtar = h.replace(/data-sn="\d+">[^<]*/g, ""); if (anahtar === sulCizilen && el.querySelector(".skt")) return;   // ayni ise dokunma: akan su sekmesin
+  sulCizilen = anahtar; el.innerHTML = h; sulSayac();
+  const bul = z => sulL.find(x => x.zid === z);
+  el.querySelectorAll("[data-det]").forEach(e => { e.onclick = () => { const a = e.dataset.det; sulAcik.has(a) ? sulAcik.delete(a) : sulAcik.add(a); sulCiz(); }; });
+  el.querySelectorAll("[data-kapat]").forEach(e => { e.onclick = () => sulKomut(bul(e.dataset.kapat), "kapat"); });
+  el.querySelectorAll("[data-dk]").forEach(e => { e.oninput = () => { e.value = e.value.replace(/\D/g, ""); sulDk[e.dataset.dk] = e.value; }; e.onfocus = () => e.select(); });
+  el.querySelectorAll("[data-ac]").forEach(e => { e.onclick = () => {
+    const i = e.parentNode.querySelector("input"), d = parseInt(i.value, 10); if (!(d >= 1 && d <= 180)) return toast("1 ile 180 arasında dakika yaz");
+    i.blur(); sulDk[e.dataset.ac] = String(d); sulKomut(bul(e.dataset.ac), "ac", d); }; });
+  if ($("musAn")) $("musAn").onclick = () => musBas(sulL.find(x => x.musluk));
+}
+setInterval(sulSayac, 1000);
 async function loadSul() {
   try {
-    const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json();
-    const l = j.liste || [], el = $("sulList");
+    const j = await (await fetch("/api/telefon/sulama", { cache: "no-store" })).json(), l = j.liste || [];
     $("sulDot").classList.toggle("show", l.some(x => x.online && (x.tur === "hidrofor" ? x.calisiyor : x.tur === "kuyu" ? x.calisiyor : x.acik)));
     if (j.simdi) sulFark = j.simdi - Date.now() / 1000;
+    sulL = l;
     if (!$("pg-sul").classList.contains("show") || (document.activeElement && document.activeElement.closest("#sulList input"))) return;   // yazarken satir silinmesin
-    if (!l.length) { el.innerHTML = '<div class="note">Kuyu, hidrofor ya da sulama bulunamadı.</div>'; return; }
-    el.innerHTML = "";
-    const GRUP = { depo: "Su deposu", kuyu: "Kuyu", hidrofor: "Hidrofor", sulama: "Sulama bölgeleri" };
-    ["depo", "kuyu", "hidrofor", "sulama"].forEach(tur => {
-      const xs = l.filter(x => x.tur === tur); if (!xs.length) return;
-      const h = document.createElement("div"); h.className = "sgrp"; h.textContent = GRUP[tur]; el.appendChild(h);
-      xs.forEach(x => {
-        let yan = x.acik, ust = x.acik ? "Açık" : "Kapalı", alt = "";
-        if (tur === "hidrofor") { yan = !!x.calisiyor; ust = !x.acik ? "Kapalı" : x.calisiyor ? "Çalışıyor" : x.calisiyor === false ? "Devrede, beklemede" : "Açık"; }
-        if (tur === "kuyu") { yan = !!x.calisiyor; ust = x.calisiyor ? "Çalışıyor" : "Kapalı"; }
-        if (tur === "depo") { yan = x.dolu === true; ust = x.dolu === true ? "Dolu" : x.dolu === false ? "Dolu değil" : "Bilinmiyor"; if (x.yuzde != null) alt = "%" + x.yuzde; }
-        if (typeof x.guc === "number" && tur !== "sulama") alt = Math.round(x.guc) + " W";
-        if (!x.online) { yan = null; ust = "Çevrim dışı"; }
-        const r = document.createElement("div"); r.className = "srow" + (yan ? " on" : yan === null ? " off" : "");
-        r.innerHTML = '<i class="sl"></i><div class="st"><b></b><small></small></div><span class="sv"></span>';
-        r.querySelector("b").textContent = x.ad; r.querySelector("small").textContent = alt; r.querySelector(".sv").textContent = ust;
-        if (tur === "depo" && x.online && x.dolu === false) r.classList.add("bosd");
-        if (tur === "sulama" && x.tus && x.online) { r.classList.add("sulr"); r.appendChild(sulTus(x)); }
-        // Mert 2026-12-19: dokununca Tuya bilgisi (ne cihazi, hangi evde, son veri) - cevrim disi teshisi
-        const bi = x.bilgi;
-        if (bi) {
-          const zs = t => { if (!t) return ""; const d = new Date(t * (t > 1e11 ? 1 : 1000)); return d.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
-          const sat = [bi.tur && ("Tür: " + bi.tur + (bi.kategori ? " (" + bi.kategori + ")" : "")), bi.urun && ("Ürün: " + bi.urun),
-            x.cihaz && x.cihaz !== x.ad && ("Tuya adı: " + x.cihaz), bi.ev && ("Ev: " + bi.ev), bi.alt_cihaz && "Ağ geçidine bağlı alt cihaz",
-            bi.guncelleme && ("Son güncelleme: " + zs(bi.guncelleme)), bi.mq && ("Son anlık bildirim: " + zs(bi.mq)),
-            "Tuya bulutu: " + (x.online ? "çevrimiçi" : "çevrim dışı diyor"), "Kimlik sonu: " + bi.id_son].filter(Boolean);
-          const dt = document.createElement("div"); dt.className = "sdet"; dt.style.display = "none"; dt.textContent = sat.join("\n");
-          if (sulAcik.has(x.ad)) dt.style.display = "";
-          r.onclick = () => { const a = dt.style.display === "none"; dt.style.display = a ? "" : "none"; a ? sulAcik.add(x.ad) : sulAcik.delete(x.ad); };
-          r.style.cursor = "pointer"; el.appendChild(r); el.appendChild(dt);
-        } else el.appendChild(r);
-      });
-    });
+    sulCiz();
   } catch (e) { /* sonra tekrar */ }
 }
 setInterval(loadSul, 20000); setTimeout(loadSul, 1500);
