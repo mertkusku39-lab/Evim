@@ -3043,13 +3043,46 @@ def _burgaz_isiklar():
     return out
 
 
+def _burgaz_ev_resim():
+    """Mert 2026-12-30: telefon ana sayfasindaki Burgaz ev resmi: lambalar, dis kapi, kombi (Burgaz tabletindeki kurallarla)."""
+    devs = [d for d in get_devices() if not is_koy(d["name"]) and d.get("category") != "sp"]
+    ad = {d["id"]: _tr_ascii(d["name"]) for d in devs}
+    lamba = [d for d in devs if d.get("switch_code") or d.get("gangs")]
+
+    def tus(kod):
+        for d in lamba:
+            g = next((g for g in d.get("gangs") or [] if g["code"] == kod), None)
+            if g and "salon" in ad[d["id"]]:
+                return {"id": d["id"], "code": kod, "on": bool(g["on"]), "online": d.get("online") is not False}
+
+    def tek(kosul):
+        d = next((d for d in lamba if kosul(ad[d["id"]])), None)
+        return d and {"id": d["id"], "code": d.get("switch_code") or d["gangs"][0]["code"], "on": bool(d.get("on")), "online": d.get("online") is not False}
+
+    isik = {"serit": tus("switch_1") or tek(lambda n: "salon" in n and "serit" in n),
+            "ampul": tus("switch_2") or tek(lambda n: "salon" in n and "ampul" in n),
+            "yatak": tek(lambda n: "yatak" in n and ("isig" in n or "isik" in n)) or tek(lambda n: "yatak" in n and not any(x in n for x in BZ_ISIK_DEGIL)),
+            "giris": tek(lambda n: "giris" in n and "spot" in n)}
+    kapilar = api_bz_door_state().get_json()["doors"]
+    kapi = next((k for k in kapilar if "dis" in _tr_ascii(k["name"]) and "garaj" not in _tr_ascii(k["name"])), None) \
+        or next((k for k in kapilar if "garaj" not in _tr_ascii(k["name"])), None)
+    kombi = next((d for d in devs if "kombi" in ad[d["id"]]), None) or next((d for d in devs if d.get("category") == "wk"), None)
+    return {"v": burgaz3d_surum(), "isik": isik,
+            "kapi": kapi and ("yok" if not kapi["online"] else "acik" if kapi["open"] else "kapali"),
+            "kombi": kombi and ("yok" if kombi.get("online") is False else "kapali" if not kombi.get("on") else "isitiyor" if kombi.get("heating") else "acik")}
+
+
 @app.route("/api/telefon/burgaz-isik", methods=["GET", "POST"])
 @login_required
 def api_telefon_burgaz_isik():
     """GET: liste. POST {id, code, on} tek isik; POST {hepsi: true} acik olanlarin hepsini kapatir."""
     liste = _burgaz_isiklar()
     if request.method == "GET":
-        return jsonify(isiklar=liste)
+        try:
+            ev = _burgaz_ev_resim()
+        except Exception:  # noqa: BLE001
+            ev = None       # resim bilgisi alinamazsa isik listesi yine calissin
+        return jsonify(isiklar=liste, ev=ev)
     b = request.get_json(silent=True) or {}
     if b.get("hepsi"):
         hata = []
@@ -11240,7 +11273,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

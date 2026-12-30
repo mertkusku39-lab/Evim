@@ -309,6 +309,14 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 /* Mert 2026-12-27: ana sayfada Burgaz salon + yatak odasi derecesi */
 #dcKart{display:flex}#dcKart>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px}#dcKart>div+div{border-left:1px solid rgba(255,255,255,.09);padding-left:12px}
 #dcKart i{flex:0 0 5px;height:34px;border-radius:3px;background:#5b6778}#dcKart small{display:block;font-size:12px;color:#aeb9c8;white-space:nowrap}#dcKart b{font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums}#dcKart em{font-style:normal;font-size:12px;color:#8e99a8;margin-left:7px}
+/* Mert 2026-12-30: ana sayfada Burgaz ev resmi (dokunulmaz); dereceler, dis kapi ve kombi altinda */
+.kucuk>.card#bev{padding:0;overflow:hidden;background:#141b29;border-radius:16px;margin-bottom:8px}#bev .bs{position:relative;width:100%;padding-top:63%;overflow:hidden;isolation:isolate;background:#141b29}
+#bev img{position:absolute;left:-3%;top:0;width:106%;opacity:0;transition:opacity .5s}#bev img.bl{mix-blend-mode:screen}#bev .bb{position:absolute;left:10px;top:9px;font-size:13px;font-weight:600;color:#a9dcf5}
+#bev .ba{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;display:grid;place-items:center;background:rgba(20,28,43,.8);box-shadow:inset 0 0 0 1.2px rgba(255,203,87,.75);color:#ffcb57}#bev .ba.y{background:#ffcb57;color:#1b2434;box-shadow:0 0 12px rgba(255,203,87,.8)}#bev .ba.c{color:#7d8798;box-shadow:inset 0 0 0 1.2px rgba(125,135,152,.6)}
+#bev .ba svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#bev .bk{display:grid;grid-template-columns:1fr 1.1fr;font-size:12px;color:#a9b6ca}#bev .bk>span{display:flex;align-items:center;min-width:0;height:30px;padding:0 11px;border-top:1px solid rgba(150,185,235,.14);white-space:nowrap}#bev .bk>span:nth-child(even){border-left:1px solid rgba(150,185,235,.14)}
+#bev .bk b{margin-left:auto;padding-left:5px;color:#f3f6fb;font-weight:600;font-variant-numeric:tabular-nums}#bev .bk em{font-style:normal;margin-left:6px;font-size:11px;color:#8493aa}#bev .bk i{flex:0 0 7px;height:7px;border-radius:50%;margin-right:6px;background:#5b6778}
+#bev .bk .ac{color:#ff9d93;background:rgba(255,80,70,.13)}#bev .bk .ac b{color:#ff7f73}
 .kucuk>.card:not(.srvk){padding:9px 12px;border-radius:16px;margin-bottom:8px}.kucuk>.card>.row{gap:11px}
 .kucuk>.card .ico{width:36px;height:36px;flex-basis:36px;border-radius:12px}.kucuk>.card .ico svg{width:19px;height:19px}
 .kucuk>.card .nm{font-size:15px}.kucuk>.card .sub{font-size:12px;margin-top:1px}.kucuk>.card .btn{font-size:14px;padding:8px 15px;border-radius:11px}
@@ -416,7 +424,11 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="kay" id="srvKay"><span id="srvKayT"></span></div>
     </div>
     <!-- Mert 2026-12-27: Burgaz salon + yatak odasi derecesi -->
-    <div class="card" id="dcKart">
+    <div class="card" id="bev" style="display:none">
+      <div class="bs" id="bevS"><div class="bb">Burgaz ev</div></div>
+      <div class="bk"><span>Salon<b id="bev-salon">–</b><em id="bevN-salon"></em></span><span>Yatak<b id="bev-yatak">–</b><em id="bevN-yatak"></em></span><span id="bevKapi"><i></i>Dış kapı<b>–</b></span><span id="bevKombi"><i></i>Kombi<b>–</b></span></div>
+    </div>
+    <div class="card" id="dcKart">   <!-- ev resmi yoksa gorunur -->
       <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
       <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
     </div>
@@ -1778,16 +1790,58 @@ const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy")
   say: (acik, top) => { $("isSay").textContent = !top ? "Işıklar bulunamadı" : acik ? acik + " ışık açık" : "Hepsi kapalı"; $("isIco").classList.toggle("yan", acik > 0); } });
 // Mert 2026-12-26: Burgaz isiklari
 let bzL = [], bzBekle = 0;
+// Mert 2026-12-30: Burgaz ev resmi. Yanan isik resimde parlar; gunduz/gece gunese gore. Resimler gerektikce iner.
+let bevD = null, bevV = "";
+const BEV_L = { serit: [.6659, .4898, "ampul.jpg"], ampul: [.7393, .6187], yatak: [.6518, .2005, "yatak.jpg"], giris: [.4839, .6538, "giris.jpg"] };
+function gunesYuk() {
+  const t = Date.now() / 864e5 + 2440587.5 - 2451545, r = Math.PI / 180, g = (357.529 + .98560028 * t) * r, q = 280.459 + .98564736 * t;
+  const L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, eg = 23.439 * r, ra = Math.atan2(Math.cos(eg) * Math.sin(L), Math.cos(L)), de = Math.asin(Math.sin(eg) * Math.sin(L));
+  const ha = ((18.697374558 + 24.06570982441908 * t) * 15 + 27.36) * r - ra, fi = 41.4 * r;
+  return Math.asin(Math.sin(fi) * Math.sin(de) + Math.cos(fi) * Math.cos(de) * Math.cos(ha)) / r;
+}
+function bevImg(ad, op, isik) {
+  let m = $("bevS").querySelector(`img[data-a="${ad}"]`);
+  if (!m) {
+    if (!op) return;
+    m = new Image(); m.alt = ""; m.dataset.a = ad; if (isik) m.className = "bl";
+    m.onload = () => { m.dataset.y = 1; m.style.opacity = m.dataset.o; }; m.onerror = () => m.remove();   // sonraki yoklamada yeniden denenir
+    m.src = `/burgaz3d/resim?ad=${ad}&v=${bevV}`;
+    const ilk = $("bevS").querySelector(isik ? ".bb" : ".bl, .bb"); $("bevS").insertBefore(m, ilk);
+  }
+  m.dataset.o = op; if (m.dataset.y) m.style.opacity = op;
+}
+function bevCiz() {
+  const e = bevD; if (!e || !e.v) return;
+  if (e.v !== bevV) { bevV = e.v; $("bevS").querySelectorAll("img").forEach(m => m.remove()); }
+  $("bev").style.display = ""; $("dcKart").style.display = "none";
+  const gun = gunesYuk() > -4;
+  bevImg("gece.webp", gun ? 0 : 1); bevImg("gunduz.webp", gun ? 1 : 0);
+  for (const k in BEV_L) {
+    const [x, y, dosya] = BEV_L[k], a = e.isik[k]; let n = $("bevA-" + k);
+    if (!n && a) {
+      n = document.createElement("span"); n.className = "ba"; n.id = "bevA-" + k; n.style.left = (-3 + x * 106) + "%"; n.style.top = y * 100.8 + "%";
+      n.innerHTML = k === "serit" ? '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15C6.900 13.800 6 12 6 10a6 6 0 0 1 12 0c0 2-.9 3.800-2.500 5z"/></svg>';
+      $("bevS").appendChild(n);
+    }
+    if (n) n.style.display = a ? "" : "none";
+    const b = a && (bzL.find(z => z.id === a.id && z.code === a.code) || a), on = !!(b && b.on && b.online);   // dugmeye basinca hemen degissin
+    if (n && b) { n.classList.toggle("y", on); n.classList.toggle("c", !b.online); }
+    if (dosya) bevImg(dosya, on ? (gun ? .35 : 1) : 0, true);
+  }
+  const yaz = (id, m, renk) => { $(id).style.display = ""; $(id).querySelector("b").textContent = m; $(id).querySelector("i").style.background = renk; };
+  yaz("bevKapi", { acik: "açık", kapali: "kapalı", yok: "kopuk" }[e.kapi] || "–", e.kapi === "acik" ? "#ff5d50" : e.kapi === "kapali" ? "#5ff0a8" : ""); $("bevKapi").classList.toggle("ac", e.kapi === "acik");
+  yaz("bevKombi", { isitiyor: "ısıtıyor", acik: "açık", kapali: "kapalı", yok: "kopuk" }[e.kombi] || "–", e.kombi === "isitiyor" ? "#ff8a4d" : e.kombi === "acik" ? "#ffc45e" : "");
+}
 function bzCiz() {
   const n = bzL.filter(x => x.on && x.online).length, h = bzL.map((x, i) => `<button class="${!x.online ? "yok" : x.on ? "on" : ""}" data-i="${i}" aria-pressed="${!!(x.on && x.online)}"></button>`).join("");
   $("bzSay").textContent = !bzL.length ? "Işıklar bulunamadı" : n ? n + " ışık açık" : "Hepsi kapalı";
   $("bzIco").classList.toggle("yan", n > 0); $("bzHep").style.display = n ? "" : "none";
-  $("bzList").innerHTML = h;
+  bevCiz(); $("bzList").innerHTML = h;
   $("bzList").querySelectorAll("button").forEach(b => { b.textContent = bzL[+b.dataset.i].ad; b.onclick = () => bzBas(bzL[+b.dataset.i]); });
 }
 async function bzYukle() {
   if (document.hidden || Date.now() < bzBekle) return;
-  try { const r = await fetch("/api/telefon/burgaz-isik", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); if (Date.now() < bzBekle) return; bzL = j.isiklar || []; bzCiz(); }
+  try { const r = await fetch("/api/telefon/burgaz-isik", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); if (Date.now() < bzBekle) return; bzL = j.isiklar || []; if (j.ev) bevD = j.ev; bzCiz(); }
   catch (e) { if (!bzL.length) $("bzSay").textContent = "Alınamadı, tekrar deneniyor…"; }
 }
 async function bzGonder(b) {
@@ -1815,6 +1869,7 @@ async function dcYukle() {
     const o = j[k], c = o && o.cevrimici ? o.derece : null;
     $("dc-" + k).textContent = c == null ? "–" : c.toFixed(1).replace(".", ",") + "°";
     $("dcN-" + k).textContent = o && !o.cevrimici ? "çevrimdışı" : o && o.nem != null ? "Nem %" + Math.round(o.nem) : "";
+    $("bev-" + k).textContent = $("dc-" + k).textContent; $("bevN-" + k).textContent = o && o.cevrimici && o.nem != null ? "%" + Math.round(o.nem) : "";
     $("dcI-" + k).style.background = c == null ? "" : c < 19 ? "#6eb6ff" : c > 24.5 ? "#ff8a5c" : "#ffc45e";
   }
 }
