@@ -115,13 +115,41 @@
   .oal { position:fixed; top:0; left:0; right:0; bottom:0; z-index:22; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.55); } .oal.show { display:flex; }
   .oal > div { width:100%; max-width:720px; background:#1b212c; border-radius:22px 22px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom)); }
   .oal h3 { margin:0 0 4px; font-size:18px; } .oal p { margin:0 0 14px; font-size:14px; color:#9aa6b8; line-height:1.45; }
+  /* Mert 2026-12-31: Aile notlarim */
+  .sek { flex-wrap:wrap; } .sek button { flex:1 1 45%; }
+  .akis { display:flex; align-items:center; gap:13px; padding:14px; border-radius:18px; background:#1b212c; border:1px solid rgba(255,255,255,.08); margin-bottom:12px; }
+  .akis .ay { flex:0 0 50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:800; color:#1b1404; background:linear-gradient(145deg, #ffd36b, #ffa53d); }
+  .akis .am { flex:1; min-width:0; } .akis .am b { display:block; font-size:18px; word-wrap:break-word; } .akis .am small { display:block; margin-top:2px; font-size:13px; color:#9aa6b8; }
+  .akis .ib { width:40px; height:40px; color:#8e99a8; }
+  .asira { padding:12px 14px; border-radius:16px; background:#2a2719; border:1px solid #5a4e25; margin-bottom:14px; font-size:13.5px; line-height:1.45; color:#d9d2bd; }
+  .asira b { display:block; font-size:15.5px; color:#ffc94d; } .asira.gc { background:#331d1d; border-color:#6b3230; color:#e8c4bd; } .asira.gc b { color:#ff9b8f; } .asira.ta { background:#1f3427; border-color:#2f5139; color:#bcd8c6; } .asira.ta b { color:#7bd88f; }
+  .agr { border-radius:16px; background:#1b212c; border:1px solid rgba(255,255,255,.08); margin-bottom:8px; padding:11px 12px 5px; }
+  .agr.sir { border-color:#5a4e25; background:#2a2719; } .agr.gc { border-color:#6b3230; background:#331d1d; }
+  .agb { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#9aa6b8; padding-bottom:4px; } .agb b { font-size:15px; color:#e9eef5; } .agb span { flex:1; }
+  .agb button { font:inherit; font-size:12.5px; font-weight:700; color:#bff3d2; background:rgba(62,224,122,.12); border:1px solid rgba(62,224,122,.35); border-radius:10px; padding:6px 10px; cursor:pointer; }
+  .as { display:flex; align-items:center; gap:11px; padding:8px 0; border-top:1px solid rgba(255,255,255,.06); cursor:pointer; }
+  .as .at { flex:0 0 26px; height:26px; border-radius:50%; border:2px solid rgba(255,192,77,.8); display:flex; align-items:center; justify-content:center; color:#10231a; } .as .at svg { opacity:0; }
+  .as.ok .at { background:#7bd88f; border-color:#7bd88f; } .as.ok .at svg { opacity:1; }
+  .as .am { flex:1; min-width:0; font-size:14.5px; line-height:1.3; } .as .am small { display:block; font-size:12px; color:#8e99a8; margin-top:1px; } .as.ok .am small { color:#8fc7a1; }
+  .ak { padding:12px 14px; border-radius:16px; background:#1b212c; border:1px solid rgba(255,255,255,.08); margin-bottom:8px; cursor:pointer; }
+  .ak .ust { display:flex; gap:10px; align-items:baseline; } .ak .ust b { flex:1; min-width:0; font-size:15.5px; word-wrap:break-word; } .ak .ust small { flex:0 0 auto; font-size:12.5px; color:#8e99a8; }
+  .ak p { margin:4px 0 0; font-size:14px; line-height:1.45; color:#c3cad5; white-space:pre-wrap; word-wrap:break-word; } .ak .ti { display:inline-block; font-size:11.5px; font-weight:700; color:#a9c8ff; background:rgba(110,160,255,.14); border-radius:7px; padding:1px 7px; margin-bottom:4px; }
+  .ak.bil .ust b { font-size:13px; font-weight:600; color:#9aa6b8; } .ak.bil p { margin-top:2px; font-size:16px; color:#e9eef5; }
+  .agf { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .agf > div { background:#1b212c; border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:11px 12px; font-size:12.5px; color:#9aa6b8; min-width:0; }
+  .agf b { display:block; font-size:20px; color:#e9eef5; } .agf svg { display:block; width:100%; height:46px; margin-top:6px; }
+  .cip.sec { margin-bottom:12px; } .cip.sec { gap:5px; } .cip.sec button { padding:7px 10px; font-size:13px; } .cip.sec button.on { background:#e9eef5; border-color:#e9eef5; color:#151a23; }
+  .uclu { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="lap" id="lap"></div>
   <div class="hdr"><h1 id="hdrB">Notlar</h1><small id="say"></small></div>
-  <div class="sek"><button id="sekN" class="on" onclick="sekme('not')">Notlar</button><button id="sekH" onclick="sekme('hat')">Hatırlatmalarım<span class="rozet" id="hRoz" style="display:none"></span></button><button id="sekO" onclick="sekme('od')">Ödemelerim<span class="rozet" id="oRoz" style="display:none"></span></button></div>
+  <div class="sek"><button id="sekN" class="on" onclick="sekme('not')">Notlar</button><button id="sekH" onclick="sekme('hat')">Hatırlatmalarım<span class="rozet" id="hRoz" style="display:none"></span></button><button id="sekO" onclick="sekme('od')">Ödemelerim<span class="rozet" id="oRoz" style="display:none"></span></button><button id="sekA" onclick="sekme('aile')">Aile notlarım<span class="rozet" id="aRoz" style="display:none"></span></button></div>
+  <div id="ailBol" style="display:none">
+    <div class="cip" id="aKisi"></div>
+    <div id="aIc"></div>
+  </div>
   <div id="odBol" style="display:none">
     <div class="oz" id="oOz"></div>
     <div class="cip" id="oCip"></div>
@@ -140,7 +168,7 @@
   <div id="liste"></div>
   </div>
 </div>
-<button class="fab" id="fab" onclick="sekAcik === 'od' ? oYeni() : yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<button class="fab" id="fab" onclick="sekAcik === 'od' ? oYeni() : sekAcik === 'aile' ? aYeni() : yeni()" title="Yeni not"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div class="ed" id="ed">
   <div class="edb">
@@ -322,16 +350,17 @@ let HAT = { liste: [], saat: "09:00", abone: 1, bugun: "" };
 let sekAcik = "not";
 function sekme(k) {
   sekAcik = k;
-  const h = k === "hat", o = k === "od", hash = h ? "#hatirlatma" : o ? "#odeme" : "";
-  $("sekN").classList.toggle("on", !h && !o); $("sekH").classList.toggle("on", h); $("sekO").classList.toggle("on", o);
-  $("notBol").style.display = h || o ? "none" : ""; $("hatBol").style.display = h ? "" : "none"; $("odBol").style.display = o ? "" : "none";
-  $("fab").style.display = h ? "none" : ""; $("fab").title = o ? "Yeni ödeme" : "Yeni not";
-  $("say").textContent = h || o ? "" : (NOTLAR.length ? NOTLAR.length + " not" : "");
-  $("hdrB").textContent = h ? "Hatırlatmalarım" : o ? "Ödemelerim" : "Notlar";
+  const h = k === "hat", o = k === "od", a = k === "aile", hash = h ? "#hatirlatma" : o ? "#odeme" : a ? "#aile" : "";
+  $("sekN").classList.toggle("on", !h && !o && !a); $("sekA").classList.toggle("on", a); $("ailBol").style.display = a ? "" : "none"; $("sekH").classList.toggle("on", h); $("sekO").classList.toggle("on", o);
+  $("notBol").style.display = h || o || a ? "none" : ""; $("hatBol").style.display = h ? "" : "none"; $("odBol").style.display = o ? "" : "none";
+  $("fab").style.display = h ? "none" : ""; $("fab").title = o ? "Yeni ödeme" : a ? "Ekle" : "Yeni not";
+  $("say").textContent = h || o || a ? "" : (NOTLAR.length ? NOTLAR.length + " not" : "");
+  $("hdrB").textContent = h ? "Hatırlatmalarım" : o ? "Ödemelerim" : a ? "Aile notlarım" : "Notlar";
   try { localStorage.notSekme = k; } catch (e) { /* */ }
   if (location.hash !== hash && location.hash !== "#not") history.replaceState(null, "", hash || location.pathname);
   if (h) hYukle();
   if (o) oYukle();
+  if (a) aYukle();
 }
 const gunAd = g => { const d = new Date(g + "T12:00:00"); return d.getDate() + " " + ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"][d.getMonth()]; };
 function hCiz() {
@@ -559,9 +588,192 @@ async function oOdeTamam(id) {
   oKapat(); const x = OD.liste.find(y => y.id === id);
   toastGoster(x && !x.bitti ? "Tamam. Sonraki: " + oGun(x.son) : "Tamam, bitenlere taşındı", "Geri al", () => oIs({ islem: "geri", id }, "Geri alındı"));
 }
-sekme({ "#hatirlatma": "hat", "#odeme": "od" }[location.hash] || "not");
-oYukle(); setInterval(() => { if (!document.hidden && !oAcikMi()) oYukle(); }, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !oAcikMi()) oYukle(); });
+// Mert 2026-12-31: Aile notlarim. Kisi secilir; asi takvimi (cocuk), boy-kilo, saglik, bilgiler, ilkler. Kayitlar sadece sunucuda.
+let AI = { kisiler: null, bugun: "", abone: 1, acik: true, saat: "09:00" }, aKis = "", aBol = "", aF = null, aMesgul = false;
+try { aKis = localStorage.aileKisi || ""; } catch (e) { /* */ }
+const ABOL = { asi: "Aşılar", olcum: "Boy kilo", saglik: "Sağlık", bilgi: "Bilgiler", ilk: "İlkler" };
+const ATIP = ["Hastalık", "İlaç", "Doktor", "Tahlil", "Alerji", "Ameliyat", "Diş", "Göz", "Diğer"];
+const AORN = {
+  asilar: ["Rota aşısı", "Grip aşısı", "Menenjit aşısı", "HPV aşısı", "Tetanos aşısı"],
+  bilgi: ["Kan grubu", "Alerjisi", "Doktoru", "Aile hekimi", "Kullandığı ilaç", "Ayakkabı numarası", "Beden", "Okulu", "Öğretmeni", "Sevdikleri"],
+  ailebilgi: ["Aile hekimi", "Tesisatçı", "Elektrikçi", "Acil durumda aranacak", "Apartman yöneticisi", "Yıl dönümü"],
+  ilk: ["İlk diş", "İlk adım", "İlk kelime", "İlk tatil", "Kreşe başladı", "Okula başladı", "Doğum günü"]
+};
+const aBolumler = k => k.tur === "cocuk" ? ["asi", "olcum", "saglik", "bilgi", "ilk"] : k.tur === "aile" ? ["bilgi", "ilk"] : ["bilgi", "saglik", "asi", "olcum"];
+const aBolAd = (k, b) => b === "ilk" && k.tur === "aile" ? "Anılar" : ABOL[b];
+const aKim = () => (AI.kisiler || []).find(k => k.id === aKis) || (AI.kisiler || [])[0];
+const aGun = g => g ? gunAd(g) + (g.slice(0, 4) !== AI.bugun.slice(0, 4) ? " " + g.slice(0, 4) : "") : "";
+const aFark = g => Math.round((new Date(g + "T12:00:00") - new Date(AI.bugun + "T12:00:00")) / 86400000);
+const aSay = v => Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+const AOK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l5 5 9-11"/></svg>';
+function aYas(d, on) {   // on gunundeki yasi: "1 yaş 3 ay"
+  const [y, m, g] = d.split("-").map(Number), [Y, M, G] = on.split("-").map(Number);
+  let a = (Y - y) * 12 + M - m; if (G < g && G < new Date(Y, M, 0).getDate()) a--;
+  if (a < 1) { const n = Math.round((new Date(on + "T12:00:00") - new Date(d + "T12:00:00")) / 86400000); return n < 0 ? "" : n ? n + " günlük" : "doğduğu gün"; }
+  const yl = Math.floor(a / 12), ay = a % 12;
+  return yl >= 18 ? yl + " yaşında" : yl ? yl + " yaş" + (ay ? " " + ay + " ay" : "") : ay + " aylık";
+}
+function aKalY(n) { return n < 0 ? (n > -60 ? -n + " gün geçti" : "günü geçti") : n === 0 ? "bugün" : n === 1 ? "yarın" : n < 60 ? n + " gün sonra" : n < 730 ? Math.round(n / 30.4) + " ay sonra" : Math.floor(n / 365) + " yıl sonra"; }
+function aGrafik(L) {   // son olcumler: tek cizgi
+  if (L.length < 2) return "";
+  const x0 = new Date(L[0][0]).getTime(), x1 = new Date(L[L.length - 1][0]).getTime() || 1, v = L.map(p => p[1]), a = Math.min(...v), b = Math.max(...v);
+  const P = L.map(p => [4 + 112 * (x1 > x0 ? (new Date(p[0]).getTime() - x0) / (x1 - x0) : 0), b > a ? 38 - 32 * (p[1] - a) / (b - a) : 22]), s = P[P.length - 1];
+  return `<svg viewBox="0 0 120 44" preserveAspectRatio="none"><polyline points="${P.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}" fill="none" stroke="#ffc04d" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/><path d="M${s[0].toFixed(1)} ${s[1].toFixed(1)}h.01" stroke="#ffd98a" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function aRozet() {
+  let n = 0; (AI.kisiler || []).forEach(k => {
+    k.takvim.forEach(x => { const f = aFark(x.gun); if (f <= 7 && f >= -56 && x.asilar.some(a => !a.tamam)) n++; });
+    (k.asilar || []).forEach(x => { const f = aFark(x.t); if (!x.yapildi && f <= 7 && f >= -56) n++; });
+  });
+  $("aRoz").textContent = n; $("aRoz").style.display = n ? "" : "none";
+}
+function aCiz() {
+  if (!AI.kisiler) return;
+  aRozet();
+  const k = aKim(), K = AI.kisiler;
+  $("aKisi").innerHTML = K.map(x => `<button class="${k && x.id === k.id ? "on" : ""}" data-k="${esc(x.id)}">${esc(x.ad)}</button>`).join("") + `<button data-k="">+ Kişi ekle</button>`;
+  $("aKisi").style.display = K.length ? "" : "none";
+  $("aKisi").querySelectorAll("button").forEach(b => b.onclick = () => { if (!b.dataset.k) return aKisiForm(); aKis = b.dataset.k; aBol = ""; try { localStorage.aileKisi = aKis; } catch (e) { /* */ } aCiz(); });
+  if (k) { const on = $("aKisi").querySelector(".on"); $("aKisi").scrollLeft = on.offsetLeft - 60; }
+  $("fab").style.display = sekAcik === "hat" || (sekAcik === "aile" && !k) ? "none" : "";
+  if (!k) {
+    $("aIc").innerHTML = `<div class="bos" style="padding-bottom:22px"><b>Aile bilgileri burada duracak</b>Aşılar, boy ve kilo, hastalıklar, ilaçlar, kan grubu, doktor telefonu, ilk adımı… Önce kişiyi ekle.</div>
+      <div class="tgr"><button onclick="aKisiForm('cocuk')"><span>👶</span>Çocuk</button><button onclick="aKisiForm('yetiskin')"><span>👤</span>Yetişkin</button><button onclick="aKisiForm('aile')"><span>🏠</span>Ortak bilgiler</button></div>`; return;
+  }
+  const B = aBolumler(k); if (!B.includes(aBol)) aBol = B[0];
+  const alt = k.dogum ? aYas(k.dogum, AI.bugun) + " · " + aGun(k.dogum) : k.tur === "aile" ? "Ailenin ortak bilgileri" : "";
+  let h = `<div class="akis"><span class="ay">${k.tur === "aile" ? "🏠" : esc(k.ad.trim().charAt(0).toLocaleUpperCase("tr"))}</span><div class="am"><b>${esc(k.ad)}</b><small>${alt}</small></div>
+    <button class="ib" onclick="aKisiForm()" id="aDuz" title="Düzenle"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button></div>
+    <div class="cip sec">${B.map(b => `<button class="${b === aBol ? "on" : ""}" onclick="aBol='${b}';aCiz()">${aBolAd(k, b)}</button>`).join("")}</div>`;
+  h += { asi: aAsi, olcum: aOlcum, saglik: aSaglik, bilgi: aBilgi, ilk: aIlk }[aBol](k);
+  $("aIc").innerHTML = h;
+  $("aDuz").onclick = () => aKisiForm(k.tur, k);
+  $("aIc").querySelectorAll("[data-as]").forEach(e => e.onclick = () => aAsiForm(e.dataset.as));
+  $("aIc").querySelectorAll("[data-hep]").forEach(e => e.onclick = ev => { ev.stopPropagation(); aHepsi(+e.dataset.hep); });
+  $("aIc").querySelectorAll("[data-ka]").forEach(e => e.onclick = () => aForm(e.dataset.li, (k[e.dataset.li] || []).find(x => x.id === e.dataset.ka)));
+  if ($("aTop")) $("aTop").onclick = () => aGecmis(k);
+}
+const aBosY = (b, y) => `<div class="bos" style="padding:34px 20px"><b>${b}</b>${y}</div>`;
+function aAsi(k) {
+  const T = k.takvim, ek = (k.asilar || []).slice().sort((a, b) => a.t < b.t ? 1 : -1), eksik = x => x.asilar.filter(a => !a.tamam);
+  let h = "";
+  if (T.length) {
+    const gec = T.filter(x => aFark(x.gun) < 0 && eksik(x).length), son = T.find(x => aFark(x.gun) >= 0 && eksik(x).length);
+    const ge = gec.reduce((t, x) => t + eksik(x).length, 0);
+    if (ge) h += `<div class="asira gc"><b>${ge} aşı işaretlenmemiş</b>Yapıldıysa üstüne dokunup tarihini yaz.<div style="margin-top:9px" class="agb"><button id="aTop">Bugüne kadarkilerin hepsi yapıldı</button></div></div>`;
+    if (son) h += `<div class="asira"><b>Sıradaki: ${son.yas === "Doğumda" ? "doğum" : son.yas} aşıları, ${aKalY(aFark(son.gun))}</b>${aGun(son.gun)} · ${eksik(son).map(a => a.ad).join(", ")}</div>`;
+    else if (!ge) h += `<div class="asira ta"><b>Takvimdeki aşıların hepsi tamam</b></div>`;
+  }
+  if (ek.length || !T.length) h += T.length ? `<div class="bas">Takvim dışı aşılar</div>` : "";
+  ek.forEach(x => h += `<div class="agr${!x.yapildi && aFark(x.t) < 0 ? " gc" : ""}" style="padding:3px 12px"><div class="as${x.yapildi ? " ok" : ""}" style="border:0" data-ka="${esc(x.id)}" data-li="asilar"><span class="at">${AOK}</span><div class="am">${esc(x.ad)}<small>${x.yapildi ? aGun(x.t) + " yapıldı" : aGun(x.t) + " · " + aKalY(aFark(x.t))}${x.not ? " · " + esc(x.not) : ""}</small></div></div></div>`);
+  if (T.length) h += `<div class="bas" style="margin-top:14px">Aşı takvimi</div>`;
+  const sir = T.find(x => aFark(x.gun) >= 0 && eksik(x).length);
+  T.forEach((x, i) => {
+    const e = eksik(x).length, f = aFark(x.gun);
+    h += `<div class="agr${e && f < 0 ? " gc" : x === sir ? " sir" : ""}"><div class="agb"><b>${x.yas}</b><span>${aGun(x.gun)}${e ? " · " + aKalY(f) : ""}</span>${e > 1 && f <= 14 ? `<button data-hep="${i}">Hepsi yapıldı</button>` : ""}</div>`
+      + x.asilar.map(a => `<div class="as${a.tamam ? " ok" : ""}" data-as="${a.kod}"><span class="at">${AOK}</span><div class="am">${esc(a.ad)}<small>${a.tamam ? (a.t ? aGun(a.t) + " yapıldı" : "Yapıldı, tarihi yazılmadı") + (a.not ? " · " + esc(a.not) : "") : a.acik}</small></div></div>`).join("") + "</div>";
+  });
+  if (T.length) h += `<div class="hnot" style="margin-top:12px">Sağlık Bakanlığı takvimi (Eylül 2026). Günler doğum tarihine göre hesaplanır, kesin günü aile hekimi söyler. ${!AI.acik ? "Aşı bildirimleri Ayarlar sayfasında kapalı." : !AI.abone ? "Bildirim için Evim telefon uygulamasındaki zil tuşunu aç." : "1 hafta kala ve gününde sabah " + AI.saat + "'da bildirim gelir."}</div>`;
+  else if (!ek.length) h = aBosY("Henüz aşı yok", k.tur === "cocuk" ? "Takvim için doğum tarihini yaz." : "Sağ alttaki + ile grip, tetanos gibi aşıları ekle.");
+  return h;
+}
+function aOlcum(k) {
+  const L = (k.olcum || []).slice().sort((a, b) => a.t < b.t ? -1 : 1); if (!L.length) return aBosY("Henüz ölçü yok", "Sağ alttaki + ile boyunu ve kilosunu ekle. Her ölçümde nasıl değiştiği çizilir.");
+  const kutu = (al, ad, br) => { const P = L.filter(x => x[al] != null).map(x => [x.t, x[al]]); if (!P.length) return ""; const s = P[P.length - 1], o = P[P.length - 2], f = o ? s[1] - o[1] : 0;
+    return `<div>${ad}<b>${aSay(s[1])} ${br}</b>${o ? (f >= 0 ? "+" : "−") + aSay(Math.abs(f)) + " " + br + " (" + aGun(o[0]) + ")" : aGun(s[0])}${aGrafik(P)}</div>`; };
+  return `<div class="agf">${kutu("boy", "Boy", "cm")}${kutu("kilo", "Kilo", "kg")}${kutu("bas", "Baş çevresi", "cm")}</div>`
+    + L.reverse().map(x => `<div class="ak" data-ka="${esc(x.id)}" data-li="olcum"><div class="ust"><b>${[x.boy != null ? aSay(x.boy) + " cm" : "", x.kilo != null ? aSay(x.kilo) + " kg" : "", x.bas != null ? "baş " + aSay(x.bas) + " cm" : ""].filter(Boolean).join(" · ")}</b><small>${aGun(x.t)}${k.dogum && x.t >= k.dogum && k.tur === "cocuk" ? " · " + aYas(k.dogum, x.t) : ""}</small></div>${x.not ? `<p>${esc(x.not)}</p>` : ""}</div>`).join("");
+}
+const aSirali = L => (L || []).slice().sort((a, b) => a.t < b.t ? 1 : -1);
+function aSaglik(k) {
+  return aSirali(k.saglik).map(x => `<div class="ak" data-ka="${esc(x.id)}" data-li="saglik">${x.tip ? `<span class="ti">${esc(x.tip)}</span>` : ""}<div class="ust"><b>${esc(x.ad)}</b><small>${aGun(x.t)}</small></div>${x.not ? `<p>${esc(x.not)}</p>` : ""}</div>`).join("")
+    || aBosY("Henüz sağlık kaydı yok", "Hastalık, ilaç, doktor, tahlil, alerji… Sağ alttaki + ile ekle.");
+}
+function aBilgi(k) {
+  return (k.bilgi || []).map(x => `<div class="ak bil" data-ka="${esc(x.id)}" data-li="bilgi"><div class="ust"><b>${esc(x.ad)}</b></div><p>${esc(x.deger) || "–"}</p></div>`).join("")
+    || aBosY("Henüz bilgi yok", (k.tur === "aile" ? "Tesisatçı, aile hekimi, yıl dönümü" : "Kan grubu, alerji, doktoru, ayakkabı numarası") + " gibi bilgileri sağ alttaki + ile ekle.");
+}
+function aIlk(k) {
+  return aSirali(k.ilk).map(x => `<div class="ak" data-ka="${esc(x.id)}" data-li="ilk"><div class="ust"><b>${esc(x.ad)}</b><small>${aGun(x.t)}${k.dogum && k.tur === "cocuk" && x.t >= k.dogum ? " · " + aYas(k.dogum, x.t) : ""}</small></div>${x.not ? `<p>${esc(x.not)}</p>` : ""}</div>`).join("")
+    || aBosY(k.tur === "aile" ? "Henüz anı yok" : "Henüz kayıt yok", k.tur === "aile" ? "Tatil, taşınma, kutlama… Sağ alttaki + ile ekle." : "İlk diş, ilk adım, ilk kelime… Sağ alttaki + ile ekle.");
+}
+async function aYukle() {
+  try { const r = await fetch("/api/aile", { cache: "no-store" }), j = await r.json(); if (!r.ok) throw new Error(j.error); AI = j; aCiz(); }
+  catch (e) { if (!AI.kisiler) $("aIc").innerHTML = aBosY("Şu an açılamadı", "Evim'e ulaşılamıyor, birazdan tekrar dene."); }
+}
+async function aIs(b, soz, geri) {
+  if (aMesgul) return false; aMesgul = true;
+  try {
+    const r = await fetch("/api/aile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }), j = await r.json();
+    if (!r.ok) { toastGoster(j.error || "Kaydedilemedi"); return false; }
+    AI = j; aCiz(); if (soz) toastGoster(soz, geri ? "Geri al" : "", geri); return true;
+  } catch (e) { toastGoster("Kaydedilemedi, Evim'e ulaşılamıyor"); return false; } finally { aMesgul = false; }
+}
+function aPencere(b, ic) { $("ofB").textContent = b; $("ofI").innerHTML = ic; $("ofI").scrollTop = 0; oAc("of"); }
+function aBitir(fn, silFn, silYazi) {
+  $("aKay").onclick = async () => { $("aKay").disabled = true; if (await fn()) oKapat(); else $("aKay").disabled = false; };
+  if ($("aSil")) $("aSil").onclick = async () => {   // ikinci dokunusta siler
+    const b = $("aSil"); if (!b.dataset.emin) { b.dataset.emin = 1; b.textContent = "Emin misin? Silmek için tekrar dokun"; setTimeout(() => { delete b.dataset.emin; b.textContent = silYazi; }, 4000); return; }
+    if (await silFn()) oKapat();
+  };
+}
+function aKisiForm(tur, k) {
+  tur = tur || "cocuk";
+  aPencere(k ? "Düzenle" : "Kim eklensin?", `<div class="cip" id="aTur">${[["cocuk", "👶 Çocuk"], ["yetiskin", "👤 Yetişkin"], ["aile", "🏠 Ortak bilgiler"]].map(([t, a]) => `<button type="button" data-t="${t}" class="${t === tur ? "on" : ""}">${a}</button>`).join("")}</div>
+    <label>Adı<input id="aAd" maxlength="60" value="${esc(k ? k.ad : tur === "aile" ? "Ailemiz" : "")}"></label>
+    <label id="aDogL">Doğum tarihi<input id="aDog" type="date" max="${AI.bugun}" value="${esc(k ? k.dogum : "")}"></label><div class="obil" id="aDogN"></div>
+    <button class="obuy" id="aKay">Kaydet</button>${k ? '<button class="osil" id="aSil">Kişiyi ve bütün bilgilerini sil</button>' : ""}`);
+  const uy = () => { $("aDogL").style.display = tur === "aile" ? "none" : ""; $("aDogN").style.display = tur === "cocuk" ? "" : "none"; $("aDogN").textContent = "Aşı takvimi doğum tarihine göre hesaplanır."; };
+  uy(); $("aTur").querySelectorAll("button").forEach(b => b.onclick = () => { tur = b.dataset.t; $("aTur").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); if (tur === "aile" && !$("aAd").value) $("aAd").value = "Ailemiz"; else if (tur !== "aile" && $("aAd").value === "Ailemiz") $("aAd").value = ""; uy(); });
+  aBitir(async () => { const ok = await aIs({ islem: "kisi", id: k && k.id, ad: $("aAd").value, tur, dogum: $("aDog").value }, "Kaydedildi"); if (ok && AI.son) { if (aKis !== AI.son) aBol = ""; aKis = AI.son; try { localStorage.aileKisi = aKis; } catch (e) { /* */ } aCiz(); } return ok; },
+    () => aIs({ islem: "kisi_sil", id: k.id }, "Silindi"), "Kişiyi ve bütün bilgilerini sil");
+}
+function aAsiForm(kod) {
+  const k = aKim(); let a, x; k.takvim.forEach(g => g.asilar.forEach(y => { if (y.kod === kod) { a = y; x = g; } })); if (!a) return;
+  const f = aFark(x.gun), t = a.tamam ? a.t : f < -7 ? "" : AI.bugun;
+  aPencere(a.ad, `<div class="obil">${x.yas} · ${aGun(x.gun)}${a.acik ? "<br>" + a.acik : ""}</div>
+    <label>Yapıldığı gün${a.tamam ? "" : " (bilmiyorsan boş bırak)"}<input id="aTar" type="date" max="${AI.bugun}" min="${k.dogum}" value="${esc(t)}"></label>
+    <label>Not (isteğe bağlı)<input id="aNot" maxlength="300" value="${esc(a.not || "")}" placeholder="Örn. sağlık ocağı, ateşi çıktı"></label>
+    <button class="obuy" id="aKay">${a.tamam ? "Kaydet" : "Yapıldı"}</button>${a.tamam ? '<button class="osil" id="aSil">Yapılmadı olarak işaretle</button>' : ""}`);
+  aBitir(() => aIs({ islem: "asi", kisi: k.id, kodlar: [kod], tamam: true, t: $("aTar").value, not: $("aNot").value }, "Kaydedildi"), () => aIs({ islem: "asi", kisi: k.id, kodlar: [kod], tamam: false }, "Geri alındı"), "Yapılmadı olarak işaretle");
+}
+function aHepsi(i) {
+  const k = aKim(), x = k.takvim[i], kod = x.asilar.filter(a => !a.tamam).map(a => a.kod);
+  aPencere(x.yas + (i ? " aşıları" : ""), `<div class="obil">${x.asilar.filter(a => !a.tamam).map(a => a.ad).join("<br>")}</div>
+    <label>Yapıldığı gün (bilmiyorsan boş bırak)<input id="aTar" type="date" max="${AI.bugun}" min="${k.dogum}" value="${aFark(x.gun) < -7 ? "" : AI.bugun}"></label><button class="obuy" id="aKay">Hepsi yapıldı</button>`);
+  aBitir(() => aIs({ islem: "asi", kisi: k.id, kodlar: kod, tamam: true, t: $("aTar").value }, "Kaydedildi", () => aIs({ islem: "asi", kisi: k.id, kodlar: kod, tamam: false }, "Geri alındı")));
+}
+function aGecmis(k) {
+  const kod = []; k.takvim.forEach(x => { if (aFark(x.gun) < 0) x.asilar.forEach(a => { if (!a.tamam) kod.push(a.kod); }); });
+  aIs({ islem: "asi", kisi: k.id, kodlar: kod, tamam: true }, kod.length + " aşı işaretlendi", () => aIs({ islem: "asi", kisi: k.id, kodlar: kod, tamam: false }, "Geri alındı"));
+}
+function aYeni() { const k = aKim(); if (k) aForm(aBol === "asi" ? "asilar" : aBol); }
+function aForm(li, x) {
+  const k = aKim(), y = !x; x = x || {};
+  const bas = { asilar: ["Takvim dışı aşı ekle", "Aşı"], olcum: ["Boy ve kilo ekle", "Boy ve kilo"], saglik: ["Sağlık kaydı ekle", "Sağlık kaydı"], bilgi: ["Bilgi ekle", "Bilgi"], ilk: [k.tur === "aile" ? "Anı ekle" : "İlk ekle", k.tur === "aile" ? "Anı" : "İlk"] }[li][y ? 0 : 1];
+  const orn = AORN[li === "bilgi" && k.tur === "aile" ? "ailebilgi" : li === "ilk" && k.tur === "aile" ? "" : li] || [], sy = v => v == null ? "" : String(v).replace(".", ",");
+  let h = "";
+  if (li === "saglik") h += `<div class="cip" id="aTip">${ATIP.map(t => `<button type="button" class="${x.tip === t ? "on" : ""}">${t}</button>`).join("")}</div>`;
+  if (li === "olcum") h += `<div class="uclu"><label>Boy, cm<input id="aBoy" inputmode="decimal" value="${sy(x.boy)}"></label><label>Kilo, kg<input id="aKilo" inputmode="decimal" value="${sy(x.kilo)}"></label><label>Baş, cm<input id="aBas" inputmode="decimal" value="${sy(x.bas)}"></label></div>`;
+  else h += (y && orn.length ? `<div class="cip" id="aOrn">${orn.map(t => `<button type="button">${t}</button>`).join("")}</div>` : "") + `<label>${li === "saglik" ? "Ne oldu?" : "Adı"}<input id="aAd" maxlength="120" value="${esc(x.ad || "")}" placeholder="${ ({ asilar: "Örn. Grip aşısı", saglik: "Örn. Kulak iltihabı", bilgi: "Örn. Kan grubu", ilk: k.tur === "aile" ? "Örn. Yeni eve taşındık" : "Örn. İlk adım" })[li]}"></label>`;
+  if (li === "bilgi") h += `<label>Bilgi<textarea id="aDeg" rows="3" maxlength="3000">${esc(x.deger || "")}</textarea></label>`;
+  else h += `<label>${li === "asilar" ? "Tarihi (yapıldıysa yapıldığı, yapılacaksa yapılacağı gün)" : "Tarih"}<input id="aTar" type="date" value="${esc(x.t || AI.bugun)}"></label>` + (li === "asilar" ? `<div class="cip" id="aYap"><button type="button" data-v="1" class="${x.yapildi !== false ? "on" : ""}">Yapıldı</button><button type="button" data-v="" class="${x.yapildi === false ? "on" : ""}">Yapılacak</button></div>` : "")
+    + `<label>Not (isteğe bağlı)<textarea id="aNot" rows="${li === "saglik" ? 5 : 3}" maxlength="3000"${li === "saglik" ? ' placeholder="Doktor, ilaç ve dozu, ne kadar sürdü…"' : ""}>${esc(x.not || "")}</textarea></label>`;
+  aPencere(bas, h + `<button class="obuy" id="aKay">Kaydet</button>${y ? "" : '<button class="osil" id="aSil">Sil</button>'}`);
+  const tekSec = (id, bos) => { if ($(id)) $(id).querySelectorAll("button").forEach(b => b.onclick = () => $(id).querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !(bos && b.classList.contains("on"))))); };
+  tekSec("aTip", true); tekSec("aYap");
+  if ($("aOrn")) $("aOrn").querySelectorAll("button").forEach(b => b.onclick = () => { $("aAd").value = b.textContent; if ($("aDeg")) $("aDeg").focus(); });
+  const say = i => { const v = oSayi($(i).value); return Number.isNaN(v) ? "x" : v; };
+  aBitir(() => { const b = { islem: "kayit", kisi: k.id, liste: li, kayit: x.id };
+    if (li === "olcum") Object.assign(b, { boy: say("aBoy"), kilo: say("aKilo"), bas: say("aBas") }); else b.ad = $("aAd").value;
+    if (li === "bilgi") b.deger = $("aDeg").value; else { b.t = $("aTar").value; b.not = $("aNot").value; }
+    if (li === "saglik") { const o = $("aTip").querySelector(".on"); b.tip = o ? o.textContent : ""; }
+    if (li === "asilar") b.yapildi = !!$("aYap").querySelector(".on").dataset.v;
+    return aIs(b, "Kaydedildi"); }, () => aIs({ islem: "kayit_sil", kisi: k.id, liste: li, kayit: x.id }, "Silindi"), "Sil");
+}
+sekme({ "#hatirlatma": "hat", "#odeme": "od", "#aile": "aile" }[location.hash] || "not");
+oYukle(); aYukle(); setInterval(() => { if (!document.hidden && !oAcikMi()) { oYukle(); aYukle(); } }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !oAcikMi()) { oYukle(); aYukle(); } });
 </script>
 </body>
 </html>

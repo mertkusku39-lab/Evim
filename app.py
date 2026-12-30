@@ -579,6 +579,8 @@ AYARLAR = [
      "Haziran-eylül arası bahçıvan ajan çimde sararma görürse ya da sulamayı değiştirmek gerekirse telefona yazar."),
     ("odeme_bildirim", "Telefon", "Ödeme hatırlatmaları",
      "Notlar > Ödemelerim: vergi, sigorta, muayene, fatura son günü yaklaşınca sabah 09:00'da telefona bildirim."),
+    ("asi_bildirim", "Telefon", "Aşı hatırlatmaları",
+     "Notlar > Aile notlarım: çocuğun aşısına 1 hafta kala ve gününde sabah 09:00'da telefona bildirim. Yapıldı denmezse haftada bir tekrar."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_kapanmadi", "Arka plan", "Süreli sulama kapanmazsa bildirim",
@@ -7554,6 +7556,65 @@ def _odeme_kontrol():
                 url=_hat_url().replace("#hatirlatma", "#odeme"), etiket="odeme")
 
 
+# --- Aile notlarim (Mert 2026-12-31): Notlar icinde kisiler, asi takvimi, boy-kilo, saglik, bilgiler, ilkler ----------
+# Kurallar aile.py; kayitlar sadece sunucuda veri/aile.json (gece yedegine girer). Bozuk dosyanin ustune yazilmaz.
+import aile  # noqa: E402
+
+AILE_PATH = os.path.join(DATA_DIR, "aile.json")
+_aile_lock = threading.Lock()
+
+
+def _aile_oku():
+    if not os.path.exists(AILE_PATH):
+        return []
+    with open(AILE_PATH, encoding="utf-8") as f:
+        return json.load(f)["kisiler"]
+
+
+@app.route("/api/aile", methods=["GET", "POST"])
+@login_required
+def api_aile():
+    """Notlar > Aile notlarim. POST {islem: kisi | kisi_sil | asi | kayit | kayit_sil, ...}; hepsi guncel listeyi doner."""
+    bugun = simdi_tr().date()
+    with _aile_lock:
+        try:
+            kisiler = _aile_oku()
+        except (OSError, ValueError, KeyError):
+            return jsonify(error="Aile notları okunamadı"), 500
+        if request.method == "POST":
+            b = request.get_json(silent=True)
+            if not isinstance(b, dict):
+                return jsonify(error="Geçersiz istek"), 400
+            try:
+                k = aile.islem(kisiler, b, bugun, lambda: base64.urlsafe_b64encode(os.urandom(9)).decode())
+            except (ValueError, TypeError) as e:
+                return jsonify(error=str(e)), 400
+            if b["islem"] == "kisi" or b.get("liste") == "asilar":
+                aile.sus(k, bugun)
+            _save_json(AILE_PATH, {"kisiler": kisiler})
+            son = k["id"]
+        else:
+            son = None
+    abone = sum(1 for x in PUSH.subs() if x.get("grup", "mert") == "mert")
+    return jsonify(kisiler=[aile.disari(k) for k in kisiler], bugun=bugun.isoformat(), abone=abone, acik=ayar("asi_bildirim"),
+                   saat="%02d:%02d" % HATIRLATMA_SAAT, son=son)
+
+
+def _aile_kontrol():
+    """_banyo_loop'tan: her sabah HATIRLATMA_SAAT'ten sonra yaklasan asilar tek bildirimde."""
+    now = simdi_tr()
+    if (now.hour, now.minute) < HATIRLATMA_SAAT or not ayar("asi_bildirim"):
+        return
+    with _aile_lock:
+        kisiler = _aile_oku()
+        satirlar = aile.gelenler(kisiler, now.date())
+        if not satirlar:
+            return
+        _save_json(AILE_PATH, {"kisiler": kisiler})
+    PUSH.gonder("Aşı hatırlatması", satirlar[0] if len(satirlar) == 1 else "\n".join("• " + x for x in satirlar[:8]),
+                url=_hat_url().replace("#hatirlatma", "#aile"), etiket="asi")
+
+
 # --- dolar, euro, gram altin (Burgaz ekrani) -----------------------------------------
 _rates = {"time": 0, "data": None}
 
@@ -10535,6 +10596,10 @@ def _banyo_loop():
             _odeme_kontrol()
         except Exception as e:  # noqa: BLE001
             print("odeme hatirlatma:", e)
+        try:
+            _aile_kontrol()
+        except Exception as e:  # noqa: BLE001
+            print("asi hatirlatma:", e)
         time.sleep(20)
 
 
@@ -12357,7 +12422,7 @@ def _disari_app(environ, start_response, izinli=None, ana="/telefon"):
 # Notlar (Mert 2026-12-19: "ayri link yapalim", Evim'le baglantili gorunmesin): ayri port, sadece /notlar
 # (Funnel https 10000 -> 127.0.0.1:5003)
 NOT_PORT = int(CONFIG.get("not_port", 5003))
-NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/api/odeme", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
+NOT_IZINLI = ("/notlar", "/giris", "/api/notlar", "/api/hatirlatma", "/api/odeme", "/api/aile", "/static/notlar.json", "/static/not-192.png", "/static/not-512.png",
               # Mert 2026-12-19: Dosyalarim da ayni linkte (Funnel kapilari dolu)
               "/dosyalar", "/dosyalar/paylas", "/api/dosyalar", "/api/dosyalar/yukle", "/api/dosyalar/indir", "/api/dosyalar/zip",
               "/api/dosyalar/kucuk", "/api/dosyalar/islem", "/api/dosyalar/kilit", "/api/dosyalar/sira", "/api/dosyalar/laptop", "/api/dosyalar/oto", "/api/dosyalar/oto/yukle", "/api/dosyalar/oto/var", "/api/dosyalar/dav", "/static/dosyalar.json", "/static/dosya-192.png", "/static/dosya-512.png")
