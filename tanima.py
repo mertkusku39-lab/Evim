@@ -117,7 +117,7 @@ def engel_olc(img, refler, alan, cv2, np, hayvan=()):
             a, b = cv2.erode(g, G5), cv2.dilate(g, G5)
             alt, ust = (a, b) if alt is None else (np.minimum(alt, a), np.maximum(ust, b))
         aday = ((L > ust + .16 * mL) | (L < alt - .16 * mL)) & mk
-    for x, y0, w, h in hayvan:         # Mert 2026-12-30: tavuk, kus, kedi, kopek sulamayi ertelemesin
+    for x, y0, w, h in hayvan:         # Mert 2026-12-30: tavuk, kus, kedi, kopek sulamayi ertelemesin; insan da esya sanilmasin (ona ayrica bakilir)
         px, py = int(.15 * w) + 6, int(.15 * h) + 6
         aday[max(0, (y0 - py) // S):max(0, (y0 + h + py) // S) + 1, max(0, (x - px) // S):max(0, (x + w + px) // S) + 1] = False
     m = cv2.morphologyEx(cv2.morphologyEx(aday.astype(np.uint8), cv2.MORPH_OPEN, G3), cv2.MORPH_CLOSE, G5)
@@ -280,7 +280,7 @@ def _isci(model):
             elif ist.get("mod") == "engel":   # sulama_engel.py: ilk kare simdiki, sonrakiler alan bosken cekilenler
                 img = coz(kareler[0])
                 ok = tani(img)
-                cevap = dict(engel_olc(img, [coz(k) for k in kareler[1:]], ist["alan"], cv2, np, [x["k"] for x in ok if x["s"] in HAYVAN]), ok=ok, boy=[img.shape[1], img.shape[0]])
+                cevap = dict(engel_olc(img, [coz(k) for k in kareler[1:]], ist["alan"], cv2, np, [x["k"] for x in ok if x["s"] in HAYVAN or x["s"] == "person"]), ok=ok, boy=[img.shape[1], img.shape[0]])
             elif ist.get("mod") == "arac":   # koy_canli.py: ilk kare simdiki, sonrakiler park yerlerinin eski kareleri
                 esler, i = [], 1
                 for var in ist["esler"]:

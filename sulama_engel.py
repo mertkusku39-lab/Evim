@@ -34,6 +34,17 @@ def _ust_uste(a, b):
     return w * h / (a[2] * a[3] + b[2] * b[3] - w * h) if w > 0 and h > 0 else 0.0
 
 
+def _alanda(q, alan, kisi):
+    """Kutu alanda mi. Insanda ayaginin bastigi yere bakilir: kameranin onunden gecen, goruntude alanin ustune binse de alanda degildir
+    (Mert 2026-12-30). Kutu resmin altindan tasiyorsa ayaklar gorunmuyor, kisi kameraya yakindir: alan alt kenara kadar iniyorsa sayilir."""
+    x, alt = q[0] + q[2] / 2, q[1] + q[3]
+    if not kisi:
+        return icinde(x, min(.999, q[1] + q[3] * .97), alan) or icinde(x, q[1] + q[3] / 2, alan)
+    if alt >= .98:
+        return icinde(x, .995, alan)
+    return any(icinde(q[0] + q[2] * a, alt - q[3] * b, alan) for a in (.25, .5, .75) for b in (.03, .1))
+
+
 def karar(olcumler, alan, insan=True, malzeme=True, bilinen=()):
     """3 karenin olcumu -> {"ne": "insan" | "malzeme" | "", "ad", "kutu"}. bilinen: alan bosken de taninan (yanlis) kutular."""
     kisi, esya, leke = [], [], []
@@ -42,9 +53,7 @@ def karar(olcumler, alan, insan=True, malzeme=True, bilinen=()):
         k, e = None, None
         for x in sorted(o["ok"], key=lambda x: -x["p"]):
             q = [x["k"][0] / W, x["k"][1] / H, x["k"][2] / W, x["k"][3] / H]
-            # ayaklari (kutunun alti) ya da ortasi alanda olan sayilir
-            if not (icinde(q[0] + q[2] / 2, min(.999, q[1] + q[3] * .97), alan) or icinde(q[0] + q[2] / 2, q[1] + q[3] / 2, alan)) \
-                    or any(_ust_uste(q, b) > .5 for b in bilinen):
+            if not _alanda(q, alan, x["s"] == "person") or any(_ust_uste(q, b) > .5 for b in bilinen):
                 continue
             if x["s"] == "person" and x["p"] >= INSAN_P:
                 k = k or (x["p"], q)
