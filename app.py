@@ -570,7 +570,7 @@ AYARLAR = [
     ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
     ("su_bekci", "Arka plan", "Müdür patlak boruda hidroforu kapatsın",
-     "Köyde bir saattir kimse yokken ve sulama kapalıyken hidrofor 10 dakikadan uzun çalışırsa haber verir, 3 dakika sonra kapatır. Kapalıyken sadece haber verir."),
+     "Köyde bir saattir kimse yokken ve sulama kapalıyken hidrofor 5 dakikadan uzun çalışırsa haber verir, 3 dakika sonra kapatır. Kapalıyken sadece haber verir."),
     ("kuyu_bekci", "Arka plan", "Müdür kaçakta kuyuyu kapatsın",
      "Köyde bir saattir kimse yokken depo normalin iki katı sürede dolmazsa ya da doluyken kuyu durmazsa haber verir, 3 dakika sonra kapatır. Normal süreyi kendi öğrenir."),
     ("mudur_bildirim", "Telefon", "Müdürün akşam özeti",

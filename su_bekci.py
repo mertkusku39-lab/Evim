@@ -8,7 +8,7 @@ import os
 import statistics
 import threading
 
-UYAR_SN = 600            # hidrofor sulama yokken aralıksız bu kadar calisirsa haber (Mert: simdilik 10 dk, yazin gercek kayitlarla ayarlanacak)
+UYAR_SN = 300            # hidrofor sulama yokken aralıksız bu kadar calisirsa haber (Mert: simdilik 5 dk, yazin gercek kayitlarla ayarlanacak)
 KES_SN = 180             # haberden sonra bu kadar daha surerse kapatir
 SULAMA_ART = 180         # sulama kapandiktan sonra basinc tamamlama payi
 BIRI_SN = 3600           # son bu kadar icinde insan izi varsa "evde biri var"
