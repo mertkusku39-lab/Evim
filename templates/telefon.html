@@ -869,6 +869,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </div>
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
+<script src="/static/salon-pin.js?v=1"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/ev-gorsel.js?v=24"></script>
@@ -1119,7 +1120,11 @@ function alanAc() {
   const ac = new AbortController(), zt = setTimeout(() => ac.abort(), 25000);
   fetch("/api/bebek/kare?t=" + Date.now(), { cache: "no-store", signal: ac.signal }).then(async r => {
     clearTimeout(zt);
-    if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error || m; } catch (e) { /* json degil */ } throw new Error(m); }
+    if (!r.ok) {
+      let m = "HTTP " + r.status, j = {}; try { j = await r.json(); m = j.error || m; } catch (e) { /* json degil */ }
+      if (j.pin && await salonPin()) return alanAc();
+      throw new Error(m);
+    }
     im.src = URL.createObjectURL(await r.blob());
   }).catch(e => { $("alanYaz").style.display = ""; $("alanYaz").textContent = "Görüntü alınamadı: " + (e.name === "AbortError" ? "laptop 25 sn'de cevap vermedi" : e.message); });
 }
@@ -1157,7 +1162,9 @@ async function kamAc(k, c) {
   kamDur(k.id, c); p.classList.add("gizli"); c.querySelector(".kd").classList.add("on"); st.textContent = "Bağlanıyor…";
   try {
     const r = await fetch("/api/telefon/kamera?id=" + encodeURIComponent(k.id), { cache: "no-store" });
-    const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
+    const j = await r.json();
+    if (r.status === 403 && j.pin) { if (await salonPin()) return kamAc(k, c); return kamDur(k.id, c); }   // salon kamerasi: ikinci PIN
+    if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
     const o = { t: setTimeout(() => kamAc(k, c), 9 * 60000) }; kamAcik[k.id] = o;   // Tuya adresi ~10 dk gecerli
     const Hls = await kamHls().catch(() => null);
     if (Hls && Hls.isSupported()) { o.hls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); o.hls.loadSource(j.url); o.hls.attachMedia(v);
@@ -1323,6 +1330,7 @@ async function deneYap(k, btn) {
     clearTimeout(zt);
     const j = await r.json();
     if (no !== deneSira) return;
+    if (r.status === 403 && j.pin && await salonPin()) return deneYap(k, btn);
     if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
     const im = $("deneResim");
     im.onload = () => {

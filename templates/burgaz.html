@@ -1221,6 +1221,7 @@ async function bzCamOpen() {
   if (!bzCamHD()) return bzCamOpenHafif(d);
   try {
     const r = await (await fetch(`/api/kamera/${d.id}`)).json();
+    if (r.pin) { st.textContent = "PIN gerekli"; if (await salonPin()) return bzCamOpen(); return bzCamClose(); }   // salon kamerasi: ikinci PIN
     if (r.error) throw new Error(r.error);
     if (!$("bzCam").classList.contains("show")) return;
     const v = $("bzCamV");
@@ -2375,6 +2376,7 @@ window.addEventListener("message", ev => {
 setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 tvLoad();
 </script>
+<script src="/static/salon-pin.js?v=1"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/burgaz-neon.js?v=1229d"></script>
 </body>

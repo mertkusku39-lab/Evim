@@ -8488,6 +8488,68 @@ def kayit_dosya(kid, dosya):
     return send_file(yol, mimetype="video/mp4", conditional=True, max_age=0)
 
 
+# --- Salon kamerasi ozel (Mert 2026-12-30): goruntu icin uygulamanin PIN'inden ayri ikinci bir PIN sorulur ----------
+# PIN kodda durmaz: sunucuda veri/salon_pin.json icinde ozetli. Bir kez girilen telefon/tablet hatirlanir; PIN degisirse hepsi yeniden sorar.
+SALON_PIN_PATH = os.path.join(DATA_DIR, "salon_pin.json")
+_salon_hata, _salon_kilit = {"n": 0, "kilit": 0}, threading.Lock()
+
+
+def _salon_kam_mi(device_id):
+    """Salon kamerasi mi? Taninmayan kimlik de salon sayilir (kilit acik kalmasin)."""
+    d = next((d for d in get_devices() if d["id"] == device_id), None)
+    if d is None:
+        return True
+    n = _tr_ascii(d["name"])
+    return d.get("category") == "sp" and "salon" in n and "koy" not in n
+
+
+def _salon_red():
+    """Bu cihazda salon PIN'i girilmemisse 403 cevabi, girilmisse None."""
+    d = _load_json(SALON_PIN_PATH) or {}
+    if d.get("ozet") and hmac.compare_digest(str(session.get("salon") or ""), d["ozet"][:24]):
+        return None
+    return jsonify(error="Salon kamerası için PIN gerekli" if d.get("ozet") else "Salon kamerasının PIN'i henüz belirlenmedi", pin=bool(d.get("ozet"))), 403
+
+
+@app.route("/api/telefon/salon-pin", methods=["POST"])
+@login_required
+def api_salon_pin():
+    """{pin}: dogruysa bu telefon/tablet salon kamerasini acabilir."""
+    pin = str((request.get_json(silent=True) or {}).get("pin") or "")
+    with _salon_kilit:
+        simdi = time.time()
+        if simdi < _salon_hata["kilit"]:
+            return jsonify(error=f"Çok fazla yanlış deneme. {int((_salon_hata['kilit'] - simdi) // 60) + 1} dk sonra tekrar dene."), 403
+        d = _load_json(SALON_PIN_PATH) or {}
+        if not d.get("ozet"):
+            return jsonify(error="PIN henüz belirlenmedi"), 403
+        if not hmac.compare_digest(_ks_ozet(pin, d["tuz"]), d["ozet"]):
+            _salon_hata["n"] += 1
+            if _salon_hata["n"] >= 5:
+                _salon_hata.update(n=0, kilit=simdi + 900)
+                return jsonify(error="5 kez yanlış girildi. 15 dakika kilitlendi."), 403
+            return jsonify(error="PIN yanlış"), 403
+        _salon_hata["n"] = 0
+        session["salon"] = d["ozet"][:24]
+    return jsonify(ok=True)
+
+
+@app.route("/api/rapor/salon-pin", methods=["POST"])
+def api_rapor_salon_pin():
+    """Ilk PIN'i belirler; PIN varsa ancak eskisi de dogruysa degistirir. {pin, eski}"""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    b = request.get_json(silent=True) or {}
+    pin, d = str(b.get("pin") or ""), _load_json(SALON_PIN_PATH) or {}
+    if not re.fullmatch(r"\d{4,8}", pin):
+        return jsonify(error="PIN 4-8 rakam olmalı"), 400
+    if os.path.exists(SALON_PIN_PATH) and not (d.get("ozet") and hmac.compare_digest(_ks_ozet(str(b.get("eski") or ""), d["tuz"]), d["ozet"])):
+        return jsonify(error="PIN zaten var"), 409
+    tuz = os.urandom(16).hex()
+    _save_json(SALON_PIN_PATH, {"tuz": tuz, "ozet": _ks_ozet(pin, tuz)})
+    return jsonify(ok=True)
+
+
 _hafif_kam = {}
 _hafif_kilit = threading.Lock()
 
@@ -8515,6 +8577,8 @@ def _hafif(device_id):
 @app.route("/api/kamera-hafif/<device_id>")
 @login_required
 def api_kamera_hafif(device_id):
+    if _salon_kam_mi(device_id) and (red := _salon_red()):
+        return red
     k = _hafif(device_id)
     return jsonify(acik=k.kare is not None, hata=k.hata, ffmpeg=shutil.which("ffmpeg") is not None)
 
@@ -8523,6 +8587,8 @@ def api_kamera_hafif(device_id):
 @login_required
 def kamera_hafif_mjpg(device_id):
     """Eski tablet icin hafif canli goruntu: Evim kucultur, tablet sadece JPEG gosterir."""
+    if _salon_kam_mi(device_id) and (red := _salon_red()):
+        return red
     if DEMO or not shutil.which("ffmpeg"):
         return "ffmpeg yok", 404
     k = _hafif(device_id)
@@ -8547,6 +8613,8 @@ def kamera_hafif_mjpg(device_id):
 @app.route("/api/kamera/<device_id>")
 @login_required
 def api_camera(device_id):
+    if _salon_kam_mi(device_id) and (red := _salon_red()):
+        return red
     if DEMO:
         return jsonify(error="Demo modunda kamera görüntüsü yok."), 400
     dev = next((d for d in get_devices() if d["id"] == device_id), None)
@@ -10760,6 +10828,8 @@ def api_koy_kamera_kare():
 @login_required
 def api_bebek_kare():
     """Besik alanini cizmek icin salon kamerasindan o anki tek kare (Mert: kayit yok, diske yazilmaz)."""
+    if red := _salon_red():
+        return red
     kam = next(((c, a) for c, a, s in _tanima_kameralar() if s), None)
     if not kam:
         return jsonify(error="Salon kamerası bulunamadı"), 404
@@ -10810,6 +10880,8 @@ def api_telefon_kamera():
     cid = request.args.get("id")
     if not any(c == cid for c, _, _ in _tuya_kameralar()):
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
+    if _salon_kam_mi(cid) and (red := _salon_red()):
+        return red
     try:
         return jsonify(url=SL.stream_url(cid))
     except Exception as e:  # noqa: BLE001
@@ -10827,6 +10899,8 @@ def api_kamera_tanima_dene():
     kam = next(((c, a) for c, a, _ in _tuya_kameralar() if c == cid), None)
     if not kam:
         return jsonify(error="Kamera bulunamadı ya da çevrim dışı"), 404
+    if _salon_kam_mi(cid) and (red := _salon_red()):
+        return red
     try:
         en_iyi = None
         for k in kare_al(SL.stream_url(cid), 3, sure=40):
@@ -11273,7 +11347,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
