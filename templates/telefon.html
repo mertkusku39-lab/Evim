@@ -927,7 +927,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/cihazlar.js?v=1"></script>
-<script src="/static/ajanlar.js?v=4"></script>
+<script src="/static/ajanlar.js?v=5"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -1921,8 +1921,10 @@ function cihazGit() { if (window.Cihazlar) Cihazlar.sor(true); }   // "yeni ciha
 if (location.hash === "#cihaz") { history.replaceState(null, "", "#ana"); setTimeout(cihazGit, 300); }
 let rapGit = location.hash === "#rapor";   // rapor bildirimi: Kameralar sekmesinde rapora kaydir
 if (rapGit) history.replaceState(null, "", "#kam");
+const AJ_HASH = { "#mudur": "mudur", "#bahce": "bahce" };   // mudur / bahcivan bildirimi: Ajanlar sayfasinda yazisini ac
+let ajGit = AJ_HASH[location.hash]; if (ajGit) { history.replaceState(null, "", "#ajan"); window.addEventListener("load", () => Ajanlar.ac(ajGit)); }
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
-window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "cihaz") { history.replaceState(null, "", "#ana"); h = "ana"; cihazGit(); } if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
+window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (AJ_HASH["#" + h]) { const k = h; h = "ajan"; setTimeout(() => Ajanlar.ac(k), 50); } if (h === "cihaz") { history.replaceState(null, "", "#ana"); h = "ana"; cihazGit(); } if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
 function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on))); $("bbDot").classList.toggle("show", !!(tn && tn.bebek_on)); }
 setInterval(otoDot, 2000);
 function sor(q, evet) {

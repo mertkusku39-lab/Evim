@@ -21,6 +21,8 @@ INSAN_ARA_SN = {"kumes": 15}            # Mert 2026-12-25: "insan ne yaptiysa on
 EN_COK_OLAY = 48                        # zip'e giren olay karesi
 EN_COK_INSAN = 18                       # kamera basina insan karesi (bahce kumesi, kumes bahceyi disarida birakmasin)
 RAPOR_SAKLA = 28                        # gunde iki rapor: aksam + gece (sabah 10)
+BAHCE_AYLARI, BAHCE_SAATI = (6, 7, 8, 9), 11     # Mert 2026-12-30: bahcivan yalniz haziran-eylul bakar
+BAHCE_KAM = ("bahce", "kamelya giris", "cimler")
 _AD = re.compile(r"^(\d+)-(o|d|s)-([0-9a-zA-Z_]+)-([a-z_]*)\.jpg$")
 
 
@@ -82,12 +84,41 @@ class Rapor:
         from tanima import kare_al
         try:
             a = adres(cid)   # Xiaomi kameralarinda kare hazir gelir (kayittan)
-            self._kaydet(time.time(), "d", cid, "", a if isinstance(a, bytes) else kare_al(a, 1, sure=40)[-1])
+            k = a if isinstance(a, bytes) else kare_al(a, 1, sure=40)[-1]
+            self._kaydet(time.time(), "d", cid, "", k)
+            self._bahce_sakla(cid, ad, k)
             self.hata.pop(ad, None)
             return True
         except Exception as e:  # noqa: BLE001
             self.hata[ad] = f"{self.saat(time.time())} {e}"[:200]
             return False
+
+    def _bahce_sakla(self, cid, ad, kare, t=None):
+        """Yazin her gun ogle karesi saklanir (gunde 3 kucuk resim): cim gunden gune sarariyor mu, bununla karsilastirilir."""
+        s = time.gmtime((t or time.time()) + 3 * 3600)
+        if s.tm_mon not in BAHCE_AYLARI or s.tm_hour != BAHCE_SAATI or not any(w in _ascii(ad) for w in BAHCE_KAM):
+            return
+        d = os.path.join(os.path.dirname(self.dosya), "bahce_kare")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, f"{time.strftime('%Y-%m-%d', s)}-{re.sub(r'[^0-9a-zA-Z_]', '', cid)}.jpg"), "wb") as f:
+            f.write(kare)
+        for x in sorted(os.listdir(d))[:-3 * 130]:      # bir yazdan fazlasi kalmaz
+            os.remove(os.path.join(d, x))
+
+    def bahce_paket(self, ozet, adlar):
+        """ozet.json + son gun, 1, 3, 7, 14, 30 gun onceki ogle kareleri -> BytesIO zip."""
+        d, buf, liste = os.path.join(os.path.dirname(self.dosya), "bahce_kare"), io.BytesIO(), []
+        ls = sorted(x for x in (os.listdir(d) if os.path.isdir(d) else []) if x.endswith(".jpg"))
+        gun = sorted({x[:10] for x in ls})
+        sec = {gun[-1 - i] for i in (0, 1, 3, 7, 14, 30) if i < len(gun)}
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            for x in ls:
+                if x[:10] in sec:
+                    z.write(os.path.join(d, x), x)
+                    liste.append({"dosya": x, "gun": x[:10], "kamera": adlar.get(x[11:-4], "?")})
+            z.writestr("ozet.json", json.dumps(dict(ozet, fotograflar=liste), ensure_ascii=False, indent=1))
+        buf.seek(0)
+        return buf
 
     def hemen(self, kameralar, adres):
         """Rapor oncesi taze kareler (en fazla 5 dk'da bir)."""

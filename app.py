@@ -37,6 +37,7 @@ from koy_telefon import KoyTelefon
 from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
 from webpush import WebPush
+from ajan_yazi import AjanYazi
 from rapor import Rapor, izinli_kamera
 from tanima import KameraIzci, Tanima
 
@@ -567,6 +568,10 @@ AYARLAR = [
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
     ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
+    ("mudur_bildirim", "Telefon", "Müdürün akşam özeti",
+     "Müdür ajan her akşam bütün ajanların yazdıklarını okur, tek özet olarak telefona yollar."),
+    ("bahce_bildirim", "Telefon", "Bahçıvanın önerileri",
+     "Haziran-eylül arası bahçıvan ajan çimde sararma görürse ya da sulamayı değiştirmek gerekirse telefona yazar."),
     ("odeme_bildirim", "Telefon", "Ödeme hatırlatmaları",
      "Notlar > Ödemelerim: vergi, sigorta, muayene, fatura son günü yaklaşınca sabah 09:00'da telefona bildirim."),
     ("koy_bos_akim", "İki ekran", "Köyde kimse yok ama akım çekiliyor",
@@ -11492,6 +11497,90 @@ def api_rapor_nobet():
     return jsonify(dict(NOBETCI.ozet(), acik=ayar("nobetci")))
 
 
+# --- Mudur ve bahcivan ajanlari (Mert 2026-12-30: "1'i yapalim ama diger ajanlar da rapor verecek", "bahcivan sadece
+# haziran temmuz agustos eylul"). Bilgiyi rapor anahtariyla okur, yazilarini geri gonderirler; hicbir seyi acip kapatamazlar.
+AJAN_YAZI = AjanYazi(DATA_DIR)
+MUDUR_EV = ("elektrik_koy", "elektrik_burgaz", "kesintiler", "kuyu", "zayif_piller", "yedek", "disk_bos", "cevrim_disi", "kumes_insan")
+
+
+def _mudur_gunler():
+    """Gun gun olcumler; birikir, boylece mudur zamanla neyin normal oldugunu bilir."""
+    out = collections.defaultdict(dict)
+    for ad, d in (("koy_kwh", koy_analizor()), ("burgaz_kwh", burgaz_analizor())):
+        with _energy_lock:
+            g = dict(((_energy_log.get(d["id"]) if d else None) or {}).get("days") or {})
+        for k, v in g.items():
+            out[k][ad] = round(v, 1)
+    kuyu = collections.defaultdict(float)
+    for x in (_load_json(_well_path()) or {}).get("runs", []):
+        kuyu[time.strftime("%Y-%m-%d", time.localtime(x["start"]))] += (x["end"] - x["start"]) / 60
+    for i in range(WELL_KEEP_DAYS):       # kaydi hic olmayan gun = calismadi
+        k = time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
+        out[k]["kuyu_dk"] = round(kuyu.get(k, 0), 1)
+    for k, v in ((_load_json(_pump_path()) or {}).get("days") or {}).items():
+        out[k]["hidrofor_sn"] = round(v.get("sec") or 0)
+    h = next((x for x in (_weather.get("data") or {}).get("days") or [] if x["date"] == time.strftime("%Y-%m-%d")), None)
+    if h:
+        out[h["date"]].update(en_soguk=h["min"], en_sicak=h["max"], yagis_mm=h.get("mm"))
+    return AJAN_YAZI.olcum(out)
+
+
+def _ajan_hava():
+    return [{k: x.get(k) for k in ("date", "min", "max", "rain", "mm", "wind")} for x in (_weather.get("data") or {}).get("days") or []]
+
+
+@app.route("/api/rapor/mudur")
+def api_rapor_mudur():
+    """Butun ajanlarin son yazdiklari + evin sayilari (resim yok, guvenlik bulgusu yok)."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    t0 = int(time.time()) - 86400
+    ev, gun = _rapor_ev(t0), _mudur_gunler()
+    ok, yn = _suluk_oku(), _load_json(YEDEK_NOT_PATH) or {}
+    s = lambda t: RAPOR.saat(t) if t else None   # noqa: E731
+    return jsonify(
+        simdi=simdi_tr().strftime("%Y-%m-%d %H:%M"),
+        kamera_raporlari=[{"tur": "gece" if r.get("tur") == "gece" else "gunduz", "saat": s(r["t"]), "ozet": r["ozet"],
+                           "maddeler": [{"metin": m["metin"], "onem": m.get("onem")} for m in r["maddeler"]]} for r in RAPOR.liste()[:4]],
+        kanarya=ok and {"saat": s(ok[-1]["t"]), "suluklar": [{k: x.get(k) for k in ("ad", "yuzde", "emin")} for x in ok[-1]["suluklar"]]},
+        yedek_notu={"saat": s(yn.get("t")), "not": yn.get("not")},
+        bahcivan=[dict(x, saat=s(x["t"])) for x in AJAN_YAZI.yazilar("bahce")[:1]],
+        ev={k: ev.get(k) for k in MUDUR_EV}, garaj_kapi=[[s(t), n] for t, n in ((ev.get("garaj_kapi") or {}).get("olaylar") or []) if t >= t0],
+        gunler=dict(sorted(gun.items())[-45:]), hava=_ajan_hava(),
+        onceki_yazilar=[dict(x, saat=s(x["t"])) for x in AJAN_YAZI.yazilar("mudur")[:7]])
+
+
+@app.route("/api/rapor/bahce")
+def api_rapor_bahce():
+    """Bahcivan: cimlerin bugunku ve eski ogle kareleri (rapor.py bahce_kare) + hava, programlar, vana hareketleri -> zip."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    zones = [{"id": z.get("id"), "ad": z.get("name")} for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []]
+    vana = [[RAPOR.saat(x[0]), x[1], x[2], x[3]] for x in _kim_oku() if re.search("sula|vana|valf|valve|cim|musluk", _tr_ascii(x[1]))][-200:]
+    ozet = {"simdi": simdi_tr().strftime("%Y-%m-%d %H:%M"), "hava": _ajan_hava(), "bolgeler": zones, "programlar": _sprog_oku(), "vana_hareketleri": vana,
+            "gunler": dict(sorted(_mudur_gunler().items())[-21:]), "onceki_yazilar": [dict(x, saat=RAPOR.saat(x["t"])) for x in AJAN_YAZI.yazilar("bahce")[:7]]}
+    return send_file(RAPOR.bahce_paket(ozet, {re.sub(r"[^0-9a-zA-Z_]", "", c): a for c, a, _ in _tanima_kameralar()}), mimetype="application/zip", max_age=0)
+
+
+@app.route("/api/rapor/ajan-yaz", methods=["POST"])
+def api_rapor_ajan_yaz():
+    """{ajan: mudur|bahce, ozet, maddeler: [{metin, kim?, onem?}], bildir?: false}"""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    if (request.content_length or 0) > 20000:
+        return jsonify(error="Yazı çok uzun"), 413
+    b = request.get_json(silent=True)
+    try:
+        r = AJAN_YAZI.yaz(b)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    ajan = b["ajan"]
+    git = ayar(ajan + "_bildirim") and b.get("bildir") is not False
+    if git:
+        bildirim("Müdür" if ajan == "mudur" else "Bahçıvan", r["ozet"][:220], "ajan-" + ajan, sayfa=ajan)
+    return jsonify(ok=True, bildirim=bool(git), abone=len([x for x in PUSH.subs() if x.get("grup", "mert") == "mert"]))
+
+
 # --- Ajanlar sayfasi (Mert 2026-12-30), saatler ajanlar.py'de ------------------------------------------------------
 AJAN_IZ_PATH = os.path.join(DATA_DIR, "ajan_iz.json")
 
@@ -11521,10 +11610,15 @@ def api_telefon_ajanlar():
     for k in ("guvenlik", "durum"):
         if iz.get(k):
             son[k] = (iz[k], "Sonucu sohbete yazdı.")
+    mad = {}
+    for k in ("mudur", "bahce"):
+        y = AJAN_YAZI.yazilar(k)
+        if y:
+            son[k], mad[k] = (y[0]["t"], y[0]["ozet"]), y[:7]
     liste = []
     for a in ajanlar.ZAMANLI:
         t, yazi = son.get(a["id"], (None, ""))
-        liste.append(dict(ajanlar.durum(a, now, t), son=t, yazi=yazi))
+        liste.append(dict(ajanlar.durum(a, now, t), son=t, yazi=yazi, **({"yazilar": mad[a["id"]]} if a["id"] in mad else {})))
     n = NOBETCI.ozet()
     gun0 = int(simdi_tr().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     tus = [{"t": x[0], "ad": x[1], "acik": x[2], "kim": x[3]} for x in _kim_oku()[-400:]][::-1]
@@ -12115,7 +12209,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
