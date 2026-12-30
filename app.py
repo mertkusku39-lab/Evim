@@ -84,6 +84,7 @@ def tsend(device_id, code, value):
 
 
 app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 365  # telefon 1 yil hatirlasin
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False   # cerezi sadece sayfa acilisi yeniler: ayni anda giden isteklerin eski cerezi yenisini ezmesin
 load_config()
 
 # Aç/kapa icin denenecek kodlar (Tuya cihaz turune gore degisir)
@@ -585,6 +586,8 @@ AYARLAR = [
      "Pazartesi-Cuma sabah 07:00'de adında \"banyo\" geçen ısıtıcıyı açar, 07:07'de kapatır. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
     ("banyo_aksam", "Arka plan", "Banyo ısıtıcı · akşam 18:15-18:45 banyoda hareket olunca aç, 7 dk sonra kapat",
      "Her gün akşam 18:15 ile 18:45 arasında banyo hareket sensörü birini görürse (son 5 dakikada) adında \"banyo\" geçen ısıtıcıyı açar, 7 dakika sonra kapatır. Sensör bulunamazsa 18:15'te açar. Telefondaki kaydırmalı tuşla da açılıp kapanır. Varsayılan kapalı."),
+    ("giris_onay", "Arka plan", "Yeni cihaz girişine onay iste",
+     "Daha önce girmemiş bir telefon ya da bilgisayar PIN'i doğru yazsa bile bekler, telefonuna bildirim gelir, sen onaylamadan giremez. Kapalıyken sadece PIN yeter."),
     ("nobetci", "Arka plan", "Laptop nöbetçisi",
      "Laptopta ağa açık yeni bir kapı, kendiliğinden başlayan yeni bir kayıt, şüpheli program ya da dışarı çok fazla giden veri görülünce telefona bildirim. Sadece bakar, bir şeyi durdurmaz."),
     ("kettle_gece", "Arka plan", "Kettle gece koruması (01:00-07:00)",
@@ -1490,10 +1493,149 @@ def _komut_haber_son(yanit):
 
 
 # --- giris (PIN) -----------------------------------------------------------
+# Mert 2026-12-30: "bunlardan farkli bir cihazda girilmeye calisirsa onay istesin benden". PIN dogru olsa da taninmayan cihaz
+# bekler, Mert telefonundan (ya da evdeki tabletin Ayarlar sayfasindan) onaylar. Cihaz numarasi imzali cerezde durur; dosya
+# sadece liste ve silinenler icindir, kaybolursa kimse disarida kalmaz.
+CIHAZ_ESKI_SON = 1802638800       # 2027-02-15: onaydan once girmis cihazlar o gune kadar sayfayi acinca listeye kendiliginden girer
+CIHAZ_BEKLE = 600                 # onay istegi 10 dk gecerli
+_chz_lock = threading.Lock()
+_chz = {"d": None, "yaz": 0}
+_bekleyen = {}                    # istek no -> {"kod","tur","nereden","t","durum"}
+_bekle_iz = []                    # son 1 saatteki isteklerin zamani
+
+
+def _chz_oku():
+    if _chz["d"] is None:
+        d = _load_json(os.path.join(DATA_DIR, "cihazlar.json"))
+        d = d if isinstance(d, dict) else {}
+        _chz["d"] = {"liste": dict(d.get("liste") or {}), "iptal": list(d.get("iptal") or [])}
+    return _chz["d"]
+
+
+def _chz_yaz():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _save_json(os.path.join(DATA_DIR, "cihazlar.json"), _chz["d"])
+    _chz["yaz"] = time.time()
+
+
+def _chz_tur():
+    ua = request.headers.get("User-Agent") or ""
+    alet = ("iPhone" if "iPhone" in ua else "iPad" if "iPad" in ua else ("Android telefon" if "Mobile" in ua else "Android tablet") if "Android" in ua
+            else "Windows bilgisayar" if "Windows" in ua else "Mac" if "Macintosh" in ua else "Linux bilgisayar" if "Linux" in ua else "Bilinmeyen cihaz")
+    prog = next((a for k, a in (("; wv)", "uygulama içi"), ("SamsungBrowser", "Samsung tarayıcı"), ("Edg", "Edge"), ("OPR/", "Opera"), ("Firefox", "Firefox"), ("CriOS", "Chrome"),
+                                ("Chrome", "Chrome"), ("Safari", "Safari")) if k in ua), "")
+    return alet + (" · " + prog if prog else "")
+
+
+def _chz_sayfa():
+    return {"telefon": "Telefon uygulaması", "anne": "Annemlerin uygulaması", "burgaz": "Burgaz ekranı", "": "Köy ekranı", "secim": "Ekran seçimi",
+            "notlar": "Notlar", "dosyalar": "Dosyalarım"}.get(request.path.strip("/").split("/")[0])
+
+
+def _chz_ekle(eski=False):
+    """Bu cihazi listeye al, numarasini cereze yaz."""
+    no = os.urandom(8).hex()
+    with _chz_lock:
+        _chz_oku()["liste"][no] = {"tur": _chz_tur(), "ilk": int(time.time()), "son": int(time.time()), "eski": bool(eski), "sayfa": []}
+        _chz_yaz()
+    session.permanent = True
+    session["ok"], session["c"] = True, no
+
+
+def giris_var():
+    """Cihaz girmis ve silinmemis mi."""
+    if not session.get("ok"):
+        return False
+    no = session.get("c")
+    return no not in _chz_oku()["iptal"] if no else time.time() < CIHAZ_ESKI_SON
+
+
+def _chz_gorul():
+    """Sayfa acilisinda: cerezin suresini uzat, son gorulmeyi yaz, eski cihazi listeye al."""
+    if request.method != "GET" or request.path.startswith("/api/") or "text/html" not in (request.headers.get("Accept") or ""):
+        return
+    if not session.get("c"):
+        _chz_ekle(eski=True)
+    session.modified = True
+    with _chz_lock:
+        d, now = _chz_oku(), time.time()
+        x = d["liste"].get(session["c"])
+        yeni = x is None
+        if yeni:                   # dosya kaybolmus: cihaz gecerli, listeye geri gelsin
+            x = d["liste"][session["c"]] = {"tur": _chz_tur(), "ilk": int(now), "sayfa": []}
+        x["son"], x["nereden"], sy = int(now), "internet" if via_internet() else "ev ağı", _chz_sayfa()
+        if sy and sy not in x.setdefault("sayfa", []):
+            x["sayfa"], yeni = (x["sayfa"] + [sy])[-5:], True
+        if yeni or now - _chz["yaz"] > 600:
+            _chz_yaz()
+
+
+def _bekleyenler():
+    now = time.time()
+    with _chz_lock:
+        for k in [k for k, x in _bekleyen.items() if now - x["t"] > CIHAZ_BEKLE]:
+            _bekleyen.pop(k, None)
+        return [dict(x, id=k, sn=int(now - x["t"])) for k, x in _bekleyen.items() if x["durum"] == "bekliyor"]
+
+
+def _bekle_ac():
+    """Dogru PIN giren yeni cihaz icin onay istegi. Hata metni ya da None doner."""
+    now = time.time()
+    _bekleyenler()
+    if (_bekleyen.get(session.get("bekle")) or {}).get("durum") == "bekliyor":
+        return None
+    with _chz_lock:
+        _bekle_iz[:] = [t for t in _bekle_iz if now - t < 3600]
+        if len(_bekle_iz) >= 5:
+            return "Son 1 saatte çok fazla yeni cihaz denendi. Biraz sonra tekrar dene."
+        _bekle_iz.append(now)
+        no = os.urandom(8).hex()
+        dolu = {x["kod"] for x in _bekleyen.values()}
+        kod = next(k for k in iter(lambda: str(10 + int.from_bytes(os.urandom(2), "big") % 90), None) if k not in dolu)
+        x = _bekleyen[no] = {"kod": kod, "tur": _chz_tur(), "nereden": "internetten" if via_internet() else "ev ağından", "t": now, "durum": "bekliyor"}
+    session["bekle"] = no
+    bildirim("Yeni cihaz girmek istiyor", f"{x['tur']} · {x['nereden']} · kod {kod}. Sen değilsen Reddet'e bas.", "giris-onay", sayfa="cihaz")
+    return None
+
+
+@app.route("/api/telefon/cihazlar", methods=["GET", "POST"])
+def api_cihazlar():
+    if PIN and not giris_var():
+        return jsonify(error="Giriş gerekli"), 401
+    if request.method == "POST":
+        b = request.get_json(silent=True) or {}
+        islem, no = b.get("islem"), str(b.get("id") or "")
+        _bekleyenler()
+        with _chz_lock:
+            d = _chz_oku()
+            if islem in ("onay", "ret"):
+                x = _bekleyen.get(no)
+                if not x or x["durum"] != "bekliyor":
+                    return jsonify(error="Bu istek artık geçerli değil"), 409
+                x["durum"] = islem
+            elif islem == "sil" and no in d["liste"]:
+                if no == session.get("c"):
+                    return jsonify(error="Kullandığın cihazı buradan çıkaramazsın"), 400
+                d["liste"].pop(no)
+                d["iptal"].append(no)
+                _chz_yaz()
+            elif islem == "ad" and no in d["liste"]:
+                d["liste"][no]["ad"] = str(b.get("ad") or "").strip()[:30]
+                _chz_yaz()
+            else:
+                return jsonify(error="?"), 400
+    bek = _bekleyenler()
+    with _chz_lock:
+        lst = sorted((dict(x, id=k, ben=k == session.get("c")) for k, x in _chz_oku()["liste"].items()), key=lambda x: (not x["ben"], -x.get("son", 0)))
+    return jsonify(bekleyen=bek, liste=lst, acik=ayar("giris_onay"), simdi=int(time.time()))
+
+
 def login_required(fn):
     @wraps(fn)
     def wrapper(*a, **kw):
-        if PIN and not session.get("ok"):
+        if PIN and giris_var():
+            _chz_gorul()
+        elif PIN:
             if request.path.startswith("/api/"):
                 return jsonify(error="Giriş gerekli"), 401
             return redirect(url_for("login", next=request.full_path.rstrip("?")))
@@ -2658,16 +2800,35 @@ _login_fail = {"n": 0, "until": 0}   # yanlis PIN sayaci (tum istemciler icin or
 @app.route("/giris", methods=["GET", "POST"])
 def login():
     error = None
+    nxt = request.args.get("next", "")   # PIN'den sonra acilmak istenen sayfaya geri don (ornek /enerji-test)
+    sonra = nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index")
+    istek = _bekleyen.get(session.get("bekle"))
+    if istek and time.time() - istek["t"] > CIHAZ_BEKLE:
+        istek = None
+    if request.method == "GET" and request.args.get("bekle"):            # bekleme ekrani 3 sn'de bir sorar
+        durum = "tamam" if giris_var() else istek["durum"] if istek else "bitti"
+        if durum == "onay":
+            _bekleyen.pop(session.pop("bekle"), None)
+            _chz_ekle()
+            durum = "tamam"
+        elif durum in ("ret", "bitti"):
+            session.pop("bekle", None)
+        r = jsonify(durum=durum, git=sonra)
+        r.headers["Cache-Control"] = "no-store"
+        return r
     if request.method == "POST":
         now = time.time()
         if now < _login_fail["until"]:
             error = f"Çok fazla yanlış deneme. {int((_login_fail['until'] - now) // 60) + 1} dk sonra tekrar dene."
         elif hmac.compare_digest(request.form.get("pin", ""), PIN):
             _login_fail.update(n=0, until=0)
-            session.permanent = True
-            session["ok"] = True
-            nxt = request.args.get("next", "")   # PIN'den sonra acilmak istenen sayfaya geri don (ornek /enerji-test)
-            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index"))
+            if not ayar("giris_onay") or is_local() or giris_var():      # laptopun kendisi her zaman girer (kurtarma yolu)
+                if not giris_var() or not session.get("c"):
+                    _chz_ekle()
+                return redirect(sonra)
+            error = _bekle_ac()
+            if not error:
+                return redirect(request.full_path.rstrip("?"))           # bekleme ekrani (yenilemede PIN tekrar gonderilmesin)
         else:
             _login_fail["n"] += 1
             NOBETCI.yanlis_pin()
@@ -2677,7 +2838,8 @@ def login():
             else:
                 error = "PIN yanlış"
     nx = request.args.get("next", "")
-    return render_template("login.html", error=error, notlar=nx.startswith("/notlar"), dosyalar=nx.startswith("/dosyalar"))
+    bek = istek if request.method == "GET" and istek and istek["durum"] in ("bekliyor", "onay") else None
+    return render_template("login.html", error=error, kod=bek and bek["kod"], notlar=nx.startswith("/notlar"), dosyalar=nx.startswith("/dosyalar"))
 
 
 # --- ilk kurulum (sadece bu cihazin kendisinden) ------------------------------
@@ -2723,8 +2885,7 @@ def setup():
                 with open(CONFIG_PATH, "w", encoding="utf-8") as fh:
                     json.dump(new, fh, ensure_ascii=False, indent=2)
                 load_config()
-                session["ok"] = True
-                session.permanent = True
+                _chz_ekle()
                 return render_template("setup.html", done=True, count=count)
     return render_template("setup.html", error=error, form=request.form)
 
@@ -8726,7 +8887,7 @@ def api_move_code():
     if via_internet():
         return jsonify(error="Sadece ev ağından"), 403
     if request.method == "GET":      # tablet ekrani kodu gostermek icin sorar (kodu sadece kendi ekranina verir)
-        return jsonify(move=move_info() if is_local() or session.get("ok") or not PIN else None)
+        return jsonify(move=move_info() if is_local() or giris_var() or not PIN else None)
     if time.time() - _move["asked"] < 10:
         return jsonify(error="Biraz bekle"), 429
     _move.update(code=f"{random.SystemRandom().randint(0, 999999):06d}", exp=time.time() + 300, asked=time.time(), tries=0)
@@ -8804,7 +8965,7 @@ def page_backup():
         _move.update(code=None, exp=0)       # tek kullanimlik
     elif is_local():
         pass                                  # tabletin kendisi (Termux curl) her zaman alabilir
-    elif PIN and not session.get("ok"):
+    elif PIN and not giris_var():
         return redirect(url_for("login"))
     elif not PIN:
         return "Yedek sadece Evim'in çalıştığı cihazdan (ya da PIN koyunca) indirilebilir.", 403
@@ -8871,7 +9032,7 @@ def page_restore():
 @login_required
 def api_version():
     """Surum bilgisi. ?kontrol=1 ile GitHub'da yeni surum var mi bakar."""
-    out = {"version": current_version(), "new": False, "running": RUNNING_HEAD}
+    out = {"version": current_version(), "new": False, "running": RUNNING_HEAD, "bekleyen": len(_bekleyenler())}
     if request.args.get("kontrol") and os.path.isdir(os.path.join(HERE, ".git")):
         if git("fetch", "-q", "origin").returncode == 0:
             behind = git("rev-list", "--count", "HEAD..@{u}").stdout.strip()
@@ -11360,7 +11521,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/static/cihazlar.js", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

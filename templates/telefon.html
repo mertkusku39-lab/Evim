@@ -700,6 +700,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="sw" id="sw_komut_bildirim" role="switch" onclick="komutTap('komut_bildirim')"></div>
       </div>
     </div>
+    <div class="card" id="cihazKart"></div>
     </div>
     <!-- Mert 2026-12-19: Fonlar sekmesi (TEFAS fiyatlari, adetler sadece laptopta) -->
     <div class="pg" id="pg-fon">
@@ -880,6 +881,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 </div>
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
+<script src="/static/cihazlar.js?v=1"></script>
 <script src="/static/salon-pin.js?v=1"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -901,7 +903,7 @@ async function ping() {
     const r = await fetch("/api/surum", { cache: "no-store" });
     if (r.status === 401) { location.href = "/giris?next=/telefon"; return; }
     n.className = "net ok"; n.querySelector("span").textContent = web ? "Bağlı · internet" : uzak ? "Bağlı · Tailscale" : "Bağlı · ev Wi-Fi";
-    const c = (await r.json()).running;
+    const j = await r.json(), c = j.running; if (j.bekleyen && pushAbone && window.Cihazlar) Cihazlar.sor();
     if (surum0 && c && c !== surum0 && !mesgul()) { location.reload(); return; }
     surum0 = surum0 || c;
   } catch (e) { n.className = "net bad"; n.querySelector("span").textContent = "Evim'e ulaşılamıyor"; }
@@ -1692,6 +1694,7 @@ let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi ca
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
   p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat"].includes(p) ? p : "ana";
   const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
+  if (p === "oto" && window.Cihazlar) Cihazlar.ciz($("cihazKart"));
   if (p === "fon") setTimeout(loadFon, 30);
   if (p === "sul") setTimeout(loadSul, 30);
   kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
@@ -1705,10 +1708,12 @@ function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); 
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => sayfa(b.dataset.p));
+function cihazGit() { if (window.Cihazlar) Cihazlar.sor(true); }   // "yeni cihaz" bildirimi
+if (location.hash === "#cihaz") { history.replaceState(null, "", "#ana"); setTimeout(cihazGit, 300); }
 let rapGit = location.hash === "#rapor";   // rapor bildirimi: Kameralar sekmesinde rapora kaydir
 if (rapGit) history.replaceState(null, "", "#kam");
 sayfa(location.hash.slice(1) || (function () { try { return localStorage.telSayfa; } catch (e) { return ""; } })());
-window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
+window.addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "cihaz") { history.replaceState(null, "", "#ana"); h = "ana"; cihazGit(); } if (h === "rapor") { rapGit = true; h = "kam"; history.replaceState(null, "", "#kam"); rapYukle(); } if (h && $("pg-" + h) && !$("pg-" + h).classList.contains("show")) sayfa(h); });   // bildirimden #kam acilisi
 function otoDot() { $("otoDot").classList.toggle("show", !!((sg && sg.on) || (banyo && (banyo.on || banyo.aksam)) || (ket && ket.on))); $("bbDot").classList.toggle("show", !!(tn && tn.bebek_on)); }
 setInterval(otoDot, 2000);
 function sor(q, evet) {

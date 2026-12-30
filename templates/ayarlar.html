@@ -38,7 +38,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="top"><a class="back" href="/secim">← Ekran seçimi</a><h1>Ayarlar · Uyarılar ve kurallar</h1></div>
 <div class="note">Kapattığın uyarı iki tablette de en geç 1 dakika içinde gösterilmez olur. Yeni bir kural istersen sohbetten yaz, buraya eklenir.</div>
 <div class="msg" id="err" style="color:#ffd6d6;font-weight:600;margin-bottom:8px"></div>
+<div class="grp"><div class="row" style="display:block;cursor:default" id="cihazKart"></div></div>
 <div id="list"><div class="msg">Yükleniyor…</div></div>
+<script src="/static/cihazlar.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -64,6 +66,7 @@ async function toggle(key) {
   } catch (e) { x.on = !x.on; render(); $("err").textContent = "Kaydedilemedi, tekrar dene"; setTimeout(() => { $("err").textContent = ""; }, 4000); }
 }
 load();
+Cihazlar.ciz($("cihazKart")); setInterval(() => Cihazlar.ciz($("cihazKart")), 15000);
 // 10 dk dokunulmazsa ekran secimine don (oradan Burgaz ekran koruyucusuna gecer)
 let lastTouch = Date.now();
 ["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));

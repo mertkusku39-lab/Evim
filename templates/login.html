@@ -21,15 +21,42 @@
   input { width:100%; font-size:28px; letter-spacing:8px; text-align:center; padding:14px; border-radius:14px; border:0; margin:16px 0; }
   button { width:100%; font-size:18px; padding:14px; border-radius:14px; border:0; background:#f59e0b; color:#111; font-weight:600; }
   .err { color:#fca5a5; }
+  .bek { width:100%; max-width:320px; text-align:center; } .bek p { color:#c3cad6; line-height:1.45; margin:8px 0; }
+  .kod { font-size:64px; font-weight:700; letter-spacing:6px; color:#f59e0b; margin:18px 0 6px; }
+  .bek a { display:none; margin-top:18px; font-size:18px; padding:14px; border-radius:14px; background:#f59e0b; color:#111; font-weight:600; text-decoration:none; }
 </style>
 </head>
 <body>
-<form method="post">
+{% if kod %}<div class="bek">
+  <h1>{{ 'Dosyalarım' if dosyalar else 'Notlar' if notlar else 'Evim' }}</h1>
+  <div id="bas">Onay bekleniyor</div>
+  <div class="kod" id="kod">{{ kod }}</div>
+  <p id="alt">Bu cihaz ilk kez giriyor. Mert telefonundan onaylayınca kendiliğinden açılır.</p>
+  <a id="tekrar" href="">PIN'e dön</a>
+</div>
+<script>
+(function () {
+  var y = location.pathname + location.search, zaman;
+  document.getElementById("tekrar").href = y;
+  function bitti(b, a) { document.getElementById("bas").textContent = b; document.getElementById("alt").textContent = a; document.getElementById("kod").style.display = "none"; document.getElementById("tekrar").style.display = "block"; }
+  function sor() {
+    fetch(y + (location.search ? "&" : "?") + "bekle=1", { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.durum === "tamam") { location.replace(j.git); return; }
+      if (j.durum === "ret") { bitti("Giriş reddedildi", "Bu cihazın girmesine izin verilmedi."); return; }
+      if (j.durum === "bitti") { bitti("Süre doldu", "10 dakika içinde onay gelmedi. PIN'i yeniden yazınca tekrar sorulur."); return; }
+      zaman = setTimeout(sor, 3000);
+    }).catch(function () { zaman = setTimeout(sor, 5000); });
+  }
+  sor();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && zaman) { clearTimeout(zaman); zaman = 0; sor(); } });
+})();
+</script>
+{% else %}<form method="post">
   <h1>{{ 'Dosyalarım' if dosyalar else 'Notlar' if notlar else 'Evim' }}</h1>
   <div>PIN kodunu gir</div>
   <input name="pin" type="password" inputmode="numeric" autofocus>
   {% if error %}<div class="err">{{ error }}</div>{% endif %}
   <button type="submit">Giriş</button>
-</form>
+</form>{% endif %}
 </body>
 </html>
