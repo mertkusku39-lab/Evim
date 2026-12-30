@@ -11367,7 +11367,7 @@ def api_rapor_yaz():
         r = RAPOR.yaz(request.get_json(silent=True))
     except ValueError as e:
         return jsonify(error=str(e)), 400
-    bildirim("Sabah raporu" if r["tur"] == "gece" else "Akşam raporu", r["ozet"][:180], "rapor", sayfa="rapor")
+    bildirim("Gece raporu" if r["tur"] == "gece" else "Gündüz raporu", r["ozet"][:180], "rapor", sayfa="rapor")
     return jsonify(ok=True, abone=len([x for x in PUSH.subs() if x.get("grup", "mert") == "mert"]))
 
 

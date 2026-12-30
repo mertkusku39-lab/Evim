@@ -756,7 +756,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     <div class="card kat" id="rapKart" data-k="rap" style="display:none">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
         <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></span>
-        <div class="tx"><div class="nm" id="rapAd">Akşam raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <div class="tx"><div class="nm" id="rapAd">Gündüz raporu</div><div class="sub" id="rapZaman"></div></div><span class="yeni" style="display:none"></span><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="kic">
       <div class="rapo" id="rapOzet"></div>
@@ -926,7 +926,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="toast" id="toast"></div>
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/cihazlar.js?v=1"></script>
-<script src="/static/ajanlar.js?v=2"></script>
+<script src="/static/ajanlar.js?v=3"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -2335,7 +2335,7 @@ async function suYukle() {
 suYukle(); setInterval(suYukle, 300000); document.addEventListener("visibilitychange", suYukle);
 // Mert 2026-12-25: aksam raporu; saatli satira dokununca o anin kaydi acilir
 let RAP = [], rapI = 0;
-const rapAd = r => r.tur === "gece" ? "Sabah raporu" : "Akşam raporu";   // Mert 2026-12-25: sabah 10'da gece raporu da gelir
+const rapAd = r => r.tur === "gece" ? "Gece raporu" : "Gündüz raporu";   // Mert 2026-12-25: sabah 10'da gece raporu da gelir
 const rapSaat = t => new Date(t * 1000).toTimeString().slice(0, 5);
 function rapCiz() {
   const r = RAP[rapI]; $("rapKart").style.display = r ? "" : "none"; if (!r) return;
