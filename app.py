@@ -10036,7 +10036,8 @@ def _koy_canli_kare(cid, ad, kare, bulunan):
         KCANLI.insanlar("bahce", bulunan)
         KCANLI.arabalar(kare, IZCI.zayif)
         d = KCANLI.sakla()
-        if {k: y["renk"] for k, y in d.items()} != {k: y["renk"] for k, y in _kcanli_son["d"].items()}:
+        oz = lambda q: {k: y["renk"] if isinstance(y, dict) else y for k, y in q.items()}   # noqa: E731  "ic" sozluk degil: renk ya da None
+        if oz(d) != oz(_kcanli_son["d"]):
             _kcanli_son["d"] = d
             _save_json(KCANLI_PATH, d)
     elif _kumes_kam(ad):
