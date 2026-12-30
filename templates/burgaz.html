@@ -1210,6 +1210,79 @@ function bzCamDev() {
     || cams.find(d => d.site === "Lüleburgaz ev") || null;
 }
 function bzCamBtn() { const d = bzCamDev(); $("camBtn").style.display = d ? "" : "none"; }
+/* Hizli yol (Mert 2026-12-30 "biraz gec geliyor"): laptop kameranin yayinini kucuk parcalarla dogrudan verir.
+   Olmazsa eski yol (Tuya HLS) kendiliginden devreye girer. */
+let bzHizliBozuk = 0, bzHizliK = null, bzCamOlcT = null;
+const bzMS = () => window.MediaSource || window.ManagedMediaSource;
+const bzHizliOk = () => !!(bzMS() && window.fetch && window.ReadableStream && Date.now() - bzHizliBozuk > 600000);
+function bzCamOlc(yol, t0, geri) {
+  const ilk = Date.now() - t0; clearTimeout(bzCamOlcT);
+  bzCamOlcT = setTimeout(() => { if ($("bzCam").classList.contains("show"))
+    fetch("/api/kamera-olcum", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yol: yol, ilk_ms: ilk, geri_sn: geri() }) }).catch(() => {}); }, 15000);
+}
+function bzKodek(b) {   // ilk parcadan video/ses turu; {hazir, tur}
+  let s = ""; for (let i = 0; i < b.length && i < 8000; i++) s += String.fromCharCode(b[i]);
+  if (s.indexOf("moof") < 0) return null;
+  const hx = n => ("0" + n.toString(16)).slice(-2), a = s.indexOf("avcC"), h = s.indexOf("hvcC");
+  let v = "";
+  if (a > 0) v = "avc1." + hx(b[a + 5]) + hx(b[a + 6]) + hx(b[a + 7]);
+  else if (h > 0) v = "hev1.1.6.L" + b[h + 16] + ".B0";
+  return { tur: 'video/mp4; codecs="' + v + (s.indexOf("mp4a") > 0 ? ",mp4a.40.2" : "") + '"', v: v };
+}
+function bzHizli(d, t0) {
+  return new Promise(async function (bitir) {
+    const v = $("bzCamV"), st = $("bzCamSt"), kes = window.AbortController ? new AbortController() : null;
+    const k = bzHizliK = { dur: false, oynadi: false, kapat() { if (k.dur) return; k.dur = true; clearInterval(k.t); if (kes) kes.abort(); if (k.url) URL.revokeObjectURL(k.url); bitir("kapandi"); } };
+    const boz = () => { if (k.dur) return; const o = k.oynadi; k.dur = true; clearInterval(k.t); if (kes) kes.abort();
+      if (bzHizliK === k) bzHizliK = null;
+      v.onplaying = null; v.removeAttribute("src"); v.load();
+      if (o) { st.className = "bzlive"; st.textContent = "Yayın koptu, tekrar bağlanıyor…"; clearTimeout(bzCamT); bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) bzCamOpen(); }, 1000); }
+      else bitir("olmadi"); };
+    try {
+      let son = Date.now(), sb = null, ilk = [], sira = [];
+      k.t = setInterval(() => {
+        if (Date.now() - son > 16000 || (!k.oynadi && Date.now() - t0 > 22000)) return boz();
+        if (!sb || !v.buffered.length) return;
+        const uc = v.buffered.end(v.buffered.length - 1), bas = v.buffered.start(v.buffered.length - 1), geri = uc - v.currentTime;
+        if (v.currentTime < bas || geri > 4) v.currentTime = Math.max(bas, uc - 0.7);      // geride kaldi: canliya atla
+        else v.playbackRate = geri > 1.2 ? 1.12 : 1;
+        if (v.paused) v.play().catch(() => {});
+      }, 500);
+      const r = await fetch(`/kamera-hizli/${d.id}.mp4?t=${t0}`, kes ? { signal: kes.signal } : {});
+      if (k.dur) return;
+      if (r.status === 403) { k.dur = true; clearInterval(k.t); return bitir("pin"); }
+      if (!r.ok || !r.body) return boz();
+      const oku = r.body.getReader(), MS = bzMS();
+      const isle = () => {
+        if (k.dur || !sb || sb.updating) return;
+        try {
+          if (v.buffered.length && v.currentTime - v.buffered.start(0) > 30) return sb.remove(0, v.currentTime - 10);
+          if (sira.length) sb.appendBuffer(sira.shift());
+        } catch (e) { boz(); }
+      };
+      while (!k.dur) {
+        const x = await oku.read(); if (x.done) break;
+        son = Date.now();
+        if (sb) { sira.push(x.value); isle(); continue; }
+        ilk.push(x.value);
+        const b = new Uint8Array(ilk.reduce((n, y) => n + y.length, 0)); let n = 0; ilk.forEach(y => { b.set(y, n); n += y.length; });
+        const kd = bzKodek(b); if (!kd) continue;
+        if (!kd.v || !MS.isTypeSupported(kd.tur)) return boz();
+        const ms = new MS(); v.disableRemotePlayback = true;
+        k.url = v.src = URL.createObjectURL(ms);
+        await new Promise(o => ms.addEventListener("sourceopen", o, { once: true }));
+        if (k.dur) return;
+        sb = ms.addSourceBuffer(kd.tur); sb.addEventListener("updateend", isle); sb.addEventListener("error", boz);
+        v.onplaying = () => { if (k.oynadi) return; k.oynadi = true; clearTimeout(bzCamT); st.textContent = "Canlı"; st.className = "bzlive on";
+          bzCamOlc("hizli", t0, () => v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0); bitir("ok"); };
+        sira.push(b); isle();
+        bzCamSoundSet();
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); bzCamSoundSet.blocked = true; $("bzCamSnd").textContent = "Sesi aç"; $("bzCamSnd").classList.remove("on"); });
+      }
+      if (!k.dur) boz();
+    } catch (e) { boz(); }
+  });
+}
 async function bzCamOpen() {
   const d = bzCamDev(); if (!d) return;
   $("bzCam").classList.add("show"); $("bzCamName").textContent = d.name;
@@ -1219,6 +1292,13 @@ async function bzCamOpen() {
   clearTimeout(bzCamT); bzCamT = setTimeout(() => { if ($("bzCam").classList.contains("show")) { bzCamStop(); bzCamOpen(); } }, 9 * 60000);
   bzCamModeSet();
   if (!bzCamHD()) return bzCamOpenHafif(d);
+  const t0 = Date.now();
+  if (bzHizliOk()) {
+    const h = await bzHizli(d, t0);
+    if (h === "ok" || h === "kapandi") return;
+    if (h === "pin") { st.textContent = "PIN gerekli"; if (await salonPin()) return bzCamOpen(); return bzCamClose(); }
+    bzHizliBozuk = Date.now();   // olmadi: 10 dk eski yoldan
+  }
   try {
     const r = await (await fetch(`/api/kamera/${d.id}`)).json();
     if (r.pin) { st.textContent = "PIN gerekli"; if (await salonPin()) return bzCamOpen(); return bzCamClose(); }   // salon kamerasi: ikinci PIN
@@ -1226,14 +1306,14 @@ async function bzCamOpen() {
     if (!$("bzCam").classList.contains("show")) return;
     const v = $("bzCamV");
     const Hls = await tvLoadHls().catch(() => null);
-    if (Hls && Hls.isSupported()) { bzCamHls = new Hls({ maxBufferLength: 6, backBufferLength: 0 }); bzCamHls.loadSource(r.url); bzCamHls.attachMedia(v);
+    if (Hls && Hls.isSupported()) { bzCamHls = new Hls({ maxBufferLength: 6, backBufferLength: 0, liveSyncDurationCount: 2, startFragPrefetch: true }); bzCamHls.loadSource(r.url); bzCamHls.attachMedia(v);
       bzCamHls.on(Hls.Events.ERROR, (_, x) => { if (x.fatal) bzCamRetry("Yayın koptu, tekrar bağlanıyor…"); }); }
     else v.src = r.url;
     bzCamSoundSet();
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); bzCamSoundSet.blocked = true; $("bzCamSnd").textContent = "Sesi aç"; $("bzCamSnd").classList.remove("on"); });
     clearTimeout(bzCamW);
     bzCamW = setTimeout(() => { if (v.currentTime > 0) { st.textContent = "Canlı"; st.className = "bzlive on"; } else bzCamRetry("Görüntü gelmedi, tekrar deneniyor…"); }, 20000);
-    v.onplaying = () => { st.textContent = "Canlı"; st.className = "bzlive on"; };
+    v.onplaying = () => { st.textContent = "Canlı"; st.className = "bzlive on"; bzCamOlc("eski", t0, () => (bzCamHls && bzCamHls.latency) || 0); };
   } catch (e) { bzCamRetry("Açılamadı (" + e.message + "), tekrar deneniyor…"); }
 }
 // Mert: canli goruntu hep acik kalsin; koparsa ya da gelmezse 10 sn sonra yeniden baglan (Kapat'a basilana kadar)
@@ -1286,8 +1366,10 @@ function bzCamOpenHafif(d) {
 function bzCamStop() {
   clearTimeout(bzCamT); clearTimeout(bzCamW);
   const im = $("bzCamI"); im.onload = im.onerror = null; im.src = "data:,";
+  clearTimeout(bzCamOlcT);
+  if (bzHizliK) { bzHizliK.kapat(); bzHizliK = null; }
   if (bzCamHls) { bzCamHls.destroy(); bzCamHls = null; }
-  const v = $("bzCamV"); v.onplaying = null; v.removeAttribute("src"); v.load();
+  const v = $("bzCamV"); v.playbackRate = 1; v.onplaying = null; v.removeAttribute("src"); v.load();
 }
 function bzCamClose() { $("bzCam").classList.remove("show"); bzCamStop(); lastTouch = Date.now(); }
 // kamera acikken ekran koruyucu gelmesin
@@ -2376,7 +2458,7 @@ window.addEventListener("message", ev => {
 setInterval(() => { if ($("tvPlay").classList.contains("show")) lastTouch = Date.now(); }, 20000);
 tvLoad();
 </script>
-<script src="/static/salon-pin.js?v=1"></script>
+<script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/burgaz-neon.js?v=1229d"></script>
 </body>

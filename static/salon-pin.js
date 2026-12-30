@@ -7,12 +7,13 @@
     + ".spd{height:30px;margin:6px 0 8px;font-size:26px;line-height:30px;letter-spacing:9px;padding-left:9px}"
     + ".spt{display:grid;grid-template-columns:1fr 1fr 1fr;grid-gap:8px}.spt button{height:48px;font:inherit;font-size:20px;color:#eef3fa;background:rgba(255,255,255,.08);border:0;border-radius:13px;cursor:pointer}"
     + ".spt button:active{background:rgba(255,255,255,.2)}.spt .k{font-size:14px;color:#b9c6da}.spt .t{font-size:14px;font-weight:600;background:#3f7bf0}.spt button:disabled{opacity:.5}";
-  window.salonPin = function () {
+  window.salonPin = function (o) {   // o: {baslik, yazi, url, gelince(j)} baska bir is icin de PIN sorabilir
+    o = o || {};
     if (bekleyen) return bekleyen;
     bekleyen = new Promise(function (res) {
       if (!document.getElementById("spStil")) { const s = document.createElement("style"); s.id = "spStil"; s.textContent = stil; document.head.appendChild(s); }
-      kutu = document.createElement("div"); kutu.className = "spn"; kutu.setAttribute("role", "dialog"); kutu.setAttribute("aria-label", "Salon kamerası PIN");
-      kutu.innerHTML = '<div class="spk"><b>Salon kamerası</b><div class="spy">PIN gir</div><div class="spd"></div><div class="spt"></div><button class="spv" style="margin-top:10px;font:inherit;font-size:14px;color:#9fb0c9;background:none;border:0;padding:8px 20px;cursor:pointer">Vazgeç</button></div>';
+      kutu = document.createElement("div"); kutu.className = "spn"; kutu.setAttribute("role", "dialog"); kutu.setAttribute("aria-label", (o.baslik || "Salon kamerası") + " PIN");
+      kutu.innerHTML = '<div class="spk"><b>' + (o.baslik || "Salon kamerası") + '</b>' + (o.yazi ? '<div style="margin-top:6px;font-size:12px;line-height:1.4;color:#c3cfe2">' + o.yazi + '</div>' : '') + '<div class="spy">PIN gir</div><div class="spd"></div><div class="spt"></div><button class="spv" style="margin-top:10px;font:inherit;font-size:14px;color:#9fb0c9;background:none;border:0;padding:8px 20px;cursor:pointer">Vazgeç</button></div>';
       const y = kutu.querySelector(".spy"), d = kutu.querySelector(".spd"), t = kutu.querySelector(".spt");
       let p = "", mesgul = false;
       const ciz = function () { d.textContent = p.replace(/./g, "•"); };
@@ -22,8 +23,8 @@
         if (mesgul || !p) return;
         mesgul = true; yaz("Bakılıyor…");
         try {
-          const r = await fetch("/api/telefon/salon-pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: p }) }), j = await r.json();
-          if (r.ok && j.ok) return bit(true);
+          const r = await fetch(o.url || "/api/telefon/salon-pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: p }) }), j = await r.json();
+          if (r.ok && j.ok) { if (o.gelince) o.gelince(j); return bit(true); }
           yaz(j.error || "Olmadı", true);
         } catch (e) { yaz("Bağlantı yok", true); }
         p = ""; ciz(); mesgul = false;

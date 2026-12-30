@@ -18,7 +18,7 @@ import time
 
 PARCA_SN = 300
 DONUK_SN = 40             # dosya bu kadar sn buyumezse yayin donmus sayilir
-SAKLA_GUN = 7
+SAKLA_GUN = 5   # Mert 2026-12-30: 7 idi; yer simdilik laptop
 MIN_BOS_GB = 20
 KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")

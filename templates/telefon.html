@@ -847,6 +847,17 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="note" id="kiNote"></div>
       </div>
     </div>
+    <!-- Mert 2026-12-30: gecmis kayitlarin tumunu sil (PIN sorar) -->
+    <div class="card kat" data-k="khs">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode); khsYaz()">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+        <div class="tx"><div class="nm">Kamera kayıtları</div><div class="sub">Yer ve silme</div></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+        <div class="note" id="khsNot">Yükleniyor…</div>
+        <button id="khsBtn" onclick="khsSil()" style="width:100%;min-height:44px;margin-top:10px;font:inherit;font-size:14px;font-weight:600;color:#ff9d93;background:rgba(255,90,78,.13);border:1px solid rgba(255,120,108,.45);border-radius:13px;cursor:pointer">Geçmiş kayıtların tümünü sil</button>
+      </div>
+    </div>
     </div>
     <!-- Mert 2026-12-27: Burgaz kameralar (salon + bebek izleme) koyden ayri -->
     <div class="pg minik" id="pg-bkam">
@@ -916,7 +927,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/cihazlar.js?v=1"></script>
 <script src="/static/ajanlar.js?v=1"></script>
-<script src="/static/salon-pin.js?v=1"></script>
+<script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
 <script src="/static/ev-gorsel.js?v=24"></script>
@@ -1220,6 +1231,17 @@ async function kamAc(k, c) {
     v.onplaying = () => { st.textContent = "Canlı"; };
     v.play().catch(() => {});
   } catch (e) { st.textContent = "Açılamadı: " + e.message; p.classList.remove("gizli"); c.querySelector(".kd").classList.remove("on"); }
+}
+async function khsYaz(on) {
+  try {
+    const d = await (await fetch("/api/telefon/kayit-hepsi", { cache: "no-store" })).json();
+    if (d.error) throw 0;
+    $("khsNot").textContent = (on || "") + (d.en_eski ? "Laptopta " + String(d.gb).replace(".", ",") + " GB kayıt var, en eskisi " + new Date(d.en_eski * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) + ". " : "Geçmiş kayıt yok. ") + "En fazla " + d.gun + " gün saklanır, yer azalırsa eskiler daha erken silinir.";
+  } catch (e) { $("khsNot").textContent = on || "Kayıt bilgisi alınamadı."; }
+}
+async function khsSil() {
+  await salonPin({ baslik: "Tüm kayıtları sil", yazi: "Bütün köy kameralarının geçmiş kayıtları silinir, geri gelmez. Kameralar kaydetmeye devam eder.", url: "/api/telefon/kayit-hepsi",
+    gelince: j => { $("khsNot").textContent = "Silindi."; khsYaz(j.silinen + " kayıt silindi. "); } });
 }
 // Koydeki Xiaomi kameralar (Mert 2026-12-29): koy telefonundan gelir. Video bu telefonda acilmazsa birkac saniyede bir resim.
 async function xiAc(k, c) {
