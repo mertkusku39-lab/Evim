@@ -93,6 +93,30 @@
       + '<rect width="' + W + '" height="' + H + '" fill="url(#ajYer)"/>' + zemin + ust + SIRA.map(function (id, n) { return masa(id, n % 2 ? 146 : 6, 102 + Math.floor(n / 2) * 130); }).join("") + "</svg>";
   }
 
+
+  // ---- gercekci ofis: Blender resmi (static/ajan-ofis.jpg) + canli gozler, saat ve isim levhalari ----
+  var YER = {"aksam":{"l":[34.7,190.3,128.1,220.1],"g":[[75.2,127.5],[87.8,127.5]],"z":[109.3,116.5],"k":[29.7,96.2,133.1,227.3]},"gece":{"l":[152.0,190.3,244.6,220.1],"g":[[192.2,127.5],[204.8,127.5]],"z":[226.0,116.5],"k":[146.9,96.2,249.5,227.3]},"kanarya":{"l":[28.6,312.6,127.4,343.3],"g":[[71.5,245.9],[84.8,245.9]],"z":[107.5,234.0],"k":[23.3,213.0,132.7,350.6]},"foto":{"l":[152.7,312.6,250.5,343.3],"g":[[195.2,245.9],[208.5,245.9]],"z":[230.9,234.0],"k":[147.3,213.0,255.7,350.6]},"guvenlik":{"l":[21.9,449.8,126.7,481.2],"g":[[67.3,378.8],[81.4,378.8]],"z":[105.5,365.7],"k":[16.2,344.1,132.3,488.9]},"durum":{"l":[153.4,449.8,257.2,481.2],"g":[[198.6,378.8],[212.7,378.8]],"z":[236.4,365.7],"k":[147.8,344.1,262.7,488.9]},"nobet":{"l":[14.2,604.8,125.8,637.1],"g":[[62.6,528.8],[77.6,528.8]],"z":[103.3,514.5],"k":[8.1,492.3,131.8,645.0]},"tus":{"l":[154.3,604.8,264.8,637.1],"g":[[202.4,528.8],[217.4,528.8]],"z":[242.7,514.5],"k":[148.3,492.3,270.6,645.0]},"saat":[[189.5,79.0],[204.0,79.0],[189.6,66.5]]}, OH = 655.2;
+  function masa3(id) {
+    var a = AJ[id], h = hal(id), y = YER[id], r = a.renk, uyku = h.uyku && !h.calis, g = y.g, b = (g[1][0] - g[0][0]) / 13, my = (g[0][0] + g[1][0]) / 2, l = y.l, mx = (l[0] + l[2]) / 2 + 1.5, lh = l[3] - l[1];
+    var goz = g.map(function (q) { return uyku ? '<path d="M' + (q[0] - 3.6 * b) + " " + q[1] + "q" + 3.6 * b + " " + 3.4 * b + " " + 7.2 * b + ' 0" fill="none" stroke="' + r + '" stroke-width="' + 1.9 * b + '" stroke-linecap="round"/>'
+      : '<rect x="' + (q[0] - 2.3 * b) + '" y="' + (q[1] - 3.6 * b) + '" width="' + 4.6 * b + '" height="' + 7.2 * b + '" rx="' + 2.3 * b + '" fill="' + r + '"/>'; }).join("");
+    return '<g class="' + (h.calis ? "ajc" : "") + '" data-aj="' + id + '" role="button" aria-label="' + a.ad + ", " + h.yazi + '" style="cursor:pointer"><rect x="' + y.k[0] + '" y="' + y.k[1] + '" width="' + (y.k[2] - y.k[0]) + '" height="' + (y.k[3] - y.k[1]) + '" fill="transparent"/>'
+      + '<g filter="url(#ajIs)"><g class="' + (uyku ? "" : "ajg") + '">' + goz + "</g>" + (uyku ? "" : '<path d="M' + (my - 2.6 * b) + " " + (g[0][1] + 5.6 * b) + "q" + 2.6 * b + " " + 2.4 * b + " " + 5.2 * b + ' 0" fill="none" stroke="' + r + '" stroke-width="' + 1.4 * b + '" stroke-linecap="round"/>') + "</g>"
+      + (uyku ? '<g class="ajz" fill="#dfe6ff" font-weight="800"><text x="' + (y.z[0] - 3) + '" y="' + (y.z[1] + 9) + '" font-size="9">z</text><text x="' + (y.z[0] + 3) + '" y="' + (y.z[1] + 2) + '" font-size="12">z</text></g>' : "")
+      + '<text x="' + mx + '" y="' + (l[1] + lh * .40) + '" text-anchor="middle" font-size="10.4" font-weight="700" fill="#f4f6fc">' + a.ad + '</text><text x="' + mx + '" y="' + (l[1] + lh * .80) + '" text-anchor="middle" font-size="10.4" font-weight="700" fill="' + (h.calis ? "#4ade80" : h.yakin ? "#ffc46b" : "#b3c1e6") + '">' + h.yazi + "</text></g>";
+  }
+  function yuz3(id) {
+    var y = YER[id], gx = (y.g[0][0] + y.g[1][0]) / 2, b = (y.g[1][0] - y.g[0][0]) / 13, w = 74 * b;
+    return '<svg viewBox="' + (gx - w / 2) + " " + (y.g[0][1] - 29 * b) + " " + w + " " + w + '" width="56" height="56" style="border-radius:14px">' + '<image href="/static/ajan-ofis.jpg?v=1" width="280" height="' + OH + '" preserveAspectRatio="none"/>' + masa3(id) + "</svg>";
+  }
+  function ofis3() {
+    var d = trz(simdi()), dk = d.getUTCMinutes(), s = d.getUTCHours() % 12 + dk / 60, c = YER.saat[0], R = YER.saat[1][0] - c[0], RY = c[1] - YER.saat[2][1];
+    var ibre = function (aci, boy, kal, renk) { return '<path d="M' + c[0] + " " + c[1] + "L" + (c[0] + Math.sin(aci) * R * boy) + " " + (c[1] - Math.cos(aci) * RY * boy) + '" stroke="' + renk + '" stroke-width="' + kal + '" stroke-linecap="round"/>'; };
+    return '<svg viewBox="0 0 280 ' + OH + '" width="100%" style="display:block"><defs><filter id="ajIs" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><image href="/static/ajan-ofis.jpg?v=1" width="280" height="' + OH + '" preserveAspectRatio="none"/>'
+      + [0, 3, 6, 9].map(function (i) { var a = i * Math.PI / 6; return '<path d="M' + (c[0] + Math.sin(a) * R * .8) + " " + (c[1] - Math.cos(a) * RY * .8) + "L" + (c[0] + Math.sin(a) * R * .95) + " " + (c[1] - Math.cos(a) * RY * .95) + '" stroke="#333b52" stroke-width="1.2"/>'; }).join("")
+      + ibre(s * Math.PI / 6, .5, 2, "#1b2340") + ibre(dk * Math.PI / 30, .78, 1.3, "#d8452f") + SIRA.map(masa3).join("") + "</svg>";
+  }
+
   // ---- tus listesi ----
   var DIS = "Evim dışı", MERT = "Mert'in telefon uygulaması", OTO = ["Evim otomasyonu", "Rapor (kanarya lambası)"];
   var kimAd = function (k) { return k === DIS ? "Duvar tuşu, kumanda ya da Tuya" : k === MERT ? "Telefon uygulaması" : k; };
@@ -121,7 +145,7 @@
       else if (acik === "nobet") ic += sat("Son bakış", D.nobet.son ? once(Date.parse(D.nobet.son.replace(" ", "T") + ":00+03:00") / 1000) : "Henüz bakmadı");
       if (a.rapor && x.son) ic += '<button class="ajr2" data-r="1">Raporu aç</button>';
     }
-    kutu.innerHTML = '<div class="ajp" style="border-top-color:' + a.renk + '"><div class="ajh"><svg viewBox="26 0 60 72" width="44" height="52">' + masa(acik, 0, 0).replace(/<ellipse cx="64"[^>]*>/, "") + "</svg><b>" + a.ad + '<small class="' + (h.calis ? "c" : "") + '">' + h.yazi + '</small></b><button class="ajx" aria-label="Kapat">✕</button></div><div class="aji">' + ic + "</div></div>";
+    kutu.innerHTML = '<div class="ajp" style="border-top-color:' + a.renk + '"><div class="ajh">' + yuz3(acik) + "<b>" + a.ad + '<small class="' + (h.calis ? "c" : "") + '">' + h.yazi + '</small></b><button class="ajx" aria-label="Kapat">✕</button></div><div class="aji">' + ic + "</div></div>";
   }
   var kutu = document.createElement("div"); kutu.className = "alanOv"; kutu.id = "ajOv";
   function ac(id) { if (!D) return; acik = id; pencere(); kutu.classList.add("show"); }
@@ -137,7 +161,7 @@
     var el = document.getElementById("ajOfis"); if (!el || !D) return;
     var z = D.liste.filter(function (x) { return x.bit; }).sort(function (a, b) { return a.bit - b.bit; })[0], h = z && hal(z.id), l = satirlar(D.tus.filter(function (x) { return x.kim !== DIS && OTO.indexOf(x.kim) < 0; })).slice(0, 3);
     el.innerHTML = (z ? '<div class="card ajk1" data-aj="' + z.id + '" role="button"><span><small>' + (h.calis ? "Şu an çalışıyor" : "Sıradaki rapor · " + gun(z.bit) + " " + saat(z.bit)) + "</small>" + AJ[z.id].ad + '</span><b style="color:' + (h.calis ? "#4ade80" : AJ[z.id].renk) + '">' + (h.calis ? "Yazıyor" : kalan(z.bit - simdi())) + "</b></div>" : "")
-      + '<div class="ajo">' + ofis() + "</div>"
+      + '<div class="ajo">' + ofis3() + "</div>"
       + '<div class="card ajt" data-aj="tus" role="button"><div class="ajg2" style="margin-top:0">Son basılan tuşlar</div>' + (l.length ? l.map(satir).join("") : '<p class="ajn">Henüz kayıt yok.</p>') + '<div class="ajh2">Hepsini gör</div></div>';
   }
   document.addEventListener("click", function (e) { var m = e.target.closest && e.target.closest("#ajOfis [data-aj]"); if (m) ac(m.getAttribute("data-aj")); });
