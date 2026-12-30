@@ -4201,7 +4201,7 @@ def api_sulama_engel():
         if not any(c == kam for c, _ in _engel_kameralar()):
             return jsonify(error="Kamera bulunamadı"), 404
         if not v.get("insan") and not v.get("malzeme"):
-            return jsonify(error="İnsan ya da malzemeden birini seç"), 400
+            return jsonify(error="İnsan ya da eşyadan birini seç"), 400
         t, kare = _engel_cizim.get(kam, (0, None))
         try:
             ENGEL.kaydet(zid, kam, alan, v.get("insan"), v.get("malzeme"), v["en_cok"] if v.get("en_cok") in (30, 60, 120, 180) else 120, kare if time.time() - t < 900 else None)

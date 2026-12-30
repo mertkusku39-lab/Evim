@@ -164,12 +164,15 @@ class Engel:
                 refler = self._refler(v)
                 olcum = [self.olc(k, refler, v["alan"]) for k in kareler]
                 son["kare"] = kareler[-1]
-                son.update(karar(olcum, v["alan"], v["insan"], v["malzeme"], [b for x in v["ref"] for b in x.get("kutu") or []]))
+                bilinen = [b for x in v["ref"] for b in x.get("kutu") or []]
+                son.update(karar(olcum, v["alan"], v["insan"], v["malzeme"], bilinen))
+                # sadece insana (ya da esyaya) bakilsa da oburu alandayken cekilen kare bos hali diye ogrenilmez
+                bos = not karar(olcum, v["alan"], True, True, bilinen)["ne"]
                 o = olcum[-1]
                 son["gunduz"], son["olcu"] = o.get("gunduz"), [x.get("leke") for x in olcum] + [o.get("sinir")]
                 # bu isikta (gunduz / gece) ilk kez bakiliyor: karsilastiracak bos kare yok. Kimse / bilinen esya yoksa bu kare bos hali sayilir.
                 son["ilk"] = not o.get("ref")
-                if not son["ne"] and (son["ilk"] or (o.get("leke", 0) > .5 * o.get("sinir", 1e9))):
+                if bos and (son["ilk"] or (o.get("leke", 0) > .5 * o.get("sinir", 1e9))):
                     self.ogren(zid, kareler[-1], o)
             except Exception as e:  # noqa: BLE001
                 son["hata"] = str(e)[:120] or "görüntü alınamadı"

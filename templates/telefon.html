@@ -1417,6 +1417,10 @@ function soCiz() {
 }
 // ---- Calisma engeli (Mert 2026-12-30): bolge basina kamera, alan, insan / malzeme, en cok erteleme ----
 const EN_S = [[30, "30 dk"], [60, "1 saat"], [120, "2 saat"], [180, "3 saat"]];
+const EN_T = [["insan", "Sadece insan", "insan varsa", "Alanda insan varsa bekler. Eşyaya aldırmaz, sular."],      // Mert 2026-12-30: "insan oldugunda mi, esya oldugunda mi, ikisi de mi"
+  ["esya", "Sadece eşya", "eşya varsa", "Alanda eşya kalmışsa bekler. İnsana aldırmaz, sular."],
+  ["ikisi", "İkisi de", "insan ya da eşya varsa", "İnsan ya da eşya, hangisini görürse bekler."]];
+const enTur = e => EN_T[e.insan && e.malzeme ? 2 : e.insan ? 0 : 1];
 const enKam = id => (SO.kamera.find(k => k.id === id) || { ad: "kamera kapalı" }).ad;
 const enOner = z => {      // Mert 2026-12-30: Cim 1 = Evin kamelya girisi, Cim 2 = Kumes onu cimler
   const a = soAd(z).toLocaleLowerCase("tr"), w = /çim ?1/.test(a) ? "kamelya" : /çim ?2/.test(a) ? "kümes önü" : null, k = w && SO.kamera.find(k => k.ad.toLocaleLowerCase("tr").includes(w));
@@ -1427,14 +1431,14 @@ function enHtml() {
   return `<div class="enb">Çalışma engeli${SO.engel_acik ? "" : " · ayarlardan kapalı"}</div><div class="ena">Program saatinde kameraya bakar. Seçtiğin alanda biri ya da eşya varsa bekler, boşalınca sular.</div>` + SO.bolge.map(b => {
     const e = SO.engel[b.id];
     if (enEd && enEd.bolge === b.id) return enEdHtml(b);
-    return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + [e.insan && "insan", e.malzeme && "malzeme"].filter(Boolean).join(", ") + " · en çok " + soSure(e.en_cok) : "Engel yok, kameraya bakmaz"}</small></div>
+    return `<div class="sop"><div class="sox" role="button" data-e="${suEsc(b.id)}"><span>${suEsc(b.ad)}</span><small>${e ? suEsc(enKam(e.kam)) + " · " + enTur(e)[2] + " · en çok " + soSure(e.en_cok) : "Engel yok, kameraya bakmaz"}</small></div>
       <button class="enx" data-${e ? "d" : "e"}="${suEsc(b.id)}">${e ? "Dene" : "Ekle"}</button></div>`; }).join("");
 }
 function enEdHtml(b) {
   const e = enEd, var_ = !!SO.engel[b.id];
   return `<div class="soed"><div class="sob">${suEsc(b.ad)} · hangi kamera baksın</div><div class="soc">${SO.kamera.map(k => `<button data-k="${suEsc(k.id)}" class="${e.kam === k.id ? "on" : ""}">${suEsc(k.ad)}</button>`).join("") || "<small>Açık kamera yok</small>"}</div>
     <div class="sob">Nereye baksın</div><div class="soc"><button data-c="1" class="${e.alan ? "on" : ""}">${e.alan ? "Alan seçildi, değiştir" : "Kamerada alanı çiz"}</button></div>
-    <div class="sob">Ne görürse ertelesin</div><div class="soc"><button data-n="insan" class="${e.insan ? "on" : ""}">İnsan</button><button data-n="malzeme" class="${e.malzeme ? "on" : ""}">Malzeme</button></div>
+    <div class="sob">Ne görürse ertelesin</div><div class="soc">${EN_T.map(t => `<button data-n="${t[0]}" class="${enTur(e)[0] === t[0] ? "on" : ""}">${t[1]}</button>`).join("")}</div><div class="ena" style="margin:6px 0 0">${enTur(e)[3]}</div>
     <div class="sob">En çok ne kadar beklesin</div><div class="soc">${EN_S.map(([d, a]) => `<button data-m="${d}" class="${e.en_cok === d ? "on" : ""}">${a}</button>`).join("")}</div>
     <div class="soa">${var_ ? '<button data-j="sil" class="k">Kaldır</button>' : ""}<button data-j="vaz">Vazgeç</button><button data-j="kay" class="m">Kaydet</button></div></div>`;
 }
@@ -1445,7 +1449,7 @@ async function enIste(b) {
 function enBagla(her) {
   her("[data-e]", b => { const z = b.dataset.e, e = SO.engel[z]; soEd = null; enEd = e ? { bolge: z, kam: e.kam, alan: e.alan, insan: e.insan, malzeme: e.malzeme, en_cok: e.en_cok } : { bolge: z, kam: enOner(z), alan: null, insan: true, malzeme: true, en_cok: 120 }; soCiz(); });
   her("[data-k]", b => { if (enEd.kam !== b.dataset.k) { enEd.kam = b.dataset.k; enEd.alan = null; } soCiz(); });
-  her("[data-n]", b => { enEd[b.dataset.n] = !enEd[b.dataset.n]; b.classList.toggle("on"); });
+  her("[data-n]", b => { enEd.insan = b.dataset.n !== "esya"; enEd.malzeme = b.dataset.n !== "insan"; soCiz(); });
   her("[data-m]", b => { enEd.en_cok = +b.dataset.m; soCiz(); });
   her("[data-c]", () => { if (!enEd.kam) { toast("Önce kamerayı seç"); return; } enCiz(); });
   her("[data-j]", async b => {
