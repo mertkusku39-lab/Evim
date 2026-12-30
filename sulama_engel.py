@@ -69,7 +69,7 @@ def karar(olcumler, alan, insan=True, malzeme=True, bilinen=()):
 
 
 class Engel:
-    def __init__(self, klasor, yukle, yaz, kareler, olc):
+    def __init__(self, klasor, yukle, yaz, kareler, olc, taze=None):
         """kareler(kamera) -> [jpeg, ...] (yeniden eskiye degil, sirayla); olc(jpeg, [bos jpeg], alan) -> isci cevabi"""
         self.klasor, self.yaz, self.kareler, self.olc = klasor, yaz, kareler, olc
         self.kilit = threading.RLock()
@@ -78,6 +78,8 @@ class Engel:
         self._yukle = yukle
         self.son = {}                          # bolge -> {"t", "ne", "ad", "kutu", "hata", "kare"}
         self.calisan = set()
+        self.taze = taze or kareler            # kamera -> su anki kare(ler): sulama surerken gecikmesin
+        self._onceki = {}                      # bolge -> (zaman, son olcum)
         self.izle = {}                         # sulama surerken insan var mi: bolge -> {"t", "ne", "ad", "kutu", "hata", "kare"}
 
     def _oku(self):
@@ -191,11 +193,15 @@ class Engel:
         with self.bak_kilit:
             son = {"t": time.time(), "ne": "", "ad": "", "kutu": None, "hata": "", "kare": None}
             try:
-                kareler = [k for k in self.kareler(v["kam"]) or [] if k][-3:]
-                if not kareler:
+                kare = ([k for k in self.taze(v["kam"]) or [] if k] or [None])[-1]
+                if not kare:
                     raise RuntimeError("görüntü yok")
-                son.update(karar([self.olc(k, [], v["alan"]) for k in kareler], v["alan"], True, False, [b for x in v["ref"] for b in x.get("kutu") or []]))
-                son["kare"] = kareler[-1]
+                # tek taze kare (laptop yorulmasin): cok eminse hemen, az eminse bir onceki bakista da gorulduyse insan sayilir
+                o, eski = self.olc(kare, [], v["alan"]), self._onceki.get(zid)
+                self._onceki[zid] = (son["t"], o)
+                once = eski[1] if eski and son["t"] - eski[0] < 25 else dict(o, ok=[])
+                son.update(karar([once, o], v["alan"], True, False, [b for x in v["ref"] for b in x.get("kutu") or []]))
+                son["kare"] = kare
             except Exception as e:  # noqa: BLE001
                 son["hata"] = str(e)[:120] or "görüntü alınamadı"
             self.izle[zid] = son

@@ -4155,7 +4155,7 @@ def _sprog_engel(p, zid, z, ar, now):
 
 # Mert 2026-12-30: "sulama varken biri gelirse ne yapar" -> bolgede secildiyse program sulamasi surerken de alana bakilir; insan
 # gorulurse su kapanir, alan art arda iki bakista bossa kalan sure tamamlanir. Elle acilan sulamaya karismaz.
-SIZLE_ARA, SIZLE_BOS_ARA = 30, 45      # sn: su akarken / durmusken bakis araligi
+SIZLE_ARA, SIZLE_BOS_ARA = 10, 45      # sn: su akarken / durmusken bakis araligi
 
 
 def _sizle_kontrol():
@@ -4256,11 +4256,23 @@ def _engel_kareler(kam):
     return kare_al(a, 3, sure=35)
 
 
+def _engel_taze(kam):
+    """Sulama surerken: Xiaomi kamerasinda hazir kareler 20-40 sn eski olabilir, kaydin sonundan simdiki kare okunur."""
+    sk = IZCI.surekli.get(kam)
+    yol = sk.yol_al() if hasattr(sk, "yol_al") else None
+    if yol:
+        from tanima import kuyruk_kare
+        jpg = kuyruk_kare(yol, sk.genislik)
+        if jpg:
+            return [jpg]
+    return _engel_kareler(kam)
+
+
 import ajanlar  # noqa: E402
 from sulama_engel import Engel  # noqa: E402
 ENGEL_PATH = os.path.join(DATA_DIR, "sulama_engel.json")
 ENGEL = Engel(os.path.join(DATA_DIR, "sulama_engel"), lambda: _load_json(ENGEL_PATH), lambda d: _save_json(ENGEL_PATH, d), lambda k: _engel_kareler(k),
-              lambda kare, ref, alan: TANIMA.istek({"mod": "engel", "alan": alan}, [kare, *ref]))
+              lambda kare, ref, alan: TANIMA.istek({"mod": "engel", "alan": alan}, [kare, *ref]), lambda k: _engel_taze(k))
 _engel_cizim = {}        # kamera -> (zaman, jpeg): alan cizilirken gosterilen kare, kaydedince bos hali olarak kullanilir
 
 
