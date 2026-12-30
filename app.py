@@ -3252,7 +3252,8 @@ def _burgaz_ev_resim():
     kapi = next((k for k in kapilar if "dis" in _tr_ascii(k["name"]) and "garaj" not in _tr_ascii(k["name"])), None) \
         or next((k for k in kapilar if "garaj" not in _tr_ascii(k["name"])), None)
     kombi = next((d for d in devs if "kombi" in ad[d["id"]]), None) or next((d for d in devs if d.get("category") == "wk"), None)
-    return {"v": burgaz3d_surum(), "isik": isik,
+    an = burgaz_analizor()
+    return {"v": burgaz3d_surum(), "isik": isik, "akim": an.get("current") if an and an.get("online") is not False else None,
             "kapi": kapi and ("yok" if not kapi["online"] else "acik" if kapi["open"] else "kapali"),
             "kombi": kombi and ("yok" if kombi.get("online") is False else "kapali" if not kombi.get("on") else "isitiyor" if kombi.get("heating") else "acik")}
 

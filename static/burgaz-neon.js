@@ -22,6 +22,7 @@
   // kettle: ayni tarzda cam surahi (Mert 2026-12-29); kaynarken su kizarir, kabarcik ve buhar cikar
   const KETIL = `<svg class="nkm" viewBox="0 0 44 58"><path class="nkw" d="M13 12 q3 -4 0 -8"/><path class="nkw nkw2" d="M20 12 q3 -4 0 -8"/><path class="nkw nkw3" d="M27 12 q3 -4 0 -8"/>
     <path class="nkc" d="M31 25h5a4.500 4.500 0 0 1 4.500 4.500v9a6 6 0 0 1-6 6h-1"/><path class="nkt2" d="M10 20h19a2 2 0 0 1 2 1.800l3 27a3 3 0 0 1-3 3.200H8a3 3 0 0 1-3-3.200l2-18-4-6.500a1 1 0 0 1 .9-1.500l4.300-.6A2 2 0 0 1 10 20z"/><path class="nksu" d="M9.300 34q5-3 10 0t11 0l1.600 14.500H7.700z"/><circle class="nkb" cx="14" cy="45" r="1.700"/><circle class="nkb nkb2" cx="20" cy="46" r="2"/><circle class="nkb nkb3" cx="26" cy="45" r="1.500"/><path class="nkc" d="M12 17h15M7 55.500h25"/></svg>`;
+  const SIMSEK = `<svg viewBox="0 0 10 14"><path d="M6 0L0 8h4l-1 6 7-9H5.500z"/></svg>`;
   const ik = k => `<svg class="ni" viewBox="0 0 24 24">${SEM[k]}</svg>`;
   const dg = (id, r, i, ad, tik) => `<button class="nb n${r}" id="${id}" onclick="${tik}">${ik(i)}<span><b>${ad}</b><small></small></span></button>`;
   const e = document.createElement("main"); e.id = "ne";
@@ -89,7 +90,7 @@
   resimler(); setInterval(resimler, 60000);
 
   /* ---- evin ustundeki etiketler: [ad, renk, sol, ust, hedef, cizgi (0 alttan, 1 ustten, 2 sagdan), cizgi kaymasi] ---- */
-  const ET = { salon: ["amb", 716, 322], yatak: ["yes", 560, 2], dis: ["yes", 346, 430, "dis", 1], ketil: ["gri", 300, 474, "ketil", 1], tv: ["gri", 708, 75, "tv", 3], hsalon: ["yes", 588, 452, "kamera", 1], hmutfak: ["gri", 44, 482, "mutfak", 1, 205], kombi: ["gri", 14, 340, "kombi", 0], klima: ["gri", 700, 158, "klima", 0], banyo: ["gri", 204, 4, "bpriz", 2], bfan: ["gri", 380, 4, "bfan", 2], bhar: ["gri", 30, 45, "bhar", 2] };
+  const ET = { salon: ["amb", 716, 322], yatak: ["yes", 560, 2], dis: ["yes", 346, 430, "dis", 1], ketil: ["gri", 300, 474, "ketil", 1], tv: ["gri", 708, 75, "tv", 3], hsalon: ["yes", 588, 452, "kamera", 1], hmutfak: ["gri", 44, 482, "mutfak", 1, 205], kombi: ["gri", 14, 340, "kombi", 0], klima: ["gri", 700, 158, "klima", 0], akim: ["cam", 398, 322], banyo: ["gri", 204, 4, "bpriz", 2], bfan: ["gri", 380, 4, "bfan", 2], bhar: ["gri", 30, 45, "bhar", 2] };
   Object.keys(ET).forEach(k => { const [r, x, y] = ET[k], d = document.createElement(k === "tv" ? "button" : "div"); d.className = "net n" + r; d.id = "net_" + k; d.hidden = true; d.style.left = x + "px"; d.style.top = y + "px"; $("ns").appendChild(d); });
   $("net_tv").onclick = () => tvOff();
   function cizgi() {
@@ -124,6 +125,8 @@
     const kd = kettleDev(), kv = kd && kd.online && kd.on, kay = kv && kd.power > 100, w = kv && typeof kd.power === "number" ? " · " + Math.round(kd.power) + " W" : "";
     const ks = !kd ? "Priz bulunamadı" : !kd.online ? "Çevrim dışı" : kay ? "Kaynatıyor" + w : kv ? "Açık" + w : "Kapalı";
     alt("nketb", ks); sinif("nketb", "nkya", kv); sinif("nketb", "nkis", kay); etiket("ketil", kd ? `${KETIL}Kettle<b>${ks.toLocaleLowerCase("tr-TR").replace(/ w$/, " W")}</b>` : ""); renkKur("ketil", kv ? "tur" : "gri"); sinif("net_ketil", "nkya", kv); sinif("net_ketil", "nkis", kay);
+    // Mert 2026-12-30: evin cektigi akim, dis kapinin yanindaki sigorta kutusunun yerinde, ufak
+    const an = bzAnalyzer(); etiket("akim", an && an.online && an.current != null ? SIMSEK + num(an.current, 1) + " A" : "");
     const cd = kombiDev(), cv = cd && cd.online && cd.on, cs = !cd ? "Bulunamadı" : !cd.online ? "Çevrim dışı" : !cd.on ? "Kapalı" : cd.heating ? "Isıtıyor" : "Açık";
     alt("nkomb", cs); sinif("nkomb", "nkya", cv); sinif("nkomb", "nkis", cv && cd.heating); etiket("kombi", cd ? `${KOMBI}Kombi<b>${cs.toLocaleLowerCase("tr-TR")}</b>` : ""); renkKur("kombi", cv ? "tur" : "gri"); sinif("net_kombi", "nkya", cv); sinif("net_kombi", "nkis", cv && cd.heating);
     // Mert 2026-12-30: klima ve banyo prizi yalniz durum yazar, dokununca bir sey acmaz

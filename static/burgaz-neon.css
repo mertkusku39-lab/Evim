@@ -54,6 +54,7 @@ html.neon body>.err{position:fixed;left:50%;bottom:8px;transform:translateX(-50%
 #nciz{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}#nciz path{stroke:#f3f6fb;stroke-width:1.2;fill:none;opacity:.6}#nciz circle{fill:#f3f6fb}
 #ne .net{position:absolute;display:flex;align-items:center;height:33px;padding:0 11px;border-radius:9px;background:rgba(22,31,48,.92);box-shadow:inset 0 0 0 1px rgba(150,185,235,.3);font-size:15px;white-space:nowrap}
 #ne .net b,#ne .net span{margin-left:7px}#ne .net b{font-weight:600}#ne .net span{color:#b4c0d3}#ne .net i{width:8px;height:8px;margin-right:7px;border-radius:50%;background:rgb(var(--n));box-shadow:0 0 7px rgb(var(--n))}
+#ne #net_akim{height:21px;padding:0 6px;border-radius:7px;font-size:12.500px;font-weight:600;background:rgba(22,31,48,.82);color:rgb(var(--n))}#ne #net_akim svg{width:7px;height:10px;margin-right:4px;fill:currentColor}
 #ne .net.nka{background:rgb(196,38,56);box-shadow:inset 0 0 0 1.5px #ff8d98,0 0 18px rgba(255,70,90,.7)}#ne .net.nka span{color:#fff}#ne .net.nka i{background:#fff;box-shadow:none}
 #ne .nam{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;padding:0;background:none;display:grid;place-items:center}
 #ne .nam span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(20,28,43,.78);box-shadow:inset 0 0 0 1.5px rgba(var(--n),.75);color:rgb(var(--n));transition:.3s}#ne .nam svg.ni{width:17px;height:17px}
