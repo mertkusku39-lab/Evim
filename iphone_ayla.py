@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+import traceback
 
 FOTO, VIDEO, CANLI, AYNI = "Fotoğraflar", "Videolar", "Canlı foto parçaları", "Aynısı olanlar"
 KLASORLER = (FOTO, VIDEO, CANLI, AYNI)
@@ -375,12 +376,24 @@ def kablodan_geldi(veri, sha, disk="/mnt/evim-disk"):
     return os.path.isfile(p) and os.path.getsize(p) == y[1]
 
 
+def _iz(veri, **v):
+    """Son turun izi (veri/iphone_ayla_iz.json): dongu durursa nerede ve neden durdugu disaridan gorulsun."""
+    try:
+        _yaz(os.path.join(veri, "iphone_ayla_iz.json"), {"t": int(time.time()), **v})
+    except OSError as e:
+        print("iphone_ayla iz:", e)
+
+
 def dongu(veri, acik=lambda: True):
     time.sleep(60)
     while True:
         try:
-            if acik():
+            a = bool(acik())
+            _iz(veri, acik=a, adim="basladi" if a else "kapali")
+            if a:
                 bir_kez(veri)
+                _iz(veri, acik=a, adim="bitti")
         except Exception as e:  # noqa: BLE001
             print("iphone_ayla:", e)
+            _iz(veri, adim="hata", hata=type(e).__name__, yer=[f"{x.name}:{x.lineno}" for x in traceback.extract_tb(e.__traceback__)][-4:])
         time.sleep(60 if (_json(os.path.join(veri, "iphone_ayla.json")) or {}).get("durum") == "izin" else 600)

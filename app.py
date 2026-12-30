@@ -10979,6 +10979,7 @@ def _rapor_ev(t0):
     ekle("koy_telefon", lambda: {**KOY_TELEFON.durum(), "tani": KOY_TELEFON.d.get("tani")})
     ekle("iphone_yarim", lambda: _load_json(os.path.join(DATA_DIR, "iphone_yarim.json")))
     ekle("iphone_ayla", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla.json")))
+    ekle("iphone_ayla_iz", lambda: _load_json(os.path.join(DATA_DIR, "iphone_ayla_iz.json")))
     if request.args.get("xidene") in XIAOMI_AD:
         _xiaomi_dene(request.args["xidene"])
     ekle("xiaomi_dene", lambda: dict(_xi_dene))
