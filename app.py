@@ -585,6 +585,8 @@ AYARLAR = [
      "Köyde bir saattir kimse yokken ve sulama kapalıyken hidrofor 5 dakikadan uzun çalışırsa haber verir, 3 dakika sonra kapatır. Kapalıyken sadece haber verir."),
     ("kuyu_bekci", "Arka plan", "Müdür kaçakta kuyuyu kapatsın",
      "Köyde bir saattir kimse yokken depo normalin iki katı sürede dolmazsa ya da doluyken kuyu durmazsa haber verir, 3 dakika sonra kapatır. Normal süreyi kendi öğrenir."),
+    ("don_bekci", "Arka plan", "Müdür donda hidroforu ve kuyuyu kapatsın",
+     "Hava 20 dakika boyunca 0° ve altındayken köyde bir saattir kimse yoksa haber verir, 3 dakika sonra ikisini de kapatır. Kendisi açmaz, don geçince haber verir."),
     ("mudur_bildirim", "Telefon", "Müdürün akşam özeti",
      "Müdür ajan her akşam bütün ajanların yazdıklarını okur, tek özet olarak telefona yollar."),
     ("bahce_bildirim", "Telefon", "Bahçıvanın önerileri",
@@ -4549,7 +4551,8 @@ def _su_adim():
     biri, goz = _su_biri(devs, now)
     kuyu = _su_cihaz("kuyu", devs)
     o = {"sulama": acik, "belirsiz": belirsiz, "biri": biri, "goz": goz, "dolu": depo,
-         "yetki": {"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci")}}
+         "hava": (_weather["data"] or {}).get("temp") if now - _weather["time"] < 2700 else None,
+         "yetki": {"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci")}}
     for h, d, alan in (("hidrofor", p, "pump"), ("kuyu", kuyu, "well")):
         ac = bool(d and d.get("online") is not False)
         o[h] = {"acik": ac and _su_tus(d)[1], "calisiyor": d[alan].get("running") if ac else None}
@@ -4573,15 +4576,16 @@ def api_telefon_su_bekci():
     """{ne: hidrofor | kuyu, is: yetki, on} yetkiyi ver / al; {is: kalsin} uyari varken kapatma; {is: ac} mudurun kapattigini geri ac."""
     b = request.get_json(silent=True) or {}
     ne, now = b.get("ne"), time.time()
-    if ne not in ("hidrofor", "kuyu"):
+    if ne not in ("hidrofor", "kuyu") and not (ne == "don" and b.get("is") == "yetki"):
         return jsonify(error="?"), 400
     if b.get("is") == "yetki":
         kayit = _load_json(_ayar_path()) or {}
-        kayit["su_bekci" if ne == "hidrofor" else "kuyu_bekci"] = bool(b.get("on"))
+        kayit[{"hidrofor": "su_bekci", "kuyu": "kuyu_bekci", "don": "don_bekci"}[ne]] = bool(b.get("on"))
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_ayar_path(), kayit)
         if not b.get("on"):
-            SU_BEKCI.iptal(ne)
+            for h in ("hidrofor", "kuyu") if ne == "don" else (ne,):
+                SU_BEKCI.iptal(h, ne == "don")
     elif b.get("is") == "kalsin":
         SU_BEKCI.kalsin(ne, now)
     elif b.get("is") == "ac":
@@ -4599,7 +4603,7 @@ def api_telefon_su_bekci():
 
 def _su_durum():
     return dict(SU_BEKCI.durum(time.time()), biri=_su_iz.get("biri") or None, goz=_su_iz["goz"], cihaz={h: _su_iz.get(h) for h in ("hidrofor", "kuyu")},
-                yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci")})
+                yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci")})
 
 
 # --- Arabam: arabadaki Samsung SmartTag (Mert 2026-12-31), smarttag.py -----------------------------------------

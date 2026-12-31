@@ -97,17 +97,18 @@
     var kutular = ["hidrofor", "kuyu"].map(function (h) {
       var u = s.uyari[h], k = s.kesildi[h], b = function (is, y) { return '<button data-su="' + h + "." + is + '">' + y + "</button>"; };
       return u ? '<div class="ajsu">' + u.baslik + ". " + ADI[h] + " " + (u.kalan > 5 ? kalan(u.kalan) + " içinde kapatacağım." : "kapatıyorum.") + b("kalsin", "Kapatma, açık kalsın") + "</div>"
-        : k ? '<div class="ajsu">' + ADI[h] + " kapattım (" + gun(k.t) + " " + saat(k.t) + "). " + k.baslik + ", kontrol etmeden açma." + b("ac", ADI[h] + " aç") + "</div>" : ""; }).join("");
+        : k ? '<div class="ajsu">' + ADI[h] + " kapattım (" + gun(k.t) + " " + saat(k.t) + "). " + k.baslik + (k.don ? ", su lazım olunca aç." : ", kontrol etmeden açma.") + b("ac", ADI[h] + " aç") + "</div>" : ""; }).join("");
     var yet = function (h, y) { return '<label class="ajsy"><span>' + ADI[h] + " kapatma yetkisi<small>" + (s.yetki[h] ? y : "Yetkisi yok, sadece haber verir.") + '</small></span><button data-su="' + h + '.yetki" role="switch" aria-label="' + ADI[h] + ' kapatma yetkisi" aria-checked="' + !!s.yetki[h] + '" class="ajsw' + (s.yetki[h] ? " on" : "") + '"><i></i></button></label>'; };
     var hal2 = function (h) { var c = s.cihaz[h]; return !c || !c.online ? "çevrim dışı" : s.calisiyor[h] ? "çalışıyor" : c.fis ? "bekliyor" : "kapalı"; };
     return kutular + yet("hidrofor", "Köyde kimse yok, sulama kapalı ama hidrofor 5 dakikadır çalışıyorsa önce haber verir, 3 dakika sonra kapatır.") + yet("kuyu", "Köyde kimse yokken depo dolmuyorsa ya da taşıyorsa önce haber verir, 3 dakika sonra kapatır.")
+      + '<label class="ajsy"><span>Donda kapatma yetkisi<small>' + (s.yetki.don ? "Hava 0° ve altındayken köyde kimse yoksa ikisini de kapatır. Yukarıdaki yetkiler de açık olmalı." : "Yetkisi yok, donda bir şey yapmaz.") + '</small></span><button data-su="don.yetki" role="switch" aria-label="Donda kapatma yetkisi" aria-checked="' + !!s.yetki.don + '" class="ajsw' + (s.yetki.don ? " on" : "") + '"><i></i></button></label>'
       + '<div class="ajdt"><small>Suyun durumu</small><span>Hidrofor ' + hal2("hidrofor") + (s.hidrofor_sn != null ? ", normalde " + say(s.hidrofor_sn) + " çalışıp duruyor" : "") + ".<br>Kuyu " + hal2("kuyu") + (s.kuyu_dk ? ", depo normalde " + s.kuyu_dk + " dakikada doluyor." : ". Dolum süresini öğreniyor, " + s.dolum + " / 3 dolum gördü.")
       + "<br>Köyde son insan izi: " + (s.biri ? once(s.biri) : "bilinmiyor") + "." + ["hidrofor", "kuyu"].map(function (h) { return s.izin[h] ? "<br>" + ADI[h] + " " + gun(s.izin[h]) + " " + saat(s.izin[h]) + "'a kadar kapatmayacak." : ""; }).join("") + "</span></div>";
   }
   function suBas(x) {
     var h = x.split(".")[0], is = x.split(".")[1];
     var git = function () { return fetch("/api/telefon/su-bekci", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ne: h, is: is, on: !D.su.yetki[h] }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error(j.error); D.su = j.su; if (acik) pencere(); ciz(); }).catch(function (e) { if (typeof toast === "function") toast(e.message || "Olmadı"); }); };
-    if (is === "ac" && typeof sor === "function") { kutu.classList.remove("show"); sor((h === "kuyu" ? "Kuyu" : "Hidrofor") + " açılsın mı? Boruyu kontrol ettin mi?", "Evet, aç").then(function (v) { kutu.classList.add("show"); if (v) git(); }); } else git();
+    if (is === "ac" && typeof sor === "function") { kutu.classList.remove("show"); sor((h === "kuyu" ? "Kuyu" : "Hidrofor") + " açılsın mı?" + ((D.su.kesildi[h] || {}).don ? "" : " Boruyu kontrol ettin mi?"), "Evet, aç").then(function (v) { kutu.classList.add("show"); if (v) git(); }); } else git();
   }
   // mudurun / bahcivanin yazisi: ozet + maddeler (renk: bilgi hangi ajandan geldiyse)
   function yazi(y) {

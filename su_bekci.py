@@ -18,6 +18,8 @@ SIK_ADET, SIK_SN = 8, 3600   # saatte bu kadar kisa kisa devreye giriyorsa: sizi
 IZIN_SN = 6 * 3600       # "acik kalsin" / elle yeniden acma
 OGREN_DK = 60            # dolum suresi ogrenilmeden kuyu bu kadar calisirsa yalniz haber
 TASMA_SN = 600           # depo dolu gorundugu halde kuyu bu kadar daha calisiyorsa tasiyordur
+DON_C, DON_SN = 0, 1200  # Mert 2027-01-01 "don goruyorsa hidroforu ve kuyuyu kapatabilir": hava 20 dk boyunca 0 derece ve altinda
+DON_BITTI_C = 3          # bu dereceye cikinca o donluk izin / haber sifirlanir
 AD = {"hidrofor": "Hidrofor", "kuyu": "Kuyu"}
 ADI = {"hidrofor": "Hidroforu", "kuyu": "Kuyuyu"}
 
@@ -28,6 +30,7 @@ class SuBekci:
         self.cal = {"hidrofor": None, "kuyu": None}       # suren calisma
         self.uyari = {"hidrofor": None, "kuyu": None}     # {t, neden, metin, kes?, dene, deneme}
         self.acikti = {}
+        self.don_bas = self.don_son = None
         self.sulama_son, self.basla, self.d = 0, [], None
         self.cekilen, self.son_adim = 0, 0      # depo son dolu goruldugunden beri kac sn sulama yapildi
 
@@ -38,7 +41,7 @@ class SuBekci:
                     self.d = json.load(f)
             except (OSError, ValueError):
                 self.d = {}
-            for k in ("kesildi", "izin", "elle"):
+            for k in ("kesildi", "izin", "elle", "don"):
                 self.d.setdefault(k, {})
         return self.d
 
@@ -73,12 +76,16 @@ class SuBekci:
                     continue
                 if self.acikti.get(h) is False and o[h]["acik"]:     # kapaliyken acildi: bunu bir insan yapti
                     self.d["elle"][h] = int(now)
-                    if self.d["kesildi"].pop(h, None):
+                    k = self.d["kesildi"].pop(h, None)
+                    if k and k.get("don"):
+                        self.d["don"][h] = 1           # bu don bitene kadar bir daha kapatma
+                    elif k:
                         self.d["izin"][h] = int(now + IZIN_SN)
                     self.yaz()
                 self.acikti[h] = o[h]["acik"]
             biri = max([o["biri"] or 0, self.d["elle"].get("hidrofor") or 0])
             evde = now - biri < BIRI_SN
+            self._don(now, o, evde)
             if o["hidrofor"]["calisiyor"] is not None:
                 self._hidrofor(now, o, evde)
             if o["kuyu"]["calisiyor"] is not None:
@@ -139,6 +146,8 @@ class SuBekci:
         u = self.uyari[h]
         if u and u.get("kes"):
             return self._kes(h, now, o)
+        if u and u.get("don"):
+            return
         izin = now < (self.d["izin"].get(h) or 0)
         emin = o["goz"] and not o["belirsiz"] and not evde
         supheli = neden and o[h]["acik"] and not izin
@@ -163,9 +172,65 @@ class SuBekci:
                 "normal dolum süresini henüz öğreniyorum." if ogren else "kapatma yetkim yok." if emin else "köyde biri var, bir çeşme açık kalmış olabilir." if evde else
                 f"{o['belirsiz'][0]} çevrim dışı, açık mı bilmiyorum." if o["belirsiz"] else "kameralar ve sensörler cevap vermiyor, evde biri var mı göremiyorum."))
 
+    def _don(self, now, o, evde):
+        """Don varken koyde kimse yoksa ikisini de kapatir. o["hava"]: guncel derece (bilinmiyorsa None)."""
+        hava, D, K = o.get("hava"), self.d["don"], self.d["kesildi"]
+        if hava is not None:
+            self.don_bas = (self.don_bas or now) if hava <= DON_C else None
+            if hava >= DON_BITTI_C and D:
+                kapali = [h for h in AD if (K.get(h) or {}).get("don")]
+                D.clear()
+                self.yaz()
+                if kapali:
+                    self.bildir("Don geçti", f"Hava {round(hava)} derece. " + self._ikisi(kapali, AD) + " hâlâ kapalı, istersen Ajanlar > Müdür'den aç.")
+        don = bool(self.don_bas) and hava is not None and now - self.don_bas >= DON_SN and o["yetki"].get("don")
+        kapali = [h for h in AD if (K.get(h) or {}).get("don")]
+        if kapali and now - (o["biri"] or 0) < BIRI_SN and not D.get("geldi"):
+            D["geldi"] = 1
+            self.yaz()
+            self.bildir("Köyde biri var, su kapalı", self._ikisi(kapali, AD) + " don yüzünden kapalıydı. Su lazımsa Ajanlar > Müdür'den aç.")
+        L = [h for h in AD if (self.uyari[h] or {}).get("don") and not self.uyari[h].get("kes")]
+        if L:
+            if not don or evde or not o["goz"]:
+                for h in L:
+                    self.uyari[h] = None
+                self.bildir(self._ikisi(L, ADI) + " kapatmadım", "Vazgeçtim: " + ("köyde birini gördüm." if evde else "don geçti." if not don else "köyü göremiyorum."))
+                return
+            for h in L:
+                if not o[h]["acik"] or not o["yetki"][h]:
+                    self.uyari[h] = None
+                elif now - self.uyari[h]["t"] >= KES_SN:
+                    self.uyari[h].update(kes=now, deneme=0, dene=0)
+            return
+        L = [h for h in AD if o[h]["calisiyor"] is not None and o[h]["acik"] and o["yetki"][h] and not self.uyari[h] and not D.get(h) and now >= (self.d["izin"].get(h) or 0)]
+        if not don or evde or not L:
+            return
+        if not o["goz"]:
+            if not D.get("haber"):
+                D["haber"] = 1
+                self.yaz()
+                self.bildir("Köyde don var", f"Hava {round(hava)} derece, " + self._ikisi(L, AD).lower() + " açık. Kapatmadım: köyde biri var mı göremiyorum.")
+            return
+        for h in L:
+            self.uyari[h] = {"t": now, "baslik": "Köyde don var", "don": True}
+        D["var"] = 1
+        self.yaz()
+        self.bildir("Köyde don var", f"Hava {round(hava)} derece, köyde bir saattir kimse görünmedi. {KES_SN // 60} dakika içinde " + self._ikisi(L, ADI).lower() + " kapatacağım, istemezsen dokun.")
+
+    @staticmethod
+    def _ikisi(L, ad):
+        return ad[L[0]] + (" ve " + ad[L[1]].lower() if len(L) > 1 else "")
+
     def _kes(self, h, now, o):
         u = self.uyari[h]
-        if not o[h]["acik"]:
+        if not o[h]["acik"] and u.get("don"):
+            self.d["kesildi"][h] = {"t": int(now), "baslik": u["baslik"], "don": True}
+            self._ekle("kesimler", {"t": int(now), "ne": h, "baslik": u["baslik"]}, 30)
+            self.uyari[h] = None
+            if not any((x or {}).get("don") for x in self.uyari.values()):      # ikisi de bitince tek haber
+                L = [x for x in AD if (self.d["kesildi"].get(x) or {}).get("don") and now - self.d["kesildi"][x]["t"] < 900]
+                self.bildir(self._ikisi(L, ADI) + " kapattım", "Köyde don var. Köye gidince su için Ajanlar > Müdür'den açman gerekir.")
+        elif not o[h]["acik"]:
             self.d["kesildi"][h] = {"t": int(now), "baslik": u["baslik"]}
             self._ekle("kesimler", {"t": int(now), "ne": h, "baslik": u["baslik"]}, 30)
             self.uyari[h] = None
@@ -181,13 +246,18 @@ class SuBekci:
             u.update(dene=now, deneme=u["deneme"] + 1)
             self.kapat(h)
 
-    def iptal(self, h):
+    def iptal(self, h, don=False):
         with self.kilit:
-            self.uyari[h] = None
+            if not don or (self.uyari[h] or {}).get("don"):
+                self.uyari[h] = None
 
     def kalsin(self, h, now, acildi=False):
         with self.kilit:
-            self.oku()["izin"][h] = int(now + IZIN_SN)
+            don = (self.uyari[h] or self.oku()["kesildi"].get(h) or {}).get("don")
+            if don:
+                self.d["don"][h] = 1
+            else:
+                self.d["izin"][h] = int(now + IZIN_SN)
             if acildi:
                 self.d["kesildi"].pop(h, None)
             self.uyari[h] = None
@@ -197,7 +267,7 @@ class SuBekci:
         with self.kilit:
             d = self.oku()
             L = [x for x in d.get("calisma") or [] if not x["sulama"]]
-            return {"uyari": {h: {"kalan": max(0, int(u["t"] + KES_SN - now)), "baslik": u["baslik"]} for h, u in self.uyari.items() if u},
-                    "kesildi": d["kesildi"], "izin": {h: t for h, t in d["izin"].items() if t > now},
+            return {"uyari": {h: {"kalan": max(0, int(u["t"] + KES_SN - now)), "baslik": u["baslik"], "don": bool(u.get("don"))} for h, u in self.uyari.items() if u},
+                    "kesildi": d["kesildi"], "don_izin": [h for h in AD if d["don"].get(h)], "izin": {h: t for h, t in d["izin"].items() if t > now},
                     "calisiyor": {h: bool(c) for h, c in self.cal.items()}, "kuyu_dk": self.kuyu_normal(), "dolum": len(d.get("dolum") or []),
                     "hidrofor_sn": round(statistics.median(x["sn"] for x in L[-30:])) if len(L) >= 3 else None}
