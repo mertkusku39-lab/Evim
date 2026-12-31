@@ -2,7 +2,7 @@
 (function () {
   const g = id => document.getElementById(id), P = n => String(n).padStart(2, "0"), YER = { ev: "Evde", koy: "Köyde" };
   const k = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null;   // ekle: yeni favori yer {ad, lat, lon}
+  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null, zorla = null;   // ekle: yeni favori yer {ad, lat, lon}
   document.head.insertAdjacentHTML("beforeend", `<style>
 #arKart{padding:0;overflow:hidden;display:flex;align-items:stretch;cursor:pointer}#arKart .m{flex:0 0 104px;height:74px;background:#17202f;pointer-events:none}#arKart .y{padding:10px 14px;align-self:center;flex:1;min-width:0}
 #arKart .y b{font-size:15px}#arKart .y small{display:block;color:#a9b6ca;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#arKart .n{color:#5ff0a8}#arKart .u,#arSayfa .u{color:#ffb86b}
@@ -88,13 +88,14 @@
       ? `<div class="k" style="padding:12px 14px"><div class="p" style="margin:0 0 9px">Yıldız arabanın olduğu yerde. Başka yer için yukarıdaki haritada oraya dokun.</div><input id="arFad" maxlength="30" autocomplete="off" placeholder="Adı, örneğin İş yeri"><div class="yb" style="margin-top:10px"><button class="bt" data-is="favori">Kaydet</button><button class="bt s" data-vaz="1">Vazgeç</button></div></div>`
       : `<div class="yb"><button class="bt s" data-yeni="1">★ Favori yer ekle</button></div>`) + (D.favori.length ? '<div class="p" style="font-size:12.5px;color:#8e9bb0;margin-top:0">Zili açarsan araba oraya varınca haber gelir.</div>' : "");
   }
-  const giris = () => `<div class="p">${D.kopuk ? "Samsung girişi düştü, yeniden bağlamak gerekiyor. " : ""}Arabadaki SmartTag'ı görmek için Samsung hesabına bir kez girilir. Şifreni yalnız Samsung'un kendi sayfasına yazarsın.</div>
+  const SATIR = String.raw`a=document.documentElement.innerHTML.replace(/&amp;/g,"&").replace(/\\u0026|\\x26/gi,"&").replace(/\\\//g,"/").match(/ms-app:\/\/[^"'\s<>]+[?#][^"'\s<>]+/g)||[];b=a.find(x=>/[?&#]code=/.test(x));b?(copy(b),"KOPYALANDI"):"YOK "+a.length`;   // Samsung sayfasinin konsoluna: iki ms-app adresinden code= olani panoya kopyalar
+  const giris = () => `<div class="p">${D.kopuk ? "Samsung girişi düştü, yeniden bağlamak gerekiyor. " : ""}Arabadaki SmartTag, telefonun ve saatin için Samsung hesabına bir kez girilir. İzin yalnız evdeki laptopta durur. Şifreni yalnız Samsung'un kendi sayfasına yazarsın.</div>
     <div class="t">1. SAMSUNG'A GİR</div>${adres ? `<a class="bt" data-tek="1" href="${k(adres)}" target="_blank" rel="noopener noreferrer">Samsung sayfasını aç</a>` : '<button class="bt" data-is="giris">Giriş sayfasını hazırla</button>'}
-    <div class="t">2. ÇIKAN ADRESİ YAPIŞTIR</div><div class="p" style="margin-top:0">Giriş bitince çıkan, ms-app:// ile başlayan adres.</div><textarea id="arAdr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ms-app://…"></textarea><button class="bt" data-is="bitir">Bağla</button>`;
+    <div class="t">2. ÇIKAN ADRESİ YAPIŞTIR</div><div class="p" style="margin-top:0">Bilgisayarda: Samsung sayfası dönmeye başlayınca yenileme. Sağ tık, İncele, Console. Aşağıdaki satırı oraya yapıştır, Enter. KOPYALANDI yazınca buraya dön, kutuya yapıştır.</div><button class="bt s" data-satir="1" style="margin-bottom:10px">Satırı kopyala</button><textarea id="arAdr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ms-app://…"></textarea><button class="bt" data-is="bitir">Bağla</button>`;
   function ciz() {
     const e = g("arSayfa"); if (!e || !D || !acik) return;
     let h = mesaj ? `<div class="p u">${k(mesaj)}</div>` : "";
-    if (!D.bagli || D.kopuk) h += giris();
+    if (!D.bagli || D.kopuk || zorla) h += giris();
     else {
       if (D.etiketler.length > 1 && !D.etiket) h += '<div class="t">ARABADAKİ ETİKET HANGİSİ?</div><div class="yb">' + D.etiketler.map(x => `<button class="bt s" data-is="etiket" data-id="${k(x.id)}">${k(x.ad)}</button>`).join("") + "</div>";
       if (D.hata) h += `<div class="p u">${k(D.hata)}</div>`;
@@ -121,7 +122,7 @@
   }
   async function yukle(b) {
     try { D = await iste(b); mesaj = ""; if (D.adres) { adres = D.adres; } } catch (e) { if (b) mesaj = e.message || "Olmadı"; }
-    if (D) { kart(); ciz(); }
+    if (D) { kart(); ciz(); if (window.Konum) Konum.araba(); }
   }
   const alt = m => window.toast ? toast(m) : 0;
   document.addEventListener("click", o => {
@@ -140,6 +141,10 @@
   document.addEventListener("click", o => {   // Samsung baglantisi tek kullanimlik: acildiktan sonra yenisi hazirlansin
     if (o.target.closest && o.target.closest("#arSayfa a[data-tek]")) setTimeout(() => { adres = null; kap = ""; ciz(); }, 1500);
   });
+  document.addEventListener("click", o => {
+    const t = o.target.closest && o.target.closest("#arSayfa [data-satir]"); if (!t) return;
+    navigator.clipboard.writeText(SATIR).then(() => { t.textContent = "Kopyalandı, Console'a yapıştır"; }, () => alt("Kopyalanamadı"));
+  });
   document.addEventListener("click", async o => {
     const t = o.target.closest && o.target.closest("#arSayfa [data-is]"); if (!t || isde) return;
     const b = { is: t.dataset.is, id: t.dataset.id, yer: t.dataset.yer, ne: t.dataset.ne };
@@ -147,10 +152,10 @@
     if (b.is === "favori") { b.ad = g("arFad").value; b.lat = ekle.lat; b.lon = ekle.lon; }
     if (b.is === "favbil") b.on = !t.classList.contains("a");
     if (b.is === "bildirim") b.on = !D.bildirim[b.ne];
-    isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) adres = null; if (b.is === "favori") { if (mesaj) { alt(mesaj); mesaj = ""; } else ekle = null; } kap = ""; ciz();
+    isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) { adres = null; if (zorla) { const z = zorla; zorla = null; z(); } } if (b.is === "favori") { if (mesaj) { alt(mesaj); mesaj = ""; } else ekle = null; } kap = ""; ciz();
   });
-  window.Arabam = { goster(a) { acik = a; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
+  window.Arabam = { leaflet, veri: () => D && { d: D, yer: D.son ? favAd() || yerAd() : "" }, giris(sonra) { zorla = sonra; kap = ""; }, goster(a) { acik = a; if (!a) zorla = null; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
   yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });
-  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show"))) yukle(); }, 60000);
+  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show") || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !isde) yukle(); });
 })();

@@ -98,6 +98,7 @@ class SmartTag:
     def __init__(self, yol, bildir=None, istek=None):
         self.yol, self.bildir, self.s = yol, bildir or (lambda *a: None), istek or requests.Session()
         self.kilit, self.bekleyen, self.mesgul = threading.RLock(), None, threading.Lock()
+        self.izin = None                  # samsung_bul.Bul.izin_al: hesabin kalici izni burada degil orada saklanir
         try:
             with open(yol, encoding="utf-8") as f:
                 self.d = json.load(f)
@@ -205,12 +206,15 @@ class SmartTag:
                      "physical_address_text": b["cihaz"]}, "SmartThings anahtarı alınamadı")
         if not t.get("access_token") or not t.get("refresh_token"):
             raise Hata("SmartThings anahtarı alınamadı")
-        with self.kilit:   # hesabin ana anahtari (userauth_token) bilerek saklanmaz
+        with self.kilit:   # hesabin kalici izni (userauth_token) bu dosyaya yazilmaz
             self.bekleyen = None
             self.d.update(cihaz=b["cihaz"], sunucu=sunucu, uid=uid, anahtar=t["access_token"], yenile=t["refresh_token"], kopuk=False, hata=None)
             for k in ("uygulama", "st_uid"):
                 self.d.pop(k, None)
             self._yaz()
+
+        if self.izin:
+            self.izin(sunucu, ana, uid, ad, b["cihaz"])
 
     def _al(self, url, veri, mesaj):
         try:
@@ -528,6 +532,14 @@ class SmartTag:
             for k in ("son", "yer", "aday", "fav_yer", "fav_aday", "park", "durak"):
                 self.d.pop(k, None)
             self._yaz()
+
+    def yer_adi(self, k):
+        """Bir konumun kayitli adi (telefon ve saat icin): Evde / Köyde / favori yer."""
+        with self.kilit:
+            Y = [(uzaklik(k["lat"], k["lon"], y["lat"], y["lon"]) - ICERI, YERLER[ad]) for ad, y in (self.d.get("yerler") or {}).items()]
+            Y += [(uzaklik(k["lat"], k["lon"], f["lat"], f["lon"]) - FAV_ICERI, f["ad"]) for f in self.d.get("favori") or []]
+        Y = [y for y in Y if y[0] <= 0]
+        return min(Y)[1] if Y else None
 
     def durum(self):
         """Telefona giden: anahtar yok."""
