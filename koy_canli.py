@@ -25,6 +25,7 @@ GECE_N = 5               # karar icin ust uste bu kadar ayni bakis (~1 dk)
 AYRI = 0.055             # uzak taraftaki iki kutunun ortalari karenin bu kadarindan yakinsa ayni arabadir
 GECE_GECIS_SN = 240      # karanlikta: kapidan girdigi kesin goruldu ama yerindeki degisim anlasilamadiysa bu surede yerine konur
 GECIS_SN = 420           # kapidan gecen araba bu surede bir yerde gorunmezse goremedigimiz yerdedir
+ARA_VERDI = 240          # bu kadar bakilamadiysa (laptop kapandi, kamera koptu) arada kapi acilmis olabilir: "gunduz bostu" bilgisi gecersiz
 KAPI_SN = 900            # kapi kapandiktan sonra gelen araba yerine bu surede gecer
 
 # bahce karesi (0-1) -> dunya metresi (static/koy3d.js pr() ile ayni eksenler). Karsilikli dort nokta: tasli yolun kenari ve cimin uclari
@@ -87,6 +88,8 @@ class KoyCanli:
         self.bos, self.bos_yaz = dict(bos or {}), bos_yaz or (lambda k, kare: None)     # yer -> bos halinin siyah beyaz karesi
         self.g = {"mod": None, "ref": {}, "once": None, "say": {}, "kapi": {}, "cikti": 0, "not": {}}
         self.t_gunduz, self.sb_kare = 0, None
+        self.t_bakis = 0        # arabalara son bakis (yeniden baslasa da saklanir)
+        self.bos_eski = {}      # yer -> kac bakistir bos karesinin kontrol bolgesi tutmuyor (kamera oynamis)
 
     # ---- arabalar ----
     def _dagit(self, bulunan, W, H):
@@ -148,6 +151,9 @@ class KoyCanli:
         if now - self.t_arac < ARA:
             return
         self.t_arac = now
+        if self.t_bakis and now - self.t_bakis > ARA_VERDI:
+            self.t_gunduz = 0
+        self.t_bakis = now
         en = self._dagit(bulunan, W, H)
         kutular = [(en[k]["k"] if k in en else self.yerler[k]["kutu"]) for k in self.yerler]
         o = self.olc(kare, kutular, [self.yerler[k]["ref"] for k in self.yerler])
@@ -244,7 +250,10 @@ class KoyCanli:
                 if b["ref", a] is None or b["ref", a] >= AYNI or (durgun and not kapi_yeni):
                     g["ref"][a] = kare
                 # bos karesi yoksa: gunduzden beri kapi hic acilmadiysa ve gunduz bossa bu kare bostur
-                if mod == "sb" and a not in self.bos and not dolu and self.t_gunduz and son_kapi < self.t_gunduz - 180:
+                # Mert 2027-01-01: kamera oynayinca eski bos kare hic tutmuyordu, giden araba silinmedi: tutmayan kare de yenilenir
+                bosk = b.get(("bosk", a))
+                self.bos_eski[a] = self.bos_eski.get(a, 0) + 1 if bosk is not None and bosk < DURGUN and (b["ref", "kontrol"] or 0) >= 0.9 else 0
+                if mod == "sb" and (a not in self.bos or self.bos_eski[a] >= GECE_N) and not dolu and self.t_gunduz and son_kapi < self.t_gunduz - 180:
                     self._bos_ogren(a, kare)
             g["once"] = kare
             if g["cikti"] and now - g["cikti"] > 240:      # kayit "araba cikti" dedi ama yerlerde degisim gorulemedi: kapi tarafindaki gider
@@ -258,8 +267,15 @@ class KoyCanli:
                 g["cikti"] = 0
             self._bekleyen(now)
 
+    def bos_koy(self, kare):
+        """Araba yokken cekildigi gozle gorulmus siyah beyaz kare: iki yerin de bos hali olur."""
+        with self.kilit:
+            for a in YERLER:
+                self._bos_ogren(a, kare)
+
     def _bos_ogren(self, a, kare):
         self.bos[a] = kare
+        self.bos_eski[a] = 0
         self.bos_yaz(a, kare)
 
     def _gun_dogdu(self, now):
@@ -355,10 +371,11 @@ class KoyCanli:
 
     def sakla(self):
         with self.kilit:
-            return dict({k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"]} for k, y in self.yerler.items()}, ic=self.ic)
+            return dict({k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"]} for k, y in self.yerler.items()}, ic=self.ic, t_gunduz=int(self.t_gunduz), t_bakis=int(self.t_bakis))
 
     def yukle(self, d):
         self.ic = (d or {}).get("ic")
+        self.t_gunduz, self.t_bakis = (d or {}).get("t_gunduz") or 0, (d or {}).get("t_bakis") or 0
         for k, y in (d or {}).items():
             if k in self.yerler and isinstance(y, dict):
                 self.yerler[k].update(renk=y.get("renk"), kutu=y.get("kutu"), oy=y.get("oy") or [], t=y.get("t") or 0)
