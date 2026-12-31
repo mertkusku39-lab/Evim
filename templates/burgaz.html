@@ -328,6 +328,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(
 .tbat.ok{color:#7ee2a8}.tbat.mid{color:#ffd27a}.tbat.low{color:#ff8a8a}
 .saver{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;background:#0b0c12;color:#d9d4e0;cursor:pointer}
 .saver.show{display:block}
+.saver.kalk{opacity:0}
 .sv{position:absolute;text-align:center;transition:left 2s ease,top 2s ease}
 .svc{font-size:150px;font-weight:200;letter-spacing:-6px;line-height:1}
 .svd{font-size:22px;color:#8f879c;margin-top:4px}
@@ -1871,8 +1872,12 @@ const DAYS_TR = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cu
 const MONTHS_TR = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 ["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => {
   lastTouch = Date.now();
-  if (saverOn) { saverOn = false; $("saver").classList.remove("show"); }
+  if (saverOn) { saverOn = false; $("saver").classList.add("kalk"); svKaldir(2500); }
 }, true));
+// Mert 2027-01-01: uyandiran dokunus arkadaki dugmeye (TV kapat gibi) basiyordu: ortu hemen gorunmez olur ama parmak kalkana kadar yerinde durup dokunusu yutar
+let svT = 0;
+function svKaldir(ms) { clearTimeout(svT); svT = setTimeout(() => $("saver").classList.remove("show", "kalk"), ms); }
+["pointerup", "touchend", "keyup"].forEach(ev => document.addEventListener(ev, () => { if ($("saver").classList.contains("kalk")) svKaldir(450); }, true));
 function renderSaver() {
   if (!saverOn) return;
   const n = new Date();
@@ -1973,7 +1978,7 @@ function showWeekBz() {
 setInterval(() => {
   const busy = leave.end || $("ask").classList.contains("show") || $("lamp").classList.contains("show") || (typeof tvOpen === "function" && tvOpen() && $("tvPlay").classList.contains("show"));
   if (!saverOn && !busy && Date.now() - lastTouch > SAVER_MIN * 60000) {
-    saverOn = true; section = null; renderSections(); $("saver").classList.add("show"); renderSaver(); moveSaver();
+    saverOn = true; section = null; renderSections(); clearTimeout(svT); $("saver").classList.remove("kalk"); $("saver").classList.add("show"); renderSaver(); moveSaver();
   }
   renderSaver();
 }, 5000);
