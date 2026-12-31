@@ -181,7 +181,9 @@ class Bul:
         return "etiket" if "TAG" in t else "saat" if re.search("WATCH|WEAR|GEAR|FIT|RING", t) else "kulaklik" if "BUD" in t else "tablet" if "TAB" in t else "bilgisayar" if re.search("PC|BOOK", t) else "telefon"
 
     def _listele(self):
-        L = self._iste("device/getDeviceList.do", {}).get("deviceList")
+        ham = self._iste("device/getDeviceList.do", {})
+        L = ham.get("deviceList")
+        self.ham = ham
         if not isinstance(L, list):
             raise requests.RequestException("liste")
         with self.kilit:
@@ -203,6 +205,7 @@ class Bul:
                 return b
             if b["konum"] and b["konum"]["t"] > (c.get("son") or {}).get("t", 0):
                 c["son"] = b["konum"]
+            c["isler"] = [[str(o.get("oprnType")), str(o.get("oprnStsCd")), str(o.get("oprnResultCode"))] for o in (cevap.get("operation") if isinstance(cevap, dict) else None) or [] if isinstance(o, dict)][:8]
             if b["pil"] is not None:
                 c["pil"] = b["pil"]
             if b["konum"] or b["sifreli"]:
@@ -263,7 +266,18 @@ class Bul:
                 if son > t - 60 or b["bitti"].get("LOCATION", 0) > t - 60:
                     self.sorulan.pop(k, None)
 
-    ara = 4
+    ara, ham, sonuc = 4, None, None
+
+    def tani(self):
+        """Hangi cihaz neden gorunmuyor: yalniz tur kodlari, sayilar ve yaslar. Ad, kimlik, konum yok."""
+        def tur(x):
+            return {k: str(x[k])[:24] for k in ("deviceTypeCode", "deviceType", "osType", "dvceTypeCode") if x.get(k)}
+        with self.kilit:
+            h = self.ham or {}
+            return {"bagli": self.bagli(), "kopuk": bool(self.d.get("kopuk")), "hata": self.d.get("hata"), "mesgul": self.ag.locked(),
+                    "listeler": {k: [dict(tur(x), alanlar=sorted(x)) for x in v if isinstance(x, dict)] for k, v in h.items() if isinstance(v, list)}, "diger": sorted(k for k, v in h.items() if not isinstance(v, list)),
+                    "cihazlar": [{"tur": c["tur"], "gizli": bool(c.get("gizli")), "sifreli": c.get("sifreli"), "konum_yas_dk": c.get("son") and round((time.time() - c["son"]["t"]) / 60), "pil": c.get("pil") is not None, "soru_dk": c.get("soru") and round((time.time() - c["soru"]) / 60),
+                                  "isler": c.get("isler")} for c in (self.d.get("cihazlar") or {}).values()]}
 
     def gizle(self, kid, on):
         with self.kilit:
