@@ -1,0 +1,28 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isı pompası okuyucusu</title>
+<style>body{margin:0;font:15px/1.45 system-ui,sans-serif;background:linear-gradient(170deg,#1b2436,#0f1521 60%) fixed;color:#eef3fa;padding:16px 14px 40px}main{max-width:520px;margin:auto}h1{font-size:20px;margin:0 0 14px}a{color:#9fd0ff;text-decoration:none;font-weight:600}
+.k{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:13px 14px;margin:12px 0}.k b{display:block;font-size:16px;margin-bottom:3px}.k p{margin:0;color:#b9c5d6;font-size:14px}.i{color:#5ff0a8!important}.u{color:#ffb86b!important}
+input,button{font:inherit;box-sizing:border-box;border-radius:12px;padding:11px 13px}input{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;margin:8px 0 0}button{border:0;background:#4fa0ff;color:#08121f;font-weight:600;margin-top:10px;cursor:pointer}button:disabled{opacity:.45}</style></head><body><main>
+<p><a href="/telefon">‹ Evim</a></p><h1>Isı pompası okuyucusu</h1>
+<div class="k"><b>1. Kart</b><p id="usb">…</p></div>
+<div class="k"><b>2. Işık testi</b><p>Şeffaf verici ile siyah alıcının uçlarını 1 cm arayla karşı karşıya tut, sonra bas.</p><button id="bt" onclick="is({is:'test'},'t')">Dene</button><p id="t" style="margin-top:8px"></p></div>
+<div class="k"><b>3. Wi-Fi</b><p>Evin ve köyün Wi-Fi'ını ayrı ayrı ekle. Şifre laptopta saklanmaz, doğrudan karta yazılır.</p><input id="ad" placeholder="Wi-Fi adı" autocomplete="off" autocapitalize="off" maxlength="32"><input id="sf" type="password" placeholder="Şifresi" autocomplete="new-password" maxlength="63"><button id="bw" onclick="wifi()">Karta yaz</button><p id="w" style="margin-top:8px"></p></div>
+<div class="k"><b>4. Evim'e bağlantı</b><p id="e">…</p></div></main>
+<script>
+const g = i => document.getElementById(i); let mesgul = false;
+function yaz(i, t, s) { g(i).textContent = t; g(i).className = s || ""; }
+function ciz(d) {
+  const u = d.usb, h = u.hal === "hazir", dr = (u.durum || "").split("\t");
+  yaz("usb", u.yazi || "…", h ? "i" : u.hal === "hata" || u.hal === "izin" ? "u" : "");
+  g("bt").disabled = g("bw").disabled = !h || mesgul;
+  if (d.kart) { const s = d.kart.once, z = s < 90 ? "şimdi" : s < 5400 ? Math.round(s / 60) + " dakika önce" : Math.round(s / 3600) + " saat önce"; yaz("e", "Kart Evim'e " + z + " bağlandı. " + (d.kart.dil ? "Isı pompasıyla konuşuyor." : "Isı pompası henüz cevap vermiyor."), s < 300 ? "i" : "u"); }
+  else yaz("e", "Kart henüz bağlanmadı" + (h && dr[0] > 0 ? (dr[1] ? ", Wi-Fi'da: " + dr[1] : ", Wi-Fi'ı arıyor") : ""));
+}
+async function is(b, y) {
+  if (mesgul) return; mesgul = true; g("bt").disabled = g("bw").disabled = true; if (y) yaz(y, "Bekle…");
+  try { const r = await fetch("/api/telefon/isi-pompasi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }), j = await r.json(); if (!r.ok) throw new Error(j.error); if (y) yaz(y, j.yazi, j.iyi ? "i" : "u"); mesgul = false; ciz(j.durum); return true; } catch (e) { if (y) yaz(y, e.message || "Olmadı", "u"); }
+  mesgul = false;
+}
+async function wifi() { const a = g("ad").value.trim(); if (!a) return yaz("w", "Wi-Fi adını yaz", "u"); if (await is({ is: "wifi", ad: a, sifre: g("sf").value }, "w")) { g("ad").value = g("sf").value = ""; } }
+async function bak() { if (!mesgul) try { const r = await fetch("/api/telefon/isi-pompasi"); if (r.ok) ciz(await r.json()); } catch (e) { /* */ } }
+bak(); setInterval(bak, 3000);
+</script></body></html>
