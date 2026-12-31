@@ -2,7 +2,7 @@
 (function () {
   const g = id => document.getElementById(id), P = n => String(n).padStart(2, "0"), YER = { ev: "Evde", koy: "Köyde" };
   const k = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null;
+  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null;   // ekle: yeni favori yer {ad, lat, lon}
   document.head.insertAdjacentHTML("beforeend", `<style>
 #arKart{padding:0;overflow:hidden;display:flex;align-items:stretch;cursor:pointer}#arKart .m{flex:0 0 104px;height:74px;background:#17202f;pointer-events:none}#arKart .y{padding:10px 14px;align-self:center;flex:1;min-width:0}
 #arKart .y b{font-size:15px}#arKart .y small{display:block;color:#a9b6ca;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#arKart .n{color:#5ff0a8}#arKart .u,#arSayfa .u{color:#ffb86b}
@@ -16,11 +16,16 @@
 #arSayfa .k{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:4px 14px;margin-bottom:10px}#arSayfa .r{display:flex;align-items:center;font-size:14.5px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07)}#arSayfa .r:first-child{border:0}#arSayfa .r em{font-style:normal;margin-left:auto;color:#a9b6ca;font-size:13px}
 #arSayfa .sw{margin-left:auto;flex:0 0 42px;width:42px;height:24px;border:0;padding:0;border-radius:12px;background:#3b475c;position:relative;cursor:pointer}#arSayfa .sw.a{background:#3ad07a}#arSayfa .sw:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}#arSayfa .sw.a:after{left:21px}
 #arSayfa .p{font-size:14px;line-height:1.45;color:#c6d0df;margin:10px 2px}#arSayfa textarea{width:100%;box-sizing:border-box;height:84px;font:inherit;font-size:14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;padding:10px;margin:0 0 10px}
+#arSayfa .f{padding:4px 0}#arSayfa .fa{flex:1;min-width:0;display:flex;align-items:center;text-align:left;font:inherit;font-size:14.5px;color:#eef3fa;background:none;border:0;padding:6px 0;cursor:pointer}#arSayfa .fa i{font-style:normal;color:#ffc45e;font-size:18px;margin-right:10px}#arSayfa .fa span{min-width:0;overflow:hidden;text-overflow:ellipsis}#arSayfa .fa small{display:block;color:#a9b6ca;font-size:12px;margin-top:1px}#arSayfa .fa .n{color:#5ff0a8;font-weight:600}
+#arSayfa .fz{flex:0 0 40px;height:40px;border:0;background:none;color:#66738a;font-size:15px;cursor:pointer;padding:0}#arSayfa .fz svg{vertical-align:middle}#arSayfa .fz.a{color:#ffc45e}
+#arSayfa input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;padding:10px 12px}
+.arYil{color:#ffc45e;font-size:25px;line-height:26px;text-align:center;text-shadow:0 0 3px #000,0 1px 4px #000}.arYil.y{color:#fff;font-size:32px;line-height:32px}
 #arSayfa .yb{display:flex;flex-wrap:wrap;margin:0 -4px}#arSayfa .yb .bt{margin:0 4px 8px}</style>`);
   const once = t => { const d = Math.max(0, Math.round((D.simdi - t) / 60)); return d < 1 ? "şimdi görüldü" : d < 60 ? d + " dk önce görüldü" : d < 1440 ? Math.floor(d / 60) + " saat önce görüldü" : Math.floor(d / 1440) + " gün önce görüldü"; };
   const saat = t => { const x = new Date(t * 1000); return P(x.getHours()) + ":" + P(x.getMinutes()); };
   const gun = t => new Date(t * 1000).toDateString();
-  const yerAd = () => !D.son ? "Yeri bekleniyor" : D.yer ? YER[D.yer] : D.yerler.length === 2 ? "Yolda" : D.yerler.length ? "Başka yerde" : "Haritada";
+  const favAd = () => { const f = D.favori.find(x => x.id === D.fav_yer); return f && f.ad; };
+  const yerAd = () => !D.son ? "Yeri bekleniyor" : D.yer ? YER[D.yer] : favAd() ? k(favAd()) : D.yerler.length === 2 ? "Yolda" : D.yerler.length ? "Başka yerde" : "Haritada";
   const pil = p => p == null ? "" : p > 40 ? " · etiketin pili iyi" : p > 10 ? " · <span class=\"u\">etiketin pili az</span>" : " · <span class=\"u\">etiketin pili bitiyor</span>";
   function leaflet() {   // harita kodu sadece araba bagliyken iner
     return lf || (lf = new Promise((ok, no) => {
@@ -45,7 +50,15 @@
         H[id] = { el, h, i, c, m: "" + m };
       } else if (H[id].m !== "" + m) { H[id].m = "" + m; H[id].i.setLatLng(m); H[id].h.setView(m, H[id].h.getZoom()); if (H[id].c) { H[id].c.setLatLng(m); H[id].c.setRadius(D.son.hassas || 0); } }
       H[id].h.invalidateSize();
+      if (!kucuk) yildizlar(H[id]);
     }).catch(() => {});
+  }
+  function yildizlar(x) {   // kayitli yerler ve eklenmekte olan
+    const imza = JSON.stringify([D.favori, ekle && [ekle.lat, ekle.lon]]); if (x.y && x.yi === imza) return;
+    if (x.y) x.y.remove(); else x.h.on("click", e => { if (ekle) { ekle.lat = e.latlng.lat; ekle.lon = e.latlng.lng; yildizlar(x); } });
+    x.yi = imza; x.y = L.layerGroup().addTo(x.h);
+    const koy = (f, s) => L.marker([f.lat, f.lon], { interactive: false, zIndexOffset: s ? 900 : -10, icon: L.divIcon({ html: "★", className: "arYil" + (s ? " y" : ""), iconSize: s ? [32, 32] : [26, 26] }) }).addTo(x.y);
+    D.favori.forEach(f => koy(f)); if (ekle) koy(ekle, 1);
   }
   function kart() {
     const e = g("arKart"); if (!e) return; e.style.display = "";
@@ -57,11 +70,23 @@
   function bugun() {
     const L = D.olaylar.filter(o => gun(o.t) === gun(D.simdi)), S = [], ad = { koy: ["Köye vardı", "Köyden çıktı"], ev: ["Eve vardı", "Evden çıktı"] };
     L.forEach((o, i) => {
-      const n = L[i + 1];
+      if (o.yer === "fav") return S.push([k(o.ad) + (o.ne === "vardi" ? ": vardı" : ": ayrıldı"), saat(o.t)]);
+      const n = L.slice(i + 1).find(x => x.yer !== "fav");
       S.push([ad[o.yer][o.ne === "vardi" ? 0 : 1], saat(o.t)]);
       if (o.ne === "cikti") S.push(["Yolda", saat(o.t) + " - " + (n ? saat(n.t) : "")]);
     });
     return S.reverse().map(x => `<div class="r">${x[0]}<em>${x[1]}</em></div>`).join("") || `<div class="r" style="color:#a9b6ca">${D.yerler.length ? "Bugün yer değiştirmedi" : "Önce evin ve köyün yerini kaydet"}</div>`;
+  }
+  function mesafe(a, b) {
+    const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2, m = 12742000 * Math.asin(Math.sqrt(x));
+    return m < 950 ? Math.round(m / 50) * 50 + " m" : (m / 1000).toFixed(m < 9500 ? 1 : 0).replace(".", ",") + " km";
+  }
+  const ZIL = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/></svg>';
+  function yerlerim() {
+    const L = D.favori.map(f => `<div class="r f"><button class="fa" data-git="${k(f.id)}"><i>★</i><span>${k(f.ad)}<small>${f.id === D.fav_yer ? '<b class="n">Araba burada</b>' : "arabaya " + mesafe(f, D.son)}</small></span></button><button class="fz${f.bildir ? " a" : ""}" data-is="favbil" data-id="${k(f.id)}" aria-label="${k(f.ad)}: varınca haber ver">${ZIL}</button><button class="fz" data-sil="${k(f.id)}" aria-label="${k(f.ad)}: sil">✕</button></div>`).join("");
+    return '<div class="t">YERLERİM</div>' + (L ? `<div class="k">${L}</div>` : "") + (ekle
+      ? `<div class="k" style="padding:12px 14px"><div class="p" style="margin:0 0 9px">Yıldız arabanın olduğu yerde. Başka yer için yukarıdaki haritada oraya dokun.</div><input id="arFad" maxlength="30" autocomplete="off" placeholder="Adı, örneğin İş yeri"><div class="yb" style="margin-top:10px"><button class="bt" data-is="favori">Kaydet</button><button class="bt s" data-vaz="1">Vazgeç</button></div></div>`
+      : `<div class="yb"><button class="bt s" data-yeni="1">★ Favori yer ekle</button></div>`) + (D.favori.length ? '<div class="p" style="font-size:12.5px;color:#8e9bb0;margin-top:0">Zili açarsan araba oraya varınca haber gelir.</div>' : "");
   }
   const giris = () => `<div class="p">${D.kopuk ? "Samsung girişi düştü, yeniden bağlamak gerekiyor. " : ""}Arabadaki SmartTag'ı görmek için Samsung hesabına bir kez girilir. Şifreni yalnız Samsung'un kendi sayfasına yazarsın.</div>
     <div class="t">1. SAMSUNG'A GİR</div>${adres ? `<a class="bt" data-tek="1" href="${k(adres)}" target="_blank" rel="noopener noreferrer">Samsung sayfasını aç</a>` : '<button class="bt" data-is="giris">Giriş sayfasını hazırla</button>'}
@@ -77,15 +102,16 @@
         h += `<div id="arHar"></div><div class="d"><div><b>${yerAd()}</b><small>${once(D.son.t)}${pil(D.son.pil)}</small></div><a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=${D.son.lat},${D.son.lon}">Yol tarifi</a></div>`;
         const eksik = ["ev", "koy"].filter(x => D.yerler.indexOf(x) < 0);
         if (eksik.length) h += `<div class="p">Araba şu an ${eksik.length === 2 ? "evdeyse ya da köydeyse" : eksik[0] === "ev" ? "evdeyse" : "köydeyse"} dokun, orayı tanısın.</div><div class="yb">` + eksik.map(x => `<button class="bt s" data-is="yer" data-yer="${x}">Burası ${x === "ev" ? "ev" : "köy"}</button>`).join("") + "</div>";
-        h += `<div class="t">BUGÜN</div><div class="k">${bugun()}</div>`;
+        h += `<div class="t">BUGÜN</div><div class="k">${bugun()}</div>` + yerlerim();
       } else if (!D.hata) h += '<div class="p">Etiketin yeri bekleniyor.</div>';
-      h += `<div class="t">BİLDİRİM</div><div class="k">` + [["koy", "Köye varınca"], ["ev", "Evden ayrılınca"]].map(x => `<div class="r">${x[1]}<button class="sw${D.bildirim[x[0]] ? " a" : ""}" data-is="bildirim" data-ne="${x[0]}" aria-label="${x[1]}"></button></div>`).join("") + "</div>";
+      h += `<div class="t">BİLDİRİM</div><div class="k">` + [["hareket", "Hareket edince"], ["koy", "Köye varınca"], ["ev", "Evden ayrılınca"]].map(x => `<div class="r">${x[1]}<button class="sw${D.bildirim[x[0]] ? " a" : ""}" data-is="bildirim" data-ne="${x[0]}" aria-label="${x[1]}"></button></div>`).join("") + "</div>";
       h += '<div class="yb"><button class="bt s" data-is="bak">Şimdi bak</button>' + (D.yerler.length === 2 && D.son && !D.yer ? '<button class="bt s" data-is="yer" data-yer="ev">Burası ev</button><button class="bt s" data-is="yer" data-yer="koy">Burası köy</button>' : "") + "</div>";
     }
     const imza = h.replace(/\d+ (dk|saat|gün) önce görüldü|şimdi görüldü/g, "");
     if (imza === kap) { const s = e.querySelector(".d small"); if (s && D.son) s.innerHTML = once(D.son.t) + pil(D.son.pil); return harita("arHar"); }
-    const yazi = g("arAdr") ? g("arAdr").value : "", eski = g("arHar");
+    const yazi = g("arAdr") ? g("arAdr").value : "", eski = g("arHar"), fad = g("arFad") ? g("arFad").value : "", odak = document.activeElement && document.activeElement.id === "arFad";
     kap = imza; e.innerHTML = h; if (yazi && g("arAdr")) g("arAdr").value = yazi;
+    if (g("arFad")) { g("arFad").value = fad; if (odak) g("arFad").focus(); }
     const yeni = g("arHar"); if (yeni && eski) yeni.parentNode.replaceChild(eski, yeni);   // harita kaybolup yeniden yuklenmesin
     harita("arHar");
   }
@@ -97,6 +123,20 @@
     try { D = await iste(b); mesaj = ""; if (D.adres) { adres = D.adres; } } catch (e) { if (b) mesaj = e.message || "Olmadı"; }
     if (D) { kart(); ciz(); }
   }
+  const alt = m => window.toast ? toast(m) : 0;
+  document.addEventListener("click", o => {
+    const t = o.target.closest && o.target.closest("#arSayfa [data-yeni],#arSayfa [data-vaz],#arSayfa [data-git],#arSayfa [data-sil]"); if (!t || !D) return;
+    const v = t.dataset;
+    if (v.yeni) ekle = { lat: D.son.lat, lon: D.son.lon };
+    if (v.vaz) ekle = null;
+    if (v.git || v.sil) {
+      const f = D.favori.find(x => x.id === (v.git || v.sil)); if (!f) return;
+      if (v.sil) { if (confirm(f.ad + " silinsin mi?")) yukle({ is: "favsil", id: f.id }); return; }
+      if (H.arHar) H.arHar.h.setView([f.lat, f.lon], 16); g("arHar").scrollIntoView({ block: "center", behavior: "smooth" }); return;
+    }
+    kap = ""; ciz();
+    if (v.yeni) g("arHar").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
   document.addEventListener("click", o => {   // Samsung baglantisi tek kullanimlik: acildiktan sonra yenisi hazirlansin
     if (o.target.closest && o.target.closest("#arSayfa a[data-tek]")) setTimeout(() => { adres = null; kap = ""; ciz(); }, 1500);
   });
@@ -104,8 +144,10 @@
     const t = o.target.closest && o.target.closest("#arSayfa [data-is]"); if (!t || isde) return;
     const b = { is: t.dataset.is, id: t.dataset.id, yer: t.dataset.yer, ne: t.dataset.ne };
     if (b.is === "bitir") { b.adres = g("arAdr").value; if (!b.adres.trim()) { mesaj = "Önce adresi yapıştır"; return ciz(); } }
+    if (b.is === "favori") { b.ad = g("arFad").value; b.lat = ekle.lat; b.lon = ekle.lon; }
+    if (b.is === "favbil") b.on = !t.classList.contains("a");
     if (b.is === "bildirim") b.on = !D.bildirim[b.ne];
-    isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) adres = null; kap = ""; ciz();
+    isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) adres = null; if (b.is === "favori") { if (mesaj) { alt(mesaj); mesaj = ""; } else ekle = null; } kap = ""; ciz();
   });
   window.Arabam = { goster(a) { acik = a; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
   yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });

@@ -27,6 +27,8 @@ KIM_GIRIS, KIM_ST = "yfrtglt53o", "6iado3s6jc"
 SURUM = "1.8.21.28"
 PIL = {"FULL": 100, "MEDIUM": 50, "LOW": 15, "VERY_LOW": 5}
 ICERI, DISARI = 300, 600          # metre: bir yere vardi / oradan ayrildi (arasi: durum degismez)
+FAV_ICERI = 200                    # favori yerler birbirine yakin olabilir
+KIPIRTI = 150                      # park yerinden bu kadar + iki konumun hata payi kadar uzaklasinca "hareket etti"
 TAZE = 45 * 60                    # bundan eski konum icin bildirim gitmez, sadece listeye yazilir
 YERLER = {"ev": "Evde", "koy": "Köyde"}
 
@@ -221,7 +223,7 @@ class SmartTag:
 
     def cikis(self):
         with self.kilit:
-            for k in ("anahtar", "yenile", "uid", "sunucu", "uygulama", "st_uid", "etiket", "etiketler", "kopuk", "hata", "son", "yer", "aday"):
+            for k in ("anahtar", "yenile", "uid", "sunucu", "uygulama", "st_uid", "etiket", "etiketler", "kopuk", "hata", "son", "yer", "aday", "fav_yer", "fav_aday", "park", "durak"):
                 self.d.pop(k, None)
             self._yaz()
 
@@ -390,8 +392,13 @@ class SmartTag:
             if son and k["t"] <= son["t"]:
                 return False
             self.d["son"] = k
-            if k["hassas"] > 500 or not self.d.get("yerler"):
+            if k["hassas"] > 500:
                 return True         # cok kaba konum yer degistirtmez
+        self._hareket(k, now)
+        self._favori_bak(k, now)
+        with self.kilit:
+            if not self.d.get("yerler"):
+                return True
             once, yeni = self.d.get("yer"), self.yer_bul(k)
             if "yer" not in self.d:
                 self.d["yer"] = yeni
@@ -417,6 +424,91 @@ class SmartTag:
                 self.bildir("ev", "Araba evden ayrıldı", "Saat {saat}'te evden uzakta göründü.", t)
         return True
 
+    # --- ilk hareket (Mert 2027-01-01: "hareket edince haber et") ---
+    def _hareket(self, k, now):
+        """Park yerinden ilk uzaklasmada bir kez haber verir; araba bir yerde 10 dk durunca yeniden kurulur."""
+        def uzak(a):
+            return uzaklik(k["lat"], k["lon"], a["lat"], a["lon"]) > KIPIRTI + min(k["hassas"], 300) + min(a["hassas"], 300)
+        with self.kilit:
+            d, n = self.d, {x: k[x] for x in ("t", "lat", "lon", "hassas")}
+            if not d.get("park") and not d.get("durak"):
+                d["park"] = n
+            elif d.get("park"):
+                if not uzak(d["park"]):
+                    if k["hassas"] < d["park"]["hassas"]:
+                        d["park"] = n
+                    return
+                d["park"], d["durak"] = None, n
+                if now - k["t"] <= TAZE:
+                    self.bildir("hareket", "Araba hareket etti", "Saat {saat}'te park ettiği yerden uzakta göründü.", k["t"])
+            elif uzak(d["durak"]):
+                d["durak"] = n
+            elif k["t"] - d["durak"]["t"] >= 600:
+                d["park"], d["durak"] = d["durak"], None
+
+    # --- favori yerler (Mert 2027-01-01: "favori yer olarak kaydet koy") ---
+    def _favori_bul(self, k):
+        if self.yer_bul(k):         # ev ve koyun kendi yazisi var
+            return None
+        F = [(uzaklik(k["lat"], k["lon"], f["lat"], f["lon"]), f) for f in self.d.get("favori") or []]
+        F = [x for x in F if x[0] <= FAV_ICERI or (x[1]["id"] == self.d.get("fav_yer") and x[0] <= DISARI)]
+        return min(F, key=lambda x: x[0])[1] if F else None
+
+    def _favori_bak(self, k, now):
+        with self.kilit:
+            ilk, once, f = "fav_yer" not in self.d, self.d.get("fav_yer"), self._favori_bul(k)
+            yeni = f and f["id"]
+            if ilk or yeni == once:
+                self.d["fav_yer"] = yeni
+                self.d.pop("fav_aday", None)
+                return
+            if yeni is None and not self.d.get("fav_aday"):      # tek sicrama ayrilma sayilmaz
+                self.d["fav_aday"] = k["t"]
+                return
+            t = self.d.pop("fav_aday", None) or k["t"]
+            self.d["fav_yer"] = yeni
+            O, eski = self.d.setdefault("olaylar", []), next((x for x in self.d["favori"] if x["id"] == once), None)
+            if eski and not yeni:
+                O.append({"t": t, "ne": "cikti", "yer": "fav", "ad": eski["ad"]})
+            if f:
+                O.append({"t": k["t"], "ne": "vardi", "yer": "fav", "ad": f["ad"]})
+            self.d["olaylar"] = [o for o in O if o["t"] > now - 30 * 86400][-300:]
+        if f and f.get("bildir") and now - k["t"] <= TAZE:
+            self.bildir("fav", "Araba vardı: " + f["ad"], "Saat {saat}'te orada göründü.", k["t"])
+
+    def favori_ekle(self, ad, lat, lon):
+        ad = " ".join(str(ad or "").split())[:30]
+        try:
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError):
+            raise Hata("Yer seçilmedi") from None
+        if not ad:
+            raise Hata("Önce bir ad yaz")
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise Hata("Yer seçilmedi")
+        with self.kilit:
+            F = self.d.setdefault("favori", [])
+            if len(F) >= 40:
+                raise Hata("En fazla 40 yer kaydedilir")
+            F.append({"id": secrets.token_hex(4), "ad": ad, "lat": round(lat, 6), "lon": round(lon, 6), "bildir": False})
+            if self.d.get("son") and not self.d.get("fav_yer"):      # araba zaten oradaysa "vardi" bildirimi gitmesin
+                f = self._favori_bul(self.d["son"])
+                self.d["fav_yer"] = f and f["id"]
+            self._yaz()
+
+    def favori_degis(self, fid, sil=False, on=None):
+        with self.kilit:
+            f = next((x for x in self.d.get("favori") or [] if x["id"] == fid), None)
+            if not f:
+                raise Hata("Yer bulunamadı")
+            if sil:
+                self.d["favori"].remove(f)
+                if self.d.get("fav_yer") == fid:
+                    self.d["fav_yer"] = None
+            else:
+                f["bildir"] = bool(on)
+            self._yaz()
+
     def yer_koy(self, ad, now=None):
         """Araba simdi nerede goruluyorsa orasi 'ev' ya da 'koy' olur."""
         if ad not in YERLER or not self.d.get("son"):
@@ -433,7 +525,7 @@ class SmartTag:
             if eid not in [x["id"] for x in self.d.get("etiketler") or []]:
                 raise Hata("Etiket bulunamadı")
             self.d["etiket"] = eid
-            for k in ("son", "yer", "aday"):
+            for k in ("son", "yer", "aday", "fav_yer", "fav_aday", "park", "durak"):
                 self.d.pop(k, None)
             self._yaz()
 
@@ -442,4 +534,5 @@ class SmartTag:
         with self.kilit:
             d = self.d
             return {"bagli": self.bagli(), "kopuk": bool(d.get("kopuk")), "hata": d.get("hata"), "etiketler": d.get("etiketler") or [], "etiket": d.get("etiket"),
-                    "son": d.get("son"), "yer": d.get("yer") if d.get("son") else None, "yerler": sorted(d.get("yerler") or {}), "olaylar": (d.get("olaylar") or [])[-60:], "bakis": d.get("bakis")}
+                    "son": d.get("son"), "yer": d.get("yer") if d.get("son") else None, "yerler": sorted(d.get("yerler") or {}), "olaylar": (d.get("olaylar") or [])[-60:], "bakis": d.get("bakis"),
+                    "favori": d.get("favori") or [], "fav_yer": d.get("fav_yer")}

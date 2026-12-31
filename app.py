@@ -573,6 +573,10 @@ AYARLAR = [
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
     ("araba_koy", "Arka plan", "Araba köye varınca haber ver",
      "Arabadaki SmartTag köyde görününce telefona bildirim."),
+    ("araba_hareket", "Arka plan", "Araba hareket edince haber ver",
+     "Araba park ettiği yerden uzaklaşınca ilk harekette bir kez bildirim gelir, park edince yeniden kurulur. Varsayılan kapalı."),
+    ("araba_yer", "Arka plan", "Araba kayıtlı bir yere varınca haber ver",
+     "Telefondaki Arabam sayfasında \"Yerlerim\" listesinde zili açık olan yerler için bildirim gelir."),
     ("araba_ev", "Arka plan", "Araba evden ayrılınca haber ver",
      "Arabadaki SmartTag evden uzakta iki kez görününce telefona bildirim."),
     ("araba_kopuk", "Arka plan", "Samsung girişi düşünce haber ver",
@@ -668,7 +672,7 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
-AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "bebek_izleme"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "bebek_izleme", "araba_hareket"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
 
 
 def ayarlar():
@@ -4600,7 +4604,7 @@ def _su_durum():
 
 # --- Arabam: arabadaki Samsung SmartTag (Mert 2026-12-31), smarttag.py -----------------------------------------
 def _araba_bildir(tur, baslik, metin, t=None):
-    if ayar({"koy": "araba_koy", "ev": "araba_ev"}.get(tur, "araba_kopuk")):
+    if ayar({"koy": "araba_koy", "ev": "araba_ev", "fav": "araba_yer", "hareket": "araba_hareket"}.get(tur, "araba_kopuk")):
         saat = datetime.datetime.fromtimestamp(t, simdi_tr().tzinfo).strftime("%H:%M") if t else ""
         bildirim(baslik, metin.replace("{saat}", saat), "araba-" + tur, sayfa="araba")
 
@@ -4615,7 +4619,7 @@ def _araba_loop():
             ARABA.bak()
         except Exception as e:  # noqa: BLE001
             print("arabam:", type(e).__name__)      # adreslerde anahtar olabilir: hata yazisi basilmaz
-        time.sleep(120 if ARABA.d.get("yer") is None else 240)     # yoldayken 2, dururken 4 dakikada bir
+        time.sleep(120 if ARABA.d.get("yer") is None or ayar("araba_hareket") else 240)     # yoldayken 2, dururken 4 dakikada bir
 
 
 @app.route("/api/telefon/araba", methods=["GET", "POST"])
@@ -4634,12 +4638,16 @@ def api_telefon_araba():
                 ARABA.bak()
         elif ne == "yer":
             ARABA.yer_koy(b.get("yer"))
+        elif ne == "favori":
+            ARABA.favori_ekle(b.get("ad"), b.get("lat"), b.get("lon"))
+        elif ne in ("favsil", "favbil"):
+            ARABA.favori_degis(b.get("id"), sil=ne == "favsil", on=b.get("on"))
         elif ne == "etiket":
             ARABA.etiket_sec(b.get("id"))
             ARABA.bak()
         elif ne == "cikis":
             ARABA.cikis()
-        elif ne == "bildirim" and b.get("ne") in ("koy", "ev"):
+        elif ne == "bildirim" and b.get("ne") in ("koy", "ev", "hareket"):
             kayit = _load_json(_ayar_path()) or {}
             kayit["araba_" + b["ne"]] = bool(b.get("on"))
             os.makedirs(DATA_DIR, exist_ok=True)
@@ -4648,7 +4656,7 @@ def api_telefon_araba():
             return jsonify(error="?"), 400
     except ArabaHata as e:
         return jsonify(error=str(e)), 409
-    return jsonify(dict(ARABA.durum(), bildirim={"koy": ayar("araba_koy"), "ev": ayar("araba_ev")}, simdi=time.time(), **ek))
+    return jsonify(dict(ARABA.durum(), bildirim={"koy": ayar("araba_koy"), "ev": ayar("araba_ev"), "hareket": ayar("araba_hareket")}, simdi=time.time(), **ek))
 
 
 # --- Isi pompasi okuyucusu (ESP32 + Optolink, Mert 2026-12-31), isi_pompasi.py -----------------------------------
