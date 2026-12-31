@@ -110,7 +110,7 @@ class SmartTag:
         os.replace(tmp, self.yol)
 
     # --- giris --------------------------------------------------------------------------------------------
-    def giris_adresi(self):
+    def giris_adresi(self, dil="en", ad="Google Pixel 8 Pro", ulke="tr", bekle=True):
         try:
             r = self.s.get(GIRIS, timeout=20)
             j = r.json()
@@ -121,15 +121,43 @@ class SmartTag:
         dogru, meydan = _dogrula()
         state = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789") for _ in range(20))
         cihaz = self.d.get("cihaz") or secrets.token_hex(16)
-        p = {"clientId": KIM_GIRIS, "code_challenge": meydan, "code_challenge_method": "S256", "competitorDeviceYNFlag": "Y", "countryCode": "tr",
-             "deviceInfo": "Google|com.android.chrome", "deviceModelID": "Pixel 8 Pro", "deviceName": "Evim", "deviceOSVersion": "35",
+        p = {"clientId": KIM_GIRIS, "code_challenge": meydan, "code_challenge_method": "S256", "competitorDeviceYNFlag": "Y", "countryCode": ulke,
+             "deviceInfo": "Google|com.android.chrome", "deviceModelID": "Pixel 8 Pro", "deviceName": ad, "deviceOSVersion": "35",
              "devicePhysicalAddressText": "ANID:" + cihaz, "deviceType": "APP", "deviceUniqueID": cihaz,
              "redirect_uri": "ms-app://s-1-15-2-4027708247-2189610-1983755848-2937435718-1578786913-2158692839-1974417358",
              "replaceableClientConnectYN": "N", "replaceableClientId": "", "replaceableDevicePhysicalAddressText": "",
              "responseEncryptionType": "1", "responseEncryptionYNFlag": "Y", "scope": "", "state": state, "svcIptLgnID": "", "iosYNFlag": "Y"}
         with self.kilit:
-            self.bekleyen = {"state": state, "dogru": dogru, "cihaz": cihaz, "t": time.time()}
-        return f"{taban}?locale=tr&svcParam={_paketle(json.dumps(p), n, acik)}&mode=C"
+            if bekle:
+                self.bekleyen = {"state": state, "dogru": dogru, "cihaz": cihaz, "t": time.time()}
+        return f"{taban}?locale={dil}&svcParam={_paketle(json.dumps(p), n, acik)}&mode=C"
+
+    def giris_tani(self):
+        """Giris sayfasi neden hemen "result=false" donuyor (Mert 2027-01-01)? Birkac bicimi giris yapmadan acar; yalniz adres yollari ve sonuc doner."""
+        out, masa = [], "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+        tel = "Mozilla/5.0 (Linux; Android 15; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+        for adi, ua, kw in (("eski", masa, {"dil": "tr", "ad": "Evim"}), ("yeni", masa, {}), ("yeni-us", masa, {"dil": "en-US", "ulke": "us"}), ("telefon", tel, {})):
+            x = {"bicim": adi, "yol": []}
+            try:
+                s, u = requests.Session(), self.giris_adresi(bekle=False, **kw)
+                for _ in range(8):
+                    r = s.get(u, headers={"User-Agent": ua, "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8", "Accept": "text/html"}, timeout=20, allow_redirects=False)
+                    p = urllib.parse.urlparse(u)
+                    x["yol"].append([r.status_code, p.netloc + p.path])
+                    y = r.headers.get("location")
+                    if not y:
+                        x["red"], x["ms"], x["boy"] = "result=false" in r.text, "ms-app:" in r.text, len(r.text)
+                        x["baslik"] = (re.findall(r"<title[^>]*>([^<]{0,80})", r.text) or [""])[0].strip()
+                        x["parola"] = "password" in r.text.lower()
+                        break
+                    u = urllib.parse.urljoin(u, y)
+                    if not u.startswith("https://"):
+                        x["red"], x["ms"] = "result=false" in u, u.startswith("ms-app:")
+                        break
+            except (Hata, requests.RequestException) as e:
+                x["hata"] = type(e).__name__
+            out.append(x)
+        return out
 
     def giris_bitir(self, metin):
         b = self.bekleyen
@@ -147,6 +175,8 @@ class SmartTag:
             if not k:
                 raise Hata("Bu adres eski bir girişten. Giriş sayfasını yeniden aç")
             sunucu, kod, kim = _coz(sunucu, k) or sunucu, _coz(kod, k) or kod, _coz(kim, k) or kim
+        if al("result") == "false":
+            raise Hata("Samsung bu girişi kabul etmedi. Giriş sayfasını yeniden hazırla, bağlantıyı bir kez aç ve sayfayı yenileme")
         if not (sunucu and kod and kim):
             raise Hata("Adres yarım kopyalanmış, hepsini kopyala")
         sunucu = _samsung_adresi(sunucu)

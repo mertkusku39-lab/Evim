@@ -11820,6 +11820,13 @@ def api_rapor_kumes_kareler():
     return send_file(buf, mimetype="application/zip", max_age=0)
 
 
+@app.route("/api/rapor/araba-tani")
+def api_rapor_araba_tani():
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    return jsonify(tani=ARABA.giris_tani())
+
+
 @app.route("/api/rapor/koy-bos", methods=["POST"])
 def api_rapor_koy_bos():
     """{t: unix sn}: bahce kaydindaki o siyah beyaz gece karesi araba yerlerinin bos hali olur (Mert 2027-01-01: "arabasi hala duruyor, aslinda yok")."""
@@ -12579,7 +12586,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/static/arabam.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 

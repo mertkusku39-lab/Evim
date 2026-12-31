@@ -64,7 +64,7 @@
     return S.reverse().map(x => `<div class="r">${x[0]}<em>${x[1]}</em></div>`).join("") || `<div class="r" style="color:#a9b6ca">${D.yerler.length ? "Bugün yer değiştirmedi" : "Önce evin ve köyün yerini kaydet"}</div>`;
   }
   const giris = () => `<div class="p">${D.kopuk ? "Samsung girişi düştü, yeniden bağlamak gerekiyor. " : ""}Arabadaki SmartTag'ı görmek için Samsung hesabına bir kez girilir. Şifreni yalnız Samsung'un kendi sayfasına yazarsın.</div>
-    <div class="t">1. SAMSUNG'A GİR</div>${adres ? `<a class="bt" href="${k(adres)}" target="_blank" rel="noopener noreferrer">Samsung sayfasını aç</a>` : '<button class="bt" data-is="giris">Giriş sayfasını hazırla</button>'}
+    <div class="t">1. SAMSUNG'A GİR</div>${adres ? `<a class="bt" data-tek="1" href="${k(adres)}" target="_blank" rel="noopener noreferrer">Samsung sayfasını aç</a>` : '<button class="bt" data-is="giris">Giriş sayfasını hazırla</button>'}
     <div class="t">2. ÇIKAN ADRESİ YAPIŞTIR</div><div class="p" style="margin-top:0">Giriş bitince çıkan, ms-app:// ile başlayan adres.</div><textarea id="arAdr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ms-app://…"></textarea><button class="bt" data-is="bitir">Bağla</button>`;
   function ciz() {
     const e = g("arSayfa"); if (!e || !D || !acik) return;
@@ -97,6 +97,9 @@
     try { D = await iste(b); mesaj = ""; if (D.adres) { adres = D.adres; } } catch (e) { if (b) mesaj = e.message || "Olmadı"; }
     if (D) { kart(); ciz(); }
   }
+  document.addEventListener("click", o => {   // Samsung baglantisi tek kullanimlik: acildiktan sonra yenisi hazirlansin
+    if (o.target.closest && o.target.closest("#arSayfa a[data-tek]")) setTimeout(() => { adres = null; kap = ""; ciz(); }, 1500);
+  });
   document.addEventListener("click", async o => {
     const t = o.target.closest && o.target.closest("#arSayfa [data-is]"); if (!t || isde) return;
     const b = { is: t.dataset.is, id: t.dataset.id, yer: t.dataset.yer, ne: t.dataset.ne };
