@@ -8019,7 +8019,7 @@ _batt = {"time": 0, "data": None}
 
 def read_battery():
     # 1) Android cekirdek dosyalari (cogu tablette root gerekmez)
-    for base in ("/sys/class/power_supply/battery", "/sys/class/power_supply/Battery", "/sys/class/power_supply/BAT0"):
+    for base in ("/sys/class/power_supply/battery", "/sys/class/power_supply/Battery"):   # BAT0 = laptop: tabletin sarji sanilmasin (Mert 2027-01-01)
         try:
             with open(base + "/capacity") as f:
                 level = int(f.read().strip())
