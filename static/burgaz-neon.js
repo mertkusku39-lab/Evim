@@ -61,9 +61,9 @@
   const bzD = f => devices.find(d => !lowTr(d.name).includes("koy") && d.category !== "sp" && (d.switch_code || d.gangs) && f(lowTr(d.name), d));
   function lamba(k) {   // {d, code, on}
     const tus = c => { const d = bzD((n, d) => n.includes("salon") && (d.gangs || []).some(g => g.code === c)); return d && { d, code: c, on: d.gangs.find(g => g.code === c).on }; };
-    const wc = c => { const d = bzD((n, d) => /(^|[^a-z])wc /.test(n) && (d.gangs || []).some(g => g.code === c)); return d && { d, code: c, on: d.gangs.find(g => g.code === c).on }; };   // "Wc sistemi": Tus 1 = ayna arkasi LED, Tus 2 = fan (Mert 2026-12-30)
+    const wc = c => { const d = bzD((n, d) => /(^|[^a-z])wc /.test(n) && (d.gangs || []).some(g => g.code === c)); return d && { d, code: c, on: d.gangs.find(g => g.code === c).on }; };   // "Wc sistemi": Tus 2 = ayna arkasi LED, Tus 1 = fan (Mert 2027-01-01)
     const tek = f => { const d = bzD(f); return d && { d, code: d.switch_code || d.gangs[0].code, on: !!d.on }; };
-    if (k === "ayna" || k === "fan") return wc(k === "ayna" ? "switch_1" : "switch_2");
+    if (k === "ayna" || k === "fan") return wc(k === "ayna" ? "switch_2" : "switch_1");
     return k === "serit" ? tus("switch_1") || tek(n => n.includes("salon") && n.includes("serit")) : k === "ampul" ? tus("switch_2") || tek(n => n.includes("salon") && n.includes("ampul"))
       : k === "yatak" ? tek(n => n.includes("yatak") && /isi[gk]/.test(n)) || tek(n => n.includes("yatak") && !NOT_LIGHT.some(x => n.includes(x))) : null;   // "Giriş kapısı spotlar" koyde, burada yok (Mert 2026-12-30)
   }
