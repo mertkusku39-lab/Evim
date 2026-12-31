@@ -5840,6 +5840,23 @@ def _pil_oku(kok="/sys/class/power_supply"):
     return fis, pil, durum
 
 
+def _pil_ham(kok="/sys/class/power_supply"):
+    """Laptop pilinin ham degerleri (yeni pil gercekten doluyor mu diye bakmak icin; seri numarasi yok)."""
+    import glob
+    out = {}
+    for ps in sorted(glob.glob(kok + "/*")):
+        d = {}
+        for ad in ("type", "online", "present", "status", "capacity", "voltage_now", "voltage_min_design", "current_now", "power_now", "charge_now", "charge_full",
+                   "charge_full_design", "energy_now", "energy_full", "energy_full_design", "cycle_count", "manufacturer", "model_name"):
+            try:
+                with open(os.path.join(ps, ad)) as f:
+                    d[ad] = f.read().strip()[:40]
+            except OSError:
+                pass
+        out[os.path.basename(ps)] = d
+    return dict(out, okunan=_pil_oku(kok))
+
+
 def _dosya_cop_temizle():
     try:
         for ad in os.listdir(DOSYA_COP):
@@ -11407,6 +11424,7 @@ def _rapor_ev(t0):
     ekle("yedek", YEDEK.bilgi)
     ekle("telefon_yedek", lambda: (_dosya_boyut_toplam(os.path.realpath(DOSYA_DIR)), _telefon_yedek())[1])
     ekle("diskler", _usb_diskler)
+    ekle("laptop_pil", _pil_ham)
     ekle("disk_bos", _disk_bilgi)
     ekle("dav", lambda: [{x: v.get(x) for x in ("adet", "son", "hata")} for v in (_load_json(DAV_PATH) or {}).values()])
     ekle("iphone_kopya", lambda: _load_json(os.path.join(DATA_DIR, "iphone_kopya.json")))
