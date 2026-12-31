@@ -2,7 +2,7 @@
 (function () {
   const g = id => document.getElementById(id), P = n => String(n).padStart(2, "0"), YER = { ev: "Evde", koy: "Köyde" };
   const k = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null, zorla = null;   // ekle: yeni favori yer {ad, lat, lon}
+  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null, zorla = null, Y = null, donem = "bugun", ySec = null, yAyar = false;   // ekle: yeni favori yer {ad, lat, lon}
   document.head.insertAdjacentHTML("beforeend", `<style>
 #arKart{display:flex;align-items:center;padding:9px 14px;font-size:13.500px;cursor:pointer}#arKart svg{flex:0 0 17px;margin-right:8px}#arKart b{font-weight:600;margin-right:8px}#arKart .z{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe6f0}#arKart small{color:#a9b6ca;font-size:12px;margin-left:8px;white-space:nowrap}
 #arKart .n{color:#5ff0a8;font-weight:600}#arKart .u,#arSayfa .u{color:#ffb86b}
@@ -19,6 +19,10 @@
 #arSayfa .f{padding:4px 0}#arSayfa .fa{flex:1;min-width:0;display:flex;align-items:center;text-align:left;font:inherit;font-size:14.5px;color:#eef3fa;background:none;border:0;padding:6px 0;cursor:pointer}#arSayfa .fa i{font-style:normal;color:#ffc45e;font-size:18px;margin-right:10px}#arSayfa .fa span{min-width:0;overflow:hidden;text-overflow:ellipsis}#arSayfa .fa small{display:block;color:#a9b6ca;font-size:12px;margin-top:1px}#arSayfa .fa .n{color:#5ff0a8;font-weight:600}
 #arSayfa .fz{flex:0 0 40px;height:40px;border:0;background:none;color:#66738a;font-size:15px;cursor:pointer;padding:0}#arSayfa .fz svg{vertical-align:middle}#arSayfa .fz.a{color:#ffc45e}
 #arSayfa input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;padding:10px 12px}
+#arSayfa .cp{display:flex;margin:0 -3px 10px}#arSayfa .cp button{flex:1;margin:0 3px;font:inherit;font-size:13px;font-weight:600;padding:9px 0;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#c6d0df;cursor:pointer;white-space:nowrap}#arSayfa .cp button.a{background:#4fa0ff;border-color:#4fa0ff;color:#08121f}
+#arSayfa .oz{display:flex;padding:11px 0 9px}#arSayfa .oz div{flex:1;text-align:center;border-left:1px solid rgba(255,255,255,.08)}#arSayfa .oz div:first-child{border:0}#arSayfa .oz b{display:block;font-size:19px;white-space:nowrap}#arSayfa .oz small{color:#a9b6ca;font-size:12px}
+#arSayfa .y{display:flex;width:100%;text-align:left;font:inherit;color:#eef3fa;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);padding:10px 0;cursor:pointer}#arSayfa .y span{flex:1;min-width:0;font-size:14.5px}#arSayfa .y small{display:block;color:#a9b6ca;font-size:12px;margin-top:2px}#arSayfa .y em{font-style:normal;text-align:right;margin-left:10px;font-size:14px;white-space:nowrap}#arSayfa .y.a span{color:#ffc45e}
+#arSayfa .al{font:inherit;font-size:12.5px;color:#a9b6ca;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);width:100%;text-align:left;padding:10px 0;cursor:pointer}#arSayfa .al u{color:#8cc2ff;text-decoration:none;white-space:nowrap}#arSayfa .ay{display:flex;margin-bottom:10px}#arSayfa .ay label{flex:1;font-size:12px;color:#a9b6ca}#arSayfa .ay label+label{margin-left:10px}#arSayfa .ay input{margin-top:4px}
 .arYil{color:#ffc45e;font-size:25px;line-height:26px;text-align:center;text-shadow:0 0 3px #000,0 1px 4px #000}.arYil.y{color:#fff;font-size:32px;line-height:32px}
 #arSayfa .yb{display:flex;flex-wrap:wrap;margin:0 -4px}#arSayfa .yb .bt{margin:0 4px 8px}</style>`);
   const once = t => { const d = Math.max(0, Math.round((D.simdi - t) / 60)); return d < 1 ? "şimdi görüldü" : d < 60 ? d + " dk önce görüldü" : d < 1440 ? Math.floor(d / 60) + " saat önce görüldü" : Math.floor(d / 1440) + " gün önce görüldü"; };
@@ -50,7 +54,7 @@
         H[id] = { el, h, i, c, m: "" + m };
       } else if (H[id].m !== "" + m) { H[id].m = "" + m; H[id].i.setLatLng(m); H[id].h.setView(m, H[id].h.getZoom()); if (H[id].c) { H[id].c.setLatLng(m); H[id].c.setRadius(D.son.hassas || 0); } }
       H[id].h.invalidateSize();
-      if (!kucuk) yildizlar(H[id]);
+      if (!kucuk) { yildizlar(H[id]); cizgi(H[id]); }
     }).catch(() => {});
   }
   function yildizlar(x) {   // kayitli yerler ve eklenmekte olan
@@ -60,6 +64,49 @@
     const koy = (f, s) => L.marker([f.lat, f.lon], { interactive: false, zIndexOffset: s ? 900 : -10, icon: L.divIcon({ html: "★", className: "arYil" + (s ? " y" : ""), iconSize: s ? [32, 32] : [26, 26] }) }).addTo(x.y);
     D.favori.forEach(f => koy(f)); if (ekle) koy(ekle, 1);
   }
+  // --- guzergah (Mert 2027-01-01): nereleri gezmis, kac km, kac litre, kac lira ---
+  function cizgi(x, sigdir) {
+    const L0 = Y ? (ySec == null ? Y.yol : Y.yol.filter(y => y.bas === ySec)) : [], imza = donem + ySec + L0.map(y => y.bas + "/" + y.nokta.length).join();
+    if (x.zi !== imza) {
+      x.zi = imza; if (x.z) x.z.remove(); x.z = L.layerGroup().addTo(x.h);
+      L0.forEach(y => {
+        L.polyline(y.nokta, { color: "#ffb84d", weight: 4, opacity: .9, interactive: false }).addTo(x.z);
+        [y.nokta[0], y.nokta[y.nokta.length - 1]].forEach((p, i) => L.circleMarker(p, { radius: 5, color: "#0f1521", weight: 2, fillColor: i ? "#ff7a6b" : "#5ff0a8", fillOpacity: 1, interactive: false }).addTo(x.z));
+      });
+    }
+    if (sigdir && L0.length) x.h.fitBounds([].concat(...L0.map(y => y.nokta)), { padding: [28, 28], maxZoom: 15 });
+  }
+  const say = (v, b) => v.toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b }), YK = { benzin: "Benzin", motorin: "Motorin", lpg: "LPG" };
+  function guzergah() {
+    let h = '<div class="t">GÜZERGAH</div><div class="cp">' + [["bugun", "Bugün"], ["dun", "Dün"], ["hafta", "7 gün"], ["ay", "Bu ay"]].map(x => `<button data-dn="${x[0]}"${x[0] === donem ? ' class="a"' : ""}>${x[1]}</button>`).join("") + "</div>";
+    if (!Y) return h + '<div class="k"><div class="r" style="color:#a9b6ca">Yükleniyor</div></div>';
+    const a = Y.ayar, gunlu = donem === "hafta" || donem === "ay", km = v => say(v, v < 100 ? 1 : 0);
+    h += `<div class="k"><div class="oz"><div><b>${km(Y.km)}</b><small>km</small></div><div><b>${say(Y.lt, 1)}</b><small>litre</small></div><div><b>${say(Y.tl, 0)} ₺</b><small>yakıt</small></div></div>`;
+    h += Y.yol.map(y => `<button class="y${y.bas === ySec ? " a" : ""}" data-yl="${y.bas}"><span>${y.yer[0] === y.yer[1] ? k(y.yer[0]) + " çevresi" : k(y.yer[0]) + " → " + (y.suruyor ? "yolda" : k(y.yer[1]))}<small>${gunlu ? new Date(y.bas * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }) + " · " : ""}${saat(y.bas)} - ${y.suruyor ? "sürüyor" : saat(y.son)}${y.ara.length ? "<br>" + y.ara.map(k).join(", ") + " üzerinden" : ""}</small></span><em>${km(y.km)} km<small>${say(y.tl, 0)} ₺</small></em></button>`).join("")
+      || `<div class="r" style="color:#a9b6ca">${donem === "bugun" ? "Bugün yolculuk yok" : "Bu dönemde yolculuk yok"}</div>`;
+    h += `<button class="al" data-ya="1">100 km'de ${say(a.tuketim, a.tuketim % 1 ? 1 : 0)} litre · ${YK[a.yakit]} ${say(a.fiyat, 2)} ₺ &nbsp;<u>${yAyar ? "Kapat" : "Değiştir"}</u></button>`;
+    if (yAyar) h += `<div class="cp">${Object.keys(YK).map(x => `<button data-yk="${x}"${x === a.yakit ? ' class="a"' : ""}>${YK[x]}</button>`).join("")}</div><div class="ay"><label>100 km'de litre<input id="arTuk" inputmode="decimal" autocomplete="off" value="${say(a.tuketim, a.tuketim % 1 ? 1 : 0)}"></label><label>Litresi (₺)<input id="arFiy" inputmode="decimal" autocomplete="off" placeholder="${say(a.fiyat, 2)}" value="${a.elle ? say(a.fiyat, 2) : ""}"></label></div><div class="p" style="font-size:12.5px;color:#8e9bb0;margin-top:0">Litre fiyatını boş bırakırsan Lüleburgaz pompa fiyatı kullanılır.</div><button class="bt" data-yt="1" style="margin-bottom:12px">Kaydet</button>`;
+    return h + `</div><div class="p" style="font-size:12.5px;color:#8e9bb0;margin-top:0">Km etiketin göründüğü noktalardan hesaplanır, yaklaşıktır.${Y.ilk && Y.simdi - Y.ilk < 30 * 86400 ? " İlk kayıt: " + new Date(Y.ilk * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) + "." : ""}</div>`;
+  }
+  let yNo = 0;
+  async function yolAl(b, sigdir) {
+    const no = ++yNo;
+    try {
+      const r = await fetch("/api/telefon/araba-yol?g=" + donem, b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : {}), j = await r.json();
+      if (!r.ok) { alt(j.error || "Olmadı"); return false; }
+      if (no !== yNo) return true;
+      j.simdi = Date.now() / 1000; Y = j; if (ySec != null && !Y.yol.some(y => y.bas === ySec)) ySec = null;
+    } catch (e) { if (b) alt("Olmadı"); return false; }
+    ciz(); if (sigdir && H.arHar) cizgi(H.arHar, true); return true;
+  }
+  document.addEventListener("click", async o => {
+    const t = o.target.closest && o.target.closest("#arSayfa [data-dn],#arSayfa [data-yl],#arSayfa [data-ya],#arSayfa [data-yk],#arSayfa [data-yt]"); if (!t) return; const v = t.dataset;
+    if (v.dn) { donem = v.dn; ySec = null; Y = null; ciz(); yolAl(null, true); }
+    else if (v.yl) { ySec = ySec === +v.yl ? null : +v.yl; ciz(); if (H.arHar) { cizgi(H.arHar, true); g("arHar").scrollIntoView({ block: "center", behavior: "smooth" }); } }
+    else if (v.ya) { yAyar = !yAyar; ciz(); }
+    else if (v.yk) yolAl({ yakit: v.yk });
+    else if (v.yt) { if (await yolAl({ tuketim: g("arTuk").value, fiyat: g("arFiy").value })) { yAyar = false; ciz(); } }
+  });
   function kart() {   // ana sayfada tek satir (Mert 2027-01-01: "sadece ufak bisi olsun, arabam nerdeyse orda yazsin")
     const e = g("arKart"); if (!e) return; const y = D.yakin;
     const yer = !D.bagli || D.kopuk ? '<span class="u">Samsung girişi gerekiyor</span>' : !D.son ? k(D.hata || "yeri bekleniyor") : D.yer || favAd() ? `<span class="n">${yerAd()}</span>`
@@ -105,7 +152,7 @@
         h += `<div id="arHar"></div><div class="d"><div><b>${yerAd()}</b><small>${once(D.son.t)}${pil(D.son.pil)}</small></div><a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=${D.son.lat},${D.son.lon}">Yol tarifi</a></div>`;
         const eksik = ["ev", "koy"].filter(x => D.yerler.indexOf(x) < 0);
         if (eksik.length) h += `<div class="p">Araba şu an ${eksik.length === 2 ? "evdeyse ya da köydeyse" : eksik[0] === "ev" ? "evdeyse" : "köydeyse"} dokun, orayı tanısın.</div><div class="yb">` + eksik.map(x => `<button class="bt s" data-is="yer" data-yer="${x}">Burası ${x === "ev" ? "ev" : "köy"}</button>`).join("") + "</div>";
-        h += `<div class="t">BUGÜN</div><div class="k">${bugun()}</div>` + yerlerim();
+        h += `<div class="t">BUGÜN</div><div class="k">${bugun()}</div>` + guzergah() + yerlerim();
       } else if (!D.hata) h += '<div class="p">Etiketin yeri bekleniyor.</div>';
       h += `<div class="t">BİLDİRİM</div><div class="k">` + [["hareket", "Hareket edince"], ["koy", "Köye varınca"], ["ev", "Evden ayrılınca"]].map(x => `<div class="r">${x[1]}<button class="sw${D.bildirim[x[0]] ? " a" : ""}" data-is="bildirim" data-ne="${x[0]}" aria-label="${x[1]}"></button></div>`).join("") + "</div>";
       h += '<div class="yb"><button class="bt s" data-is="bak">Şimdi bak</button>' + (D.yerler.length === 2 && D.son && !D.yer ? '<button class="bt s" data-is="yer" data-yer="ev">Burası ev</button><button class="bt s" data-is="yer" data-yer="koy">Burası köy</button>' : "") + "</div>";
@@ -113,8 +160,10 @@
     const imza = h.replace(/\d+ (dk|saat|gün) önce görüldü|şimdi görüldü/g, "");
     if (imza === kap) { const s = e.querySelector(".d small"); if (s && D.son) s.innerHTML = once(D.son.t) + pil(D.son.pil); return harita("arHar"); }
     const yazi = g("arAdr") ? g("arAdr").value : "", eski = g("arHar"), fad = g("arFad") ? g("arFad").value : "", odak = document.activeElement && document.activeElement.id === "arFad";
+    const ya = ["arTuk", "arFiy"].map(i => { const x = g(i); return x && x.value !== x.defaultValue ? [i, x.value] : null; }).filter(Boolean), of = document.activeElement && /^ar(Tuk|Fiy)$/.test(document.activeElement.id) ? document.activeElement.id : "";
     kap = imza; e.innerHTML = h; if (yazi && g("arAdr")) g("arAdr").value = yazi;
     if (g("arFad")) { g("arFad").value = fad; if (odak) g("arFad").focus(); }
+    ya.forEach(x => { if (g(x[0])) g(x[0]).value = x[1]; }); if (of && g(of)) g(of).focus();
     const yeni = g("arHar"); if (yeni && eski) yeni.parentNode.replaceChild(eski, yeni);   // harita kaybolup yeniden yuklenmesin
     harita("arHar");
   }
@@ -156,8 +205,8 @@
     if (b.is === "bildirim") b.on = !D.bildirim[b.ne];
     isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) { adres = null; if (zorla) { const z = zorla; zorla = null; z(); } } if (b.is === "favori") { if (mesaj) { alt(mesaj); mesaj = ""; } else ekle = null; } kap = ""; ciz();
   });
-  window.Arabam = { leaflet, veri: () => D && { d: D, yer: D.son ? favAd() || yerAd() : "" }, giris(sonra) { zorla = sonra; kap = ""; }, goster(a) { acik = a; if (!a) zorla = null; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
+  window.Arabam = { leaflet, veri: () => D && { d: D, yer: D.son ? favAd() || yerAd() : "" }, giris(sonra) { zorla = sonra; kap = ""; }, goster(a) { acik = a; if (!a) zorla = null; if (a) { kap = ""; ciz(); yukle(); yolAl(); } else if (D) setTimeout(kart, 60); } };
   yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });
-  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show") || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
+  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show") || g("pg-konum").classList.contains("show"))) { yukle(); if (acik && !yAyar) yolAl(); } }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !isde) yukle(); });
 })();

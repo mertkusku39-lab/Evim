@@ -98,6 +98,7 @@ class SmartTag:
     def __init__(self, yol, bildir=None, istek=None):
         self.yol, self.bildir, self.s = yol, bildir or (lambda *a: None), istek or requests.Session()
         self.kilit, self.bekleyen, self.mesgul = threading.RLock(), None, threading.Lock()
+        self.yol_ekle = None              # araba_yol.ArabaYol.ekle: guzergah
         self.izin = None                  # samsung_bul.Bul.izin_al: hesabin kalici izni burada degil orada saklanir
         try:
             with open(yol, encoding="utf-8") as f:
@@ -338,6 +339,8 @@ class SmartTag:
             except (TypeError, ValueError):
                 hassas = 0
             out.append({"t": t, "lat": lat, "lon": lon, "hassas": hassas, "pil": pil})
+        if self.yol_ekle and out:
+            self.yol_ekle(out)
         return max(out, key=lambda k: k["t"]) if out else None
 
     # --- dongu ------------------------------------------------------------------------------------------------
@@ -539,7 +542,13 @@ class SmartTag:
             Y = [(uzaklik(k["lat"], k["lon"], y["lat"], y["lon"]) - ICERI, YERLER[ad]) for ad, y in (self.d.get("yerler") or {}).items()]
             Y += [(uzaklik(k["lat"], k["lon"], f["lat"], f["lon"]) - FAV_ICERI, f["ad"]) for f in self.d.get("favori") or []]
         Y = [y for y in Y if y[0] <= 0]
-        return min(Y)[1] if Y else None
+        return min(Y, key=lambda y: (y[1] in YERLER.values(), y[0]))[1] if Y else None
+
+    def _favori_yakin(self, k):
+        """Evde / koyde dururken de kaydettigi yerin (orn. garaj) adi yazsin."""
+        F = [(uzaklik(k["lat"], k["lon"], f["lat"], f["lon"]), f["id"]) for f in self.d.get("favori") or []]
+        F = [x for x in F if x[0] <= FAV_ICERI]
+        return min(F)[1] if F else None
 
     def yakin(self):
         """Araba kayitli bir yerde degilse en yakin kayitli yer ve kusucusu metre."""
@@ -553,4 +562,4 @@ class SmartTag:
             d = self.d
             return {"bagli": self.bagli(), "kopuk": bool(d.get("kopuk")), "hata": d.get("hata"), "etiketler": d.get("etiketler") or [], "etiket": d.get("etiket"),
                     "son": d.get("son"), "yer": d.get("yer") if d.get("son") else None, "yerler": sorted(d.get("yerler") or {}), "olaylar": (d.get("olaylar") or [])[-60:], "bakis": d.get("bakis"),
-                    "favori": d.get("favori") or [], "fav_yer": d.get("fav_yer"), "yakin": self.yakin()}
+                    "favori": d.get("favori") or [], "fav_yer": d.get("fav_yer") or (d.get("son") and self._favori_yakin(d["son"])), "yakin": self.yakin()}
