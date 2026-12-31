@@ -156,6 +156,6 @@
   });
   window.Arabam = { leaflet, veri: () => D && { d: D, yer: D.son ? favAd() || yerAd() : "" }, giris(sonra) { zorla = sonra; kap = ""; }, goster(a) { acik = a; if (!a) zorla = null; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
   yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });
-  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show") || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
+  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !isde) yukle(); });
 })();
