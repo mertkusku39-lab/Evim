@@ -450,6 +450,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="bs" id="bevS"><div class="bb">Burgaz ev</div><div class="bg" id="bevA" style="display:none"><svg viewBox="0 0 10 14"><path d="M6 0L0 8h4l-1 6 7-9H5.500z"/></svg><span></span></div></div>
       <div class="bk"><span>Salon<b id="bev-salon">–</b><em id="bevN-salon"></em></span><span>Yatak<b id="bev-yatak">–</b><em id="bevN-yatak"></em></span></div><div class="bk b3"><span id="bevKapi"><i></i>Kapı<b>–</b></span><span id="bevKombi"><i></i>Kombi<b>–</b></span><span id="bevKet"><i></i>Kettle<b>–</b></span></div>
     </div>
+    <!-- Mert 2026-12-31: arabadaki Samsung SmartTag; karta basinca haritali sayfa (static/arabam.js) -->
+    <div class="card" id="arKart" style="display:none" role="button" onclick="arGirdi=true;location.hash='#araba'"></div>
     <div class="card" id="dcKart">   <!-- ev resmi yoksa gorunur -->
       <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
       <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
@@ -601,6 +603,10 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
         <div class="ajsek"><button id="keTg" class="sel" onclick="keSek(0)">Günlük</button><button id="keTa" onclick="keSek(1)">Aylık</button></div>
         <div id="keAj"></div><div id="keYil" style="display:none"></div>
       </div>
+    </div>
+    <div class="pg" id="pg-araba">
+      <div class="koyb"><button onclick="arGirdi ? history.back() : sayfa('ana')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Arabam</b></div>
+      <div id="arSayfa"></div>
     </div>
     <div class="pg" id="pg-kapi">
       <div class="koyb"><button onclick="koyGirdi ? history.back() : sayfa('koyev')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Köy kapıları</b></div>
@@ -928,6 +934,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/cihazlar.js?v=1"></script>
 <script src="/static/ajanlar.js?v=8"></script>
+<script src="/static/arabam.js?v=1"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -1903,13 +1910,14 @@ async function fonKaydet(b) {
   b.disabled = false;
 }
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
-let koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
+let arGirdi = false, koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat", "ajan"].includes(p) ? p : "ana";
-  const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
+  p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat", "ajan", "araba"].includes(p) ? p : "ana";
+  const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana", araba: "ana" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "oto" && window.Cihazlar) Cihazlar.ciz($("cihazKart"));
   if (p === "fon") setTimeout(loadFon, 30);
   if (window.Ajanlar) Ajanlar.goster(p === "ajan");
+  if (window.Arabam) Arabam.goster(p === "araba");
   if (p === "sul") setTimeout(() => { loadSul(); if (!soEd && !enEd) soYukle().catch(() => {}); }, 30);
   kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));

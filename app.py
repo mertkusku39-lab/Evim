@@ -39,6 +39,7 @@ from modem import ModemHata, Trafik
 from webpush import WebPush
 from ajan_yazi import AjanYazi
 from su_bekci import SuBekci
+from smarttag import Hata as ArabaHata, SmartTag
 from rapor import Rapor, izinli_kamera
 from tanima import KameraIzci, Tanima
 
@@ -569,6 +570,12 @@ AYARLAR = [
      "Zamanı gelen hatırlatmalar üstte turuncu kutu olarak çıkar (liste yine durur)."),
     ("suluk_uyari", "Telefon", "Kanarya suyu azalıyor",
      "Günde bir okunan suluklardan biri %25 ve altına inince telefona bildirim."),
+    ("araba_koy", "Arka plan", "Araba köye varınca haber ver",
+     "Arabadaki SmartTag köyde görününce telefona bildirim."),
+    ("araba_ev", "Arka plan", "Araba evden ayrılınca haber ver",
+     "Arabadaki SmartTag evden uzakta iki kez görününce telefona bildirim."),
+    ("araba_kopuk", "Arka plan", "Samsung girişi düşünce haber ver",
+     "SmartTag'ın yeri artık okunamıyorsa telefona bildirim."),
     ("su_bekci", "Arka plan", "Müdür patlak boruda hidroforu kapatsın",
      "Köyde bir saattir kimse yokken ve sulama kapalıyken hidrofor 5 dakikadan uzun çalışırsa haber verir, 3 dakika sonra kapatır. Kapalıyken sadece haber verir."),
     ("kuyu_bekci", "Arka plan", "Müdür kaçakta kuyuyu kapatsın",
@@ -4580,6 +4587,59 @@ def api_telefon_su_bekci():
 def _su_durum():
     return dict(SU_BEKCI.durum(time.time()), biri=_su_iz.get("biri") or None, goz=_su_iz["goz"], cihaz={h: _su_iz.get(h) for h in ("hidrofor", "kuyu")},
                 yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci")})
+
+
+# --- Arabam: arabadaki Samsung SmartTag (Mert 2026-12-31), smarttag.py -----------------------------------------
+def _araba_bildir(tur, baslik, metin, t=None):
+    if ayar({"koy": "araba_koy", "ev": "araba_ev"}.get(tur, "araba_kopuk")):
+        saat = datetime.datetime.fromtimestamp(t, simdi_tr().tzinfo).strftime("%H:%M") if t else ""
+        bildirim(baslik, metin.replace("{saat}", saat), "araba-" + tur, sayfa="araba")
+
+
+ARABA = SmartTag(os.path.join(DATA_DIR, "smarttag.json"), _araba_bildir)
+
+
+def _araba_loop():
+    time.sleep(40)
+    while True:
+        try:
+            ARABA.bak()
+        except Exception as e:  # noqa: BLE001
+            print("arabam:", type(e).__name__)      # adreslerde anahtar olabilir: hata yazisi basilmaz
+        time.sleep(120 if ARABA.d.get("yer") is None else 240)     # yoldayken 2, dururken 4 dakikada bir
+
+
+@app.route("/api/telefon/araba", methods=["GET", "POST"])
+@login_required
+def api_telefon_araba():
+    b = (request.get_json(silent=True) or {}) if request.method == "POST" else {}
+    ne, ek = b.get("is"), {}
+    try:
+        if ne == "giris":
+            ek["adres"] = ARABA.giris_adresi()
+        elif ne == "bitir":
+            ARABA.giris_bitir(str(b.get("adres") or "")[:20000])
+            ARABA.bak()
+        elif ne == "bak":
+            if time.time() - (ARABA.d.get("bakis") or 0) > 20:
+                ARABA.bak()
+        elif ne == "yer":
+            ARABA.yer_koy(b.get("yer"))
+        elif ne == "etiket":
+            ARABA.etiket_sec(b.get("id"))
+            ARABA.bak()
+        elif ne == "cikis":
+            ARABA.cikis()
+        elif ne == "bildirim" and b.get("ne") in ("koy", "ev"):
+            kayit = _load_json(_ayar_path()) or {}
+            kayit["araba_" + b["ne"]] = bool(b.get("on"))
+            os.makedirs(DATA_DIR, exist_ok=True)
+            _save_json(_ayar_path(), kayit)
+        elif request.method == "POST":
+            return jsonify(error="?"), 400
+    except ArabaHata as e:
+        return jsonify(error=str(e)), 409
+    return jsonify(dict(ARABA.durum(), bildirim={"koy": ayar("araba_koy"), "ev": ayar("araba_ev")}, simdi=time.time(), **ek))
 
 
 def _sula_loop():
@@ -12396,7 +12456,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/araba", "/static/arabam.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -12481,6 +12541,7 @@ if __name__ == "__main__":
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
         threading.Thread(target=_suluk_acilis, daemon=True).start()
         threading.Thread(target=_su_loop, daemon=True).start()
+        threading.Thread(target=_araba_loop, daemon=True).start()
         threading.Thread(target=RAPOR.kare_dongusu, args=(_tanima_kameralar, _kare_adres), daemon=True).start()
     if not DEMO:
         threading.Thread(target=YEDEK.dongu, args=(HERE, simdi_tr, lambda p: _kilit_icinde(os.path.realpath(p))), daemon=True).start()

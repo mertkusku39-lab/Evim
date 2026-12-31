@@ -1,0 +1,111 @@
+/* Arabam (Mert 2026-12-31): arabadaki Samsung SmartTag. Ana sayfada kart, #araba sayfasinda harita. Harita: OpenStreetMap + Leaflet. */
+(function () {
+  const g = id => document.getElementById(id), P = n => String(n).padStart(2, "0"), YER = { ev: "Evde", koy: "Köyde" };
+  const k = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null;
+  document.head.insertAdjacentHTML("beforeend", `<style>
+#arKart{padding:0;overflow:hidden;display:flex;align-items:stretch;cursor:pointer}#arKart .m{flex:0 0 104px;height:74px;background:#17202f;pointer-events:none}#arKart .y{padding:10px 14px;align-self:center;flex:1;min-width:0}
+#arKart .y b{font-size:15px}#arKart .y small{display:block;color:#a9b6ca;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#arKart .n{color:#5ff0a8}#arKart .u,#arSayfa .u{color:#ffb86b}
+#arHar{height:300px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#17202f;position:relative;z-index:0}
+#arHar .leaflet-tile,#arKart .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.7)}#arHar .leaflet-control-attribution{background:rgba(15,21,33,.75);color:#a9b6ca;font-size:10px}#arHar .leaflet-control-attribution a{color:#a9b6ca}
+#arHar .leaflet-bar a{background:#1b2436;color:#eef3fa;border-color:rgba(255,255,255,.12)}
+#arSayfa .d{display:flex;align-items:center;margin:14px 2px 12px}#arSayfa .d b{font-size:22px}#arSayfa .d small{display:block;color:#a9b6ca;font-size:13px;margin-top:2px}
+#arSayfa .bt{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:12px;padding:11px 15px;background:#4fa0ff;color:#08121f;text-decoration:none;display:inline-block;cursor:pointer;white-space:nowrap}#arSayfa .d .bt{margin-left:auto}
+#arSayfa .bt.s{background:rgba(255,255,255,.08);color:#dfe6f0;border:1px solid rgba(255,255,255,.14);padding:9px 13px}#arSayfa .bt:disabled{opacity:.5}
+#arSayfa .t{font-size:12px;color:#8e9bb0;font-weight:700;letter-spacing:.06em;margin:14px 4px 7px}
+#arSayfa .k{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:4px 14px;margin-bottom:10px}#arSayfa .r{display:flex;align-items:center;font-size:14.5px;padding:11px 0;border-top:1px solid rgba(255,255,255,.07)}#arSayfa .r:first-child{border:0}#arSayfa .r em{font-style:normal;margin-left:auto;color:#a9b6ca;font-size:13px}
+#arSayfa .sw{margin-left:auto;flex:0 0 42px;width:42px;height:24px;border:0;padding:0;border-radius:12px;background:#3b475c;position:relative;cursor:pointer}#arSayfa .sw.a{background:#3ad07a}#arSayfa .sw:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}#arSayfa .sw.a:after{left:21px}
+#arSayfa .p{font-size:14px;line-height:1.45;color:#c6d0df;margin:10px 2px}#arSayfa textarea{width:100%;box-sizing:border-box;height:84px;font:inherit;font-size:14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;padding:10px;margin:0 0 10px}
+#arSayfa .yb{display:flex;flex-wrap:wrap;margin:0 -4px}#arSayfa .yb .bt{margin:0 4px 8px}</style>`);
+  const once = t => { const d = Math.max(0, Math.round((D.simdi - t) / 60)); return d < 1 ? "şimdi görüldü" : d < 60 ? d + " dk önce görüldü" : d < 1440 ? Math.floor(d / 60) + " saat önce görüldü" : Math.floor(d / 1440) + " gün önce görüldü"; };
+  const saat = t => { const x = new Date(t * 1000); return P(x.getHours()) + ":" + P(x.getMinutes()); };
+  const gun = t => new Date(t * 1000).toDateString();
+  const yerAd = () => !D.son ? "Yeri bekleniyor" : D.yer ? YER[D.yer] : D.yerler.length === 2 ? "Yolda" : D.yerler.length ? "Başka yerde" : "Haritada";
+  const pil = p => p == null ? "" : p > 40 ? " · etiketin pili iyi" : p > 10 ? " · <span class=\"u\">etiketin pili az</span>" : " · <span class=\"u\">etiketin pili bitiyor</span>";
+  function leaflet() {   // harita kodu sadece araba bagliyken iner
+    return lf || (lf = new Promise((ok, no) => {
+      document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="/static/leaflet.css?v=1">');
+      const s = document.createElement("script"); s.src = "/static/leaflet.js?v=1"; s.onload = ok; s.onerror = () => { lf = null; no(); }; document.head.appendChild(s);
+    }));
+  }
+  const IKON = '<svg viewBox="0 0 34 42" width="34" height="42"><path d="M17 40C3 25 2 21 2 16a15 15 0 0 1 30 0c0 5-1 9-15 24z" fill="#4fa0ff" stroke="#fff" stroke-width="2"/><path d="M10 17l2-5h10l2 5zM9 16h16v5H9z" fill="#fff"/></svg>';
+  function harita(id, kucuk) {
+    const e = g(id); if (!e || !D.son) return;
+    leaflet().then(() => {
+      const el = g(id); if (!el || !D.son) return;
+      const m = [D.son.lat, D.son.lon];
+      if (!H[id] || H[id].el !== el) {
+        if (H[id]) try { H[id].h.remove(); } catch (x) { /* */ }
+        const h = L.map(el, kucuk ? { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, keyboard: false, boxZoom: false } : { zoomControl: true });
+        h.setView(m, kucuk ? 14 : 15);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(h);
+        if (!kucuk) h.attributionControl.setPrefix(false);
+        const i = L.marker(m, { icon: L.divIcon({ html: IKON, className: "", iconSize: [34, 42], iconAnchor: [17, kucuk ? 22 : 40] }), interactive: false }).addTo(h);
+        const c = kucuk ? null : L.circle(m, { radius: D.son.hassas || 0, color: "#4fa0ff", weight: 1, fillOpacity: .12, interactive: false }).addTo(h);
+        H[id] = { el, h, i, c, m: "" + m };
+      } else if (H[id].m !== "" + m) { H[id].m = "" + m; H[id].i.setLatLng(m); H[id].h.setView(m, H[id].h.getZoom()); if (H[id].c) { H[id].c.setLatLng(m); H[id].c.setRadius(D.son.hassas || 0); } }
+      H[id].h.invalidateSize();
+    }).catch(() => {});
+  }
+  function kart() {
+    const e = g("arKart"); if (!e) return; e.style.display = "";
+    const alt = !D.bagli ? "Samsung hesabını bağla" : D.kopuk ? '<span class="u">Samsung girişi düştü</span>' : D.son ? `<span class="n">${yerAd()}</span> · ${once(D.son.t).replace(" görüldü", "")}` : k(D.hata || "Yeri bekleniyor");
+    if (!g("arKm")) e.innerHTML = '<div class="m" id="arKm"></div><div class="y"><b>Arabam</b><small id="arKa"></small></div>';
+    g("arKm").style.display = D.son && D.bagli ? "" : "none"; g("arKa").innerHTML = alt;
+    if (D.bagli && g("pg-ana").classList.contains("show")) harita("arKm", true);
+  }
+  function bugun() {
+    const L = D.olaylar.filter(o => gun(o.t) === gun(D.simdi)), S = [], ad = { koy: ["Köye vardı", "Köyden çıktı"], ev: ["Eve vardı", "Evden çıktı"] };
+    L.forEach((o, i) => {
+      const n = L[i + 1];
+      S.push([ad[o.yer][o.ne === "vardi" ? 0 : 1], saat(o.t)]);
+      if (o.ne === "cikti") S.push(["Yolda", saat(o.t) + " - " + (n ? saat(n.t) : "")]);
+    });
+    return S.reverse().map(x => `<div class="r">${x[0]}<em>${x[1]}</em></div>`).join("") || `<div class="r" style="color:#a9b6ca">${D.yerler.length ? "Bugün yer değiştirmedi" : "Önce evin ve köyün yerini kaydet"}</div>`;
+  }
+  const giris = () => `<div class="p">${D.kopuk ? "Samsung girişi düştü, yeniden bağlamak gerekiyor. " : ""}Arabadaki SmartTag'ı görmek için Samsung hesabına bir kez girilir. Şifreni yalnız Samsung'un kendi sayfasına yazarsın.</div>
+    <div class="t">1. SAMSUNG'A GİR</div>${adres ? `<a class="bt" href="${k(adres)}" target="_blank" rel="noopener noreferrer">Samsung sayfasını aç</a>` : '<button class="bt" data-is="giris">Giriş sayfasını hazırla</button>'}
+    <div class="t">2. ÇIKAN ADRESİ YAPIŞTIR</div><div class="p" style="margin-top:0">Giriş bitince çıkan, ms-app:// ile başlayan adres.</div><textarea id="arAdr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ms-app://…"></textarea><button class="bt" data-is="bitir">Bağla</button>`;
+  function ciz() {
+    const e = g("arSayfa"); if (!e || !D || !acik) return;
+    let h = mesaj ? `<div class="p u">${k(mesaj)}</div>` : "";
+    if (!D.bagli || D.kopuk) h += giris();
+    else {
+      if (D.etiketler.length > 1 && !D.etiket) h += '<div class="t">ARABADAKİ ETİKET HANGİSİ?</div><div class="yb">' + D.etiketler.map(x => `<button class="bt s" data-is="etiket" data-id="${k(x.id)}">${k(x.ad)}</button>`).join("") + "</div>";
+      if (D.hata) h += `<div class="p u">${k(D.hata)}</div>`;
+      if (D.son) {
+        h += `<div id="arHar"></div><div class="d"><div><b>${yerAd()}</b><small>${once(D.son.t)}${pil(D.son.pil)}</small></div><a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=${D.son.lat},${D.son.lon}">Yol tarifi</a></div>`;
+        const eksik = ["ev", "koy"].filter(x => D.yerler.indexOf(x) < 0);
+        if (eksik.length) h += `<div class="p">Araba şu an ${eksik.length === 2 ? "evdeyse ya da köydeyse" : eksik[0] === "ev" ? "evdeyse" : "köydeyse"} dokun, orayı tanısın.</div><div class="yb">` + eksik.map(x => `<button class="bt s" data-is="yer" data-yer="${x}">Burası ${x === "ev" ? "ev" : "köy"}</button>`).join("") + "</div>";
+        h += `<div class="t">BUGÜN</div><div class="k">${bugun()}</div>`;
+      } else if (!D.hata) h += '<div class="p">Etiketin yeri bekleniyor.</div>';
+      h += `<div class="t">BİLDİRİM</div><div class="k">` + [["koy", "Köye varınca"], ["ev", "Evden ayrılınca"]].map(x => `<div class="r">${x[1]}<button class="sw${D.bildirim[x[0]] ? " a" : ""}" data-is="bildirim" data-ne="${x[0]}" aria-label="${x[1]}"></button></div>`).join("") + "</div>";
+      h += '<div class="yb"><button class="bt s" data-is="bak">Şimdi bak</button>' + (D.yerler.length === 2 && D.son && !D.yer ? '<button class="bt s" data-is="yer" data-yer="ev">Burası ev</button><button class="bt s" data-is="yer" data-yer="koy">Burası köy</button>' : "") + "</div>";
+    }
+    const imza = h.replace(/\d+ (dk|saat|gün) önce görüldü|şimdi görüldü/g, "");
+    if (imza === kap) { const s = e.querySelector(".d small"); if (s && D.son) s.innerHTML = once(D.son.t) + pil(D.son.pil); return harita("arHar"); }
+    const yazi = g("arAdr") ? g("arAdr").value : "", eski = g("arHar");
+    kap = imza; e.innerHTML = h; if (yazi && g("arAdr")) g("arAdr").value = yazi;
+    const yeni = g("arHar"); if (yeni && eski) yeni.parentNode.replaceChild(eski, yeni);   // harita kaybolup yeniden yuklenmesin
+    harita("arHar");
+  }
+  async function iste(b) {
+    const r = await fetch("/api/telefon/araba", b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : {});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Olmadı"); return j;
+  }
+  async function yukle(b) {
+    try { D = await iste(b); mesaj = ""; if (D.adres) { adres = D.adres; } } catch (e) { if (b) mesaj = e.message || "Olmadı"; }
+    if (D) { kart(); ciz(); }
+  }
+  document.addEventListener("click", async o => {
+    const t = o.target.closest && o.target.closest("#arSayfa [data-is]"); if (!t || isde) return;
+    const b = { is: t.dataset.is, id: t.dataset.id, yer: t.dataset.yer, ne: t.dataset.ne };
+    if (b.is === "bitir") { b.adres = g("arAdr").value; if (!b.adres.trim()) { mesaj = "Önce adresi yapıştır"; return ciz(); } }
+    if (b.is === "bildirim") b.on = !D.bildirim[b.ne];
+    isde = true; t.disabled = true; await yukle(b); isde = false; if (b.is === "bitir" && !mesaj) adres = null; kap = ""; ciz();
+  });
+  window.Arabam = { goster(a) { acik = a; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
+  yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });
+  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show"))) yukle(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !isde) yukle(); });
+})();
