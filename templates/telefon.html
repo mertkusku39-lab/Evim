@@ -450,6 +450,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="bs" id="bevS"><div class="bb">Burgaz ev</div><div class="bg" id="bevA" style="display:none"><svg viewBox="0 0 10 14"><path d="M6 0L0 8h4l-1 6 7-9H5.500z"/></svg><span></span></div></div>
       <div class="bk"><span>Salon<b id="bev-salon">–</b><em id="bevN-salon"></em></span><span>Yatak<b id="bev-yatak">–</b><em id="bevN-yatak"></em></span></div><div class="bk b3"><span id="bevKapi"><i></i>Kapı<b>–</b></span><span id="bevKombi"><i></i>Kombi<b>–</b></span><span id="bevKet"><i></i>Kettle<b>–</b></span></div>
     </div>
+    <!-- Mert 2027-01-01: araba nerede, tek satir; basinca Konum (static/arabam.js) -->
+    <div class="card" id="arKart" style="display:none" role="button" onclick="sayfa('konum')"></div>
     <div class="card" id="dcKart">   <!-- ev resmi yoksa gorunur -->
       <div><i id="dcI-salon"></i><span><small>Burgaz salon</small><b id="dc-salon">–</b><em id="dcN-salon"></em></span></div>
       <div><i id="dcI-yatak"></i><span><small>Burgaz yatak odası</small><b id="dc-yatak">–</b><em id="dcN-yatak"></em></span></div>
@@ -935,7 +937,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <div class="ask" id="ask"><div class="askb"><b>Dış kapı açılsın mı?</b><button class="n" id="askN">Vazgeç</button><button class="y" id="askY">Evet, aç</button></div></div>
 <script src="/static/cihazlar.js?v=1"></script>
 <script src="/static/ajanlar.js?v=9"></script>
-<script src="/static/arabam.js?v=5"></script>
+<script src="/static/arabam.js?v=6"></script>
 <script src="/static/konum.js?v=1"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>

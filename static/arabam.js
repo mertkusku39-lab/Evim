@@ -4,10 +4,10 @@
   const k = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let D = null, acik = false, adres = null, H = {}, kap = "", mesaj = "", isde = false, lf = null, ekle = null, zorla = null;   // ekle: yeni favori yer {ad, lat, lon}
   document.head.insertAdjacentHTML("beforeend", `<style>
-#arKart{padding:0;overflow:hidden;display:flex;align-items:stretch;cursor:pointer}#arKart .m{flex:0 0 104px;height:74px;background:#17202f;pointer-events:none}#arKart .y{padding:10px 14px;align-self:center;flex:1;min-width:0}
-#arKart .y b{font-size:15px}#arKart .y small{display:block;color:#a9b6ca;font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#arKart .n{color:#5ff0a8}#arKart .u,#arSayfa .u{color:#ffb86b}
+#arKart{display:flex;align-items:center;padding:9px 14px;font-size:13.500px;cursor:pointer}#arKart svg{flex:0 0 17px;margin-right:8px}#arKart b{font-weight:600;margin-right:8px}#arKart .z{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe6f0}#arKart small{color:#a9b6ca;font-size:12px;margin-left:8px;white-space:nowrap}
+#arKart .n{color:#5ff0a8;font-weight:600}#arKart .u,#arSayfa .u{color:#ffb86b}
 #arHar{height:300px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#17202f;position:relative;z-index:0}
-#arHar .leaflet-tile,#arKart .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.7)}#arHar .leaflet-control-attribution{background:rgba(15,21,33,.75);color:#a9b6ca;font-size:10px}#arHar .leaflet-control-attribution a{color:#a9b6ca}
+#arHar .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88) saturate(.7)}#arHar .leaflet-control-attribution{background:rgba(15,21,33,.75);color:#a9b6ca;font-size:10px}#arHar .leaflet-control-attribution a{color:#a9b6ca}
 #arHar .leaflet-bar a{background:#1b2436;color:#eef3fa;border-color:rgba(255,255,255,.12)}
 #arSayfa .d{display:flex;align-items:center;margin:14px 2px 12px}#arSayfa .d b{font-size:22px}#arSayfa .d small{display:block;color:#a9b6ca;font-size:13px;margin-top:2px}
 #arSayfa .bt{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:12px;padding:11px 15px;background:#4fa0ff;color:#08121f;text-decoration:none;display:inline-block;cursor:pointer;white-space:nowrap}#arSayfa .d .bt{margin-left:auto}
@@ -25,7 +25,7 @@
   const saat = t => { const x = new Date(t * 1000); return P(x.getHours()) + ":" + P(x.getMinutes()); };
   const gun = t => new Date(t * 1000).toDateString();
   const favAd = () => { const f = D.favori.find(x => x.id === D.fav_yer); return f && f.ad; };
-  const yerAd = () => !D.son ? "Yeri bekleniyor" : D.yer ? YER[D.yer] : favAd() ? k(favAd()) : D.yerler.length === 2 ? "Yolda" : D.yerler.length ? "Başka yerde" : "Haritada";
+  const yerAd = () => !D.son ? "Yeri bekleniyor" : favAd() ? k(favAd()) : D.yer ? YER[D.yer] : D.yerler.length === 2 ? "Yolda" : D.yerler.length ? "Başka yerde" : "Haritada";
   const pil = p => p == null ? "" : p > 40 ? " · etiketin pili iyi" : p > 10 ? " · <span class=\"u\">etiketin pili az</span>" : " · <span class=\"u\">etiketin pili bitiyor</span>";
   function leaflet() {   // harita kodu sadece araba bagliyken iner
     return lf || (lf = new Promise((ok, no) => {
@@ -60,12 +60,11 @@
     const koy = (f, s) => L.marker([f.lat, f.lon], { interactive: false, zIndexOffset: s ? 900 : -10, icon: L.divIcon({ html: "★", className: "arYil" + (s ? " y" : ""), iconSize: s ? [32, 32] : [26, 26] }) }).addTo(x.y);
     D.favori.forEach(f => koy(f)); if (ekle) koy(ekle, 1);
   }
-  function kart() {
-    const e = g("arKart"); if (!e) return; e.style.display = "";
-    const alt = !D.bagli ? "Samsung hesabını bağla" : D.kopuk ? '<span class="u">Samsung girişi düştü</span>' : D.son ? `<span class="n">${yerAd()}</span> · ${once(D.son.t).replace(" görüldü", "")}` : k(D.hata || "Yeri bekleniyor");
-    if (!g("arKm")) e.innerHTML = '<div class="m" id="arKm"></div><div class="y"><b>Arabam</b><small id="arKa"></small></div>';
-    g("arKm").style.display = D.son && D.bagli ? "" : "none"; g("arKa").innerHTML = alt;
-    if (D.bagli && g("pg-ana").classList.contains("show")) harita("arKm", true);
+  function kart() {   // ana sayfada tek satir (Mert 2027-01-01: "sadece ufak bisi olsun, arabam nerdeyse orda yazsin")
+    const e = g("arKart"); if (!e) return; const y = D.yakin;
+    const yer = !D.bagli || D.kopuk ? '<span class="u">Samsung girişi gerekiyor</span>' : !D.son ? k(D.hata || "yeri bekleniyor") : D.yer || favAd() ? `<span class="n">${yerAd()}</span>`
+      : y ? (y[0] === "eve" || y[0] === "köye" ? y[0] + " " + km(y[1]) : k(y[0]) + " yerine " + km(y[1])) : "haritada gör";
+    e.style.display = ""; e.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#4fa0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l2-5h10l2 5v5H5zM7 17v2M17 17v2M8 14.500h.01M16 14.500h.01"/></svg><b>Arabam</b><span class="z">${yer}</span>${D.son && D.bagli ? "<small>" + once(D.son.t).replace(" görüldü", "") + "</small>" : ""}`;
   }
   function bugun() {
     const L = D.olaylar.filter(o => gun(o.t) === gun(D.simdi)), S = [], ad = { koy: ["Köye vardı", "Köyden çıktı"], ev: ["Eve vardı", "Evden çıktı"] };
@@ -79,6 +78,9 @@
   }
   function mesafe(a, b) {
     const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2, m = 12742000 * Math.asin(Math.sqrt(x));
+    return km(m);
+  }
+  function km(m) {
     return m < 950 ? Math.round(m / 50) * 50 + " m" : (m / 1000).toFixed(m < 9500 ? 1 : 0).replace(".", ",") + " km";
   }
   const ZIL = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/></svg>';
@@ -156,6 +158,6 @@
   });
   window.Arabam = { leaflet, veri: () => D && { d: D, yer: D.son ? favAd() || yerAd() : "" }, giris(sonra) { zorla = sonra; kap = ""; }, goster(a) { acik = a; if (!a) zorla = null; if (a) { kap = ""; ciz(); yukle(); } else if (D) setTimeout(kart, 60); } };
   yukle().then(() => { if (g("pg-araba").classList.contains("show")) Arabam.goster(true); });
-  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
+  setInterval(() => { if (!document.hidden && !isde && (acik || g("pg-ana").classList.contains("show") || g("pg-konum").classList.contains("show"))) yukle(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !isde) yukle(); });
 })();

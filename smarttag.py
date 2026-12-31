@@ -541,10 +541,16 @@ class SmartTag:
         Y = [y for y in Y if y[0] <= 0]
         return min(Y)[1] if Y else None
 
+    def yakin(self):
+        """Araba kayitli bir yerde degilse en yakin kayitli yer ve kusucusu metre."""
+        s = self.d.get("son")
+        Y = [({"ev": "eve", "koy": "köye"}[a], y) for a, y in (self.d.get("yerler") or {}).items()] + [(f["ad"], f) for f in self.d.get("favori") or []]
+        return min(([a, round(uzaklik(s["lat"], s["lon"], y["lat"], y["lon"]))] for a, y in Y), key=lambda x: x[1]) if s and Y else None
+
     def durum(self):
         """Telefona giden: anahtar yok."""
         with self.kilit:
             d = self.d
             return {"bagli": self.bagli(), "kopuk": bool(d.get("kopuk")), "hata": d.get("hata"), "etiketler": d.get("etiketler") or [], "etiket": d.get("etiket"),
                     "son": d.get("son"), "yer": d.get("yer") if d.get("son") else None, "yerler": sorted(d.get("yerler") or {}), "olaylar": (d.get("olaylar") or [])[-60:], "bakis": d.get("bakis"),
-                    "favori": d.get("favori") or [], "fav_yer": d.get("fav_yer")}
+                    "favori": d.get("favori") or [], "fav_yer": d.get("fav_yer"), "yakin": self.yakin()}
