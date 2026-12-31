@@ -4714,7 +4714,7 @@ def api_rapor_isi():
         ISI.yukle_iste = True
     elif b.get("is") == "test":
         ISI.test_iste = True
-    return jsonify(dict(ISI.durum(), oku=ISI.d["oku"], sure=ISI.d.get("sure", 60), veri=ISI.d.get("veri") or {}, hata=ISI.d.get("hata") or {}))
+    return jsonify(dict(ISI.durum(), oku=ISI.d["oku"], sure=ISI.d.get("sure", 60), usb_liste=ISI.usb_liste(), veri=ISI.d.get("veri") or {}, hata=ISI.d.get("hata") or {}))
 
 
 def _sula_loop():

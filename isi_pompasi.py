@@ -93,6 +93,24 @@ class IsiPompasi:
                     continue
         return None
 
+    @staticmethod
+    def usb_liste():
+        """Laptopa takili USB cihazlari (kart gorunmuyorsa sebebi anlasilsin): 'satici:urun ad surucu'."""
+        out = []
+        for y in sorted(glob.glob("/sys/bus/usb/devices/*/idVendor")):
+            k = os.path.dirname(y)
+
+            def al(ad):
+                try:
+                    with open(os.path.join(k, ad)) as f:
+                        return f.read().strip()
+                except OSError:
+                    return ""
+            surucu = {os.path.basename(os.path.realpath(x)) for x in glob.glob(k + "/*:*/driver")}
+            if al("idVendor") != "1d6b":
+                out.append(f"{al('idVendor')}:{al('idProduct')} {al('manufacturer')} {al('product')} [{','.join(sorted(surucu)) or 'surucu yok'}]")
+        return out
+
     def komut(self, port, satirlar, bekle=6):
         """Karta satir yollar, 'EVIM <komut>\\t...' cevaplarini doner ({komut: cevap}); cevap yoksa eksik kalir."""
         fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
