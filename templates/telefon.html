@@ -1423,7 +1423,7 @@ function soCiz() {
   const ac = SO.liste.filter(p => p.acik), su = SO.liste.filter(p => p.suan.length), so = ac.filter(p => p.sonraki).sort((a, b) => a.sonraki - b.sonraki)[0];
   $("soKisa").textContent = SO.bekle.length ? soAd(SO.bekle[0].bolge) + (SO.bekle[0].kalan ? " durdu · " : " ertelendi · ") + SO.bekle[0].ad + " göründü" : !SO.liste.length ? "Henüz program yok" : !SO.acik ? "Ayarlardan kapatılmış" : su.length ? "Şu an suluyor · " + su[0].bit + "'e kadar" : so ? "Sıradaki " + soNe(so.sonraki) : "Hepsi kapalı";
   $("soList").innerHTML = SO.liste.map(p => soEd && soEd.id === p.id ? soEdHtml() :
-    `<div class="sop ${p.acik ? "" : "kpl"}"><div class="sox" role="button" data-p="${p.id}"><b>${p.bas} – ${p.bit}</b><span>${suEsc(p.bolge.map(soAd).join(", "))}</span><small>${soGun(p.gun)} · ${p.suan.length ? "<u>şu an suluyor</u>" : soSure(soDk(p))}</small></div>
+    `<div class="sop ${p.acik ? "" : "kpl"}"><div class="sox" role="button" data-p="${p.id}"><b>${p.bas} – ${p.bit}</b><span>${suEsc(p.bolge.map(soAd).join(", "))}</span><small>${soGun(p.gun)} · ${p.suan.length ? "<u>şu an suluyor</u>" : soSure(soDk(p))}</small>${Object.keys(p.ek || {}).map(z => `<small style="color:#7be07a">${suEsc(soAd(z))}: müdür ${p.ek[z]} dk uzattı <button class="enx" data-x="${p.id}" data-xz="${suEsc(z)}" style="padding:4px 9px;font-size:12px;margin-left:4px">Geri al</button></small>`).join("")}</div>
       <div class="sw ${p.acik ? "on" : ""}" role="switch" aria-checked="${p.acik}" aria-label="Program ${p.bas}" data-s="${p.id}"></div></div>`).join("") +
     (soEd ? soEd.id ? "" : soEdHtml() : `<button class="soy">+ Program ekle</button>`) + enHtml();
   if (SO.bekle.length) $("soList").insertAdjacentHTML("afterbegin", SO.bekle.map(b => `<div class="sobk"><div class="sox"><span><b>${suEsc(soAd(b.bolge))} ${b.kalan ? "durdu" : "ertelendi"}</b></span><small>${suEsc(b.ad)} göründü · ${b.kalan ? "gidince kalan " + b.kalan + " dk sulanır, " : ""}en geç ${soNe(b.son).split(" ")[1]} saatine kadar bekler</small></div><button data-r="${suEsc(b.bolge)}">Resme bak</button></div>`).join(""));
@@ -1447,6 +1447,7 @@ function soCiz() {
     } catch (x) { soEd = e; soCiz(); toast(x.message); }
   });
   enBagla(her);
+  L.querySelectorAll("[data-x]").forEach(b => b.onclick = async e => { e.stopPropagation(); b.disabled = true; try { await soYukle({ ne: "ek_sil", id: b.dataset.x, bolge: b.dataset.xz }); toast("Eski süresine döndü"); } catch (x) { soCiz(); toast(x.message); } });
   her("[data-s]", async b => {
     const p = SO.liste.find(x => x.id === b.dataset.s); b.classList.toggle("on");
     try { await soYukle({ ne: "ac", id: p.id, acik: !p.acik }); } catch (x) { soCiz(); toast(x.message); }

@@ -47,7 +47,8 @@ class AjanYazi:
         for m in b.get("maddeler") or []:
             if not isinstance(m, dict) or not str(m.get("metin") or "").strip():
                 raise ValueError("madde boş")
-            mad.append({"metin": str(m["metin"]).strip()[:300], "onem": bool(m.get("onem")), "kim": m.get("kim") if m.get("kim") in KAYNAK else "ev"})
+            ek = {"sararan": str(m["sararan"])[:40]} if m.get("sararan") else {}      # bahcivan: sararan bolgenin kimligi, mudur sureyi buna gore uzatir
+            mad.append({"metin": str(m["metin"]).strip()[:300], "onem": bool(m.get("onem")), "kim": m.get("kim") if m.get("kim") in KAYNAK else "ev", **ek})
         r = {"t": int(time.time()), "ozet": ozet[:500], "maddeler": mad[:8]}
         with self.kilit:
             d = self._oku()

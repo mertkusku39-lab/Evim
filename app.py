@@ -587,6 +587,8 @@ AYARLAR = [
      "Köyde bir saattir kimse yokken depo normalin iki katı sürede dolmazsa ya da doluyken kuyu durmazsa haber verir, 3 dakika sonra kapatır. Normal süreyi kendi öğrenir."),
     ("don_bekci", "Arka plan", "Müdür donda hidroforu ve kuyuyu kapatsın",
      "Hava 20 dakika boyunca 0° ve altındayken köyde bir saattir kimse yoksa haber verir, 3 dakika sonra ikisini de kapatır. Kendisi açmaz, don geçince haber verir."),
+    ("mudur_sulama", "Arka plan", "Müdür sulama süresini uzatabilsin",
+     "Haziran-eylül: bahçıvan bir bölgede sararma yazarsa müdür o bölgenin program süresini 3 günde bir en çok 10 dakika uzatır, toplam 30 dakikayı ve programın yarısını geçemez. Her uzatmada haber verir."),
     ("mudur_bildirim", "Telefon", "Müdürün akşam özeti",
      "Müdür ajan her akşam bütün ajanların yazdıklarını okur, tek özet olarak telefona yollar."),
     ("bahce_bildirim", "Telefon", "Bahçıvanın önerileri",
@@ -4390,6 +4392,53 @@ def api_sulama_engel():
     return jsonify(error="?"), 400
 
 
+# Mert 2027-01-01: "bahcivan sararan yer gorurse mudure soylesin, mudur sulama suresini uzatir belki". Sinirlar laptopta: yalniz haziran-eylul,
+# bahcivan o bolgeyi son 2 gunde yazdiysa, 3 gunde bir en cok 10 dk, toplam programin yarisini ve 30 dk'yi gecemez. Yeni program / vana acamaz.
+def _sprog_ek(p, zid, now=None):
+    """Mudurun bu bolgeye ekledigi dakika (yetki kapaliysa ya da yaz degilse 0)."""
+    e = (p.get("ek") or {}).get(zid)
+    return e["dk"] if e and ayar("mudur_sulama") and 6 <= simdi_tr().month <= 9 else 0
+
+
+@app.route("/api/rapor/sulama-sure", methods=["POST"])
+def api_rapor_sulama_sure():
+    """Mudur: {prog, bolge, dk: toplam ek dakika (0 = geri al), neden}"""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    b, now = request.get_json(silent=True) or {}, time.time()
+    dk, zid = b.get("dk"), str(b.get("bolge") or "")
+    if not ayar("mudur_sulama"):
+        return jsonify(error="Mert bu yetkiyi kapatmış"), 409
+    if not isinstance(dk, int) or isinstance(dk, bool) or dk < 0:
+        return jsonify(error="dk tam sayı olmalı"), 400
+    with _sula_lock:
+        p = next((x for x in _sprog_oku() if x["id"] == b.get("prog") and zid in x["bolge"]), None)
+        if not p:
+            return jsonify(error="Program ya da bölge bulunamadı"), 404
+        eski = (p.get("ek") or {}).get(zid) or {"dk": 0, "t": 0}
+        if dk > eski["dk"]:
+            x, y = (int(p[k][:2]) * 60 + int(p[k][3:]) for k in ("bas", "bit"))
+            sure = (y - x) % 1440
+            tavan = min(30, sure // 2, SPROG_EN_COK - sure)
+            gordu = any(m.get("sararan") == zid for y in AJAN_YAZI.yazilar("bahce")[:5] if now - y["t"] < 48 * 3600 for m in y["maddeler"])
+            hata = "Sadece haziran-eylül" if not 6 <= simdi_tr().month <= 9 else "Program kapalı" if not p.get("acik") \
+                else "Bahçıvan son 2 günde bu bölgede sararma yazmadı" if not gordu else "Mert uzatmayı geri aldı, 14 gün bekle" if now - (p.get("ekyok") or {}).get(zid, 0) < 14 * 86400 \
+                else "Son uzatmadan 3 gün geçmedi" if now - eski["t"] < 3 * 86400 - 3600 else "Bir seferde en çok 10 dakika" if dk - eski["dk"] > 10 else f"Toplam ek en çok {tavan} dakika" if dk > tavan else ""
+            if hata:
+                return jsonify(error=hata, tavan=tavan, simdiki=eski["dk"]), 409
+        p.setdefault("ek", {})
+        if dk:
+            p["ek"][zid] = {"dk": dk, "t": int(now) if dk > eski["dk"] else eski["t"], "neden": str(b.get("neden") or "")[:120]}
+        else:
+            p["ek"].pop(zid, None)
+        _sprog_yaz()
+    if dk != eski["dk"]:
+        ad = next((z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or [] if str(z.get("id")) == zid), None) or "Bölge"
+        bildirim(f"{ad} sulaması {dk - eski['dk']} dk uzadı" if dk > eski["dk"] else f"{ad} sulaması kısaldı", (str(b.get("neden") or "").strip()[:140] + f" {p['bas']} programı artık {dk} dk fazla sular. Geri almak için dokun.").strip()
+                 if dk else f"{p['bas']} programı yine eski süresinde.", "mudur-sulama", sayfa="sul")
+    return jsonify(ok=True, dk=dk)
+
+
 def _sprog_kontrol():
     now = time.time()
     with _sula_lock:
@@ -4413,6 +4462,7 @@ def _sprog_kontrol():
                     bit = _sprog_engel(p, zid, z, ar, now)      # calisma engeli: kameraya bak
                     if not bit:
                         continue
+                    bit += _sprog_ek(p, zid) * 60
                     z["bit"] = bit
                 elif bit - now < 45:
                     continue
@@ -4469,6 +4519,10 @@ def api_telefon_sulama_program():
                     lst.append(p)
                 _sprog_birak(p["id"])
                 p.update(bolge=sec, gun=gun, bas=bas, bit=bit, gec=int(now))
+                p.pop("ek", None)          # Mert sureyi kendi yazdi: mudurun eki biter
+            elif p and v.get("ne") == "ek_sil":
+                if (p.get("ek") or {}).pop(str(v.get("bolge")), None):
+                    p.setdefault("ekyok", {})[str(v.get("bolge"))] = int(now)
             elif p and v.get("ne") == "sil":
                 _sprog_birak(p["id"])
                 lst.remove(p)
@@ -4479,7 +4533,7 @@ def api_telefon_sulama_program():
                 return jsonify(error="Program bulunamadı"), 404
             _sprog_yaz()
     with _sula_lock:
-        out = [dict(p, sonraki=_sprog_sonraki(p, now), suan=[z for z in p["bolge"] if (_sula["acik"].get(z) or {}).get("prog") == p["id"] and _sula["acik"][z]["bit"] > now])
+        out = [dict(p, ek={z: _sprog_ek(p, z) for z in p["bolge"] if _sprog_ek(p, z)}, sonraki=_sprog_sonraki(p, now), suan=[z for z in p["bolge"] if (_sula["acik"].get(z) or {}).get("prog") == p["id"] and _sula["acik"][z]["bit"] > now])
                for p in sorted(_sprog_oku(), key=lambda p: (p["bas"], p["gun"]))]
         bekle = [{"bolge": zid, "prog": p["id"], "ad": z.get("ad"), "son": z.get("son"), "kutu": (ENGEL.son.get(zid) or {}).get("kutu")} for p in _sprog["liste"] if p.get("acik")
                  for zid, z in (_sprog["iz"].get(p["id"]) or {"z": {}})["z"].items() if z.get("engel") and not z.get("tamam") and not z["n"]]
@@ -4552,7 +4606,7 @@ def _su_adim():
     kuyu = _su_cihaz("kuyu", devs)
     o = {"sulama": acik, "belirsiz": belirsiz, "biri": biri, "goz": goz, "dolu": depo,
          "hava": (_weather["data"] or {}).get("temp") if now - _weather["time"] < 2700 else None,
-         "yetki": {"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci")}}
+         "yetki": {"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci"), "sulama": ayar("mudur_sulama")}}
     for h, d, alan in (("hidrofor", p, "pump"), ("kuyu", kuyu, "well")):
         ac = bool(d and d.get("online") is not False)
         o[h] = {"acik": ac and _su_tus(d)[1], "calisiyor": d[alan].get("running") if ac else None}
@@ -4576,15 +4630,15 @@ def api_telefon_su_bekci():
     """{ne: hidrofor | kuyu, is: yetki, on} yetkiyi ver / al; {is: kalsin} uyari varken kapatma; {is: ac} mudurun kapattigini geri ac."""
     b = request.get_json(silent=True) or {}
     ne, now = b.get("ne"), time.time()
-    if ne not in ("hidrofor", "kuyu") and not (ne == "don" and b.get("is") == "yetki"):
+    if ne not in ("hidrofor", "kuyu") and not (ne in ("don", "sulama") and b.get("is") == "yetki"):
         return jsonify(error="?"), 400
     if b.get("is") == "yetki":
         kayit = _load_json(_ayar_path()) or {}
-        kayit[{"hidrofor": "su_bekci", "kuyu": "kuyu_bekci", "don": "don_bekci"}[ne]] = bool(b.get("on"))
+        kayit[{"hidrofor": "su_bekci", "kuyu": "kuyu_bekci", "don": "don_bekci", "sulama": "mudur_sulama"}[ne]] = bool(b.get("on"))
         os.makedirs(DATA_DIR, exist_ok=True)
         _save_json(_ayar_path(), kayit)
         if not b.get("on"):
-            for h in ("hidrofor", "kuyu") if ne == "don" else (ne,):
+            for h in ("hidrofor", "kuyu") if ne == "don" else () if ne == "sulama" else (ne,):
                 SU_BEKCI.iptal(h, ne == "don")
     elif b.get("is") == "kalsin":
         SU_BEKCI.kalsin(ne, now)
@@ -4603,7 +4657,7 @@ def api_telefon_su_bekci():
 
 def _su_durum():
     return dict(SU_BEKCI.durum(time.time()), biri=_su_iz.get("biri") or None, goz=_su_iz["goz"], cihaz={h: _su_iz.get(h) for h in ("hidrofor", "kuyu")},
-                yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci")})
+                yetki={"hidrofor": ayar("su_bekci"), "kuyu": ayar("kuyu_bekci"), "don": ayar("don_bekci"), "sulama": ayar("mudur_sulama")})
 
 
 # --- Arabam: arabadaki Samsung SmartTag (Mert 2026-12-31), smarttag.py -----------------------------------------
@@ -11932,6 +11986,7 @@ def api_rapor_mudur():
         kanarya=ok and {"saat": s(ok[-1]["t"]), "suluklar": [{k: x.get(k) for k in ("ad", "yuzde", "emin")} for x in ok[-1]["suluklar"]]},
         yedek_notu={"saat": s(yn.get("t")), "not": yn.get("not")},
         bahcivan=[dict(x, saat=s(x["t"])) for x in AJAN_YAZI.yazilar("bahce")[:1]],
+        sulama={"yetki": ayar("mudur_sulama"), "programlar": _sprog_oku(), "bolgeler": [{"id": str(z.get("id")), "ad": z.get("name")} for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []]},
         ev={k: ev.get(k) for k in MUDUR_EV}, garaj_kapi=[[s(t), n] for t, n in ((ev.get("garaj_kapi") or {}).get("olaylar") or []) if t >= t0],
         gunler=dict(sorted(gun.items())[-45:]), hava=_ajan_hava(), su_bekcisi=dict(_su_durum(), son_calismalar=(SU_BEKCI.oku().get("calisma") or [])[-40:], dolumlar=(SU_BEKCI.oku().get("dolum") or [])[-20:],
                                                                             kesimler=(SU_BEKCI.oku().get("kesimler") or [])[-5:]),
@@ -12597,7 +12652,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/static/arabam.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/static/arabam.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 

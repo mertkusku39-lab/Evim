@@ -4,8 +4,8 @@
 (function () {
   "use strict";
   var AJ = {
-    mudur:    { ad: "Müdür", renk: "#ffd27a", is: "Akşam bütün ajanların yazdıklarını ve evin sayılarını okur, birbiriyle karşılaştırır, sana tek özet yazar. Diğer ajanlar raporlarını yine kendileri verir.", ne: "Her gün 21:40 gibi" },
-    bahce:    { ad: "Bahçıvan", renk: "#7be07a", is: "Çimlere kameradan bakar, sararan yeri arar. Yağmuru ve sıcağı hesaba katıp sulama programını önerir. Kendisi su açmaz.", ne: "Haziran, temmuz, ağustos ve eylülde her gün 12:50 gibi" },
+    mudur:    { ad: "Müdür", renk: "#ffd27a", is: "Akşam bütün ajanların yazdıklarını ve evin sayılarını okur, birbiriyle karşılaştırır, sana tek özet yazar. Verdiğin yetkilerle patlak boruda ve donda suyu kapatır, yazın sulamayı uzatır. Diğer ajanlar raporlarını yine kendileri verir.", ne: "Her gün 21:40 gibi" },
+    bahce:    { ad: "Bahçıvan", renk: "#7be07a", is: "Çimlere kameradan bakar, sararan yeri arar. Bulursa müdüre söyler, müdür o bölgenin sulama süresini uzatabilir. Yağmuru ve sıcağı hesaba katar, kendisi su açmaz.", ne: "Haziran, temmuz, ağustos ve eylülde her gün 12:50 gibi" },
     aksam:    { ad: "Gündüz raporcusu", renk: "#ff9f5a", is: "Köy kameralarının gün boyu gördüklerine bakar, gündüz raporunu yazar.", ne: "Her gün 21:00 gibi", rapor: 1 },
     gece:     { ad: "Gece raporcusu", renk: "#8f8cff", is: "Gece kameralarda ne olduğuna bakar, tavukların çıkış saatini bulur, gece raporunu yazar.", ne: "Her gün 10:00 gibi", rapor: 1 },
     kanarya:  { ad: "Kanarya bakıcısı", renk: "#ffd84d", is: "Kanaryaların suluklarına kameradan bakar, su azaldıysa bildirim yollar.", ne: "Her gün 21:15 gibi" },
@@ -102,6 +102,7 @@
     var hal2 = function (h) { var c = s.cihaz[h]; return !c || !c.online ? "çevrim dışı" : s.calisiyor[h] ? "çalışıyor" : c.fis ? "bekliyor" : "kapalı"; };
     return kutular + yet("hidrofor", "Köyde kimse yok, sulama kapalı ama hidrofor 5 dakikadır çalışıyorsa önce haber verir, 3 dakika sonra kapatır.") + yet("kuyu", "Köyde kimse yokken depo dolmuyorsa ya da taşıyorsa önce haber verir, 3 dakika sonra kapatır.")
       + '<label class="ajsy"><span>Donda kapatma yetkisi<small>' + (s.yetki.don ? "Hava 0° ve altındayken köyde kimse yoksa ikisini de kapatır. Yukarıdaki yetkiler de açık olmalı." : "Yetkisi yok, donda bir şey yapmaz.") + '</small></span><button data-su="don.yetki" role="switch" aria-label="Donda kapatma yetkisi" aria-checked="' + !!s.yetki.don + '" class="ajsw' + (s.yetki.don ? " on" : "") + '"><i></i></button></label>'
+      + '<label class="ajsy"><span>Sulama süresini uzatma yetkisi<small>' + (s.yetki.sulama ? "Yazın bahçıvan sararan yer yazarsa o bölgeyi 3 günde bir en çok 10 dakika uzatır, haber verir." : "Yetkisi yok, süreye dokunmaz.") + '</small></span><button data-su="sulama.yetki" role="switch" aria-label="Sulama süresini uzatma yetkisi" aria-checked="' + !!s.yetki.sulama + '" class="ajsw' + (s.yetki.sulama ? " on" : "") + '"><i></i></button></label>'
       + '<div class="ajdt"><small>Suyun durumu</small><span>Hidrofor ' + hal2("hidrofor") + (s.hidrofor_sn != null ? ", normalde " + say(s.hidrofor_sn) + " çalışıp duruyor" : "") + ".<br>Kuyu " + hal2("kuyu") + (s.kuyu_dk ? ", depo normalde " + s.kuyu_dk + " dakikada doluyor." : ". Dolum süresini öğreniyor, " + s.dolum + " / 3 dolum gördü.")
       + "<br>Köyde son insan izi: " + (s.biri ? once(s.biri) : "bilinmiyor") + "." + ["hidrofor", "kuyu"].map(function (h) { return s.izin[h] ? "<br>" + ADI[h] + " " + gun(s.izin[h]) + " " + saat(s.izin[h]) + "'a kadar kapatmayacak." : ""; }).join("") + "</span></div>";
   }
