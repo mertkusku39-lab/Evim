@@ -260,6 +260,14 @@ def _isci(model):
                          "uzun": fark(kareler[2], kareler[1], tam, maske) if len(kareler) > 2 else None}
             elif ist.get("mod") == "kutufark":   # tanınan kutularin icinde iki kare arasi degisim orani
                 cevap = {"ok": [], "f": [fark(kareler[0], kareler[1], k) for k in ist.get("kutular", [])]}
+            elif ist.get("mod") == "benzer":   # kutunun ici eski karelerde de ayni miydi (sandalyede asili ceket) -> her kutu icin en yuksek 0..1
+                g = [cv2.GaussianBlur(coz(k, False), (0, 0), 1.5).astype(np.float32) for k in kareler]
+                en = []
+                for x, y, w, h in ist["kutular"]:
+                    a = g[0][max(0, y):max(0, y + h), max(0, x):max(0, x + w)]
+                    en.append(0 if min(a.shape) < 8 else max([round(float(cv2.matchTemplate(a, e[max(0, y):max(0, y + h), max(0, x):max(0, x + w)], cv2.TM_CCOEFF_NORMED)[0][0]), 3)
+                                                              for e in g[1:] if e.shape == g[0].shape and a.std() > 3] or [0]))
+                cevap = {"ok": [], "f": en}
             elif ist.get("mod") == "serit":   # gece garaj yolu: iki kare arasinda degisen yer -> [oran, yatay agirlik merkezi]
                 g = [cv2.GaussianBlur(coz(k, False), (9, 9), 0).astype(np.float32) for k in kareler[:2]]
                 H, W = g[0].shape[:2]
@@ -739,6 +747,7 @@ class KameraIzci:
         self.son_bildirim = {}  # (cam, sinif) -> epoch
         self.bakis_hata = {}     # kamera adi -> son hareket analizi hatasi
         self.surekli = {}        # cam id -> SurekliKare (hareket beklemeden izlenen kameralar)
+        self.eski_kare = {}      # cam id -> [(t, kare)]: 6-25 dk onceki goruntuler, duran esya insan sayilmasin
         self.son_sk = {}         # cam id -> (son bakis, son kare, son 3 tanima)
         self.surekli_durum = {}  # kamera adi -> {t, not, gordu}
         self.park = {}          # cam id -> [(kutu, zaman)] gorulen araclar (park etmis arac tekrar bildirilmez)
@@ -872,6 +881,26 @@ class KameraIzci:
                 out.append(x)
         return out
 
+    ESYA = 0.88          # gercek insanlarda en cok 0,55; asili cekette 0,95 (29-31 Aralik kareleri)
+
+    def _esya_ele(self, cid, kare, liste, now):
+        """Mert 2026-12-31: "bahcede kisi goruyo ama kimse yok": sandalyeye asili ceket, golge oynayinca insan sayildi.
+        Kutunun ici 6-25 dakika once de aynen boyleyse orada duran bir esyadir, sayilmaz."""
+        L = [(t, k) for t, k in self.eski_kare.get(cid, []) if now - t < 1500]
+        if not L or now - L[-1][0] >= 300:
+            L.append((now, kare))
+        self.eski_kare[cid] = L[-6:]
+        canli = [x for x in liste if x["s"] in ("person", "cat", "dog")]
+        eski = [k for t, k in L if now - t >= 360]
+        if not canli or not eski:
+            return liste
+        try:
+            f = self.t.istek({"mod": "benzer", "kutular": [x["k"] for x in canli]}, [kare] + eski).get("f") or []
+        except Exception:  # noqa: BLE001
+            return liste
+        esya = [id(x) for x, b in zip(canli, f) if b >= self.ESYA]
+        return [x for x in liste if id(x) not in esya]
+
     def _hareket_analiz(self, cid, ad):
         kareler = kare_al(self.adres(cid), 3, sure=40)
         listeler = []
@@ -996,7 +1025,7 @@ class KameraIzci:
                      and (not kumes or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})
             uzak = [x for x in liste if x["esik"] < ESIK.get(x["s"], 0)]
-            liste = self._hareketli(k_son, kare, liste)
+            liste = self._esya_ele(cid, kare, self._hareketli(k_son, kare, liste), now)
             onceki = gecmis[-2:]
             gecmis = (gecmis + [liste])[-3:]
             self.son_sk[cid] = (now, kare, gecmis)
