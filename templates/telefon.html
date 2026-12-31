@@ -2113,7 +2113,7 @@ function bevCiz() {
   yaz("bevKombi", { isitiyor: "ısıtıyor", acik: "açık", kapali: "kapalı", yok: "kopuk" }[e.kombi] || "–", e.kombi === "isitiyor" ? "#ff8a4d" : e.kombi === "acik" ? "#ffc45e" : "");
 }
 function bzCiz() {
-  const n = bzL.filter(x => x.on && x.online).length, h = bzL.map((x, i) => `<button class="${!x.online ? "yok" : x.on ? "on" : ""}" data-i="${i}" aria-pressed="${!!(x.on && x.online)}"></button>`).join("");
+  const n = bzL.filter(x => x.on && x.online && !x.fan).length, h = bzL.map((x, i) => `<button class="${!x.online ? "yok" : x.on ? "on" : ""}" data-i="${i}" aria-pressed="${!!(x.on && x.online)}"></button>`).join("");
   $("bzSay").textContent = !bzL.length ? "Işıklar bulunamadı" : n ? n + " ışık açık" : "Hepsi kapalı";
   $("bzIco").classList.toggle("yan", n > 0); $("bzHep").style.display = n ? "" : "none";
   bevCiz(); $("bzList").innerHTML = h;
@@ -2135,7 +2135,7 @@ async function bzBas(x) {
   setTimeout(bzYukle, 4600);
 }
 async function bzHepsi() {
-  bzBekle = Date.now() + 4500; bzL.forEach(x => { if (x.online) x.on = false; }); bzCiz();
+  bzBekle = Date.now() + 4500; bzL.forEach(x => { if (x.online && !x.fan) x.on = false; }); bzCiz();
   try { await bzGonder({ hepsi: true }); } catch (e) { toast(e.message); }
   setTimeout(bzYukle, 4600);
 }

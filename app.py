@@ -3226,6 +3226,7 @@ def api_anne_isiklar():
 # --- Burgaz isiklari telefonda (Mert 2026-12-26). Burgaz ekranindaki Isiklar kutusuyla ayni secim (burgaz.html BZ_LIGHTS / NOT_LIGHT / GANG_NAMES) ---
 BZ_ISIK = ("yatak", "salon")
 BZ_ISIK_DEGIL = ("koy", "kettle", "ketil", "sensor", "sicaklik", "kamera", "camera", "klima", "tv")
+BZ_BANYO_TUS = {"switch_1": "Banyo ışığı", "switch_2": "Banyo fanı"}
 BZ_SALON_TUS = {"switch_1": "Şerit LED", "switch_2": "Ampul"}
 
 
@@ -3244,6 +3245,13 @@ def _burgaz_isiklar():
                          "on": bool(x["on"]), "online": d.get("online") is not False} for x in g]
             else:
                 out.append({"id": d["id"], "code": d.get("switch_code") or g[0]["code"], "ad": ad, "on": bool(d.get("on")), "online": d.get("online") is not False})
+    # Mert 2027-01-01: banyo da listede olsun. "Wc sistemi" Tuş 1 = ayna arkasi LED, Tuş 2 = fan (fan isik sayilmaz, "hepsini kapat" ona dokunmaz)
+    for d in get_devices():
+        n = _tr_ascii(d["name"]).split()
+        if "wc" in n and not is_koy(d["name"]) and len(d.get("gangs") or []) > 1:
+            out += [{"id": d["id"], "code": x["code"], "ad": BZ_BANYO_TUS[x["code"]], "on": bool(x["on"]), "online": d.get("online") is not False,
+                     "fan": x["code"] == "switch_2"} for x in d["gangs"] if x["code"] in BZ_BANYO_TUS]
+            break
     return out
 
 
@@ -3293,7 +3301,7 @@ def api_telefon_burgaz_isik():
     if b.get("hepsi"):
         hata = []
         for x in liste:
-            if x["on"] and x["online"]:
+            if x["on"] and x["online"] and not x.get("fan"):
                 try:
                     send_command(x["id"], x["code"], False)
                 except Exception:  # noqa: BLE001
