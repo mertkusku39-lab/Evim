@@ -2180,7 +2180,7 @@ async function disKapi() {
       const j = await r.json(), c = [];
       if (j.net) c.push('<span class="chip">🌐 <b>↓' + Math.round(j.net[1]) + " ↑" + Math.round(j.net[2]) + "</b> Mbit</span>");
       if (j.pil != null) {
-        const d = j.pil_durum === "pilde" ? "pilde" : j.pil_durum === "dolu" ? "dolu" : "şarjda";
+        const d = j.pil_durum === "pilde" ? "pilde" : j.pil_durum === "dolu" ? "dolu" : j.pil_durum === "dolmuyor" ? "şarj olmuyor" : "şarjda";
         c.push('<span class="chip' + (j.pil_durum === "pilde" ? (j.pil <= 20 ? " kr" : " uy") : "") + '">' + (j.pil_durum === "pilde" ? "🔋" : "⚡") + " <b>%" + j.pil + "</b> " + d + "</span>");
       } else if (j.fis !== false) c.push('<span class="chip">⚡ pil yok</span>');
       const dk = j.diskler || {};

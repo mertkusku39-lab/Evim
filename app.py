@@ -5835,6 +5835,8 @@ def _pil_oku(kok="/sys/class/power_supply"):
     if pil is None:
         pil, d = _pil_upower()
         durum = d or durum
+    if durum == "dolu" and pil is not None and pil < 90:
+        durum = "dolmuyor"   # prizde ama akim almiyor ("Not charging"): dolu sanilmasin
     if durum is None and pil is not None and fis is not None:
         durum = ("dolu" if pil >= 99 else "sarj") if fis else "pilde"
     return fis, pil, durum

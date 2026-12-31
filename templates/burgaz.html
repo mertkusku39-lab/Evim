@@ -1191,7 +1191,7 @@ function srvHTML() {
   const up = d.acik_sn != null ? (() => { const gn = Math.floor(d.acik_sn / 86400), sa = Math.floor(d.acik_sn % 86400 / 3600), dk = Math.floor(d.acik_sn % 3600 / 60);
     return gn ? `${gn} gün ${sa} saat` : `${sa} saat ${dk} dk`; })() : null;
   const bilgi = [up ? `Kapanmadan çalışıyor: <b>${up}</b>` : "",
-    d.fis != null || d.pil != null ? `Güç: <b>${d.pil != null ? "%" + d.pil + " pil · " + (d.pil_durum === "pilde" ? "pilde (elektrik yok?)" : d.pil_durum === "dolu" ? "dolu, prizde" : "şarj oluyor") : d.fis ? "pil yok · prizde" : "fiş çekik!"}</b>` : "",
+    d.fis != null || d.pil != null ? `Güç: <b>${d.pil != null ? "%" + d.pil + " pil · " + (d.pil_durum === "pilde" ? "pilde (elektrik yok?)" : d.pil_durum === "dolu" ? "dolu, prizde" : d.pil_durum === "dolmuyor" ? "prizde, şarj olmuyor" : "şarj oluyor") : d.fis ? "pil yok · prizde" : "fiş çekik!"}</b>` : "",
     d.yuk != null ? `Yük: <b>${d.yuk.toFixed(1)}</b> / ${d.cekirdek || "?"} çekirdek` : ""].filter(Boolean).join(" · ");
   const ch = (label, idx, color, unit, dg, span, lim) => `<div class="m big"><div class="mhead"><span class="ml">${label} · son 1 saat</span>
       <span class="mv">${g.length && g[g.length - 1][idx] != null ? num(g[g.length - 1][idx], dg) + ` <small>${unit}</small>` : "–"}</span></div>${dchart(g, idx, color, dg, span, lim)}</div>`;
