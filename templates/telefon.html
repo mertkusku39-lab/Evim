@@ -606,6 +606,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
     </div>
     <!-- Mert 2027-01-01: soldaki menude Konum: araba, telefon ve saat tek haritada (static/konum.js) -->
     <div class="pg" id="pg-konum"><div class="koyb"><b style="margin-left:4px">Konum</b></div><div id="knSayfa"><div id="knHar" style="display:none"></div><div id="knListe"></div></div></div>
+    <!-- Mert 2027-01-01: soldaki menude Sunucu (static/sunucu.js) -->
+    <div class="pg" id="pg-sunucu"><div class="koyb"><b style="margin-left:4px">Sunucu</b></div><div id="snSayfa"></div></div>
     <div class="pg" id="pg-araba">
       <div class="koyb"><button onclick="arGirdi ? history.back() : sayfa('konum')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><b>Arabam</b></div>
       <div id="arSayfa"></div>
@@ -898,6 +900,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="ajan"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="4"/><path d="M12 8V4.5M9 13v1M15 13v1M1.8 12.5v3M22.2 12.5v3"/><circle cx="12" cy="3.4" r="1"/></svg><span>Ajanlar</span></button>
   <button data-p="konum"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.500c-5-5.500-7-8.700-7-12a7 7 0 0 1 14 0c0 3.300-2 6.500-7 12z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Konum</span></button>
   <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
+  <button data-p="sunucu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6"/></svg><span>Sunucu</span></button>
 </nav>
 <script>(function () { const h = document.querySelector(".hdr"), f = () => document.documentElement.style.setProperty("--hb", h.offsetHeight + "px"); f(); addEventListener("resize", f); if (window.ResizeObserver) new ResizeObserver(f).observe(h); else setInterval(f, 3000); })();</script>
 <div class="alanOv" id="fonOv">
@@ -939,6 +942,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <script src="/static/ajanlar.js?v=10"></script>
 <script src="/static/arabam.js?v=7"></script>
 <script src="/static/konum.js?v=1"></script>
+<script src="/static/sunucu.js?v=1"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=22"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -1917,13 +1921,14 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let arGirdi = false, koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
-  p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat", "ajan", "araba", "konum"].includes(p) ? p : "ana";
+  p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat", "ajan", "araba", "konum", "sunucu"].includes(p) ? p : "ana";
   const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana", araba: "konum" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "oto" && window.Cihazlar) Cihazlar.ciz($("cihazKart"));
   if (p === "fon") setTimeout(loadFon, 30);
   if (window.Ajanlar) Ajanlar.goster(p === "ajan");
   if (window.Arabam) Arabam.goster(p === "araba");
   if (window.Konum) Konum.goster(p === "konum");
+  if (window.Sunucu) Sunucu.goster(p === "sunucu");
   if (p === "sul") setTimeout(() => { loadSul(); if (!soEd && !enEd) soYukle().catch(() => {}); }, 30);
   kamHepsiDur(); if (p === "kam" || p === "bkam") kamCiz();
   document.querySelectorAll(".pg").forEach(e => e.classList.toggle("show", e.id === "pg-" + p));

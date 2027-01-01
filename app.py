@@ -10467,8 +10467,61 @@ def api_telefon_sunucu():
     """Telefon Evim (Mert 2026-12-21): laptopun internet hizi, pil/sarj, gunluk yukleme (kayan yazi), diskler."""
     fis, pil, durum = _pil_oku()
     t = _net_tests()
-    return jsonify(net=t[-1] if t else None, fis=fis, pil=pil, pil_durum=durum,
-                   yukleme=_yukleme_gunluk(7), diskler=_disk_bilgi())
+    out = dict(net=t[-1] if t else None, fis=fis, pil=pil, pil_durum=durum, yukleme=_yukleme_gunluk(7), diskler=_disk_bilgi())
+    if request.args.get("tam"):
+        out.update(_sunucu_tam())
+    return jsonify(out)
+
+
+_kam_yer = {"t": 0, "liste": None, "is": False}
+
+
+def _kam_yer_hesapla():
+    """Kamera kayitlarinin boyu, gun sayisi ve diski. Binlerce dosya: arka planda, 10 dakikada bir."""
+    try:
+        L = []
+        for k in KAYIT.kamera_listesi():
+            b = {}
+            for yol in KAYIT._kayitlar(k["id"]).values():
+                try:
+                    d = "yedek" if yol.startswith(YEDEK.YER + "/") else "pc"
+                    b[d] = b.get(d, 0) + os.path.getsize(yol)
+                except OSError:
+                    pass
+            if b or k["kaydediyor"]:
+                L.append({"id": k["id"], "ad": XIAOMI_AD.get(k["id"]) or k["ad"], "boy": sum(b.values()), "yer": b, "gun": len(KAYIT.gunler(k["id"]))})
+        _kam_yer.update(t=time.time(), liste=L)
+    except Exception as e:  # noqa: BLE001
+        print("kamera yeri hesaplanamadi:", e)
+        _kam_yer["t"] = time.time()
+    finally:
+        _kam_yer["is"] = False
+
+
+def _sunucu_tam():
+    """Mert 2027-01-01: telefondaki Sunucu bolumu (static/sunucu.js)."""
+    out = {"cpu": _sunucu["cpu"], "sicaklik": _sicaklik(), "gecmis": list(_sunucu["gecmis"])[::6], "evim": int(_EVIM_START),
+           "ping": (list(_net["pings"]) or [None])[-1], "telefon": _telefon_yedek(), "yedek_son": YEDEK.bilgi()}
+    try:
+        with open("/proc/meminfo") as f:
+            mem = {k: int(v.split()[0]) * 1024 for k, v in (x.split(":", 1) for x in f)}
+        out.update(ram_top=mem["MemTotal"], ram_kul=mem["MemTotal"] - mem["MemAvailable"])
+        with open("/proc/uptime") as f:
+            out["acik_sn"] = int(float(f.read().split()[0]))
+    except (OSError, ValueError, KeyError):
+        pass
+    for d in _pil_ham().values():
+        if isinstance(d, dict) and d.get("type") == "Battery" and (d.get("current_now") or "").lstrip("-").isdigit():
+            out["pil_amper"] = round(abs(int(d["current_now"])) / 1e6, 1)
+    if KAYIT is not None:
+        if time.time() - _kam_yer["t"] > 600 and not _kam_yer["is"]:
+            _kam_yer["is"] = True
+            threading.Thread(target=_kam_yer_hesapla, daemon=True).start()
+        durum = {k["id"]: k for k in KAYIT.kamera_listesi()}
+        if _kam_yer["liste"] is not None:
+            out["kameralar"] = [dict({a: b for a, b in k.items() if a != "id"}, kaydediyor=bool((durum.get(k["id"]) or {}).get("kaydediyor")))
+                                for k in _kam_yer["liste"]]
+    return out
 
 
 def _net_loop():
@@ -12917,7 +12970,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
