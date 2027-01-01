@@ -14,6 +14,7 @@ ARA = 12                 # araba olcumu arasi (sn)
 KISI_SN = 20             # son gorulmeden sonra insan bu kadar kalir
 BENZER = 0.55            # park yerinin eski karesiyle benzerligi: bunun ustu "hala orada"
 AYDIN, GUNDUZ = 112, 8   # renk ve tanima sadece aydinlik, renkli karede; karanlikta yerin goruntusu eski kareyle karsilastirilir (_gece)
+TEYIT, TEYIT_ESKISIZ = 3, 5   # Mert 2027-01-01: garaj kapisi kapandiktan sonra icerideki arabalar teyit edilir: ~35 sn; eski kare yoksa (yeni baslamis) ~1 dk
 SABAH = 25               # karanliktan sonra elde eski kare yokken bu kadar bakis (~5 dk) beklenir
 HIC = 150                # aydinlikta bu kadar bakis (~30 dk) hic taninmazsa benzerlige bakilmadan gitti
 # Gece (Mert 2026-12-29: "gecede gorursun, renk onemli degil, sabah duzeltirsin"). Olculen kayitlar: siyah beyaz gece karesinde bos yer
@@ -188,6 +189,8 @@ class KoyCanli:
                 y.update(adoy=(y["adoy"] + [a])[-7:], adt=now)
                 y["ad"] = self._ad(y["adoy"])
             self.gece = False
+            kapandi = (self.kapi() or (None, None))[1]
+            teyit = bool(kapandi) and 0 <= now - kapandi < KAPI_SN
             for i, k in enumerate(self.yerler):
                 y, q, benzer = self.yerler[k], en.get(k), o["b"][i]
                 y["son"] = (y["son"] + [1 if q else 0])[-6:]
@@ -207,7 +210,7 @@ class KoyCanli:
                 y["yok"], y["hic"] = 0 if duruyor else y["yok"] + 1, 0 if q else y["hic"] + 1
                 if q or (benzer is not None and benzer >= 0.8):
                     y["ref"] = kare
-                if y["yok"] >= (GIT if y["ref"] else SABAH) or y["hic"] >= HIC:
+                if y["yok"] >= ((TEYIT if y["ref"] else TEYIT_ESKISIZ) if teyit else GIT if y["ref"] else SABAH) or y["hic"] >= HIC:
                     self._bosalt(y, now)
             self._bekleyen(now)
 

@@ -11742,7 +11742,9 @@ def _koy_canli_kare(cid, ad, kare, bulunan):
 
 def _garaj_araba_loop():
     """Kapi acilinca bekler; kapaninca (acik kalirsa 2 dakikada bir, en cok 10 dakika) kayda bakar."""
-    bakilan = time.time()      # bu ana kadarki kayda bakildi
+    yol = os.path.join(DATA_DIR, "garaj_bakilan.json")      # kapi acikken Evim yeniden baslarsa o gecis de okunsun (Mert 2027-01-01 15:01)
+    bakilan = max((_load_json(yol) or {}).get("t") or time.time(), time.time() - 900)      # bu ana kadarki kayda bakildi
+    time.sleep(150)      # yarim kalan kayit parcalari once kurtarilir
     while True:
         time.sleep(4)
         try:
@@ -11763,6 +11765,7 @@ def _garaj_araba_loop():
                 continue
             bit = min(bit, bas + 155)
             bakilan = bit
+            _save_json(yol, {"t": bit})
             _garaj_araba_bak(bas, bit)
         except Exception as e:  # noqa: BLE001
             _garaj_gec["son"] = f"hata: {e}"[:200]
