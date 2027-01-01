@@ -304,6 +304,17 @@ def _isci(model):
         out.flush()
 
 
+def jpeg_boy(k):
+    """JPEG'in (en, boy) olcusu; bulunamazsa None."""
+    i = 2
+    while i + 9 < len(k) and k[i] == 0xFF:
+        m = k[i + 1]
+        if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+            return struct.unpack(">HH", k[i + 5:i + 9])[::-1]
+        i += 2 + struct.unpack(">H", k[i + 2:i + 4])[0]
+    return None
+
+
 # ---------------------------------------------------------------- Evim tarafi ------------------------------------
 class Tanima:
     def __init__(self, veri_dir):
@@ -757,6 +768,7 @@ class KameraIzci:
         self.kumes_ham = []
         self.esik_cb = None     # fn(cid, ad, x): bu bulgu icin kac puan yeter (yoksa ESIK); kumeste uzaktaki insan icin
         self.zayif = []
+        self.yanlis_cb = None   # fn(cid, sinif, puan, kutu 0-1) -> True: mudurun ogrettigi yanlis (tanima_duzelt.py), sayilmaz
         self.kare_cb = None     # fn(cid, ad, kare, tanima sonucu): surekli izlenen kameranin her yeni karesi (garaj kapisi)
         self.kuyruk = {}        # cam id -> fn() -> yazilan kayit dosyasi (Xiaomi kameralari); app.py doldurur
         self.son_kus = {}
@@ -901,18 +913,30 @@ class KameraIzci:
         esya = [id(x) for x, b in zip(canli, f) if b >= self.ESYA]
         return [x for x in liste if id(x) not in esya]
 
+    def _yanlis_ele(self, cid, kare, liste):
+        """Bulgulara 0-1 kutuyu (o) ekler, mudurun yanlis diye ogrettiklerini cikarir."""
+        b = jpeg_boy(kare) if liste else None
+        if not b:
+            return liste
+        out = []
+        for x in liste:
+            x["o"] = [round(v / b[i % 2], 4) for i, v in enumerate(x["k"])]
+            if not (self.yanlis_cb and self.yanlis_cb(cid, x["s"], x["p"], x["o"])):
+                out.append(x)
+        return out
+
     def _hareket_analiz(self, cid, ad):
         kareler = kare_al(self.adres(cid), 3, sure=40)
         listeler = []
         for i, k in enumerate(kareler):
-            liste = [x for x in self.t.tani(k) if x["s"] in ESIK]
+            liste = [x for x in self._yanlis_ele(cid, k, self.t.tani(k)) if x["s"] in ESIK]
             listeler.append(self._hareketli(kareler[0] if i else None, k, liste))
         en_iyi = max(range(len(kareler)), key=lambda i: max([x["p"] for x in listeler[i]] or [0]))
         self._degerlendir(cid, ad, listeler, kare=kareler[en_iyi])
 
     def _degerlendir(self, cid, ad, listeler, kaydet=True, kare=None):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
-        bulunan, araclar = {}, []
+        bulunan, araclar, self.yerler = {}, [], {}
         kumes = "kumes" in _ascii(ad) and cid not in self.kuyruk
         for liste in listeler:
             for x in liste:
@@ -928,6 +952,8 @@ class KameraIzci:
                     if x["s"] in ARAC:
                         araclar.append(x)
                         continue
+                    if x.get("o") and x["p"] >= bulunan.get(x["s"], 0):
+                        self.yerler[x["s"]] = x["o"]      # en emin gorulenin yeri; olay kaydina yazilir
                     bulunan[x["s"]] = max(bulunan.get(x["s"], 0), x["p"])
         # Park etmis arac her harekette tekrar bildirilmesin: ayni yerde (kutu ortusuyor) daha once gorulen arac sayilmaz.
         # Yeni gelen / yer degistiren arac bildirilir. Hafiza 12 saat.
@@ -943,7 +969,7 @@ class KameraIzci:
             self.olaylar = ([{"t": int(time.time()), "kamera": ad, "bulunan": bulunan}] + self.olaylar)[:20]
         if bulunan and self.olay_cb:   # Mert 2026-12-22: telefonda "kamera olaylari" listesi (kayittan o aralik izlenir)
             try:
-                self.olay_cb(cid, ad, dict(bulunan), kare)
+                self.olay_cb(cid, ad, dict(bulunan), kare, yer=dict(self.yerler))
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
@@ -1009,7 +1035,7 @@ class KameraIzci:
                     self.son_analiz[cid] = now
                     continue
             cevap = self.t.istek({"mod": "tani"}, [kare])
-            hepsi = cevap["ok"]
+            hepsi = self._yanlis_ele(cid, kare, cevap["ok"])
             self.zayif = cevap.get("zayif") or []   # kare_cb okur
             if self.kare_cb:
                 try:
