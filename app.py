@@ -637,7 +637,7 @@ AYARLAR = [
     ("kanarya_kayit", "Arka plan", "Kanarya kamerasını sürekli kaydet",
      "Kapalıyken kanarya kamerası laptopa kaydedilmez, geriye dönüp izlenemez. Canlı izleme, su seviyesi, hareket uyarısı ve kişi tanıma yine çalışır."),
     ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
-     "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları laptopa sürekli kaydedilir, en fazla 5 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
+     "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 4 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
@@ -11272,7 +11272,7 @@ if KAYIT is not None:
 
 
 # --- Kamera olaylari (Mert 2026-12-22, sadece telefon): tanima ne zaman ne gordu (insan, kedi, arac...). Dokununca o aralik
-# kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun; kayitlar 5 gun).
+# kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun; kayitlar 4 gun).
 TANIMA_OLAY_PATH = os.path.join(DATA_DIR, "tanima_olaylar.json")
 RAPOR = Rapor(DATA_DIR)
 _tolay_lock = threading.Lock()

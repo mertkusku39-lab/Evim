@@ -20,7 +20,7 @@ import time
 
 PARCA_SN = 300
 DONUK_SN = 40             # dosya bu kadar sn buyumezse yayin donmus sayilir
-SAKLA_GUN = 5   # Mert 2026-12-30: 7 idi; yer simdilik laptop
+SAKLA_GUN = 4   # Mert 2027-01-01: "simdilik 4 gune dusurelim" (7, sonra 5 idi)
 MIN_BOS_GB = 20
 IKINCI_BOS_GB = 8         # ikinci diskte Evim yedegine ve aile fotograflarina kalan yer
 KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
