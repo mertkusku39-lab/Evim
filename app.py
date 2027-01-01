@@ -7918,6 +7918,20 @@ def _ilac_adlar(d, b):
         d["sira"] = [duz(x) or "%d. ilaç" % (i + 1) for i, x in enumerate(b["sira"])]
 
 
+def _ilac_saat(d, eski, yeni, i=None):
+    """Sirayla verilenlerde bir tikin saatini degistirir; eski None ise i ilacini o saate ekler. Donus: hata yazisi."""
+    K, now = d.setdefault("kayit", []), time.time()
+    x = next((x for x in K if x["t"] == eski), None) if eski else {"i": i}
+    if not x or not isinstance(yeni, (int, float)) or not now - 60 * 86400 < yeni <= now + 60:
+        return "Bu saat olmaz"
+    while any(y is not x and y["t"] == int(yeni) for y in K):
+        yeni += 1
+    x["t"] = int(yeni)
+    if not eski:
+        K.append(x)
+    K.sort(key=lambda y: y["t"])
+
+
 @app.route("/api/ilac", methods=["GET", "POST"])
 @login_required
 def api_ilac():
@@ -7943,6 +7957,10 @@ def api_ilac():
                 d["kayit"] = (K + [{"i": int(b["ver"]), "t": int(time.time())}])[-500:]
             elif "geri" in b:
                 d["kayit"] = [x for x in d.get("kayit") or [] if x["t"] != b["geri"]]
+            elif "eski" in b:
+                h = _ilac_saat(d, b.get("eski"), b.get("yeni"))
+                if h:
+                    return jsonify(error=h), 400
             else:
                 try:
                     gun = datetime.date.fromisoformat(str(b.get("gun")))
@@ -7951,7 +7969,11 @@ def api_ilac():
                 if b.get("vakit") not in ("s", "a", "g0", "g1", "g2", "g3") or not bugun - datetime.timedelta(days=60) <= gun <= bugun:
                     return jsonify(error="Bu gün işaretlenemez"), 400
                 x = d.setdefault("tik", {}).setdefault(gun.isoformat(), {})
-                if b.get("kustu"):      # kusulan doz sayilmaz ama gorunur
+                if b.get("saat"):
+                    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(b["saat"])) or not x.get(b["vakit"]):
+                        return jsonify(error="Saat anlaşılmadı"), 400
+                    x[b["vakit"]] = ("k" if x[b["vakit"]][0] == "k" else "") + b["saat"]
+                elif b.get("kustu"):      # kusulan doz sayilmaz ama gorunur
                     if x.get(b["vakit"], "k")[0] != "k":
                         x[b["vakit"]] = "k" + x[b["vakit"]]
                 elif b.get("on"):
@@ -7968,7 +7990,7 @@ def api_ilac():
                    kayit=(d.get("kayit") or [])[-30:], simdi=time.time())
 
 
-@app.route("/api/rapor/ilac", methods=["POST"])
+@app.route("/api/rapor/ilac", methods=["GET", "POST"])
 def api_rapor_ilac():
     """Ilacin adini yazar (ad herkese acik koda girmesin diye)."""
     if not _rapor_yetki():
@@ -7980,7 +8002,13 @@ def api_rapor_ilac():
                 d = json.load(f)
         except FileNotFoundError:
             d = {}
-        _ilac_adlar(d, request.get_json(silent=True) or {})
+        if request.method == "GET":
+            return jsonify(d)
+        b = request.get_json(silent=True) or {}
+        _ilac_adlar(d, b)
+        h = _ilac_saat(d, b.get("eski"), b.get("yeni"), b.get("i")) if "yeni" in b and (b.get("eski") or b.get("i") in (0, 1)) else None
+        if h:
+            return jsonify(error=h), 400
         _save_json(yol, d)
     return jsonify(ok=True)
 

@@ -19,7 +19,7 @@
 #ilac .s button{height:56px;padding:0 20px;border-radius:15px;font-size:18px;font-weight:700;margin-left:10px;background:#2a3446}#ilac .s button.i0{box-shadow:inset 0 0 0 2px #ffb84d}#ilac .s button.i1{box-shadow:inset 0 0 0 2px #c08bff}#ilac .i0 em{color:#ffb84d}#ilac .i1 em{color:#c08bff}#ilac .s button.n{color:#14100a}#ilac .s button.n.i0{background:#ffb84d}#ilac .s button.n.i1{background:#c08bff}
 #ilac .z{display:flex;margin-top:14px;min-height:88px}#ilac .z>div{flex:0 0 12.500%;box-sizing:border-box;padding:0 4px;text-align:center}#ilac .z p{margin:0;border-radius:14px;padding:8px 2px 9px;background:rgba(255,255,255,.05);font-size:14px;color:#c6d0df}#ilac .z em{display:block;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}#ilac .z svg{display:block;margin:1px auto}#ilac .z .son p{box-shadow:inset 0 0 0 2px #5ff0a8;color:#eef3fa}#ilac .z .yok{flex:1;text-align:left;color:#a9b6ca;font-size:15px}
 #ilcN b{font-weight:500;color:#c6d0df;margin-left:10px;font-size:13px}
-#ilac .fo{width:100%}#ilac .fo>div{display:flex;margin-bottom:10px}#ilac .fo span{flex:1;font-size:14px;color:#a9b6ca}#ilac label{flex:1;font-size:13px;color:#a9b6ca;margin-right:10px}#ilac input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:18px;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#0f1521;color:#eef3fa}</style>`);
+#ilac .m input{width:165px;flex:none;margin:0 4px 0 0;font-size:20px;color-scheme:dark}#ilac .m small{color:#a9b6ca;margin-left:12px;font-size:15px}#ilac .m button.k{background:#4fa0ff;color:#08121f;font-weight:700}#ilac .z p{cursor:pointer}#ilac .fo{width:100%}#ilac .fo>div{display:flex;margin-bottom:10px}#ilac .fo span{flex:1;font-size:14px;color:#a9b6ca}#ilac label{flex:1;font-size:13px;color:#a9b6ca;margin-right:10px}#ilac input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:18px;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#0f1521;color:#eef3fa}</style>`);
   document.body.insertAdjacentHTML("beforeend", '<div id="ilac"><div class="w"><div class="b" id="ilB"></div><div class="t" id="ilT"></div><div id="ilS"></div><div class="m" id="ilM"></div></div></div>');
   const TIK = '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#5ff0a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>', BOS = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#7f8da3" stroke-width="1.800"><circle cx="12" cy="12" r="9"/></svg>';
   const NS = 14;      // ekrandaki gun sayisi
@@ -35,10 +35,24 @@
   function dugme() { const n = g("ilcN"); if (n && D) { const t = D.tik[D.bugun] || {}; n.innerHTML = vak().map(v => `<i${t[v[0]] && t[v[0]][0] !== "k" ? ' class="v"' : ""}></i>`).join("") + (son() ? `<b>${adi(son().i)} ${saat(son().t)}</b>` : ""); } }
   const son = () => D.kayit[D.kayit.length - 1], saat = t => { const x = new Date(t * 1000); return P(x.getHours()) + ":" + P(x.getMinutes()); };
   const gecti = t => { const m = Math.max(0, Math.round((D.simdi - t) / 60)); return m < 1 ? "şimdi" : m < 60 ? m + " dk önce" : m < 2880 ? Math.floor(m / 60) + " sa" + (m % 60 && m < 1440 ? " " + m % 60 + " dk" : "") + " önce" : Math.floor(m / 1440) + " gün önce"; };
+  const ne = (t, kisa) => {   // gece 5'e kadar bir onceki gunun gecesi sayilir (Mert: "31'inin gecesi olur")
+    const d = new Date(t * 1000), gece = d.getHours() < 5, o = new Date(d); if (gece) o.setDate(o.getDate() - 1);
+    const b = d.toDateString() === new Date(D.simdi * 1000).toDateString();
+    return (b && !gece ? "" : o.getDate() + " " + AY[o.getMonth()] + " ") + (gece ? "gece " : "") + saat(t);
+  };
+  function zaman(t, sa) {   // yazilan saatin gecmisteki en yakin ani: son 24 saat, daha eskide eski tikin yakini
+    const a = sa.split(":"), d = new Date((D.simdi - t < 86400 ? D.simdi : t + 43200) * 1000), s = d.getTime(); d.setHours(+a[0], +a[1], 0, 0);
+    if (d.getTime() > s) d.setDate(d.getDate() - 1); return Math.floor(d.getTime() / 1000);
+  }
+  function saatSor(yazi, sa, x, sil) {   // x: {t} sirali tik ya da {gun, vakit} cizelge tiki
+    const m = g("ilM"); m.innerHTML = `<span>${yazi}<small id="ilSn"></small></span><input id="ilSa" type="time" value="${sa}"><button data-s="h">Vazgeç</button>${sil ? '<button class="e" data-s="e">Sil</button>' : ""}<button class="k" data-sk="1">Saati kaydet</button>`;
+    m.className = "m show"; m.saat = x; m.evet = sil; m.dig = null;
+    const y = () => { const v = g("ilSa").value; g("ilSn").textContent = x.t && v ? ne(zaman(x.t, v)) : ""; }; g("ilSa").oninput = y; y();
+  }
   function sirali() {   // Mert 2027-01-01: iki ilac sirayla, arka arkaya tik, son verilen belli
     const s = son(), K = D.kayit.slice(-8), n = s ? 1 - s.i : -1, KT = TIK.replace('width="38" height="38"', 'width="28" height="28"');
-    g("ilS").innerHTML = `<div class="s"><div class="so">${s ? "Son verilen: " + adi(s.i) + `<small>${saat(s.t)} · ${gecti(s.t)}</small>` : "Sırayla verilenler<small>Verince adına dokun</small>"}</div>${s ? '<button data-geri="1" style="font-size:15px;font-weight:500;background:none;color:#8cc2ff;padding:0 6px">Son tiki sil</button>' : ""}${[0, 1].map(i => `<button class="i${i}${i === n ? " n" : ""}" data-ver="${i}">${adi(i)}${bol(D.sira[i])[1] ? `<span class="dz">${k(bol(D.sira[i])[1])}</span>` : ""}</button>`).join("")}</div>
-      <div class="z">${K.map(x => { const d = new Date(x.t * 1000), b = d.toDateString() === new Date(D.simdi * 1000).toDateString(); return `<div class="i${x.i}${x === s ? " son" : ""}"><p><em>${adi(x.i)}</em>${KT}${b ? "" : d.getDate() + " " + AY[d.getMonth()] + " "}${saat(x.t)}</p></div>`; }).join("") || '<div class="yok">Henüz tik yok</div>'}</div>`;
+    g("ilS").innerHTML = `<div class="s"><div class="so">${s ? "Son verilen: " + adi(s.i) + `<small>${ne(s.t)} · ${gecti(s.t)}</small>` : "Sırayla verilenler<small>Verince adına dokun</small>"}</div>${s ? '<button data-geri="1" style="font-size:15px;font-weight:500;background:none;color:#8cc2ff;padding:0 6px">Son tiki sil</button>' : ""}${[0, 1].map(i => `<button class="i${i}${i === n ? " n" : ""}" data-ver="${i}">${adi(i)}${bol(D.sira[i])[1] ? `<span class="dz">${k(bol(D.sira[i])[1])}</span>` : ""}</button>`).join("")}</div>
+      <div class="z">${K.map(x => {  return `<div class="i${x.i}${x === s ? " son" : ""}"><p data-kt="${x.t}"><em>${adi(x.i)}</em>${KT}${ne(x.t, 1)}</p></div>`; }).join("") || '<div class="yok">Henüz tik yok</div>'}</div>`;
   }
   function ciz() {
     dugme(); if (!D || !g("ilac").classList.contains("show")) return;
@@ -60,14 +74,21 @@
   }
   function sor(yazi, evet, dug, dig) {
     const m = g("ilM"); m.innerHTML = `<span>${yazi}</span>` + (evet ? `<button data-s="h">Vazgeç</button>${dig ? `<button data-s="d">${dig[0]}</button>` : ""}<button class="e" data-s="e">${dug || "Sil"}</button>` : '<button data-s="h">Tamam</button>');
-    m.className = "m show"; m.evet = evet; m.dig = dig && dig[1];
+    m.className = "m show"; m.evet = evet; m.dig = dig && dig[1]; return m;
   }
   const sus = () => { g("ilM").className = "m"; };
   const kapat = () => { g("ilac").classList.remove("show"); g("ilB").innerHTML = ""; sus(); };
   function bekle() { clearTimeout(kapT); kapT = setTimeout(kapat, 180000); }      // acik unutulursa 3 dk sonra kapanir
   g("ilac").addEventListener("click", async o => {
     bekle(); if (o.target === g("ilac")) return kapat();
+    const kt = o.target.closest("[data-kt]");
+    if (kt && !isde) { const x = D.kayit.find(y => y.t === +kt.dataset.kt); return x && saatSor(adi(x.i), saat(x.t), { t: x.t }, { geri: x.t }); }
     const t = o.target.closest("button"); if (!t || isde) return; const v = t.dataset;
+    if (v.sk) {
+      const x = g("ilM").saat, sa = g("ilSa").value; if (!/^\d\d:\d\d$/.test(sa)) return;
+      sus(); isde = true; await iste(x.t ? { eski: x.t, yeni: zaman(x.t, sa) } : { gun: x.gun, vakit: x.vakit, saat: sa }); isde = false; return;
+    }
+    if (v.cs) { const a = v.cs.split("|"), w = ((D.tik[a[0]] || {})[a[1]] || "").replace("k", ""); return saatSor("Verildiği saat", w === "-" ? "" : w, { gun: a[0], vakit: a[1] }); }
     if (v.kapat) return kapat();
     if (v.s) { const e = v.s === "d" ? g("ilM").dig : g("ilM").evet; sus(); if (v.s !== "h" && e) { isde = true; await iste(e); isde = false; } return; }
     if (v.kay) { kay += +v.kay; sus(); return ciz(); }
@@ -88,7 +109,7 @@
       if (!b.on) {
         const a = v.g.split("-"), ne = `${+a[2]} ${AY[a[1] - 1]} ${v.v[0] === "g" ? k(bol(D.gunluk[+v.v[1]].ad)[0]) : v.v === "s" ? "sabah" : "akşam"}`, c = { gun: v.g, vakit: v.v };
         return d[v.v][0] === "k" ? sor(ne + ": kustu, sayılmıyor.", b, "Sil", ["Yeniden verildi", Object.assign({ on: true }, c)])
-          : sor(ne + " dozu", b, "Tiki sil", ["Kustu, sayılmasın", Object.assign({ kustu: true }, c)]);
+          : sor(ne + " dozu", b, "Tiki sil", ["Kustu, sayılmasın", Object.assign({ kustu: true }, c)]).querySelector("span").insertAdjacentHTML("afterend", `<button data-cs="${v.g}|${v.v}">Saati değiştir</button>`);
       }
       sus(); isde = true; await iste(b); isde = false;
     }
