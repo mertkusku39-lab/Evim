@@ -259,6 +259,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   .dpad { position:relative; width:160px; height:160px; border-radius:50%; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.06); flex:none; }
   .dpad .d { position:absolute; width:44px; height:44px; font-size:15px; padding:0; }
   .dpad .u { top:4px; left:58px; } .dpad .dn { bottom:4px; left:58px; } .dpad .l { left:4px; top:58px; } .dpad .r { right:4px; top:58px; }
+  .gvIz { border:0; border-radius:999px; padding:7px 13px; font:600 13px inherit; font-family:inherit; color:#dbe6ff; background:rgba(110,140,255,.28); white-space:nowrap; }
   .dpad .ok { top:54px; left:54px; width:52px; height:52px; border-radius:50%; font-size:15px; background:linear-gradient(140deg, rgba(110,140,255,.5), rgba(170,110,255,.3)); }
   .rrow { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:14px; }
   .rrow .rk { font-size:13px; font-weight:700; padding:10px 0; }
@@ -569,6 +570,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="row">
         <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.3-2.3L2 20"/><path d="M20 7l2 .5-2 .5M10 18v3M14 17.7V21M7 18a6 6 0 0 0 3.8-10.6"/></svg></span>
         <div class="tx"><div class="nm">Güvercinler</div><div class="sub" id="gvSon"></div></div>
+        <button class="gvIz" id="gvIz" style="display:none">▶ İzle</button>
       </div>
     </div>
     </div>
@@ -2026,9 +2028,11 @@ function keMotor(m) {   // hidrofor + kuyu: su an ve gun gun son 1 hafta
 }
 function guvercin(g) {
   $("gvKart").style.display = g ? "" : "none"; if (!g) return;
+  const k = g.klip; $("gvIz").style.display = k ? "" : "none";   // Mert 2027-01-01: son girenin goruntusu
+  $("gvIz").onclick = () => kolOyna({ t: k.bas, kamera: "Güvercinler", ne: ["son giren"], alt: "en son giriş", klip: [{ bas: 0, bit: Math.max(1, k.sn - 1), url: "/api/telefon/guvercin-klip?t=" + k.bas }] });
   if (!g.son) { $("gvSon").textContent = "Henüz bakan görülmedi"; return; }
   const t = new Date(g.son * 1000), gun = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((gun(new Date()) - gun(t)) / 864e5), s = t.toTimeString().slice(0, 5);
-  $("gvSon").textContent = "En son " + (n < 1 ? "bugün " + s : n === 1 ? "dün " + s : t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" }) + " (" + n + " gün önce)") + " bakıldı";
+  $("gvSon").textContent = "En son " + (n < 1 ? "bugün " + s : n === 1 ? "dün " + s : t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" }) + " (" + n + " gün önce)") + " bakıldı" + (g.son && !g.hazir && Date.now() / 1000 - g.son < 1800 ? " · görüntü hazırlanıyor" : "");
 }
 async function kmYukle() {
   if (document.hidden) return;
@@ -2324,7 +2328,7 @@ function gkCiz() {
 function kolOyna(o) {
   kolAcik = o; kolParca = 0;
   $("kovB").textContent = o.kamera + " · " + kolBas(o.ne.join(", "));
-  $("kovS").textContent = kolZaman(o.t) + " · algılandığı aralık";
+  $("kovS").textContent = kolZaman(o.t) + " · " + (o.alt || "algılandığı aralık");
   $("kovTek").style.display = "none"; $("kov").classList.add("show");
   history.pushState({ kov: 1 }, "", location.hash || "#ana");
   kolParcaAc();
@@ -2333,10 +2337,11 @@ function kolParcaAc() {
   const o = kolAcik; if (!o) return;
   const p = o.klip[kolParca], v = $("kovV");
   $("kovD").textContent = "Kayıt açılıyor…";
-  v.src = "/api/telefon/kayit?id=" + encodeURIComponent(o.cid) + "&dosya=" + encodeURIComponent(p.dosya);
+  v.src = p.url || "/api/telefon/kayit?id=" + encodeURIComponent(o.cid) + "&dosya=" + encodeURIComponent(p.dosya);
   v.onloadedmetadata = () => { try { v.currentTime = p.bas; } catch (e) { /* */ } v.play().catch(() => {}); };
   v.onplaying = () => { $("kovD").textContent = ""; };
   v.onerror = () => { $("kovD").textContent = "Kayıt açılamadı."; };
+  v.onended = () => { if (kolAcik === o && p.url) { $("kovD").textContent = "Kayıt bitti."; $("kovTek").style.display = ""; } };
   v.ontimeupdate = () => {
     if (kolAcik !== o || v.currentTime < p.bit) return;
     if (kolParca + 1 < o.klip.length) { kolParca++; kolParcaAc(); return; }

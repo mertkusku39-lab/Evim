@@ -9874,6 +9874,8 @@ def api_telefon_kayit_hepsi():
         if hata:
             return jsonify(error=hata), 403
         n = sum(KAYIT.toplu_sil(k["id"]) for k in KAYIT.kamera_listesi())
+        if os.path.exists(GUVERCIN_KLIP):
+            os.remove(GUVERCIN_KLIP)
         return jsonify(ok=True, silinen=n)
     d = KAYIT.durum()
     return jsonify(gb=d["kayit_gb"], en_eski=d["en_eski"], gun=d["sakla_gun"])
@@ -11420,7 +11422,8 @@ def _guvercin_gordu(now):
         return
     d = _load_json(GUVERCIN_PATH) or {}
     gun = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
-    _save_json(GUVERCIN_PATH, {"son": int(now), "gunler": sorted(set((d.get("gunler") or []) + [gun]))[-60:]})
+    bas = d["bas"] if d.get("bas") and now - (d.get("son") or 0) < 900 else int(once)      # 15 dk ara = yeni giris
+    _save_json(GUVERCIN_PATH, {"son": int(now), "bas": bas, "klip": d.get("klip"), "gunler": sorted(set((d.get("gunler") or []) + [gun]))[-60:]})
 
 
 def _guvercin_durum():
@@ -11429,7 +11432,67 @@ def _guvercin_durum():
     d = _load_json(GUVERCIN_PATH) or {}
     if not d.get("son") and not any(_guvercin_kam(x.get("name")) for x in _cache.get("devs") or []):
         return None
-    return {"son": d.get("son")}
+    return {"son": d.get("son"), "klip": d.get("klip") if d.get("klip") and os.path.exists(GUVERCIN_KLIP) else None,
+            "hazir": bool(d.get("bas") and (d.get("klip") or {}).get("bas") == d["bas"])}
+
+
+# Mert 2027-01-01 15:28: "son goruntusunde gostersin, izle olarak, kim girmis". Kayit 1 gunde silindigi icin girisin ilk ~3 dakikasi
+# ayri dosyada durur; yeni giris gelince ustune yazilir. Yedege girmez, "tum kayitlari sil" bunu da siler.
+GUVERCIN_KLIP = os.path.join(HERE, "kayitlar", "guvercin-son.mp4")
+GV_ONCE, GV_SONRA, GV_ENCOK = 50, 15, 180      # kamera 45 sn'de bir bakilir: giris ilk gorulmeden once olmus olabilir
+
+
+def _guvercin_klip_yap(now=None):
+    """Son girisin goruntusunu kayittan keser; True = yeni klip yazildi."""
+    now, d = now or time.time(), _load_json(GUVERCIN_PATH) or {}
+    bas = d.get("bas")
+    if KAYIT is None or not bas or (d.get("klip") or {}).get("bas") == bas or now - bas > 20 * 3600:
+        return False
+    t0 = bas - GV_ONCE
+    t1 = min(d["son"] + GV_SONRA, t0 + GV_ENCOK)
+    if now < bas + GV_ENCOK + 60:
+        return False      # bakan hala icerideyse klip kisa kalmasin
+    cid = next((k for k, a in list(KAYIT.adlar.items()) if _guvercin_kam(a)), None)
+    hepsi = KAYIT.parcalar(cid, t0 - 400, t1) if cid else []
+    if any(p.get("simdi") and p["t"] < t1 for p in hepsi):
+        return False
+    parca = [(KAYIT.yol(cid, p["dosya"]), max(0, t0 - p["t"]), min(p["sure"], t1 - p["t"])) for p in hepsi if p.get("dosya") and p["t"] + p["sure"] > t0 and p["t"] < t1]
+    parca = [x for x in parca if x[0] and x[2] - x[1] > 1]
+    if not parca:
+        return False
+    liste, gec = GUVERCIN_KLIP + ".txt", GUVERCIN_KLIP + ".yeni.mp4"
+    with open(liste, "w", encoding="utf-8") as f:
+        f.write("".join("file '%s'\ninpoint %.1f\noutpoint %.1f\n" % x for x in parca))
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", liste,
+                        "-map", "0:v:0", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", gec], capture_output=True, timeout=120, check=True)
+        KAYIT.hvc1_duzelt(gec)
+        os.replace(gec, GUVERCIN_KLIP)
+    finally:
+        for y in (liste, gec):
+            if os.path.exists(y):
+                os.remove(y)
+    d = _load_json(GUVERCIN_PATH) or {}
+    d["klip"] = {"bas": bas, "sn": int(sum(b - a for _, a, b in parca))}
+    _save_json(GUVERCIN_PATH, d)
+    return True
+
+
+def _guvercin_klip_loop():
+    while True:
+        time.sleep(90)
+        try:
+            _guvercin_klip_yap()
+        except Exception as e:  # noqa: BLE001
+            print("guvercin klibi:", type(e).__name__)
+
+
+@app.route("/api/telefon/guvercin-klip")
+@login_required
+def api_telefon_guvercin_klip():
+    if not os.path.exists(GUVERCIN_KLIP):
+        return "Kayıt yok.", 404
+    return send_file(GUVERCIN_KLIP, mimetype="video/mp4", conditional=True, max_age=0)
 
 
 def _olay_cb(cid, ad, bulunan, kare=None, t=None, yer=None):
@@ -13106,7 +13169,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-ogret", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/guvercin-klip", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-ogret", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
@@ -13185,6 +13248,7 @@ if __name__ == "__main__":
         IZCI.baslat()
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
+        threading.Thread(target=_guvercin_klip_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
         threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
