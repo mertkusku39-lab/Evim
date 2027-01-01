@@ -22,6 +22,7 @@ GECE_GUVEN = 0.08                # gece goruntusu gunduz karesine az benzer; kay
 GORMEDI_SN = 1200                # gunduz bu kadar suredir kapi secilemiyorsa Mert'e soylenir
 # gece: kapali levha dumduz (yayilim 3-17), acikken yerinde sokak, ev, arabalar var (79-108); 27 Aralik 18:11 acilisinda olculdu
 GECE_DUZ, GECE_KARISIK = 28, 45
+GECE_ONAY_SN = 22                # gece "acildi" icin bu kadar sure acik gorunmeli: 1 Ocak 02:50'de sokaktan gecen farlar 19 sn yaniltti, en kisa gercek acilis 32 sn
 KARISIK = 40                     # kapi yerindeki parlaklik yayilimi bunun ustundeyse arkadaki sokak gorunuyor
 ACIK_KALDI_DK = (10, 30, 60)     # acik kalinca kacinci dakikalarda hatirlatilir
 
@@ -69,8 +70,9 @@ def sure_yaz(sn):
     return f"{dk} dk" if dk < 60 else f"{dk // 60} saat" + (f" {dk % 60} dk" if dk % 60 else "")
 
 
+# 01.01.2027 02:50: sokaktan farli araba gecmis, kapi kapaliydi (kayda bakildi)
 # 29.12.2026 ogleden sonra gunesin solgun gosterdigi kapali kapi "acildi" diye yazilmisti (goruntulerine tek tek bakildi)
-YANLIS = ((1798549400, 1798549430), (1798549850, 1798549860), (1798549985, 1798550035), (1798550055, 1798550135), (1798550985, 1798551010))
+YANLIS = ((1798549400, 1798549430), (1798549850, 1798549860), (1798549985, 1798550035), (1798550055, 1798550135), (1798550985, 1798551010), (1798761000, 1798761030))
 
 
 class GarajKapi:
@@ -116,6 +118,8 @@ class GarajKapi:
                 self.aday, self.aday_n, self.aday_t = yeni, 0, now
             self.aday_n += 1
             if self.aday_n < ONAY:
+                return
+            if yeni == "acik" and self.durum == "kapali" and olcum.get("doygun", 99) < 8 and now - self.aday_t < GECE_ONAY_SN:
                 return
             kopuk = now - self.son_net > KOPUK_SN
             self.son_net = now
