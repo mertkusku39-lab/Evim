@@ -78,7 +78,7 @@
   }
   const say = (v, b) => v.toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b }), YK = { benzin: "Benzin", motorin: "Motorin", lpg: "LPG" };
   function guzergah() {
-    let h = '<div class="t">GÜZERGAH</div><div class="cp">' + [["bugun", "Bugün"], ["dun", "Dün"], ["hafta", "7 gün"], ["ay", "Bu ay"]].map(x => `<button data-dn="${x[0]}"${x[0] === donem ? ' class="a"' : ""}>${x[1]}</button>`).join("") + "</div>";
+    let h = '<div class="t" id="arGz">GÜZERGAH</div><div class="cp">' + [["bugun", "Bugün"], ["dun", "Dün"], ["hafta", "7 gün"], ["ay", "Bu ay"]].map(x => `<button data-dn="${x[0]}"${x[0] === donem ? ' class="a"' : ""}>${x[1]}</button>`).join("") + "</div>";
     if (!Y) return h + '<div class="k"><div class="r" style="color:#a9b6ca">Yükleniyor</div></div>';
     const a = Y.ayar, gunlu = donem === "hafta" || donem === "ay", km = v => say(v, v < 100 ? 1 : 0);
     h += `<div class="k"><div class="oz"><div><b>${km(Y.km)}</b><small>km</small></div><div><b>${say(Y.lt, 1)}</b><small>litre</small></div><div><b>${say(Y.tl, 0)} ₺</b><small>yakıt</small></div></div>`;

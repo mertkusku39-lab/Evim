@@ -52,8 +52,8 @@
   function satir(c) {
     const r = RENK[c.tur], alt = c.soruluyor && !c.son ? "yeri soruluyor…" : c.son ? `${c.yer ? "<i>" + k(c.yer) + "</i> · " : ""}${once(c.son.t)}${c.soruluyor ? " · soruluyor…" : ""}` : c.sifreli ? "Şifreli konum açık, okunamıyor" : "Yeri bilinmiyor";
     const y = c.son ? `<a class="bt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=${c.son.lat},${c.son.lon}">Yol tarifi</a>` : "";
-    const alti = c.id !== sec ? "" : `<div class="kb2">${c.id === "araba" ? '<button class="bt m" data-ar="1">Yol, bildirim, yer ekle</button>' + y : (c.tur === "telefon" || c.tur === "saat" ? `<button class="bt m" data-sor="${c.id}"${c.soruluyor ? " disabled" : ""}>Şimdi sor</button>` : "") + y + `<button class="bt" data-giz="${c.id}">Gizle</button>`}</div>`;
-    return `<div class="ks"><button class="kr" data-c="${c.id}"><span class="ki" style="flex:0 0 40px;background:${r}26">${svg(c.tur, r, 23)}</span><span><b>${k(c.ad)}</b><small>${alt}</small></span>${c.pil != null ? `<em>%${c.pil}</em>` : ""}</button>${alti}</div>`;
+    const alti = c.id !== sec ? "" : `<div class="kb2">${c.id === "araba" ? '<button class="bt m" data-ar="gz">Güzergah ›</button><button class="bt m" data-ar="1">Bildirim, yer ekle</button>' + y : (c.tur === "telefon" || c.tur === "saat" ? `<button class="bt m" data-sor="${c.id}"${c.soruluyor ? " disabled" : ""}>Şimdi sor</button>` : "") + y + `<button class="bt" data-giz="${c.id}">Gizle</button>`}</div>`;
+    return `<div class="ks"><button class="kr" data-c="${c.id}"><span class="ki" style="flex:0 0 40px;background:${r}26">${svg(c.tur, r, 23)}</span><span><b>${k(c.ad)}</b><small>${alt}</small></span>${c.pil != null ? `<em>%${c.pil}</em>` : ""}</button>${c.id === "araba" && c.id !== sec ? '<div class="kb2"><button class="bt m" data-ar="gz">Güzergah ›</button></div>' : ""}${alti}</div>`;
   }
   function ciz(git) {
     if (!acik || !g("knListe")) return;
@@ -79,7 +79,10 @@
     const t = o.target.closest && o.target.closest("#knSayfa button"); if (!t) return;
     const v = t.dataset;
     if (v.c) { sec = sec === v.c ? null : v.c; ciz(true); }
-    else if (v.ar) { arGirdi = true; location.hash = "#araba"; }
+    else if (v.ar) {   // Mert 2027-01-01 20:02: guzergahi bulamadi, Arabam satirinin altindan dogrudan oraya gidilir
+      arGirdi = true; location.hash = "#araba"; let n = 0;
+      if (v.ar === "gz") { const z = setInterval(() => { const e = g("arGz"); if (e && e.offsetParent) { e.scrollIntoView({ block: "center" }); if (++n > 3) clearInterval(z); } else if (++n > 20) clearInterval(z); }, 250); }
+    }
     else if (v.f) { const f = A().d.favori.find(x => x.id === v.f); if (f && H) { sec = null; ciz(); H.h.setView([f.lat, f.lon], 16); window.scrollTo(0, 0); } }
     else if (v.sor) { t.disabled = true; iste({ is: "sor", id: v.sor }); }
     else if (v.giz) { sec = null; iste({ is: "gizle", id: v.giz, on: true }); }
