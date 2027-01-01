@@ -4,6 +4,7 @@
 input,button{font:inherit;box-sizing:border-box;border-radius:12px;padding:11px 13px}input{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;margin:8px 0 0}button{border:0;background:#4fa0ff;color:#08121f;font-weight:600;margin-top:10px;cursor:pointer}button:disabled{opacity:.45}</style></head><body><main>
 <p><a href="/telefon">‹ Evim</a></p><h1>Isı pompası okuyucusu</h1>
 <div class="k"><b>1. Kart</b><p id="usb">…</p></div>
+<div class="k"><b>Kart başka bilgisayardaysa</b><p>O bilgisayarda Chrome'la <span id="kad"></span> adresini aç. Sorunca buradan aldığın kodu yaz.</p><button onclick="kod()">Kod al</button><p id="kd" style="margin-top:8px"></p></div>
 <div class="k"><b>2. Işık testi</b><p>Şeffaf verici ile siyah alıcının uçlarını 1 cm arayla karşı karşıya tut, sonra bas.</p><button id="bt" onclick="is({is:'test'},'t')">Dene</button><p id="t" style="margin-top:8px"></p></div>
 <div class="k"><b>3. Wi-Fi</b><p>Evin ve köyün Wi-Fi'ını ayrı ayrı ekle. Şifre laptopta saklanmaz, doğrudan karta yazılır.</p><input id="ad" placeholder="Wi-Fi adı" autocomplete="off" autocapitalize="off" maxlength="32"><input id="sf" type="password" placeholder="Şifresi" autocomplete="new-password" maxlength="63"><button id="bw" onclick="wifi()">Karta yaz</button><p id="w" style="margin-top:8px"></p></div>
 <div class="k"><b>4. Evim'e bağlantı</b><p id="e">…</p></div></main>
@@ -24,5 +25,7 @@ async function is(b, y) {
 }
 async function wifi() { const a = g("ad").value.trim(); if (!a) return yaz("w", "Wi-Fi adını yaz", "u"); if (await is({ is: "wifi", ad: a, sifre: g("sf").value }, "w")) { g("ad").value = g("sf").value = ""; } }
 async function bak() { if (!mesgul) try { const r = await fetch("/api/telefon/isi-pompasi"); if (r.ok) ciz(await r.json()); } catch (e) { /* */ } }
+g("kad").textContent = location.host + "/kart-yukle";
+async function kod() { try { const r = await fetch("/api/telefon/isi-kod", { method: "POST" }), j = await r.json(); if (!r.ok) throw 0; yaz("kd", "Kod: " + j.kod.slice(0, 3) + " " + j.kod.slice(3) + " (10 dakika geçerli)", "i"); g("kd").style.fontSize = "20px"; } catch (e) { yaz("kd", "Kod alınamadı", "u"); } }
 bak(); setInterval(bak, 3000);
 </script></body></html>

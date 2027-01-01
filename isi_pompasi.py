@@ -45,6 +45,7 @@ class IsiPompasi:
         self.araclar = araclar or os.path.join(os.path.dirname(yol), "esptool")
         self.kilit, self.hat = threading.RLock(), threading.Lock()
         self.usb = {"takili": False, "hal": "yok", "yazi": ""}
+        self.kod = None
         self.bitti, self.yukle_iste, self.test_iste = None, False, False
         try:
             with open(yol, encoding="utf-8") as f:
@@ -244,6 +245,40 @@ class IsiPompasi:
             return c[ad]
         finally:
             self.hat.release()
+
+    # --- baska bilgisayardan yukleme (/kart-yukle) ---------------------------------------------------------------
+    @staticmethod
+    def dosyalar():
+        out = []
+        for yer, ad in PARCALAR:
+            with open(os.path.join(HAZIR, ad), "rb") as f:
+                b = f.read()
+            out.append({"ad": ad, "yer": int(yer, 16), "boy": len(b), "md5": hashlib.md5(b).hexdigest()})
+        return out
+
+    def kod_ver(self):
+        """10 dakika gecerli, bir kez kullanilan kod; 5 yanlista olur."""
+        with self.kilit:
+            self.kod = [f"{secrets.randbelow(10 ** 6):06d}", time.time() + 600, 5]
+            return self.kod[0]
+
+    def kod_dene(self, k):
+        with self.kilit:
+            if not self.kod or time.time() > self.kod[1]:
+                self.kod = None
+                return False
+            if hmac.compare_digest(k.encode(), self.kod[0].encode()):
+                self.kod = None
+                return True
+            self.kod[2] -= 1
+            if self.kod[2] <= 0:
+                self.kod = None
+            return False
+
+    def anahtar(self):
+        with self.kilit:
+            self._yaz()
+            return self.d["anahtar"]
 
     # --- karttan gelen (koyden, https) ----------------------------------------------------------------------------
     def yetki(self, k):

@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kart yükleme</title>
+<style>body{margin:0;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:linear-gradient(170deg,#1b2436,#0f1521 60%) fixed;color:#eef3fa;padding:24px 16px 48px}main{max-width:560px;margin:auto}h1{font-size:24px;margin:0 0 4px}
+.k{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:16px 18px;margin:14px 0}.k b{display:block;font-size:17px;margin-bottom:3px}p{margin:0;color:#b9c5d6}.i{color:#5ff0a8}.u{color:#ffb86b}
+input,button{font:inherit;box-sizing:border-box;border-radius:12px;padding:11px 15px}input{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#eef3fa;margin:10px 0 0}button{border:0;background:#4fa0ff;color:#08121f;font-weight:600;margin-top:12px;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.s{margin-top:10px;min-height:1.5em}#cu{height:10px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:14px;overflow:hidden;display:none}#cu i{display:block;height:100%;width:0;background:#5ff0a8}details{margin-top:18px;color:#8e9bb0}pre{white-space:pre-wrap;font-size:12px}</style></head><body><main>
+<h1>Isı pompası kartı</h1><p>Kartı USB ile bu bilgisayara tak, sırayla yap. Bilgisayara bir şey kurulmaz.</p>
+<div class="k"><b>1. Programı yükle</b><p>Düğmeye bas, açılan listeden kartı seç. Adında CP210x, USB-SERIAL ya da UART yazar.</p><button id="by">Kartı seç ve yükle</button><div id="cu"><i></i></div><p class="s" id="sy"></p></div>
+<div class="k"><b>2. Evim'e tanıt</b><p>Telefonunda Evim'in ısı pompası sayfasını aç, "Kod al" düğmesine bas, çıkan 6 rakamı buraya yaz.</p><input id="kod" inputmode="numeric" maxlength="6" placeholder="6 rakam" autocomplete="off"><button id="bk" disabled>Tanıt</button><p class="s" id="sk"></p></div>
+<div class="k"><b>3. Wi-Fi</b><p>Köyün ve evin Wi-Fi'ını ayrı ayrı ekle. Şifre hiçbir yere gitmez, USB'den karta yazılır.</p><input id="ad" maxlength="32" placeholder="Wi-Fi adı" autocomplete="off" autocapitalize="off"><input id="sf" type="password" maxlength="63" placeholder="Şifresi" autocomplete="new-password"><button id="bw" disabled>Karta yaz</button><p class="s" id="sw"></p></div>
+<div class="k"><b>4. Bağlantı</b><p class="s" id="sd" style="margin:0">Kart henüz bağlı değil.</p></div>
+<details><summary>Ayrıntı</summary><pre id="log"></pre></details></main>
+<script type="module">
+const g = i => document.getElementById(i), DOSYA = {{ dosyalar|tojson }};
+const yaz = (i, t, c) => { g(i).textContent = t; g(i).className = "s " + (c || ""); };
+const bekle = sn => new Promise(r => setTimeout(r, sn * 1000));
+const not_ = s => { g("log").textContent = (g("log").textContent + s + "\n").slice(-6000); };
+let port = null, oku = null, bekleyen = {}, hazir = false, mesgul = false;
+function dugme() { g("by").disabled = mesgul; g("bk").disabled = g("bw").disabled = mesgul || !hazir; }
+if (!("serial" in navigator)) { yaz("sy", "Bu tarayıcı USB'den yükleyemiyor. Sayfayı bilgisayarda Chrome ya da Edge ile aç.", "u"); g("by").disabled = true; }
+
+async function ac() {                       // kartla satir satir konusma
+  await port.open({ baudRate: 115200 });
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* */ }
+  const r = port.readable.getReader(), coz = new TextDecoder(); let t = "";
+  oku = { r, bit: (async () => { try { for (;;) { const { value, done } = await r.read(); if (done) break; t += coz.decode(value, { stream: true }); const L = t.split("\n"); t = L.pop().slice(-500);
+    for (const s of L) { const m = /^EVIM (\w+)\t(.*?)\r?$/.exec(s); if (m && bekleyen[m[1]]) { bekleyen[m[1]](m[2]); delete bekleyen[m[1]]; } } } } catch (e) { not_("okuma: " + e.message); } finally { r.releaseLock(); } })() };
+}
+async function kapat() { if (!oku) return; const o = oku; oku = null; try { await o.r.cancel(); await o.bit; await port.close(); } catch (e) { not_("kapat: " + e.message); } }
+async function komut(s, sn = 6) {
+  const ad = s.split("\t")[0], w = port.writable.getWriter();
+  const c = new Promise(r => { bekleyen[ad] = r; setTimeout(() => r(null), sn * 1000); });
+  try { await w.write(new TextEncoder().encode(s + "\n")); } finally { w.releaseLock(); }
+  return c;
+}
+async function kim(n) { for (let i = 0; i < n; i++) { const c = await komut("KIM", 2); if (/^IP \w+ \d+$/.test(c || "")) return c.split(" "); } return null; }
+
+async function yukle() {
+  const E = await import("/static/esptool-js.js?v=1"); let tr = null;
+  const bol = g("cu"), cubuk = bol.firstElementChild;
+  yaz("sy", "Program indiriliyor…");
+  const D = await Promise.all(DOSYA.map(async d => { const r = await fetch("/kart-yukle/dosya?ad=" + d.ad); if (!r.ok) throw new Error("Program inmedi"); const b = new Uint8Array(await r.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return { data: s, address: d.yer }; }));
+  const top = D.reduce((a, d) => a + d.data.length, 0);
+  for (const hiz of [460800, 115200]) {
+    try {
+      tr = new E.Transport(port, false);
+      const L = new E.ESPLoader({ transport: tr, baudrate: hiz, romBaudrate: 115200, terminal: { clean() {}, writeLine: not_, write: not_ } });
+      yaz("sy", "Karta bağlanılıyor… 10 saniyeden uzun sürerse karttaki BOOT düğmesini basılı tut.");
+      const cip = await L.main(); if (!/ESP32/.test(cip)) throw new Error("Beklenen kart değil: " + cip);
+      bol.style.display = "block";
+      await L.writeFlash({ fileArray: D, flashSize: "keep", flashMode: "keep", flashFreq: "keep", eraseAll: false, compress: true, calculateMD5Hash: im => (DOSYA.find(d => d.boy === im.length) || {}).md5 || "?",
+        reportProgress: (i, y, t) => { const o = D.slice(0, i).reduce((a, d) => a + d.data.length, 0) + D[i].data.length * y / t, p = Math.min(100, Math.round(o / top * 100)); cubuk.style.width = p + "%"; yaz("sy", "Yükleniyor… %" + p + ". Kabloyu çekme."); } });
+      await L.after("hard_reset"); await tr.disconnect(); return;
+    } catch (e) { not_("yükleme: " + e.message); try { await tr.disconnect(); } catch (x) { /* */ } if (hiz === 115200) throw e; await bekle(1); }
+  }
+}
+async function is(f, y) { if (mesgul) return; mesgul = true; dugme(); try { await f(); } catch (e) { yaz(y, e.message || "Olmadı", "u"); not_(String(e)); } mesgul = false; dugme(); }
+
+g("by").onclick = () => is(async () => {
+  hazir = false; await kapat();
+  try { port = await navigator.serial.requestPort(); } catch (e) {
+    throw new Error("Kart seçilmedi. Listede hiç kart yoksa bilgisayar kartı görmüyor: kabloyu çıkarıp tak, başka USB girişini dene, sonra bana yaz."); }
+  const i = port.getInfo(); not_("usb " + (i.usbVendorId || 0).toString(16) + ":" + (i.usbProductId || 0).toString(16));
+  try { await yukle(); } catch (e) { throw new Error(/open|access/i.test(e.message) ? "Kart açılamadı. Kartı kullanan başka program varsa kapat, kabloyu çıkarıp tak, tekrar bas." : "Yüklenemedi. Karttaki BOOT düğmesini basılı tutup tekrar bas. (" + e.message.slice(0, 120) + ")"); }
+  yaz("sy", "Yüklendi, kart açılıyor…"); await bekle(1.5); await ac(); const k = await kim(6);
+  if (!k) throw new Error("Program yüklendi ama kart cevap vermiyor. Karttaki EN düğmesine bir kez basıp tekrar dene.");
+  hazir = true; yaz("sy", "Program yüklendi, kart çalışıyor.", "i");
+}, "sy");
+g("bk").onclick = () => is(async () => {
+  const kod = g("kod").value.trim(); if (!/^\d{6}$/.test(kod)) throw new Error("6 rakamı yaz");
+  const r = await fetch("/api/kart-yukle/kod", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kod }) }), j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  if (await komut("ADRES\t" + j.adres) !== "OK" || await komut("ANAHTAR\t" + j.anahtar) !== "OK") throw new Error("Karta yazılamadı, yeni kod alıp tekrar dene");
+  g("kod").value = ""; yaz("sk", "Kart Evim'e tanıtıldı.", "i");
+}, "sk");
+g("bw").onclick = () => is(async () => {
+  const a = g("ad").value.trim(), s = g("sf").value; if (!a || /[\t\r\n]/.test(a + s)) throw new Error("Wi-Fi adını yaz");
+  if (new TextEncoder().encode(a).length > 32) throw new Error("Wi-Fi adı çok uzun");
+  if (await komut("WIFI\t" + a + "\t" + s) !== "OK") throw new Error("Karta yazılamadı");
+  g("ad").value = g("sf").value = ""; yaz("sw", a + " yazıldı. İstersen diğer evin Wi-Fi'ını da ekle.", "i");
+}, "sw");
+setInterval(async () => {
+  if (!hazir || mesgul) return; mesgul = true;
+  try { const d = ((await komut("DURUM", 50)) || "").split("\t"); if (d.length > 3) { const ok = d[3] === "200"; yaz("sd", !+d[0] ? "Wi-Fi yazılmadı." : !d[1] ? "Wi-Fi'ı arıyor. Kart sadece 2,4 GHz Wi-Fi'ı görür." : ok ? d[1] + " ağında, Evim'e bağlandı. Kartı çıkarabilirsin." : d[1] + " ağına bağlandı, Evim'e ulaşmayı deniyor" + (d[3] !== "-" ? " (" + d[3] + ")" : ""), ok ? "i" : ""); } }
+  catch (e) { hazir = false; yaz("sd", "Kartla bağlantı koptu. 1. adımdaki düğmeye tekrar bas.", "u"); not_(String(e)); }
+  mesgul = false; dugme();
+}, 4000);
+navigator.serial?.addEventListener("disconnect", e => { if (e.target === port) { hazir = false; oku = null; dugme(); yaz("sd", "Kart çıkarıldı.", "u"); } });
+</script></body></html>
