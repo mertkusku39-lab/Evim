@@ -32,7 +32,7 @@ from flask import g as istek_g
 
 from tuya_cloud import TuyaCloud, TuyaError
 from smartlife import SmartLife
-from kayit import Kayitci
+from kayit import SAKLA_GUN, Kayitci
 from koy_telefon import KoyTelefon
 from laptopcam import HafifKamera, LaptopKamera
 from modem import ModemHata, Trafik
@@ -638,6 +638,8 @@ AYARLAR = [
      "Bu üç kameranın kayıtları 64 GB'lık USB diske yazılır, laptopta ötekilere yer açılır. Disk çıkarılırsa kayıt laptopta sürer, takılınca geri taşınır. Gece yedeği için diskte en az 8 GB boş bırakılır."),
     ("kanarya_kayit", "Arka plan", "Kanarya kamerasını sürekli kaydet",
      "Kapalıyken kanarya kamerası laptopa kaydedilmez, geriye dönüp izlenemez. Canlı izleme, su seviyesi, hareket uyarısı ve kişi tanıma yine çalışır."),
+    ("guvercin_izle", "Arka plan", "Güvercinlere en son ne zaman bakıldı",
+     "Güvercin kamerası kaydedilir, kayıtlar 1 gün saklanır. Laptop bu kayıtta insan arar ve en son görülen günü telefonda Köy sayfasına yazar. Bu kameradan telefona bildirim gelmez. Kapatılırsa kayıt ve insan arama durur."),
     ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
      "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 4 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
@@ -2570,7 +2572,7 @@ def api_telefon_hidrofor_kuyu():
         return {"online": ac, "calisiyor": bool(ac and d[alan].get("running")), "acik": bool(ac and d.get("on")),
                 "w": d.get("power") if ac else None}
     kuyular = sorted((d for d in devs if "well" in d), key=lambda d: d.get("online") is False)
-    return jsonify(gunler=satir, hidrofor=durum(_koy_pump(devs), "pump"), kuyu=durum(kuyular[0] if kuyular else None, "well"))
+    return jsonify(gunler=satir, hidrofor=durum(_koy_pump(devs), "pump"), kuyu=durum(kuyular[0] if kuyular else None, "well"), guvercin=_guvercin_durum())
 
 
 @app.route("/api/telefon/burgaz-enerji")
@@ -4585,10 +4587,10 @@ def _su_biri(devs, now):
     sens = [d for d in koy if "motion" in d or d.get("category") == "pir" or "insan" in lower_tr(d["name"])]
     t = [_last_motion.get(d["id"], 0) for d in sens] + [now for d in sens if d.get("motion_now")]
     t += [now for d in koy if d.get("door_open") and "tank" not in d and not d.get("garage")]
-    kam = {a: IZCI.surekli_durum.get(a) or {} for _, a, salon in _tanima_kameralar() if not salon and izinli_kamera(a)}
+    kam = {a: IZCI.surekli_durum.get(a) or {} for _, a, salon in _tanima_kameralar() if not salon and izinli_kamera(a) and not _guvercin_kam(a)}
     t += [x["t"] for x in kam.values() if "person" in (x.get("gordu") or [])]
     for o in ((_load_json(TANIMA_OLAY_PATH) or {}).get("olaylar") or [])[-80:]:
-        if "person" in o["s"] and izinli_kamera(o["ad"]):
+        if "person" in o["s"] and izinli_kamera(o["ad"]) and not _guvercin_kam(o["ad"]):   # guvercin denemede: kusu insan sanarsa su bekcisi durmasin
             t.append(o.get("son", o["t"]))
     t += [x[0] for x in GKAPI.olaylar[-5:] if "geçti" not in x[1]]
     t += [x[0] for x in _kim_oku()[-60:] if x[3] in ("Köy ekranı", "Annemlerin uygulaması")]
@@ -9491,7 +9493,13 @@ def _kayit_haric(ad):
 
 def _kayit_kapali(ad):
     """Mert 2027-01-01: kanarya kamerasi kaydedilmesin (Ayarlar'dan acilabilir)."""
+    if _guvercin_kam(ad):
+        return not ayar("guvercin_izle")
     return any(w in lower_tr(ad or "") for w in BIRD_WORDS) and not ayar("kanarya_kayit")
+
+
+def _guvercin_kam(ad):
+    return "guvercin" in _tr_ascii(ad or "")
 
 
 def _kanarya_kayit_sil():
@@ -9505,7 +9513,7 @@ def _kanarya_kayit_sil():
         if ayar("kanarya_kayit"):
             return
         for kid, ad in list(KAYIT.adlar.items()):
-            if _kayit_kapali(ad) and not _kayit_haric(ad) and kid not in XIAOMI_AD:
+            if _kayit_kapali(ad) and not _guvercin_kam(ad) and not _kayit_haric(ad) and kid not in XIAOMI_AD:
                 n += KAYIT.toplu_sil(kid, hareket_kalsin=True)
     _save_json(isaret, {"t": int(time.time()), "silinen": n})
 
@@ -9602,7 +9610,8 @@ def _kayit_usbde(kid):
 
 KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
                                    basarisiz=_kayit_basarisiz, ikincil=lambda kid: kid in XIAOMI_AD,
-                                   ikinci_kok=_kayit_usb_kok, ikincide=_kayit_usbde)
+                                   ikinci_kok=_kayit_usb_kok, ikincide=_kayit_usbde,
+                                   sakla=lambda kid: 1 if _guvercin_kam(KAYIT.adlar.get(kid)) else SAKLA_GUN)   # Mert 2027-01-01: guvercinler 1 gun
 
 
 def _gun_araligi(gun):
@@ -11356,6 +11365,8 @@ def _tuya_kameralar():
         if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]):
             ad = _tr_ascii(d["name"])
             out.append((d["id"], d["name"], "salon" in ad and "koy" not in ad))
+            if "guvercin" in ad and KAYIT is not None and d["id"] not in IZCI.kuyruk:   # kareler yazilan kayittan okunur, ikinci yayin acilmaz
+                IZCI.kuyruk = dict(IZCI.kuyruk, **{d["id"]: lambda k=d["id"]: KAYIT.canli_yol(k)})
     return out
 
 
@@ -11398,7 +11409,36 @@ def _tanima_olay_kaydet(cid, ad, bulunan, kare=None, t=None, yer=None):
         _save_json(TANIMA_OLAY_PATH, {"olaylar": lst})
 
 
-IZCI.olay_cb = _tanima_olay_kaydet
+# Mert 2027-01-01: "guvercinlere en son su gun bakildi gibi bisi lazim, tek". Kusu insan sanmasin diye 3 dakika icinde iki kez gorulmeli.
+GUVERCIN_PATH = os.path.join(DATA_DIR, "guvercin.json")
+_guvercin_aday = [0]
+
+
+def _guvercin_gordu(now):
+    once, _guvercin_aday[0] = _guvercin_aday[0], now
+    if now - once > 180:
+        return
+    d = _load_json(GUVERCIN_PATH) or {}
+    gun = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
+    _save_json(GUVERCIN_PATH, {"son": int(now), "gunler": sorted(set((d.get("gunler") or []) + [gun]))[-60:]})
+
+
+def _guvercin_durum():
+    if not ayar("guvercin_izle"):
+        return None
+    d = _load_json(GUVERCIN_PATH) or {}
+    if not d.get("son") and not any(_guvercin_kam(x.get("name")) for x in _cache.get("devs") or []):
+        return None
+    return {"son": d.get("son")}
+
+
+def _olay_cb(cid, ad, bulunan, kare=None, t=None, yer=None):
+    if _guvercin_kam(ad) and "person" in bulunan:
+        _guvercin_gordu(t or time.time())
+    _tanima_olay_kaydet(cid, ad, bulunan, kare, t, yer)
+
+
+IZCI.olay_cb = _olay_cb
 
 TANIMA_DUZELT_PATH = os.path.join(DATA_DIR, "tanima_duzelt.json")
 DUZELT = tanima_duzelt.Duzelt(lambda: _load_json(TANIMA_DUZELT_PATH), lambda k: _save_json(TANIMA_DUZELT_PATH, k))
@@ -12267,7 +12307,7 @@ def api_rapor_kumes_kareler():
         return jsonify(error="bas, adim, n sayı olmalı"), 400
     ara = request.args.get("kam")
     cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and
-                (c == ara if ara in XIAOMI_AD else "bahce" in _tr_ascii(a) if ara == "bahce" else _kumes_kam(a))), None)
+                (c == ara if ara in XIAOMI_AD else "bahce" in _tr_ascii(a) if ara == "bahce" else _guvercin_kam(a) if ara == "guvercin" else _kumes_kam(a))), None)
     if KAYIT is None or not cid:
         return jsonify(error="Kameranın kaydı yok"), 404
     if not _koy_kare_kilit.acquire(timeout=20):

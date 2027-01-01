@@ -564,6 +564,13 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
       <div class="sal" id="saList"></div>
     </div>
+    <!-- Mert 2027-01-01: guvercin kamerasinda en son insan gorulen gun -->
+    <div class="card" id="gvKart" style="display:none">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.3-2.3L2 20"/><path d="M20 7l2 .5-2 .5M10 18v3M14 17.7V21M7 18a6 6 0 0 0 3.8-10.6"/></svg></span>
+        <div class="tx"><div class="nm">Güvercinler</div><div class="sub" id="gvSon"></div></div>
+      </div>
+    </div>
     </div>
     <!-- Mert 2026-12-27: Burgaz elektrik + dogalgaz, ana sayfadaki karttan acilir -->
     <div class="pg kendi" id="pg-bfat">
@@ -2017,9 +2024,15 @@ function keMotor(m) {   // hidrofor + kuyu: su an ve gun gun son 1 hafta
     + m.gunler.map(g => { const t = new Date(g.gun + "T12:00:00"), s = t.toDateString(); return sat(s === bugun ? "Bugün" : s === dun ? "Dün" : t.toLocaleDateString("tr-TR", { day: "numeric", month: "short", weekday: "short" }), g.h, g.k, s === bugun ? "bu" : ""); }).join("")
     + sat("Toplam", top("h"), top("k"), "bu");
 }
+function guvercin(g) {
+  $("gvKart").style.display = g ? "" : "none"; if (!g) return;
+  if (!g.son) { $("gvSon").textContent = "Henüz bakan görülmedi"; return; }
+  const t = new Date(g.son * 1000), gun = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((gun(new Date()) - gun(t)) / 864e5), s = t.toTimeString().slice(0, 5);
+  $("gvSon").textContent = "En son " + (n < 1 ? "bugün " + s : n === 1 ? "dün " + s : t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" }) + " (" + n + " gün önce)") + " bakıldı";
+}
 async function kmYukle() {
   if (document.hidden) return;
-  try { const r = await fetch("/api/telefon/hidrofor-kuyu", { cache: "no-store" }); if (!r.ok) throw 0; keMotor(await r.json()); } catch (e) { $("kmKisa").textContent = "Bağlantı yok"; }
+  try { const r = await fetch("/api/telefon/hidrofor-kuyu", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); keMotor(j); guvercin(j.guvercin); } catch (e) { $("kmKisa").textContent = "Bağlantı yok"; }
 }
 setInterval(() => { if ($("pg-kmot").classList.contains("show") || $("pg-koyev").classList.contains("show")) kmYukle(); }, 10000);
 async function keSek(n) {

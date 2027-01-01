@@ -34,7 +34,8 @@ def _zaman(dosya):
 
 class Kayitci:
     def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None, ikincil=lambda kid: False,
-                 ikinci_kok=lambda: None, ikincide=lambda kid: False):
+                 ikinci_kok=lambda: None, ikincide=lambda kid: False, sakla=lambda kid: SAKLA_GUN):
+        self.sakla = sakla              # fn(kamera_id) -> kac gun saklansin
         self.ikinci_kok = ikinci_kok    # fn() -> ikinci diskteki klasor; disk takili degilse None
         self.ikincide = ikincide        # fn(kamera_id): bu kamera ikinci diske yazilsin mi
         self.ikincil = ikincil          # fn(kamera_id): yer azalinca once bunun eski kayitlari silinir
@@ -476,6 +477,7 @@ class Kayitci:
         for klasor in [os.path.join(kok, k) for kok in kokler for k in self._ls(kok)]:
             if not os.path.isdir(klasor):
                 continue
+            gun = self.sakla(os.path.basename(klasor))
             for f in self._ls(klasor):
                 yol = os.path.join(klasor, f)
                 try:
@@ -485,7 +487,7 @@ class Kayitci:
                 if f.startswith(".") and f.endswith((".mp4", ".ts")) and now - m > PARCA_SN + 600:   # yarim kalmis
                     os.remove(yol)
                 elif _DOSYA_RE.match(f):
-                    if now - m > SAKLA_GUN * 86400:
+                    if now - m > gun * 86400:
                         os.remove(yol)
                     else:
                         dosyalar.append((m, yol))

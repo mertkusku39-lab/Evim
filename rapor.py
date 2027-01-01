@@ -12,7 +12,7 @@ import threading
 import time
 import zipfile
 
-KAMERALAR = ("bahce", "kumes", "kanarya", "kamelya giris", "arka giris")
+KAMERALAR = ("bahce", "kumes", "kanarya", "kamelya giris", "arka giris", "guvercin")
 YASAK = ("salon", "bebek")
 KARE_SAATLERI = (2, 5, 8, 11, 14, 17, 20, 23)   # TR (gece olanlar sabah raporu icin); her kameradan duzenli kare
 SAKLA_SN = 2 * 86400

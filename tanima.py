@@ -758,7 +758,14 @@ class KameraIzci:
     # Mert 2026-12-18: bahce. Mert 2026-12-25: kumes de (kameranin kendi hareket algilamasi kapali).
     SUREKLI = {"bahce": 5, "kumes": 5}
     KUMES_SINIF = ("person",)   # Mert 2026-12-25: kumeste sadece insan yazilsin/bildirilsin, tavuklar hic yazilmasin
+    @classmethod
+    def sadece_insan(cls, ad, kuyrukta):
+        """Kumes (Tuya) ve guvercin kamerasinda kuslar hic yazilmaz."""
+        a = _ascii(ad)
+        return "guvercin" in a or ("kumes" in a and not kuyrukta)
+
     KUYRUK_ARA = 20        # Xiaomi kameralari kac sn'de bir (2026-12-29: 6-8 sn'de laptop %78 calisip 90 dereceye cikti); biri varken 3
+    KUYRUK_YAVAS = {"guvercin": 45}   # Mert 2027-01-01: bakan kisi dakikalarca kalir, kuslar hep kipirdar; laptop yorulmasin
     SICAK = 84             # bu derecenin ustunde iki kat seyrek
     DEGISIM = 0.001       # karenin bu kadari bile degismediyse YOLO calistirilmaz
     KUS_ARA = 600          # cimlerde tavuk hep var: listeye en fazla 10 dk'da bir
@@ -959,7 +966,7 @@ class KameraIzci:
     def _degerlendir(self, cid, ad, listeler, kaydet=True, kare=None):
         """listeler: her kare icin tani() sonucu. Bulunanlari bildirir, {sinif: puan} doner."""
         bulunan, araclar, self.yerler = {}, [], {}
-        kumes = "kumes" in _ascii(ad) and cid not in self.kuyruk
+        kumes = self.sadece_insan(ad, cid in self.kuyruk)
         for liste in listeler:
             for x in liste:
                 if x["s"] in ESIK and x["p"] >= x.get("esik", ESIK[x["s"]]):
@@ -995,6 +1002,8 @@ class KameraIzci:
             except Exception:  # noqa: BLE001
                 pass
         for s, p in bulunan.items():
+            if "guvercin" in _ascii(ad):   # Mert 2027-01-01: bildirim istemiyor, sadece "en son bakildi" yazisi
+                break
             if not self.acik("kamera_bildirim"):   # Mert 2026-12-27: bildirim kapaliyken olay ve rapor surer
                 break
             if s == "bird" and cid in self.kuyruk:   # tavuk sadece olay listesine yazilir, telefon surekli otmesin
@@ -1041,8 +1050,10 @@ class KameraIzci:
                 self.son_sk[cid] = (0, None, [])
             sk = self.surekli[cid]
             t_son, k_son, gecmis = self.son_sk[cid]
+            guv = "guvercin" in _ascii(ad)
+            tara = next((v for w, v in self.KUYRUK_YAVAS.items() if w in _ascii(ad)), self.KUYRUK_ARA)
             if kuy:   # az once kipirdayan bir sey goruldu ama tek bakista emin olunamadi: hemen tekrar bak
-                sk.ara = aralik = 3 if any(gecmis[-2:]) else self.KUYRUK_ARA * (2 if (self.sicaklik() or 0) >= self.SICAK else 1)
+                sk.ara = aralik = (10 if guv else 3) if any(gecmis[-2:]) else tara * (2 if (self.sicaklik() or 0) >= self.SICAK else 1)
             else:
                 sk.ara = aralik - 2 if aralik > 5 else 0
             if now - t_son < aralik:
@@ -1072,7 +1083,7 @@ class KameraIzci:
             for x in hepsi:
                 x["esik"] = (self.esik_cb and self.esik_cb(cid, ad, x)) or ESIK.get(x["s"], 9)
             liste = [x for x in hepsi if x["p"] >= x["esik"]
-                     and (not kumes or x["s"] in self.KUMES_SINIF)]
+                     and (not (kumes or guv) or x["s"] in self.KUMES_SINIF)]
             ham = sorted({x["s"] for x in liste})
             uzak = [x for x in liste if x["esik"] < ESIK.get(x["s"], 0)]
             liste = self._esya_ele(cid, kare, self._hareketli(k_son, kare, liste), now)
