@@ -5795,6 +5795,48 @@ def _disk_bilgi():
             pass
     elif os.path.isdir(YEDEK.YER):
         out["yedek"] = {"yok": True}
+    ek = _ek_diskler()
+    if ek:
+        out["ek"] = ek
+    return out
+
+
+_ek_disk = {"t": 0, "liste": []}
+
+
+def _ek_diskler():
+    """Sonradan takilan oteki USB diskler (Mert 2027-01-01: "bir tane daha usb disk taktim, onu da isle listelere")."""
+    if time.time() - _ek_disk["t"] > 60:
+        _ek_disk["t"] = time.time()
+        try:
+            _ek_disk["liste"] = _ek_sec(_usb_diskler())
+        except Exception:  # noqa: BLE001
+            _ek_disk["liste"] = []
+    out = []
+    for d in _ek_disk["liste"]:
+        x = {"ad": d["ad"], "top": d["top"]}
+        if d["yer"]:
+            try:
+                du = shutil.disk_usage(d["yer"])
+                x.update(top=du.total, bos=du.free)
+            except OSError:
+                pass
+        out.append(x)
+    return out
+
+
+def _ek_sec(diskler):
+    out = []
+    for d in diskler:
+        bol = d.get("children") or [d]
+        yerler = [p.get("mountpoint") for p in bol if p.get("mountpoint")]
+        if d.get("tran") != "usb" or not int(d.get("size") or 0) or any(y in ("/mnt/evim-disk", YEDEK.YER, "/") for y in yerler) or any(p.get("label") == "EVIM-YEDEK" for p in bol):
+            continue
+        p = max(bol, key=lambda p: int(p.get("size") or 0))
+        if not p.get("mountpoint") and int(d["size"]) > 700e9:      # acilmamis buyuk disk: "takili degil" satirinda zaten var
+            continue
+        ad = re.sub(r"(\d)(GB|TB)\b", r"\1 \2", (p.get("label") or "").replace("_", " ").strip()) or "%d GB USB disk" % round(int(d["size"]) / 1e9)
+        out.append({"ad": ad[:30], "top": int(p.get("size") or d["size"]), "yer": p.get("mountpoint")})
     return out
 
 
@@ -6128,7 +6170,7 @@ def api_dosyalar():
                     harici = {"yok": True}          # kurulu ama disk takili degil
             except OSError:
                 pass
-        yanit = jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=_disk_bilgi().get("yedek"), yedek=YEDEK.bilgi(), telefon=_telefon_yedek(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
+        yanit = jsonify(liste=liste, bos=du.free, toplam=du.total, kullanilan=kul, harici=harici, yedek_disk=(diskler := _disk_bilgi()).get("yedek"), ek_disk=diskler.get("ek"), yedek=YEDEK.bilgi(), telefon=_telefon_yedek(), iphone=_load_json(os.path.join(DATA_DIR, "iphone_kopya.json")) or None, sira=sira, sayim=say.get("", [0, 0, 0]),
                        sifre_var=bool((_load_json(DOSYA_SIFRE) or {}).get("ozet")), kilit=KILIT_KLASOR)
         if len(liste) > 500 and "gzip" in (request.headers.get("Accept-Encoding") or ""):   # binlerce fotografli klasor
             yanit.set_data(gzip.compress(yanit.get_data(), 5))

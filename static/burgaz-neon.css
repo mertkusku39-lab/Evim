@@ -72,6 +72,7 @@ html.neon body>.err{position:fixed;left:50%;bottom:8px;transform:translateX(-50%
 #nyer{position:absolute;right:27px;top:400px;width:190px;height:150px;padding:8px 12px;font-size:13px;display:flex;flex-direction:column;justify-content:space-between}
 #nyer h3 em{float:right;font-style:normal;color:#ff8f9b}#nyer h3{margin:0;font-size:12px;font-weight:600;color:#a9dcf5}#nyer h3+div,#nyer div{position:relative;display:flex;justify-content:space-between;white-space:nowrap}#nyer div b{font-weight:600}#nyer div.nd{padding-bottom:4px}
 #nyer i{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(150,175,215,.18)}#nyer i u{display:block;height:2px;background:#5ff0a8}#nyer .nuy b{color:#ffcb57}#nyer .nuy i u{background:#ffcb57}#nyer .nkt b{color:#ff8f9b}#nyer .nkt i u{background:#ff5d6c}
+#nyer.cok{padding:5px 12px;font-size:12px;line-height:15px}#nyer.cok div.nd{padding-bottom:3px}#nyer.cok h3{font-size:11.5px;line-height:14px}
 /* alt */
 #nara{position:absolute;right:27px;top:558px;display:flex}#nara button{display:flex;align-items:center;height:40px;padding:0 16px;margin-left:9px;font-weight:600;white-space:nowrap}#nara svg.ni{margin-right:8px}
 #nhar{position:absolute;left:343px;top:558px;display:flex}#nhar span{display:flex;align-items:center;height:40px;margin-right:12px;font-size:13px;color:#b4c0d3;white-space:nowrap}#nhar i{width:8px;height:8px;margin-right:7px;border-radius:50%;background:#8fa6c8}#nhar b{margin-left:6px;color:#f3f6fb;font-weight:600}#nhar .non i{background:#5ff0a8;box-shadow:0 0 7px #5ff0a8}

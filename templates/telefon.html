@@ -954,7 +954,7 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <script src="/static/ajanlar.js?v=10"></script>
 <script src="/static/arabam.js?v=7"></script>
 <script src="/static/konum.js?v=1"></script>
-<script src="/static/sunucu.js?v=1"></script>
+<script src="/static/sunucu.js?v=2"></script>
 <script src="/static/salon-pin.js?v=2"></script>
 <script src="/static/koy3d.js?v=24"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
@@ -2221,6 +2221,7 @@ async function disKapi() {
       else if (dk.usb) c.push('<span class="chip">USB <b>' + GB(dk.usb.bos) + "</b></span>");
       if (dk.yedek && dk.yedek.yok) c.push('<span class="chip kr">Yedek diski yok!</span>');
       else if (dk.yedek) c.push('<span class="chip">SSD <b>' + GB(dk.yedek.bos) + "</b></span>");
+      (dk.ek || []).forEach(x => { if (x.bos != null) c.push('<span class="chip">' + x.ad.replace(/ ?(SSD|USB disk)/g, "").replace(/[<>&]/g, "") + " <b>" + GB(x.bos) + "</b></span>"); });
       if (dk.pc) c.push('<span class="chip">PC <b>' + GB(dk.pc.bos) + "</b></span>");
       $("srvChips").innerHTML = c.join("");
       const y = j.yukleme || [], n = y.length;

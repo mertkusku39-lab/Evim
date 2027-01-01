@@ -225,10 +225,10 @@
     yer();
   }
   function yer() {   // Mert 2026-12-29: sunucunun ve USB'nin kalan yeri, iki telefonun son yedegi
-    const d = srvData, D = (d && d.diskler) || {}, T = (d && d.telefon) || {}; gizle("nyer", !d); if (!d) return;
+    const d = srvData, D = (d && d.diskler) || {}, T = (d && d.telefon) || {}; gizle("nyer", !d); if (!d) return; document.getElementById("nyer").classList.toggle("cok", !!(D.ek || []).length);
     const dk = (ad, bos, top) => { const p = top ? (top - bos) / top * 100 : 0; return `<div class="nd ${p >= 93 ? "nkt" : p >= 85 ? "nuy" : ""}">${ad}<b>${srvGB(bos)} GB</b><i><u style="width:${p.toFixed(0)}%"></u></i></div>`; };
     const yd = (ad, t) => `<div class="${!t || Date.now() / 1000 - t > 3 * 86400 ? "nuy" : ""}">${ad}<b>${t ? zaman(t, "bugün ") : "yok"}</b></div>`;
-    yaz("nyer", "<h3>Boş yer</h3>" + (d.disk_bos != null ? dk("Laptop", d.disk_bos, d.disk_top) : "") + (D.usb ? D.usb.yok ? `<div class="nkt">USB disk<b>takılı değil</b></div>` : dk("USB disk", D.usb.bos, D.usb.top) : "") + (D.yedek && !D.yedek.yok ? dk("64 GB USB", D.yedek.bos, D.yedek.top) : "")
+    yaz("nyer", "<h3>Boş yer</h3>" + (d.disk_bos != null ? dk("Laptop", d.disk_bos, d.disk_top) : "") + (D.usb ? D.usb.yok ? `<div class="nkt">USB disk<b>takılı değil</b></div>` : dk("USB disk", D.usb.bos, D.usb.top) : "") + (D.yedek && !D.yedek.yok ? dk("64 GB USB", D.yedek.bos, D.yedek.top) : "") + (D.ek || []).map(x => x.bos == null ? `<div class="nd">${esc(x.ad)}<b>takılı</b></div>` : dk(esc(x.ad), x.bos, x.top)).join("")
       + `<h3>Son yedek${d.yedek_not ? " <em>sorun var ›</em>" : ""}</h3>` + yd("Mert", T.mert) + yd("Burçin", T.iphone));
   }
 

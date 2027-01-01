@@ -21,6 +21,7 @@
 #snSayfa .sr{display:flex;align-items:baseline;font-size:13.500px;padding:6px 0}#snSayfa .sr span{flex:1;min-width:0;padding-right:8px}#snSayfa .sr b{font-size:13.500px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}#snSayfa .sr+.sr{border-top:1px solid rgba(255,255,255,.06)}#snSayfa .sr small{margin-top:1px}
 #snSayfa .cb{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:1px 0 9px}#snSayfa .cb i{display:block;height:100%;border-radius:3px;background:#4fa0ff}#snSayfa .cb i.sar{background:#ffb04d}#snSayfa .cb i.kir{background:#ff5f5f}
 #snSayfa .gr{display:block;width:100%;height:64px;margin-top:8px}#snSayfa .al{display:flex;justify-content:space-between;font-size:11px;color:#8e9bb0;margin-top:3px}</style>`);
+  const esc = s => String(s).replace(/[&<>"]/g, "");
   const sr = (a, b, alt, r) => `<div class="sr"><span>${a}${alt ? "<small>" + alt + "</small>" : ""}</span><b class="${r || ""}">${b}</b></div>`;
   const kutu = (a, b, alt, r) => `<div><span>${a}</span><b class="${r || ""}">${b}</b><small>${alt || "&nbsp;"}</small></div>`;
   function sorunlar(j) {      // [metin, kirmizi mi]
@@ -43,7 +44,7 @@
     return `<div class="k"><div class="sr" style="padding:0"><span>Son 1 saatte sıcaklık</span><b>${Math.min(...V)} – ${Math.max(...V)} °C</b></div><svg class="gr" viewBox="0 0 300 64" preserveAspectRatio="none"><path d="M${P}L300 64L0 64Z" fill="#ffb04d" opacity=".14"/><path d="M${P}" fill="none" stroke="#ffb04d" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="al"><span>${st(t0)}</span><span>${st(t1)}</span></div></div>`;
   }
   function disk(ad, d) {
-    if (!d) return ""; if (d.yok) return sr(ad, "takılı değil", "", "kir");
+    if (!d) return ""; if (d.yok) return sr(ad, "takılı değil", "", "kir"); if (d.bos == null) return sr(ad, "takılı", GB(d.top) + ", henüz açılmadı");
     const y = Math.round(100 * (1 - d.bos / d.top)), r = y >= 95 ? "kir" : y >= 85 ? "sar" : "";
     return sr(ad, GB(d.bos) + " boş", `${GB(d.top)} diskin %${y} kadarı dolu`) + `<div class="cb"><i class="${r}" style="width:${y}%"></i></div>`;
   }
@@ -59,7 +60,7 @@
       + kutu("Bellek", ram != null ? "%" + ram : "–", ram != null ? `${say(j.ram_kul / 1073741824, 1)} / ${say(j.ram_top / 1073741824, 1)} GB` : "", renk(ram, 85, 95))
       + kutu("Pil", j.pil != null ? "%" + j.pil : "yok", j.pil != null ? pd + (j.pil_durum === "sarj" && j.pil_amper ? " · " + say(j.pil_amper, 1) + " A" : "") : j.fis === false ? "" : "prizde", j.pil_durum === "pilde" ? j.pil <= 20 ? "kir" : "sar" : "") + "</div>";
     h += grafik(j.gecmis);
-    h += '<div class="t">DİSKLER</div><div class="k">' + disk("Laptop", dk.pc) + disk("Büyük USB disk", dk.usb) + disk("64 GB disk", dk.yedek) + "</div>";
+    h += '<div class="t">DİSKLER</div><div class="k">' + disk("Laptop", dk.pc) + disk("Büyük USB disk", dk.usb) + disk("64 GB disk", dk.yedek) + (dk.ek || []).map(x => disk(esc(x.ad), x)).join("") + "</div>";
     if (!j.kameralar) h += '<div class="t">KAMERA KAYITLARI</div><div class="k"><small style="margin:0">Hesaplanıyor…</small></div>';
     else if (j.kameralar.length) {
       const top = j.kameralar.reduce((a, x) => a + x.boy, 0);
