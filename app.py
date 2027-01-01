@@ -7908,7 +7908,12 @@ def _ilac_adlar(d, b):
     if "hedef" in b:
         d["hedef"] = sayi(b["hedef"])
     if isinstance(b.get("gunluk"), list) and all(isinstance(x, dict) for x in b["gunluk"]):      # gunde bir kez verilenler, ad bos: satiri yok
-        d["gunluk"] = [{"ad": duz(x.get("ad")), "hedef": sayi(x.get("hedef"))} for x in b["gunluk"][:2]]
+        d["gunluk"] = [{"ad": duz(x.get("ad")), "hedef": sayi(x.get("hedef"))} for x in b["gunluk"][:4]]
+    if duz(b.get("gunluk_ekle")):      # var olanlara dokunmadan yeni satir
+        L = d.setdefault("gunluk", [])
+        bos = next((x for x in L if not x["ad"]), None)
+        if not any(x["ad"] == duz(b["gunluk_ekle"]) for x in L) and (bos or len(L) < 4):
+            (bos.update if bos else L.append)({"ad": duz(b["gunluk_ekle"]), "hedef": None})
     if isinstance(b.get("sira"), list) and len(b["sira"]) == 2:
         d["sira"] = [duz(x) or "%d. ilaç" % (i + 1) for i, x in enumerate(b["sira"])]
 
@@ -7943,7 +7948,7 @@ def api_ilac():
                     gun = datetime.date.fromisoformat(str(b.get("gun")))
                 except ValueError:
                     return jsonify(error="Gün anlaşılmadı"), 400
-                if b.get("vakit") not in ("s", "a", "g0", "g1") or not bugun - datetime.timedelta(days=60) <= gun <= bugun:
+                if b.get("vakit") not in ("s", "a", "g0", "g1", "g2", "g3") or not bugun - datetime.timedelta(days=60) <= gun <= bugun:
                     return jsonify(error="Bu gün işaretlenemez"), 400
                 x = d.setdefault("tik", {}).setdefault(gun.isoformat(), {})
                 if b.get("kustu"):      # kusulan doz sayilmaz ama gorunur
