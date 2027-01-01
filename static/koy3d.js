@@ -251,7 +251,7 @@
       for (const y in AR) { AR[y].dataset.ac = hedef[y] ? "1" : ""; koy(AR[y], hedef[y]); }
       AR.uzak.classList.toggle("lam", D.lamba.yol === true); AR.kapi.classList.toggle("lam", D.lamba.yol === true); AR.ic.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true); AR.yakin.classList.toggle("lam", D.lamba.yol === true || D.lamba.pveranda === true);
       const YE = { ic: [118, 640], yakin: R && R.ic ? [292, 742] : [272, 690], uzak: R && R.kapi ? [470, 1002] : [495, 1328], kapi: [500, 1238] }, var_ = {};
-      for (const y of ["yakin", "uzak", "ic", "kapi"]) { const c = R && R[y], ad = c && (!var_[c] && (olay.aracAd || {})[c] || "Araba"); var_[c] = 1; AE[y].hidden = !c; if (c) { AE[y].textContent = ad; AE[y].style.left = YE[y][0] / W * 100 + "%"; AE[y].style.top = YE[y][1] / H * 100 + "%"; } }
+      for (const y of ["yakin", "uzak", "ic", "kapi"]) { const c = R && R[y], kim = a && a.arac_ad, ad = c && (c === "beyaz" && kim ? { abla: "Abla", baba: "Baba" }[kim[y]] || "Beyaz araba" : !var_[c] && (olay.aracAd || {})[c] || "Araba"); var_[c] = 1; AE[y].hidden = !c; if (c) { AE[y].textContent = ad; AE[y].style.left = YE[y][0] / W * 100 + "%"; AE[y].style.top = YE[y][1] / H * 100 + "%"; } }
     }
     function kisiAdim() {
       kisiZ = null; if (!kutu.isConnected || !kutu.offsetParent || document.hidden) { kisiZ = setTimeout(kisiAdim, 1000); return; }

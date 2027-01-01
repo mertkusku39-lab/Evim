@@ -73,11 +73,24 @@ def yer(x, y, H=None):
     return round(min(6.6 if v < 7 else 5.0, max(-6.3, u)), 2), round(min(10.8, max(-4.0, v)), 2)
 
 
+# Mert 2027-01-01: "ablamin arabasini babaminkiyle ayirt edebilir misin". Ikisi de beyaz; ornek gorunuslere benzerlikten (araba_tip) bulunur.
+# Olculen 66 kare: kendi ornegine 0.72-0.98, otekine 0.43-0.74, fark hep 0.14 ve ustu.
+TIP_EN_AZ, TIP_FARK = 0.72, 0.09
+
+
+def tip_adi(s):
+    """{ad: benzerlik} -> ad; emin degilse None."""
+    L = sorted((v, k) for k, v in (s or {}).items())
+    return L[-1][1] if len(L) > 1 and L[-1][0] >= TIP_EN_AZ and L[-1][0] - L[-2][0] >= TIP_FARK else None
+
+
 class KoyCanli:
+    tip = None      # fn(kare, kutu) -> ad | None; ornek yoksa hic atanmaz ya da False dondurur
+
     def __init__(self, olc=None, kapi=None, bos=None, bos_yaz=None):
         self.olc = olc          # fn(kare, kutular, esler) -> {"r": [[b, g, r], ...], "b": [benzerlik | None, ...], "doygun": x, "isik": x}
         self.kilit = threading.Lock()
-        self.yerler = {k: {"renk": None, "son": [], "yok": 0, "hic": 0, "oy": [], "ref": None, "kutu": None, "t": 0} for k in ("yakin", "uzak", "kapi")}
+        self.yerler = {k: {"renk": None, "son": [], "yok": 0, "hic": 0, "oy": [], "ref": None, "kutu": None, "t": 0, "ad": None, "adoy": [], "adt": 0} for k in ("yakin", "uzak", "kapi")}
         self.ic = None          # evin yanindakinin ilerisinde, kameranin gormedigi araba: renk ya da None
         self.gecis = []         # kapidan gecip henuz yerine eslenmeyen arabalar [t, yon]
         self.bos_yakin = 0
@@ -134,7 +147,7 @@ class KoyCanli:
             elif not giren:
                 self.ic = None if not self.gece else self.ic      # karanlikta cikani _gece bosaltir
             elif self.gece and (bos := next((k for k in ("uzak", "yakin", "kapi") if not y[k]["renk"]), None)):
-                y[bos].update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, ref=None, son=[], t=int(now), es=int(now))
+                y[bos].update(ad=None, adoy=[], renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, ref=None, son=[], t=int(now), es=int(now))
             elif y["yakin"]["renk"]:
                 self.ic = "belirsiz"
 
@@ -162,7 +175,18 @@ class KoyCanli:
             self._gece(kare, "sb" if o["doygun"] < 3 else "lamba", W, H, now)
             return
         self._gun_dogdu(now)
+        tipler = {}
+        for k, q in en.items():     # kim oldugu belli olduktan sonra 5 dakikada bir bakilir
+            y = self.yerler[k]
+            if self.tip and y["renk"] == "beyaz" and q["p"] >= 0.15 and (not y["ad"] or len(y["adoy"]) < 7 or now - y["adt"] > 300):
+                a = self.tip(kare, q["k"])
+                if a is not False:
+                    tipler[k] = a
         with self.kilit:
+            for k, a in tipler.items():
+                y = self.yerler[k]
+                y.update(adoy=(y["adoy"] + [a])[-7:], adt=now)
+                y["ad"] = self._ad(y["adoy"])
             self.gece = False
             for i, k in enumerate(self.yerler):
                 y, q, benzer = self.yerler[k], en.get(k), o["b"][i]
@@ -188,8 +212,15 @@ class KoyCanli:
             self._bekleyen(now)
 
     @staticmethod
+    def _ad(oy):
+        """En az 3 bakista ayni ad ve karsi oy en cok dortte biri kadarsa o ad."""
+        L = [a for a in oy if a]
+        ad = max(set(L), key=L.count) if L else None
+        return ad if ad and L.count(ad) >= 3 and len(L) - L.count(ad) <= L.count(ad) / 4 else None
+
+    @staticmethod
     def _bosalt(y, now):
-        y.update(renk=None, yok=0, hic=0, oy=[], ref=None, kutu=None, son=[], t=int(now))
+        y.update(ad=None, adoy=[], adt=0, renk=None, yok=0, hic=0, oy=[], ref=None, kutu=None, son=[], t=int(now))
 
     @staticmethod
     def _renk(y):
@@ -242,7 +273,7 @@ class KoyCanli:
                         if yeni == "bos":
                             self._bosalt(y, now)
                         else:
-                            y.update(renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, t=int(now))
+                            y.update(ad=None, adoy=[], renk="belirsiz", oy=[], yok=0, hic=0, kutu=None, t=int(now))
                         g["kapi"][a], g["cikti"] = acilis, 0
                         g["ref"][a], g["say"][a] = kare, 0
                     continue
@@ -347,8 +378,11 @@ class KoyCanli:
         now = now or time.time()
         with self.kilit:
             arac = {k: y["renk"] for k, y in self.yerler.items()}
+            adlar = {k: y["ad"] if y["renk"] == "beyaz" else None for k, y in self.yerler.items()} if self.tip else None
             if arac["kapi"] and not arac["uzak"]:       # tek araba varsa gorselde cardagin altinda durur
                 arac.update(uzak=arac["kapi"], kapi=None)
+                if adlar:
+                    adlar.update(uzak=adlar["kapi"], kapi=None)
             arac["ic"] = self.ic
             kisi = [e for e in self.kisi["bahce"] if e.get("ok") and now - e["t"] < KISI_SN]
             for kam in KAMERA_H:      # ayni kisiyi iki kamera gorurse tek figur; yeni gorulen yer gecerli
@@ -366,16 +400,16 @@ class KoyCanli:
                 if e.get("ok") and now - e["t"] < KISI_SN and all((e["x"] - b["x"]) ** 2 + (e["y"] - b["y"]) ** 2 > 9 for b in kisi):
                     kisi.append(e)
             # Evim yeniden baslayinca ya da kamera kopunca son bilinen durum gosterilir (var=False iken ekran eski, arabali resmi cizer)
-            return {"var": True, "arac": arac,
+            return {"var": True, "arac": arac, "arac_ad": adlar,
                     "kisi": [[e["no"], e["x"], e["y"]] for e in kisi][:6]}
 
     def sakla(self):
         with self.kilit:
-            return dict({k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"]} for k, y in self.yerler.items()}, ic=self.ic, t_gunduz=int(self.t_gunduz), t_bakis=int(self.t_bakis))
+            return dict({k: {"renk": y["renk"], "kutu": y["kutu"], "oy": y["oy"], "t": y["t"], "ad": y["ad"], "adoy": y["adoy"]} for k, y in self.yerler.items()}, ic=self.ic, t_gunduz=int(self.t_gunduz), t_bakis=int(self.t_bakis))
 
     def yukle(self, d):
         self.ic = (d or {}).get("ic")
         self.t_gunduz, self.t_bakis = (d or {}).get("t_gunduz") or 0, (d or {}).get("t_bakis") or 0
         for k, y in (d or {}).items():
             if k in self.yerler and isinstance(y, dict):
-                self.yerler[k].update(renk=y.get("renk"), kutu=y.get("kutu"), oy=y.get("oy") or [], t=y.get("t") or 0)
+                self.yerler[k].update(renk=y.get("renk"), kutu=y.get("kutu"), oy=y.get("oy") or [], t=y.get("t") or 0, ad=y.get("ad"), adoy=y.get("adoy") or [])

@@ -207,6 +207,24 @@ def _isci(model):
             b.append(round(en, 3))
         return {"r": r, "b": b, "doygun": round(float((k8.max(axis=2) - k8.min(axis=2)).mean()), 1), "isik": round(float(k8.mean()), 1)}
 
+    def araba_tip(j, kutu, ornek):
+        """Kutudaki arabanin kaba gorunusu (24x14 gri, ortalamasi cikmis) ve kayitli orneklere benzerligi (-1..1). Kutu biraz kayabilir:
+        ornekle en iyi uyan kayma alinir. -> {"v": gorunus, "s": {ad: benzerlik}}"""
+        g = cv2.cvtColor(coz(j), cv2.COLOR_BGR2GRAY)
+        x, t, w, h = kutu
+        g = cv2.GaussianBlur(g, (0, 0), max(0.1, w / 48))
+
+        def parca(dx, dy, o):
+            cx, cy, en, boy = x + w / 2 + dx * w, t + h / 2 + dy * h, w * o, h * o
+            p = cv2.warpAffine(g, np.float32([[24 / en, 0, -(cx - en / 2) * 24 / en], [0, 14 / boy, -(cy - boy / 2) * 14 / boy]]), (24, 14)).astype(np.float32).ravel()
+            p -= p.mean()
+            return p / (float(np.linalg.norm(p)) + 1e-6)
+        s = {}
+        if ornek:
+            P = np.array([parca(dx, dy, o) for dx in (-.08, -.04, 0, .04, .08) for dy in (-.08, 0, .08) for o in (.92, 1, 1.1)])
+            s = {ad: round(float((P @ np.array(L, dtype=np.float32).T).max()), 3) for ad, L in ornek.items() if L}
+        return {"v": [round(float(q), 4) for q in parca(0, 0, 1)], "s": s}
+
     def fark(j1, j2, kutu, maske=()):
         a, b = coz(j1, False), coz(j2, False)
         if a is None or b is None or a.shape != b.shape:
@@ -295,6 +313,8 @@ def _isci(model):
                     esler.append(kareler[i] if var else None)
                     i += bool(var)
                 cevap = dict(arac_olc(kareler[0], ist["kutular"], esler, ist.get("kay", 0)), ok=[])
+            elif ist.get("mod") == "araba_tip":   # koy_canli.py: beyaz araba ablanin mi babanin mi
+                cevap = dict(araba_tip(kareler[0], ist["kutu"], ist.get("ornek") or {}), ok=[])
             else:
                 cevap = {"ok": tani(coz(kareler[0]))}
                 cevap["zayif"] = list(zayif)

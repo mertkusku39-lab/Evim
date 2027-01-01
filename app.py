@@ -11608,6 +11608,59 @@ def _kcanli_bos_oku():
 KCANLI = koy_canli.KoyCanli(lambda kare, kutular, esler, kay=0: TANIMA.istek({"mod": "arac", "kutular": kutular, "esler": [bool(e) for e in esler], "kay": kay},
                                                                              [kare] + [e for e in esler if e]),
                             kapi=lambda: GKAPI.son_acilis(), bos=_kcanli_bos_oku(), bos_yaz=_kcanli_bos_yaz)
+ARABA_ORNEK = os.path.join(DATA_DIR, "araba_ornek.json")      # {ad: [[gorunus, kayit ani], ...]}; yalniz laptopta
+_araba_ornek = {"d": _load_json(ARABA_ORNEK) or {}}
+
+
+def _araba_kim(kare, kutu):
+    """Beyaz arabanin sahibi: ornegi olanlardan hangisine benziyor. Ornek yoksa False (eski davranis)."""
+    d = _araba_ornek["d"]
+    if len(d) < 2:
+        return False
+    try:
+        return koy_canli.tip_adi(TANIMA.istek({"mod": "araba_tip", "kutu": kutu, "ornek": {a: [v for v, _ in L] for a, L in d.items()}}, [kare])["s"])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _araba_tip_kur():
+    KCANLI.tip = _araba_kim if len(_araba_ornek["d"]) > 1 else None
+
+
+_araba_tip_kur()
+
+
+@app.route("/api/rapor/araba-ogret", methods=["POST"])
+def api_rapor_araba_ogret():
+    """{ad: abla|baba, bas, bit: unix sn, yer: yakin|uzak, sil: bool}: bahce kaydinda o aralikta duran araba ornek olur (Mert 2027-01-01).
+    Yalniz goruntuye bakilip araba kesin taninmissa gonderilir."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    b = request.get_json(silent=True) or {}
+    ad, bas, bit = b.get("ad"), b.get("bas"), b.get("bit")
+    if ad not in ("abla", "baba") or not all(isinstance(x, int) for x in (bas, bit)) or not 0 <= bit - bas <= 7200:
+        return jsonify(error="ad, bas, bit?"), 400
+    cid = next((c for c, a, _ in _tanima_kameralar() if izinli_kamera(a) and "bahce" in _tr_ascii(a)), None)
+    yeni, atla = [], 0
+    for i in range(6):
+        t = bas + (bit - bas) * i // 5
+        kare = next((k for _, k in _kayit_kareler(cid, t, t + 2)), None) if KAYIT is not None and cid else None
+        en = KCANLI._dagit((TANIMA.istek({}, [kare]).get("zayif") or []), 960, 540) if kare else {}
+        q = en.get(b.get("yer") or "uzak")
+        if not q:
+            atla += 1
+            continue
+        yeni.append([TANIMA.istek({"mod": "araba_tip", "kutu": q["k"]}, [kare])["v"], t])
+    d = dict(_araba_ornek["d"])
+    d[ad] = (([] if b.get("sil") else d.get(ad) or []) + yeni)[-24:]
+    if not d[ad]:
+        return jsonify(error="Kayıtta araba bulunamadı"), 404
+    _save_json(ARABA_ORNEK, d)
+    _araba_ornek["d"] = d
+    _araba_tip_kur()
+    return jsonify(ok=True, eklenen=len(yeni), atlanan=atla, ornek={a: len(L) for a, L in d.items()})
+
+
 KCANLI.yukle(_load_json(KCANLI_PATH))
 _kcanli_son = {"d": KCANLI.sakla()}
 
@@ -11630,7 +11683,7 @@ def _koy_canli_kare(cid, ad, kare, bulunan):
         KCANLI.insanlar("bahce", bulunan)
         KCANLI.arabalar(kare, IZCI.zayif)
         d = KCANLI.sakla()
-        oz = lambda q: {k: y["renk"] if isinstance(y, dict) else y for k, y in q.items() if k not in ("t_gunduz", "t_bakis")}   # noqa: E731  "ic" sozluk degil: renk ya da None
+        oz = lambda q: {k: (y["renk"], y.get("ad")) if isinstance(y, dict) else y for k, y in q.items() if k not in ("t_gunduz", "t_bakis")}   # noqa: E731  "ic" sozluk degil: renk ya da None
         if oz(d) != oz(_kcanli_son["d"]) or d["t_bakis"] - _kcanli_son["d"]["t_bakis"] >= 60:
             _kcanli_son["d"] = d
             _save_json(KCANLI_PATH, d)
@@ -11657,7 +11710,7 @@ def _garaj_araba_loop():
             now = time.time()
             if not ac or (kapa and kapa + 8 <= bakilan):
                 continue
-            bas = max(bakilan, ac - 10)
+            bas = max(bakilan, ac - 45)      # kapinin acildigi 10-15 sn gec anlasilir, kayit saati de ~20 sn geri kalabilir (Mert 2027-01-01 14:07: giren araba kacmisti)
             bit = kapa + 8 if kapa else now - 12
             if bas > ac + 600:         # uzun suredir acik: sadece kapanirken bak
                 if not kapa:
@@ -11665,7 +11718,7 @@ def _garaj_araba_loop():
                 bas = max(bas, kapa - 60)
             if (kapa and now < bit + 12) or (not kapa and bit - bas < 110):
                 continue
-            bit = min(bit, bas + 120)
+            bit = min(bit, bas + 155)
             bakilan = bit
             _garaj_araba_bak(bas, bit)
         except Exception as e:  # noqa: BLE001
@@ -11882,7 +11935,7 @@ def _rapor_ev(t0):
     ekle("burgaz_isiklari", lambda: [[x["ad"], x["online"]] for x in _burgaz_isiklar()])
     ekle("kumes_isik", lambda: dict(_kisik, acik=ayar("kumes_isik")))
     ekle("kumes_insan", lambda: IZCI.kumes_ham)
-    ekle("koy_canli", lambda: dict(KCANLI.durum(), acik=ayar("koy_canli"), son=[{k: y[k] for k in ("renk", "son", "yok", "hic", "oy")} for y in KCANLI.yerler.values()], karanlik=KCANLI.gece, gece=KCANLI.g["not"], bos=list(KCANLI.bos)))
+    ekle("koy_canli", lambda: dict(KCANLI.durum(), acik=ayar("koy_canli"), son=[{k: y[k] for k in ("renk", "son", "yok", "hic", "oy", "ad", "adoy")} for y in KCANLI.yerler.values()], karanlik=KCANLI.gece, gece=KCANLI.g["not"], bos=list(KCANLI.bos)))
     ekle("garaj_kapi", lambda: dict(GKAPI.ozet(), acik=ayar("garaj_kapi"), araba_bakis=_garaj_gec["son"], kay=_garaj_gec["kay"]))
     ekle("cevrim_disi", lambda: [d["name"] for d in devs if not d.get("online")])
     ekle("yuklenen_dosyalar", lambda: (_load_json(YUKLEME_LOG) or {}).get(simdi_tr().strftime("%Y-%m-%d")) or {})
@@ -13007,7 +13060,7 @@ def page_tv_test():
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
 DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
-                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
+                 "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-ogret", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
 
