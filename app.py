@@ -7893,6 +7893,93 @@ def api_aile():
                    saat="%02d:%02d" % HATIRLATMA_SAAT, son=son)
 
 
+# --- Ilac cizelgesi (Mert 2027-01-01): Burgaz ekrani, gun gun sabah / aksam tiki. Ad ve tikler yalniz veri/ilac.json ----------
+_ilac_lock = threading.Lock()
+
+
+def _ilac_adlar(d, b):
+    def duz(x):
+        return " ".join(str(x or "").split())[:30]
+    if "ad" in b:
+        d["ad"] = duz(b["ad"])
+    def sayi(x):      # toplam doz / toplam gun, bos: yok
+        h = re.sub(r"\D", "", str(x or ""))[:3]
+        return int(h) if h and int(h) else None
+    if "hedef" in b:
+        d["hedef"] = sayi(b["hedef"])
+    if isinstance(b.get("gunluk"), list) and all(isinstance(x, dict) for x in b["gunluk"]):      # gunde bir kez verilenler, ad bos: satiri yok
+        d["gunluk"] = [{"ad": duz(x.get("ad")), "hedef": sayi(x.get("hedef"))} for x in b["gunluk"][:2]]
+    if isinstance(b.get("sira"), list) and len(b["sira"]) == 2:
+        d["sira"] = [duz(x) or "%d. ilaç" % (i + 1) for i, x in enumerate(b["sira"])]
+
+
+@app.route("/api/ilac", methods=["GET", "POST"])
+@login_required
+def api_ilac():
+    """POST {ad, sira: [ad, ad]} ya da {gun: YYYY-MM-DD, vakit: s|a, on} ya da {ver: 0|1} / {geri: t} (sirayla verilen iki ilac). tik: {gun: {s: "08:12", a: ...}}; "-" = sonradan isaretlendi"""
+    now, yol = simdi_tr(), os.path.join(DATA_DIR, "ilac.json")
+    bugun = now.date()
+    with _ilac_lock:
+        try:
+            d = {}
+            if os.path.exists(yol):
+                with open(yol, encoding="utf-8") as f:
+                    d = json.load(f)
+        except (OSError, ValueError):
+            return jsonify(error="İlaç çizelgesi okunamadı"), 500      # bozuk dosyanin ustune yazilmaz
+        if request.method == "POST":
+            b = request.get_json(silent=True) or {}
+            if any(x in b for x in ("ad", "sira", "hedef", "gunluk")):
+                _ilac_adlar(d, b)
+            elif b.get("ver") in (0, 1):
+                K = d.setdefault("kayit", [])
+                if K and time.time() - K[-1]["t"] < 5:      # cift dokunma
+                    return jsonify(error="Az önce işaretlendi"), 409
+                d["kayit"] = (K + [{"i": int(b["ver"]), "t": int(time.time())}])[-500:]
+            elif "geri" in b:
+                d["kayit"] = [x for x in d.get("kayit") or [] if x["t"] != b["geri"]]
+            else:
+                try:
+                    gun = datetime.date.fromisoformat(str(b.get("gun")))
+                except ValueError:
+                    return jsonify(error="Gün anlaşılmadı"), 400
+                if b.get("vakit") not in ("s", "a", "g0", "g1") or not bugun - datetime.timedelta(days=60) <= gun <= bugun:
+                    return jsonify(error="Bu gün işaretlenemez"), 400
+                x = d.setdefault("tik", {}).setdefault(gun.isoformat(), {})
+                if b.get("kustu"):      # kusulan doz sayilmaz ama gorunur
+                    if x.get(b["vakit"], "k")[0] != "k":
+                        x[b["vakit"]] = "k" + x[b["vakit"]]
+                elif b.get("on"):
+                    if x.get(b["vakit"], "")[:1] == "k":      # kustuktan sonra yeniden verildi
+                        x.pop(b["vakit"])
+                    gece = now.hour < 4 and gun == bugun - datetime.timedelta(days=1)      # gece yarisindan sonra verilen aksam ilaci
+                    x.setdefault(b["vakit"], now.strftime("%H:%M") if gun == bugun or gece else "-")
+                else:
+                    x.pop(b["vakit"], None)
+                if not x:
+                    d["tik"].pop(gun.isoformat())
+            _save_json(yol, d)
+    return jsonify(ad=d.get("ad") or "", tik=d.get("tik") or {}, bugun=bugun.isoformat(), hedef=d.get("hedef"), gunluk=d.get("gunluk") or [], sira=d.get("sira") or ["1. ilaç", "2. ilaç"],
+                   kayit=(d.get("kayit") or [])[-30:], simdi=time.time())
+
+
+@app.route("/api/rapor/ilac", methods=["POST"])
+def api_rapor_ilac():
+    """Ilacin adini yazar (ad herkese acik koda girmesin diye)."""
+    if not _rapor_yetki():
+        return jsonify(error="Anahtar geçersiz"), 403
+    yol = os.path.join(DATA_DIR, "ilac.json")
+    with _ilac_lock:
+        try:
+            with open(yol, encoding="utf-8") as f:
+                d = json.load(f)
+        except FileNotFoundError:
+            d = {}
+        _ilac_adlar(d, request.get_json(silent=True) or {})
+        _save_json(yol, d)
+    return jsonify(ok=True)
+
+
 def _aile_kontrol():
     """_banyo_loop'tan: her sabah HATIRLATMA_SAAT'ten sonra yaklasan asilar tek bildirimde."""
     now = simdi_tr()
@@ -12717,7 +12804,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/isi-pompasi", "/api/telefon/isi-pompasi", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
