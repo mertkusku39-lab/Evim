@@ -947,9 +947,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
 <script src="/static/konum.js?v=1"></script>
 <script src="/static/sunucu.js?v=1"></script>
 <script src="/static/salon-pin.js?v=2"></script>
-<script src="/static/koy3d.js?v=23"></script>
+<script src="/static/koy3d.js?v=24"></script>
 <script src="/static/ajanda.js?v=1219c"></script>
-<script src="/static/ev-gorsel.js?v=24"></script>
+<script src="/static/ev-gorsel.js?v=25"></script>
 <script src="/static/guzergah.js?v=2"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -2075,7 +2075,7 @@ async function beYukle() {
 beYukle(); setInterval(() => { if ($("pg-bfat").classList.contains("show")) beYukle(); }, 10000);
 setInterval(() => { if ($("pg-ana").classList.contains("show")) beYukle(); }, 300000);
 // Mert 2026-12-26: koy isiklari + ev gorseli; annesinin uygulamasiyla ayni menu (static/ev-gorsel.js)
-const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), acik: () => $("pg-koy").classList.contains("show") || $("pg-koyev").classList.contains("show") || $("pg-kapi").classList.contains("show"), toast, sor, kapiOldu, renk: true,
+const koyIsik = EvGorsel($("isGor"), { ust: $("koyGor"), hareket: true, acik: () => $("pg-koy").classList.contains("show") || $("pg-koyev").classList.contains("show") || $("pg-kapi").classList.contains("show"), toast, sor, kapiOldu, renk: true,
   kapiDurum: k => {   // Mert 2026-12-29: garaj kapisinin durumu (kumes kamerasindan)
     const s = t => new Date(t * 1000).toTimeString().slice(0, 5), gun = t => new Date(t * 1000).toDateString() === new Date().toDateString() ? "" : new Date(t * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " ";
     const d = !k ? "" : k.acik === true ? "açık" : k.acik === false ? "kapalı" : "", a = k && k.t ? (k.acik ? "açıldı " : "son açılma ") + gun(k.t) + s(k.t) : "";

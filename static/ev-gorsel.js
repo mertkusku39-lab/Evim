@@ -15,6 +15,9 @@
   .evg .sahne.koyu{background:#141b29}.evg .sahne.koyu>.zem{display:block}.evg .sahne.koyu>.ok{stroke:#e6edf7}
   .evg .sahne>.ok{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#3a4557;stroke-width:2.6}.evg .sahne>.ok circle{fill:#fff}.evg .sahne.gece>.ok{stroke:#e6edf7}
   .evg .sahne>.ev{position:absolute;right:2.6%;top:2.6%;font-size:12px;line-height:1;white-space:nowrap;padding:6px 7px;border-radius:9px;background:#161f30;color:#f3f6fb;pointer-events:none}.evg .sahne>.ev b{color:#ffcb57}.evg .sahne>.bah{top:16.4%;font-size:7.5px;line-height:1.4;padding:2.5px 5px}.evg .sahne>.bah b{color:#5ff0a8}.evg .sahne>.gen{right:auto;left:2.2%;top:2.6%;font-size:10px;line-height:1.4;padding:3px 7px}.evg .sahne>.gen b{color:#7fd3ff;font-size:1.25em}
+  /* ev içi hareket sensörü: derecenin solunda minik yürüyen adam (Mert 2027-01-01) */
+  .evg .sahne>.ev .yuru{position:absolute;right:100%;top:50%;width:20px;height:20px;margin:-10px 5px 0 0;border-radius:50%;background:#161f30;color:#7d8791}.evg .sahne>.ev .yuru svg{display:block;width:14px;height:14px;margin:3px}
+  .evg .sahne>.ev .yuru.var{background:#2ed573;color:#06240f;animation:evgYuru 1.6s ease-in-out infinite}@keyframes evgYuru{50%{box-shadow:0 0 0 4px rgba(46,213,115,.3)}}
   .evg .k3 .k3e{font-size:7.5px;padding:2px 4px;border-radius:4px}
   .evg .k3u div{font-size:6.5px;padding:2px 3px;border-radius:4px}.evg .k3u small{margin-top:1.5px}
   .evg .not{font-size:12px;color:#8e99a8;text-align:center;margin:8px 0}
@@ -74,7 +77,10 @@
         const gece = koy3dGece(), y = sahne.lastChild, u = `/koy3d/resim?ad=${gece ? "n" : "d"}_cadde.webp&v=${surum}`;
         gor.ciz(Object.assign({ gece }, D)); sahne.classList.toggle("gece", gece);
         const v = typeof D.ev_ici === "number", e = sahne.querySelector(".ev");   // Mert 2026-12-26: ev içi derecesi okla görselin üstünde
-        e.style.display = sahne.querySelector(".o1").style.display = v ? "" : "none"; if (v) e.innerHTML = `Ev içi <b>${D.ev_ici.toFixed(1).replace(".", ",")}°</b>`;
+        e.style.display = sahne.querySelector(".o1").style.display = v ? "" : "none"; if (v) {
+          const yz = `Ev içi <b>${D.ev_ici.toFixed(1).replace(".", ",")}°</b>` + (o.hareket && typeof D.ic_har === "boolean" ? `<span class="yuru${D.ic_har ? " var" : ""}" role="img" aria-label="${D.ic_har ? "Evde hareket var" : "Evde hareket yok"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="3.6" r="2.1" fill="currentColor" stroke="none"/><path d="M12.5 8.2l-1.6 6.3 3.6 3 1 5M10.9 14.5L9.6 18.4 6.6 22M12.5 8.2L8.3 10l-1.2 3.6M12.5 8.2l2.3 3.3 3.4 1.3"/></svg></span>` : "");
+          if (e.dataset.h !== yz) e.innerHTML = e.dataset.h = yz;
+        }
         // bahçe sigortası: anlık amper ve bugünkü tutar (Mert 2026-12-26)
         const B = D.bahce, be = sahne.querySelector(".bah"), say = (x, n) => x.toLocaleString("tr-TR", { minimumFractionDigits: n, maximumFractionDigits: n });
         be.style.display = sahne.querySelector(".o2").style.display = B ? "" : "none";

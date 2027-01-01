@@ -3337,12 +3337,13 @@ def api_telefon_burgaz_isik():
 # Gorsel paketi bir kez disaridan gonderilir. Yukleme girisi giris istemez ama SADECE asagidaki SHA-256 ozetine
 # birebir uyan paketi kabul eder; baska hicbir dosya yazilamaz. Gorsel degisirse yeni ozet yazilir.
 KOY3D_DIR = os.path.join(DATA_DIR, "koy3d")
-KOY3D_SHA = "2e6789d50f2ea84596acf69e539a904bc7484879e2e4a1f8e642259b10cbcd00"
-KOY3D_MAX = 4 * 1024 * 1024
+KOY3D_SHA = "19fddc65c47cb4cc29b450b8d192db0faf106d940958818565b1ea4db29a379c"
+KOY3D_MAX = 8 * 1024 * 1024
 KOY3D_DOSYA = {f"{m}{ek}" for m in "dn" for ek in (".jpg", "_bahce.jpg", "_yol.jpg", "_agac.jpg", "_spot.jpg", "_kanarya.jpg",
                                                    "_projektor.jpg", "_pveranda.jpg", "_pkumes1.jpg", "_pkumes2.jpg", "_psacak.jpg", "_vsacak.jpg", "_aplik.jpg", "_mcam.jpg", "_on.webp", "_kapi.webp", "_yaya.webp", "_cadde.webp",
                                                    "_bos.webp", "_beyaz_uzak.webp", "_beyaz_yakin.webp", "_gri_uzak.webp", "_kisi.webp",
                                                    "_gri_yakin.webp", *(f"_{r}_{y}.webp" for r in ("gri", "beyaz") for y in ("s1", "s3", "s4")),
+                                                   *(f"_{r}_{y}.webp" for r in ("abla", "mert") for y in ("uzak", "yakin", "s1", "s3", "s4")),
                                                    "_yol_b.jpg", "_pveranda_b.jpg", "_bahce_b.jpg", "_vsacak_b.jpg")} | {"maske.png", "cardak.webp"}   # maske: ana ekranda gorselin duz zemini sayfa rengine boyanir
 
 
@@ -3550,7 +3551,9 @@ def api_anne_koy3d():
     koy = None if not g else {"a": g.get("current") if g.get("online") else None}
     ek = koy_ev_kapisi(devs) or {}
     canli = _koy3d_canli()   # Mert 2026-12-29: gercek arabalar ve insanlar telefonlarda da
-    return jsonify(v=koy3d_surum(), arac=canli if canli["var"] else None, evkapi=ek["door_open"] if ek.get("online") else None, evkapi_t=ek.get("last_open"), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
+    # Mert 2027-01-01: koy evinin icindeki hareket sensoru, onun telefonunda gorselin kenarinda yuruyen adam
+    har = next((d for d in devs if "motion" in d and is_koy(d["name"]) and re.search(r"\bic", _tr_ascii(d["name"]))), None)
+    return jsonify(v=koy3d_surum(), ic_har=None if not har or har.get("online") is False else bool(har["motion"]), arac=canli if canli["var"] else None, evkapi=ek["door_open"] if ek.get("online") else None, evkapi_t=ek.get("last_open"), koy=koy, bahce=bahce, ev_ici=ic["temp"] if ic else None, lamba=lamba, kim=kim, cok=cok, su=su, kuyu=al("well").get("running"), depo=al("tank").get("full"),
                    hazir=al("pump").get("on"), calisiyor=al("pump").get("running"))
 
 
