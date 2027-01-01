@@ -30,6 +30,8 @@
     if (j.sicaklik >= 95) S.push([`Çok ısındı: ${j.sicaklik} °C`, 1]);
     if (d.usb && d.usb.yok) S.push(["Büyük USB disk takılı değil", 1]);
     if (d.yedek && d.yedek.yok) S.push(["64 GB disk takılı değil", 0]);
+    if (d.ssd_yok) S.push(["500 GB SSD takılı değil, kameralar laptopa kaydediyor", 1]);
+    if ((d.ek || []).some(x => x.salt)) S.push(["500 GB SSD'ye yazılamıyor, kameralar laptopa kaydediyor", 1]);
     if (d.pc && d.pc.bos < 10 * 1073741824) S.push(["Laptop diski dolmak üzere", 1]);
     if (j.pil_durum === "dolmuyor") S.push(["Pil şarj olmuyor", 0]);
     if (j.yedek_son && j.yedek_son.hata) S.push(["Son yedek alınamadı", 1]);
@@ -65,7 +67,7 @@
     else if (j.kameralar.length) {
       const top = j.kameralar.reduce((a, x) => a + x.boy, 0);
       h += '<div class="t">KAMERA KAYITLARI</div><div class="k">' + j.kameralar.slice().sort((a, b) => b.boy - a.boy).map(x => {
-        const y = x.yer || {}, n = (y.yedek ? "64 GB diskte" : "") + (y.yedek && y.pc ? " ve " : "") + (y.pc ? "laptopta" : "");
+        const y = x.yer || {}, n = [y.ssd ? "500 GB SSD'de" : "", y.yedek ? "64 GB diskte" : "", y.pc ? "laptopta" : ""].filter(Boolean).join(" ve ");
         return sr(k(x.ad), GB(x.boy), [x.kaydediyor ? "kaydediyor" : '<span style="color:#ffc06a">şu an kaydetmiyor</span>', x.gun ? x.gun + " günlük" : "", n].filter(Boolean).join(" · "));
       }).join("") + sr("Toplam", GB(top)) + "</div>";
     }

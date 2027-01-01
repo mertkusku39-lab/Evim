@@ -24,7 +24,14 @@ if [ -z "$DEV" ]; then mountpoint -q "$D" && umount -l "$D"; exit 0; fi
 mountpoint -q "$D" && umount -l "$D"
 findmnt -rn -o TARGET -S "$DEV" | while read -r m; do umount "$(printf '%b' "$m")" 2>/dev/null || true; done   # masaustu baska yere acmissa
 mkdir -p "$D"
-mount -t "$TUR" -o "$SEC" "$DEV" "$D" 2>/dev/null || mount -t "$TUR" -o "ro,$SEC" "$DEV" "$D" || exit 1   # Windows'ta duzgun kapatilmamissa sadece okunur acilir
+mount -t "$TUR" -o "$SEC" "$DEV" "$D" 2>/dev/null && exit 0
+# elektrik kesilince "duzgun kapatilmadi" isareti kalir: isareti temizle, tekrar dene
+if [ "$TUR" != exfat ]; then
+  command -v ntfsfix >/dev/null && ntfsfix -d "$DEV" >/dev/null 2>&1
+  mount -t "$TUR" -o "$SEC" "$DEV" "$D" 2>/dev/null && exit 0
+  [ "$TUR" = ntfs3 ] && mount -t ntfs3 -o "force,$SEC" "$DEV" "$D" 2>/dev/null && exit 0
+fi
+mount -t "$TUR" -o "ro,$SEC" "$DEV" "$D" || exit 1   # Windows'ta duzgun kapatilmamissa sadece okunur acilir
 SH
 chmod +x /usr/local/bin/evim-ssd-izle
 printf '[Unit]\nDescription=Evim 500 GB SSD kontrolu\n[Service]\nType=oneshot\nKillMode=process\nExecStart=/usr/local/bin/evim-ssd-izle\n' > /etc/systemd/system/evim-ssd-izle.service

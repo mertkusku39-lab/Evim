@@ -20,7 +20,7 @@ import time
 
 PARCA_SN = 300
 DONUK_SN = 40             # dosya bu kadar sn buyumezse yayin donmus sayilir
-SAKLA_GUN = 4   # Mert 2027-01-01: "simdilik 4 gune dusurelim" (7, sonra 5 idi)
+SAKLA_GUN = 5   # Mert 2027-01-01 16:35: "5 gunluk kayit yap her seyi", hepsi 500 GB SSD'de
 MIN_BOS_GB = 20
 IKINCI_BOS_GB = 8         # ikinci diskte Evim yedegine ve aile fotograflarina kalan yer
 KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
@@ -34,7 +34,8 @@ def _zaman(dosya):
 
 class Kayitci:
     def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None, ikincil=lambda kid: False,
-                 ikinci_kok=lambda: None, ikincide=lambda kid: False, sakla=lambda kid: SAKLA_GUN):
+                 ikinci_kok=lambda: None, ikincide=lambda kid: False, sakla=lambda kid: SAKLA_GUN, eski_kokler=lambda: []):
+        self.eski_kokler = eski_kokler  # fn() -> artik yazilmayan disklerdeki klasorler: okunur, kayitlari ikinci diske tasinir
         self.sakla = sakla              # fn(kamera_id) -> kac gun saklansin
         self.ikinci_kok = ikinci_kok    # fn() -> ikinci diskteki klasor; disk takili degilse None
         self.ikincide = ikincide        # fn(kamera_id): bu kamera ikinci diske yazilsin mi
@@ -78,11 +79,14 @@ class Kayitci:
             return []
 
     def _kokler(self):
+        k2 = self._ikinci()
+        return [self.kok] + ([k2] if k2 else []) + self.eski_kokler()
+
+    def _ikinci(self):
         try:
-            k2 = self.ikinci_kok()
+            return self.ikinci_kok()
         except OSError:
-            k2 = None
-        return [self.kok] + ([k2] if k2 else [])
+            return None
 
     def klasorler(self, kid):
         """Bu kameranin kayit klasorleri (var olanlar)."""
@@ -101,9 +105,9 @@ class Kayitci:
 
     def _yazilacak(self, kid):
         """Yeni parcanin klasoru. Ikinci disk takili, yazilabilir ve dolu degilse orasi, yoksa laptop."""
-        kokler = self._kokler()
-        if len(kokler) > 1 and self.ikincide(kid):
-            klasor = os.path.join(kokler[1], kid)
+        k2 = self._ikinci()
+        if k2 and self.ikincide(kid):
+            klasor = os.path.join(k2, kid)
             dene = os.path.join(klasor, ".dene")
             try:
                 os.makedirs(klasor, exist_ok=True)
@@ -119,7 +123,7 @@ class Kayitci:
         return klasor
 
     def _tasiyici(self, ara=1.0):
-        """Secilen kameralarin laptoptaki bitmis kayitlarini ikinci diske tasir: kopyala, boyunu dogrula, sonra laptoptakini sil."""
+        """Secilen kameralarin laptoptaki ve eski diskteki bitmis kayitlarini ikinci diske tasir: kopyala, boyunu dogrula, sonra oncekini sil."""
         time.sleep(240)
         while True:
             try:
@@ -130,16 +134,16 @@ class Kayitci:
 
     def tasi(self, ara=0):
         n = 0
-        for kid in self._ls(self.kok):
-            if not _ID_RE.match(kid) or not os.path.isdir(os.path.join(self.kok, kid)) or not self.ikincide(kid):
+        for kaynak, kid in [(k, x) for k in [self.kok] + self.eski_kokler() for x in self._ls(k)]:
+            if not _ID_RE.match(kid) or not os.path.isdir(os.path.join(kaynak, kid)) or not self.ikincide(kid):
                 continue
-            for f in sorted(self._ls(os.path.join(self.kok, kid)), reverse=True):   # yeniler once
+            for f in sorted(self._ls(os.path.join(kaynak, kid)), reverse=True):   # yeniler once
                 if not _DOSYA_RE.match(f):
                     continue
-                kokler, eski = self._kokler(), os.path.join(self.kok, kid, f)
-                if len(kokler) < 2:
+                k2, eski = self._ikinci(), os.path.join(kaynak, kid, f)
+                if not k2:
                     return n
-                klasor = os.path.join(kokler[1], kid)
+                klasor = os.path.join(k2, kid)
                 try:
                     st = os.stat(eski)
                 except OSError:
@@ -513,7 +517,7 @@ class Kayitci:
             json.dump(sorted(self._saglam), f)
         os.replace(gec, self._saglam_yolu)
         dosyalar.sort(key=lambda x: (not self.ikincil(os.path.basename(os.path.dirname(x[1]))), x[0]))
-        for kok, sinir in zip(kokler, (MIN_BOS_GB, IKINCI_BOS_GB)):   # her disk kendi kayitlariyla bosaltilir
+        for kok, sinir in zip(kokler, [MIN_BOS_GB] + [IKINCI_BOS_GB] * len(kokler)):   # her disk kendi kayitlariyla bosaltilir
             burada = [y for _, y in dosyalar if y.startswith(kok + os.sep)]
             while burada and shutil.disk_usage(kok).free < sinir * 1024 ** 3:
                 try:

@@ -634,14 +634,14 @@ AYARLAR = [
     # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
     ("kamera_tanima", "Arka plan", "Kameraları izle (rapor, olay listesi)",
      "Bir kamera hareket görünce laptop 3 kareye bakar; görülen insan, kedi, köpek kamera olaylarına ve rapora yazılır. Salon kamerası hariç. Kapatılırsa rapor, kümes ışığı ve garaj kapısı takibi de durur."),
-    ("kayit_usb", "Arka plan", "Ev arka giriş, Kümes ve Bahçe kayıtları 64 GB diskte",
-     "Bu üç kameranın kayıtları 64 GB'lık USB diske yazılır, laptopta ötekilere yer açılır. Disk çıkarılırsa kayıt laptopta sürer, takılınca geri taşınır. Gece yedeği için diskte en az 8 GB boş bırakılır."),
+    ("kayit_usb", "Arka plan", "Bütün kamera kayıtları 500 GB SSD'de",
+     "Köydeki bütün kameraların kayıtları 500 GB'lık USB SSD'ye yazılır, 5 gün saklanır. Disk çıkarılırsa kayıt laptopta sürer, takılınca oraya taşınır. Diskteki öteki dosyalara dokunulmaz."),
     ("kanarya_kayit", "Arka plan", "Kanarya kamerasını sürekli kaydet",
      "Kapalıyken kanarya kamerası laptopa kaydedilmez, geriye dönüp izlenemez. Canlı izleme, su seviyesi, hareket uyarısı ve kişi tanıma yine çalışır."),
     ("guvercin_izle", "Arka plan", "Güvercinlere en son ne zaman bakıldı",
-     "Güvercin kamerası kaydedilir, kayıtlar 1 gün saklanır. Laptop bu kayıtta insan arar ve en son görülen günü telefonda Köy sayfasına yazar. Bu kameradan telefona bildirim gelmez. Kapatılırsa kayıt ve insan arama durur."),
+     "Güvercin kamerası kaydedilir, kayıtlar 5 gün saklanır. Laptop bu kayıtta insan arar ve en son görülen günü telefonda Köy sayfasına yazar. Bu kameradan telefona bildirim gelmez. Kapatılırsa kayıt ve insan arama durur."),
     ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
-     "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 4 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
+     "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 5 gün saklanır. Diskte yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
     ("koyde_sus", "Arka plan", "Ben köydeyken insan görüldü bildirimi gelmesin",
@@ -5798,9 +5798,12 @@ def _disk_bilgi():
     ek = _ek_diskler()
     if ek:
         out["ek"] = ek
+    if os.path.isdir(SSD_YER) and not os.path.ismount(SSD_YER) and ayar("kayit_usb"):
+        out["ssd_yok"] = True
     return out
 
 
+SSD_YER = "/mnt/evim-ssd"
 _ek_disk = {"t": 0, "liste": []}
 
 
@@ -5819,6 +5822,8 @@ def _ek_diskler():
             try:
                 du = shutil.disk_usage(d["yer"])
                 x.update(top=du.total, bos=du.free)
+                if os.statvfs(d["yer"]).f_flag & os.ST_RDONLY:
+                    x["salt"] = True
             except OSError:
                 pass
         out.append(x)
@@ -9636,24 +9641,24 @@ def _kayit_basarisiz(device_id):
 
 
 def _kayit_usb_kok():
-    """64 GB'lik USB disk takiliysa oradaki kayit klasoru (Mert 2027-01-01)."""
-    return os.path.join(YEDEK.YER, "Evim kamera kayitlari") if YEDEK.takili() else None
+    """500 GB'lik USB SSD takiliysa oradaki kayit klasoru (Mert 2027-01-01 16:35, ssd-bagla.sh)."""
+    return os.path.join(SSD_YER, "Evim kamera kayitlari") if os.path.ismount(SSD_YER) else None
+
+
+def _kayit_eski_kokler():
+    """Ayni gun 13:00-16:45 arasi 64 GB diske yazilanlar: okunur, SSD'ye tasinir."""
+    yol = os.path.join(YEDEK.YER, "Evim kamera kayitlari")
+    return [yol] if YEDEK.takili() and os.path.isdir(yol) else []
 
 
 def _kayit_usbde(kid):
-    """Mert 2027-01-01: "Ev arka giris, kumes, bahce kameralarini 64 GB'lik diske tasisak"."""
-    if not ayar("kayit_usb"):
-        return False
-    if kid in XIAOMI_AD:
-        return kid == "Kamera_3"
-    ad = KAYIT.adlar.get(kid, "")
-    return _kumes_kam(ad) or "bahce" in _tr_ascii(ad)
+    return ayar("kayit_usb")
 
 
 KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
                                    basarisiz=_kayit_basarisiz, ikincil=lambda kid: kid in XIAOMI_AD,
                                    ikinci_kok=_kayit_usb_kok, ikincide=_kayit_usbde,
-                                   sakla=lambda kid: 1 if _guvercin_kam(KAYIT.adlar.get(kid)) else SAKLA_GUN)   # Mert 2027-01-01: guvercinler 1 gun
+                                   eski_kokler=_kayit_eski_kokler)
 
 
 def _gun_araligi(gun):
@@ -10575,7 +10580,7 @@ def _kam_yer_hesapla():
             b = {}
             for yol in KAYIT._kayitlar(k["id"]).values():
                 try:
-                    d = "yedek" if yol.startswith(YEDEK.YER + "/") else "pc"
+                    d = "yedek" if yol.startswith(YEDEK.YER + "/") else "ssd" if yol.startswith(SSD_YER + "/") else "pc"
                     b[d] = b.get(d, 0) + os.path.getsize(yol)
                 except OSError:
                     pass
@@ -11425,7 +11430,7 @@ if KAYIT is not None:
 
 
 # --- Kamera olaylari (Mert 2026-12-22, sadece telefon): tanima ne zaman ne gordu (insan, kedi, arac...). Dokununca o aralik
-# kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun; kayitlar 4 gun).
+# kamera kaydindan oynatilir. Olaylar veri/tanima_olaylar.json (7 gun; kayitlar 5 gun).
 TANIMA_OLAY_PATH = os.path.join(DATA_DIR, "tanima_olaylar.json")
 RAPOR = Rapor(DATA_DIR)
 _tolay_lock = threading.Lock()
@@ -11479,7 +11484,7 @@ def _guvercin_durum():
 
 
 # Mert 2027-01-01 15:28: "son goruntusunde gostersin, izle olarak, kim girmis". Kayit 1 gunde silindigi icin girisin ilk ~3 dakikasi
-# ayri dosyada durur; yeni giris gelince ustune yazilir. Yedege girmez, "tum kayitlari sil" bunu da siler.
+# ayri dosyada durur; yeni giris gelince ustune yazilir (kayitlar 16:35'ten beri 5 gun). Yedege girmez, "tum kayitlari sil" bunu da siler.
 GUVERCIN_KLIP = os.path.join(HERE, "kayitlar", "guvercin-son.mp4")
 GV_ONCE, GV_SONRA, GV_ENCOK = 50, 15, 180      # kamera 45 sn'de bir bakilir: giris ilk gorulmeden once olmus olabilir
 
