@@ -48,6 +48,12 @@
     const y = Math.round(100 * (1 - d.bos / d.top)), r = y >= 95 ? "kir" : y >= 85 ? "sar" : "";
     return sr(ad, GB(d.bos) + " boş", `${GB(d.top)} diskin %${y} kadarı dolu`) + `<div class="cb"><i class="${r}" style="width:${y}%"></i></div>`;
   }
+  function kopya(f) {   // Mert 2027-01-01: fotograflarin 500 GB SSD'deki ikinci kopyasi
+    if (!f) return ""; const ad = "Burçin foto, 2. kopya", sn = f.son ? "son tam kopya: " + zaman(f.son) : "500 GB SSD'ye";
+    if (f.durum === "bitti") return sr(ad, zaman(f.son), "500 GB SSD'de, " + f.n + " dosya");
+    if (f.durum === "kopya" || f.durum === "sayiliyor") return sr(ad, f.durum === "kopya" ? "%" + f.yuzde : "sayılıyor", "kopyalanıyor · " + sn);
+    return sr(ad, f.durum === "disk_yok" ? "disk takılı değil" : "sorun var", sn, "kir");
+  }
   function ciz() {
     const e = g("snSayfa"); if (!acik || !e) return;
     if (!D) { e.innerHTML = `<div class="k"><small style="margin:0">${hata ? "Sunucuya ulaşılamıyor" : "Yükleniyor…"}</small></div>`; return; }
@@ -70,7 +76,7 @@
       }).join("") + sr("Toplam", GB(top)) + "</div>";
     }
     h += '<div class="t">SON YEDEKLER</div><div class="k">' + (ys ? sr("Evim ayarları ve notlar", ys.yok ? "disk takılı değil" : zaman(ys.son), ys.hata ? "son deneme olmadı" : "her gece", ys.yok || ys.hata ? "kir" : "") : "")
-      + sr("Mert'in telefonu", zaman(tl.mert)) + sr("Burçin'in iPhone'u", zaman(tl.iphone)) + "</div>";
+      + sr("Mert'in telefonu", zaman(tl.mert)) + sr("Burçin'in iPhone'u", zaman(tl.iphone)) + kopya(j.foto_kopya) + "</div>";
     const p = j.ping;
     if (j.net || p) h += '<div class="t">İNTERNET</div><div class="k">' + (j.net ? sr("Hız", `↓${Math.round(j.net[1])} ↑${Math.round(j.net[2])} Mbit`, "ölçüm: " + zaman(j.net[0])) : "") + (p ? sr("Gecikme", p[1] != null ? Math.round(p[1]) + " ms" : "internet yok", "", p[1] != null ? "" : "kir") : "") + "</div>";
     e.innerHTML = h;
