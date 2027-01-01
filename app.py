@@ -11925,8 +11925,11 @@ def _kumes_esik(cid, ad, x):
     o = GKAPI.olcum
     if not (_kumes_kam(ad) and x["s"] == "person" and o and o["doygun"] >= 8):
         return None
-    _, y, w, h = x["k"]
-    return 0.4 if (y + h) < o["boy"][1] * 0.5 and h > 1.5 * w else None
+    a, y, w, h = x["k"]
+    en, boy = o["boy"]
+    # 31 Aralik 09:52 ve 1 Ocak 09:14: kumesin dibindeki agac govdeleri ve tavuklar insan sanildi. Dusuk sinir yalniz kapi tarafinda (sagda)
+    # ve insan boyundaki seye (kapidaki insan 130-165 piksel, tavuk en cok 86)
+    return 0.4 if (y + h) < boy * 0.5 and h > 1.5 * w and a + w / 2 > en * 0.37 and h > boy * 0.17 else None
 
 
 def _kare_bak(cid, ad, kare, bulunan):

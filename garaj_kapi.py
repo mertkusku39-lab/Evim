@@ -74,6 +74,18 @@ def sure_yaz(sn):
 # 29.12.2026 ogleden sonra gunesin solgun gosterdigi kapali kapi "acildi" diye yazilmisti (goruntulerine tek tek bakildi)
 YANLIS = ((1798549400, 1798549430), (1798549850, 1798549860), (1798549985, 1798550035), (1798550055, 1798550135), (1798550985, 1798551010), (1798761000, 1798761030))
 
+# 31 Aralik ve 1 Ocak araba satirlari (kayitlara bakildi): iki yon ters, iki satirda gecen araba yok (None), bir cikis yazilmamis
+ARABA_DUZELT = {(1798723379, "beyaz araba çıktı"): "beyaz araba girdi", (1798814738, "beyaz araba girdi"): "beyaz araba çıktı",
+                (1798723438, "beyaz araba geçti"): None, (1798815043, "beyaz araba geçti"): None}
+ARABA_EKSIK = ((1798804756, "beyaz araba çıktı"),)
+
+
+def olay_duzelt(L):
+    L = [[o[0], ARABA_DUZELT.get((o[0], o[1]), o[1])] for o in L]
+    if L and L[0][0] < ARABA_EKSIK[0][0]:
+        L += [list(e) for e in ARABA_EKSIK if list(e) not in L]
+    return sorted([o for o in L if o[1]], key=lambda o: o[0])
+
 
 class GarajKapi:
     """durum diske yazilir. bildir(baslik, metin) sadece ayar acikken cagrilir; saat(t) -> 'HH:MM'."""
@@ -85,7 +97,7 @@ class GarajKapi:
         self.durum = k.get("durum")          # acik | kapali | None
         self.t = k.get("t") or 0             # bu duruma ne zaman gecti (0: bilinmiyor)
         self.hatirlat = k.get("hatirlat") or 0
-        self.olaylar = [o for o in k.get("olaylar") or [] if not any(a <= o[0] <= b for a, b in YANLIS)]    # [t, durum], yeni sonda
+        self.olaylar = olay_duzelt([o for o in k.get("olaylar") or [] if not any(a <= o[0] <= b for a, b in YANLIS)])    # [t, durum], yeni sonda
         self.son_net = k.get("son_net") or 0     # son kesin bakis
         self.aday, self.aday_n, self.aday_t = None, 0, 0
         self.yazildi = 0         # diske son yazma
@@ -198,7 +210,7 @@ ARABA_SOL = 0.345          # kapi ve ic yol karenin bu kisminin saginda
 ARABA_P = 0.3              # agac ve telin arkasinda gorundugu icin dusuk
 ARABA_BITTI_SN = 12        # bu kadar sure gorulmezse gecis bitmis sayilir
 DURAN_KARE = 5             # ayni yerde bu kadar karede gorulen araba park etmistir
-YON_FARK = 0.03
+YON_FARK = 0.08             # kapi solda, ev sagda: saga giden girer, sola giden cikar. Kutunun altina bakmak 31 Aralik ve 1 Ocak'ta ters cikti
 
 
 def renk_adi(bgr):
@@ -284,7 +296,11 @@ def gecisler(bakislar, en, boy, renk_al, kay=(0, 0)):
         alt = [k[1] + k[3] for _, (_, _, k) in g]
         if max(alt) < KAPI_ESIK + kay[1]:
             continue
-        fark = alt[-1] - alt[0]
+        orta_x = [k[0] + k[2] / 2 for _, (_, _, k) in g]
+        u = 2 if len(g) >= 4 else 1
+        fark = sum(orta_x[-u:]) / u - sum(orta_x[:u]) / u
+        if max(orta_x) - min(orta_x) < YON_FARK:      # yerinden oynamayan araba gecmemistir (iceride duran iki kez "gecti" yazildi)
+            continue
         i, (_, p, k) = max(g, key=lambda x: x[1][2][2] * x[1][2][3])      # en buyuk goruldugu an
         kare = bakislar[i][1]
         orta = [k[0] + k[2] * .25, k[1] + k[3] * .45, k[2] * .5, k[3] * .3]      # govde; cam ve tekerlek disarida
