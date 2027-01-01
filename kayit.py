@@ -457,7 +457,7 @@ class Kayitci:
         return sorted(({"id": k, "ad": self.adlar.get(k, k), "kaydediyor": k in self.aktif,
                         "hata": self.hatalar.get(k)} for k in ids), key=lambda x: x["ad"].lower())
 
-    def toplu_sil(self, kid, t0=None, t1=None):
+    def toplu_sil(self, kid, t0=None, t1=None, hareket_kalsin=False):
         """Bir kameranin kayitlarini sil (t0-t1 araligi ya da hepsi). Su an yazilan parca silinmez. Silinen sayisi."""
         klasor = os.path.join(self.kok, kid)
         if not _ID_RE.match(kid or "") or not os.path.isdir(klasor):
@@ -477,6 +477,8 @@ class Kayitci:
                 n += 1
             except OSError:
                 pass
+        if hareket_kalsin:     # raporlardaki hareket saatleri dursun (Mert 2027-01-01)
+            return n
         with self.kilit:   # hareket isaretleri de
             yol = os.path.join(klasor, "hareket.json")
             liste = [t for t in self._hareketler(kid) if t0 is not None and not (t0 <= t < t1)]

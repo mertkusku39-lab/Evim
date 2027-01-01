@@ -632,6 +632,8 @@ AYARLAR = [
     # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
     ("kamera_tanima", "Arka plan", "Kameraları izle (rapor, olay listesi)",
      "Bir kamera hareket görünce laptop 3 kareye bakar; görülen insan, kedi, köpek kamera olaylarına ve rapora yazılır. Salon kamerası hariç. Kapatılırsa rapor, kümes ışığı ve garaj kapısı takibi de durur."),
+    ("kanarya_kayit", "Arka plan", "Kanarya kamerasını sürekli kaydet",
+     "Kapalıyken kanarya kamerası laptopa kaydedilmez, geriye dönüp izlenemez. Canlı izleme, su seviyesi, hareket uyarısı ve kişi tanıma yine çalışır."),
     ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
      "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları laptopa sürekli kaydedilir, en fazla 5 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
@@ -676,7 +678,7 @@ def _ayar_path():
     return os.path.join(DATA_DIR, "ayarlar.json")
 
 
-AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "bebek_izleme", "araba_hareket"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
+AYAR_VARSAYILAN_KAPALI = {"banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "bebek_izleme", "araba_hareket", "kanarya_kayit"}   # kendiliginden cihaz acan kurallar: Mert acana kadar kapali
 
 
 def ayarlar():
@@ -9441,6 +9443,27 @@ def _kayit_haric(ad):
     return any(w and w in lower_tr(ad or "") for w in haric)
 
 
+def _kayit_kapali(ad):
+    """Mert 2027-01-01: kanarya kamerasi kaydedilmesin (Ayarlar'dan acilabilir)."""
+    return any(w in lower_tr(ad or "") for w in BIRD_WORDS) and not ayar("kanarya_kayit")
+
+
+def _kanarya_kayit_sil():
+    """Mert 2027-01-01: "Kanarya kaydini kapat, gecmis verileri de sil, sadece onunkini". BIR KEZ calisir."""
+    isaret = os.path.join(DATA_DIR, "kanarya_kayit_silindi.json")
+    if KAYIT is None or os.path.exists(isaret):
+        return
+    n = 0
+    for bekle in (150, 180):   # yarim kalan parcalar kayda cevrilsin, ikinci turda onlar da gider
+        time.sleep(bekle)
+        if ayar("kanarya_kayit"):
+            return
+        for kid, ad in list(KAYIT.adlar.items()):
+            if _kayit_kapali(ad) and not _kayit_haric(ad) and kid not in XIAOMI_AD:
+                n += KAYIT.toplu_sil(kid, hareket_kalsin=True)
+    _save_json(isaret, {"t": int(time.time()), "silinen": n})
+
+
 def _kayit_kameralari():
     """Kaydedilecek kameralar: cevrim ici, Tuya Smart yolundan acilabilen (gelistirici kotasi harcanmasin).
     config.json "kayit": false hepsini kapatir; "kayit_haric": ["salon", ...] adinda gecenleri atlar."""
@@ -9451,7 +9474,7 @@ def _kayit_kameralari():
         return xi
     devs = _cache.get("devs") or []
     return xi + [(d["id"], d["name"]) for d in devs
-            if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]) and not _kayit_haric(d["name"])]
+            if d.get("category") == "sp" and d.get("online") and SL.has(d["id"]) and not _kayit_haric(d["name"]) and not _kayit_kapali(d["name"])]
 
 
 def _kayit_eksik():
@@ -9464,6 +9487,8 @@ def _kayit_eksik():
             continue
         if not CONFIG.get("kayit", True):
             why = "kayıt ayarlardan kapalı"
+        elif _kayit_kapali(d["name"]):
+            why = "kayıt Ayarlar'dan kapalı"
         elif SL is None or not SL.active:
             why = "Tuya Smart bağlı değil"
         elif not SL.has(d["id"]):
@@ -9539,7 +9564,8 @@ def api_kayitlar():
     if KAYIT is None:
         return jsonify(error="Demo modunda kayıt yok.", kameralar=[])
     kid = request.args.get("kamera", "")
-    out = {"kameralar": [k for k in KAYIT.kamera_listesi() if not _kayit_haric(k["ad"])],
+    out = {"kameralar": [k for k in KAYIT.kamera_listesi() if not _kayit_haric(k["ad"])
+                         and (k["kaydediyor"] or not _kayit_kapali(k["ad"]) or KAYIT.gunler(k["id"]))],
            "eksik": _kayit_eksik(), "durum": KAYIT.durum(), "simdi": int(time.time()), "uzak": _uzaktan()}
     if kid:
         gun = request.args.get("gun") or time.strftime("%Y-%m-%d")
@@ -11579,7 +11605,7 @@ def _tolay_klip(o):
         if p.get("simdi") or not p.get("dosya"):
             return out or None, "Kayıt birkaç dakika içinde hazır olur"
         out.append({"dosya": p["dosya"], "bas": round(max(0, t0 - p["t"]), 1), "bit": round(min(p["sure"], t1 - p["t"]), 1)})
-    return (out, None) if out else (None, "Bu ana ait kayıt yok")
+    return (out, None) if out else (None, "Bu kamera kaydedilmiyor" if _kayit_kapali(KAYIT.adlar.get(o["cid"], "")) else "Bu ana ait kayıt yok")
 
 
 GARAJ_ONCE, GARAJ_SONRA, GARAJ_ENCOK = 20, 8, 75     # kapi kaydi: acilmadan 20 sn once baslar, kapaninca biter, en cok 75 sn
@@ -11975,10 +12001,11 @@ def _rapor_kayit():
             dk[RAPOR.saat(x["t"])[:8]] += x["sure"] / 60
         har = collections.Counter(RAPOR.saat(t)[:8] for t in KAYIT.hareketler(cid, now - 86400, now + 1))
         gb, sa = KAYIT.olcu(cid)
-        out[ad] = {"gb": gb, "saat": sa, "parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
+        out[ad] = {"kapali": _kayit_kapali(ad), "gb": gb, "saat": sa, "parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
                    "hata": KAYIT.hatalar.get(cid), "son_parcalar": [[RAPOR.saat(x["t"])[-5:], x["sure"]] for x in p[-15:]],
                    "yarim": sorted(f for f in os.listdir(os.path.join(KAYIT.kok, cid)) if f.startswith("."))[-6:]
                    if os.path.isdir(os.path.join(KAYIT.kok, cid)) else []}
+    out["kanarya_silindi"] = _load_json(os.path.join(DATA_DIR, "kanarya_kayit_silindi.json"))
     out["bos_gb"] = round(shutil.disk_usage(KAYIT.kok).free / 1e9)
     return out
 
@@ -12932,6 +12959,7 @@ if __name__ == "__main__":
     threading.Thread(target=_disari_baslat, args=(NOT_PORT, _not_app), daemon=True).start()
     if KAYIT is not None:
         KAYIT.baslat()
+        threading.Thread(target=_kanarya_kayit_sil, daemon=True).start()
     if not DEMO and CONFIG.get("auto_update", True):
         threading.Thread(target=_auto_updater, daemon=True).start()
     print("\n=== Akıllı Ev paneli çalışıyor ===")
