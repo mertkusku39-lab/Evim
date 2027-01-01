@@ -603,8 +603,6 @@ AYARLAR = [
      "Köyde 2 saattir hareket sensörleri bir şey görmediyse ve köy analizörü 10 A'nın üstündeyse uyarı (Tamam deyince o seferlik susar)."),
     ("sulama_kapanmadi", "Arka plan", "Süreli sulama kapanmazsa bildirim",
      "Telefondan dakika yazarak açtığın sulama süresi dolunca kapatılamazsa bildirim gelir."),
-    ("foto_kopya", "Arka plan", "Burçin'in fotoğraflarının ikinci kopyası",
-     "Her gece 500 GB SSD'ye yeni fotoğraf ve videolar kopyalanır, her dosya geri okunup karşılaştırılır. Hiçbir diskten dosya silinmez."),
     ("sulama_program", "Arka plan", "Haftalık sulama programı",
      "Telefonda Sulama sayfasındaki programlar bölgeleri kendiliğinden açar, aralık bitince kapatır. Kapatırsan hiçbir program su açmaz."),
     ("sulama_engel", "Arka plan", "Sulamada çalışma engeli (kamera)",
@@ -5803,46 +5801,6 @@ def _disk_bilgi():
     return out
 
 
-# --- Burcin'in fotograflarinin ikinci kopyasi, 500 GB SSD'ye (Mert 2027-01-01, foto_kopya.py)
-FOTO_KOPYA_PATH = os.path.join(DATA_DIR, "foto_kopya.json")
-SSD_YER = "/mnt/evim-ssd"
-
-
-def _foto_kopya_zamani(d, now=None):
-    """Simdi kopya calissin mi: bitmemisse hemen (hatadan 6 saat sonra), bitmisse her gece 03:30'dan sonra bir kez."""
-    now = now or time.time()
-    if d.get("durum") in ("hata", "eksik"):
-        return now - (d.get("t") or 0) > 6 * 3600
-    if d.get("durum") != "bitti":
-        return True
-    gece = (int(now) + 3 * 3600) // 86400 * 86400 - 3 * 3600 + 3.5 * 3600      # bugun 03:30 (TR)
-    return now >= gece > (d.get("son") or 0)
-
-
-def _foto_kopya_ozet():
-    d = _load_json(FOTO_KOPYA_PATH) or {}
-    if not d:
-        return None
-    return {"durum": d.get("durum"), "son": d.get("son"), "n": d.get("n"), "hata": d.get("hata"),
-            "yuzde": int(100 * d.get("b", 0) / d["toplam_b"]) if d.get("toplam_b") else 0}
-
-
-def _foto_kopya_loop():
-    time.sleep(240)
-    while True:
-        try:
-            if ayar("foto_kopya") and os.path.ismount(SSD_YER) and os.path.ismount("/mnt/evim-disk") and _foto_kopya_zamani(_load_json(FOTO_KOPYA_PATH) or {}):
-                p = subprocess.Popen(["nice", "-n", "19", "ionice", "-c", "3", sys.executable, os.path.join(HERE, "foto_kopya.py"), FOTO_KOPYA_PATH],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                while p.poll() is None:
-                    time.sleep(20)
-                    if not ayar("foto_kopya"):
-                        p.terminate()
-        except Exception as e:  # noqa: BLE001
-            print("foto kopyasi:", type(e).__name__)
-        time.sleep(300)
-
-
 _ek_disk = {"t": 0, "liste": []}
 
 
@@ -10634,7 +10592,7 @@ def _kam_yer_hesapla():
 def _sunucu_tam():
     """Mert 2027-01-01: telefondaki Sunucu bolumu (static/sunucu.js)."""
     out = {"cpu": _sunucu["cpu"], "sicaklik": _sicaklik(), "gecmis": list(_sunucu["gecmis"])[::6], "evim": int(_EVIM_START),
-           "ping": (list(_net["pings"]) or [None])[-1], "telefon": _telefon_yedek(), "yedek_son": YEDEK.bilgi(), "foto_kopya": _foto_kopya_ozet()}
+           "ping": (list(_net["pings"]) or [None])[-1], "telefon": _telefon_yedek(), "yedek_son": YEDEK.bilgi()}
     try:
         with open("/proc/meminfo") as f:
             mem = {k: int(v.split()[0]) * 1024 for k, v in (x.split(":", 1) for x in f)}
@@ -12095,7 +12053,6 @@ def _rapor_ev(t0):
     ekle("musluk_gelgit", lambda: list(_gelgit_iz))
     ekle("sulama_bolgeleri", lambda: [z.get("name") for z in (_load_json(SULAMA_PATH) or {}).get("zones") or []])
     ekle("yedek", YEDEK.bilgi)
-    ekle("foto_kopya", lambda: _load_json(FOTO_KOPYA_PATH) or None)
     ekle("telefon_yedek", lambda: (_dosya_boyut_toplam(os.path.realpath(DOSYA_DIR)), _telefon_yedek())[1])
     ekle("diskler", _usb_diskler)
     ekle("laptop_pil", _pil_ham)
@@ -13334,7 +13291,6 @@ if __name__ == "__main__":
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_guvercin_klip_loop, daemon=True).start()
-        threading.Thread(target=_foto_kopya_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
         threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()
