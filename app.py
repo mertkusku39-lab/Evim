@@ -632,6 +632,8 @@ AYARLAR = [
     # Mert 2026-12-27: "kamera bildirimlerini kapatirsam rapora da gelmez mi" -> bildirim ile izleme ayri ayar
     ("kamera_tanima", "Arka plan", "Kameraları izle (rapor, olay listesi)",
      "Bir kamera hareket görünce laptop 3 kareye bakar; görülen insan, kedi, köpek kamera olaylarına ve rapora yazılır. Salon kamerası hariç. Kapatılırsa rapor, kümes ışığı ve garaj kapısı takibi de durur."),
+    ("kayit_usb", "Arka plan", "Ev arka giriş, Kümes ve Bahçe kayıtları 64 GB diskte",
+     "Bu üç kameranın kayıtları 64 GB'lık USB diske yazılır, laptopta ötekilere yer açılır. Disk çıkarılırsa kayıt laptopta sürer, takılınca geri taşınır. Gece yedeği için diskte en az 8 GB boş bırakılır."),
     ("kanarya_kayit", "Arka plan", "Kanarya kamerasını sürekli kaydet",
      "Kapalıyken kanarya kamerası laptopa kaydedilmez, geriye dönüp izlenemez. Canlı izleme, su seviyesi, hareket uyarısı ve kişi tanıma yine çalışır."),
     ("xiaomi_kayit", "Arka plan", "Köydeki 3 Xiaomi kamerasını sürekli kaydet",
@@ -9539,8 +9541,24 @@ def _kayit_basarisiz(device_id):
         _kayit_rtsp.setdefault(device_id, []).append(time.time())
 
 
+def _kayit_usb_kok():
+    """64 GB'lik USB disk takiliysa oradaki kayit klasoru (Mert 2027-01-01)."""
+    return os.path.join(YEDEK.YER, "Evim kamera kayitlari") if YEDEK.takili() else None
+
+
+def _kayit_usbde(kid):
+    """Mert 2027-01-01: "Ev arka giris, kumes, bahce kameralarini 64 GB'lik diske tasisak"."""
+    if not ayar("kayit_usb"):
+        return False
+    if kid in XIAOMI_AD:
+        return kid == "Kamera_3"
+    ad = KAYIT.adlar.get(kid, "")
+    return _kumes_kam(ad) or "bahce" in _tr_ascii(ad)
+
+
 KAYIT = None if DEMO else Kayitci(os.path.join(HERE, "kayitlar"), _kayit_url, _kayit_kameralari,
-                                   basarisiz=_kayit_basarisiz, ikincil=lambda kid: kid in XIAOMI_AD)
+                                   basarisiz=_kayit_basarisiz, ikincil=lambda kid: kid in XIAOMI_AD,
+                                   ikinci_kok=_kayit_usb_kok, ikincide=_kayit_usbde)
 
 
 def _gun_araligi(gun):
@@ -12003,8 +12021,9 @@ def _rapor_kayit():
         gb, sa = KAYIT.olcu(cid)
         out[ad] = {"kapali": _kayit_kapali(ad), "gb": gb, "saat": sa, "parca": len(p), "hareket_saatlik": dict(har), "saatlik_dk": {k: round(v) for k, v in dk.items()}, "yol": _kayit_tur.get(cid),
                    "hata": KAYIT.hatalar.get(cid), "son_parcalar": [[RAPOR.saat(x["t"])[-5:], x["sure"]] for x in p[-15:]],
-                   "yarim": sorted(f for f in os.listdir(os.path.join(KAYIT.kok, cid)) if f.startswith("."))[-6:]
-                   if os.path.isdir(os.path.join(KAYIT.kok, cid)) else []}
+                   "yarim": sorted(f for k in KAYIT.klasorler(cid) for f in KAYIT._ls(k) if f.startswith("."))[-6:],
+                   "gunler": KAYIT.gunler(cid), "yer": {os.path.dirname(k): round(sum(os.path.getsize(y) for y in KAYIT._kayitlar(cid).values() if y.startswith(k + "/")) / 1e9, 2)
+                                                        for k in KAYIT.klasorler(cid)}}
     out["kanarya_silindi"] = _load_json(os.path.join(DATA_DIR, "kanarya_kayit_silindi.json"))
     out["bos_gb"] = round(shutil.disk_usage(KAYIT.kok).free / 1e9)
     return out

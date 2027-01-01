@@ -5,6 +5,8 @@
 - Dosyalar: <evim>/kayitlar/<kamera id>/<YYYYmmdd-HHMMSS>.mp4 ; hareketler <kamera id>/hareket.json.
   GitHub'a ve yedege girmez.
 - Silme: SAKLA_GUN'den eskiler, ayrica diskte MIN_BOS_GB'tan az yer kalirsa en eski parcalar.
+- Ikinci disk (Mert 2027-01-01): secilen kameralarin kayitlari 64 GB'lik USB diske yazilir, eskileri yavasca tasinir. Disk
+  cikarsa kayit kesilmez, laptopa yazilir; takilinca geri tasinir. Hareket isaretleri hep laptoptadir.
 - Gelistirici kotasini kullanmaz (adres veren fonksiyon disaridan verilir).
 """
 import json
@@ -20,6 +22,7 @@ PARCA_SN = 300
 DONUK_SN = 40             # dosya bu kadar sn buyumezse yayin donmus sayilir
 SAKLA_GUN = 5   # Mert 2026-12-30: 7 idi; yer simdilik laptop
 MIN_BOS_GB = 20
+IKINCI_BOS_GB = 8         # ikinci diskte Evim yedegine ve aile fotograflarina kalan yer
 KONTROL_EN_COK = 40       # bir temizlikte (5 dk) en fazla bu kadar kayit ffprobe ile acilir
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 _DOSYA_RE = re.compile(r"^\d{8}-\d{6}\.mp4$")
@@ -30,7 +33,10 @@ def _zaman(dosya):
 
 
 class Kayitci:
-    def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None, ikincil=lambda kid: False):
+    def __init__(self, kok, url_al, kameralar, log=print, basarisiz=None, ikincil=lambda kid: False,
+                 ikinci_kok=lambda: None, ikincide=lambda kid: False):
+        self.ikinci_kok = ikinci_kok    # fn() -> ikinci diskteki klasor; disk takili degilse None
+        self.ikincide = ikincide        # fn(kamera_id): bu kamera ikinci diske yazilsin mi
         self.ikincil = ikincil          # fn(kamera_id): yer azalinca once bunun eski kayitlari silinir
         self.kok = kok                  # kayitlar klasoru
         self.url_al = url_al            # fn(kamera_id) -> HLS adresi
@@ -62,6 +68,105 @@ class Kayitci:
         except Exception:  # noqa: BLE001
             self.adlar = {}
 
+    # ---- klasorler: laptop + (takiliysa) ikinci disk ----
+    @staticmethod
+    def _ls(klasor):
+        try:
+            return os.listdir(klasor)
+        except OSError:
+            return []
+
+    def _kokler(self):
+        try:
+            k2 = self.ikinci_kok()
+        except OSError:
+            k2 = None
+        return [self.kok] + ([k2] if k2 else [])
+
+    def klasorler(self, kid):
+        """Bu kameranin kayit klasorleri (var olanlar)."""
+        if not _ID_RE.match(kid or ""):
+            return []
+        return [y for y in (os.path.join(k, kid) for k in self._kokler()) if os.path.isdir(y)]
+
+    def _kayitlar(self, kid):
+        """{dosya adi: yol}; ayni parca iki diskte birden gorunurse (tasinirken) bir kez."""
+        out = {}
+        for klasor in self.klasorler(kid):
+            for f in self._ls(klasor):
+                if _DOSYA_RE.match(f):
+                    out.setdefault(f, os.path.join(klasor, f))
+        return out
+
+    def _yazilacak(self, kid):
+        """Yeni parcanin klasoru. Ikinci disk takili, yazilabilir ve dolu degilse orasi, yoksa laptop."""
+        kokler = self._kokler()
+        if len(kokler) > 1 and self.ikincide(kid):
+            klasor = os.path.join(kokler[1], kid)
+            dene = os.path.join(klasor, ".dene")
+            try:
+                os.makedirs(klasor, exist_ok=True)
+                with open(dene, "w") as f:
+                    f.write("1")
+                os.remove(dene)
+                if shutil.disk_usage(klasor).free > 2 * 1024 ** 3:
+                    return klasor
+            except OSError as e:
+                self.log(f"[kayit] ikinci disk: {e}")
+        klasor = os.path.join(self.kok, kid)
+        os.makedirs(klasor, exist_ok=True)
+        return klasor
+
+    def _tasiyici(self, ara=1.0):
+        """Secilen kameralarin laptoptaki bitmis kayitlarini ikinci diske tasir: kopyala, boyunu dogrula, sonra laptoptakini sil."""
+        time.sleep(240)
+        while True:
+            try:
+                self.tasi(ara)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"[kayit] tasima: {e}")
+            time.sleep(300)
+
+    def tasi(self, ara=0):
+        n = 0
+        for kid in self._ls(self.kok):
+            if not _ID_RE.match(kid) or not os.path.isdir(os.path.join(self.kok, kid)) or not self.ikincide(kid):
+                continue
+            for f in sorted(self._ls(os.path.join(self.kok, kid)), reverse=True):   # yeniler once
+                if not _DOSYA_RE.match(f):
+                    continue
+                kokler, eski = self._kokler(), os.path.join(self.kok, kid, f)
+                if len(kokler) < 2:
+                    return n
+                klasor = os.path.join(kokler[1], kid)
+                try:
+                    st = os.stat(eski)
+                except OSError:
+                    continue
+                if time.time() - st.st_mtime < 120:      # yeni bitti, saati daha duzeltiliyor olabilir
+                    continue
+                os.makedirs(klasor, exist_ok=True)
+                if shutil.disk_usage(klasor).free < IKINCI_BOS_GB * 1024 ** 3 + st.st_size:
+                    return n
+                gec, yeni = os.path.join(klasor, ".tasi-" + f), os.path.join(klasor, f)
+                try:
+                    with open(eski, "rb") as a, open(gec, "wb") as b:
+                        shutil.copyfileobj(a, b, 1 << 20)
+                        b.flush()
+                        os.fsync(b.fileno())
+                    if os.path.getsize(gec) != st.st_size:
+                        raise OSError("boy tutmadi")
+                    os.utime(gec, (st.st_mtime, st.st_mtime))
+                    os.replace(gec, yeni)
+                except OSError:
+                    if os.path.exists(gec):
+                        os.remove(gec)
+                    raise
+                os.remove(eski)
+                n += 1
+                time.sleep(ara)
+        return n
+
     @staticmethod
     def ffmpeg_var():
         return shutil.which("ffmpeg") is not None
@@ -69,6 +174,7 @@ class Kayitci:
     # ---- yonetici: hangi kameralar kaydedilsin ----
     def baslat(self):
         threading.Thread(target=self._yonetici, daemon=True).start()
+        threading.Thread(target=self._tasiyici, daemon=True).start()
 
     def _yonetici(self):
         time.sleep(30)   # Evim acilirken cihaz listesi gelsin
@@ -117,8 +223,7 @@ class Kayitci:
         if not url:
             self.hatalar[kid] = "görüntü adresi boş geldi"
             return False
-        klasor = os.path.join(self.kok, kid)
-        os.makedirs(klasor, exist_ok=True)
+        klasor = self._yazilacak(kid)
         basla = time.time()
         ad = time.strftime("%Y%m%d-%H%M%S", time.localtime(basla))
         ham = os.path.join(klasor, "." + ad + ".ts")       # once MPEG-TS: yarida kesilse de okunur
@@ -226,11 +331,10 @@ class Kayitci:
 
     def _yarimlari_kurtar(self):
         """Evim yeniden baslayinca sahipsiz kalan .ts parcalarini izlenebilir kayda cevir (eskiden 5 dk'ya kadar kayit kayboluyordu)."""
-        for kid in os.listdir(self.kok):
-            klasor = os.path.join(self.kok, kid)
+        for kid, klasor in [(k, os.path.join(kok, k)) for kok in self._kokler() for k in self._ls(kok)]:
             if not _ID_RE.match(kid) or not os.path.isdir(klasor):
                 continue
-            for f in sorted(os.listdir(klasor)):
+            for f in sorted(self._ls(klasor)):
                 if not (f.startswith(".") and f.endswith(".ts") and _DOSYA_RE.match(f[1:-3] + ".mp4")):
                     continue
                 a, yol = self.aktif.get(kid), os.path.join(klasor, f)
@@ -329,7 +433,7 @@ class Kayitci:
         for p in self.parcalar(kid, time.time() - sn, time.time()):
             if p.get("dosya"):
                 try:
-                    gb += os.path.getsize(os.path.join(self.kok, kid, p["dosya"])) / 1e9
+                    gb += os.path.getsize(self.yol(kid, p["dosya"]) or "") / 1e9
                     saat += p["sure"] / 3600
                 except OSError:
                     pass
@@ -368,12 +472,11 @@ class Kayitci:
         if not zorla and now - self._temizlik < 300:
             return
         self._temizlik = now
-        dosyalar = []
-        for kid in os.listdir(self.kok):
-            klasor = os.path.join(self.kok, kid)
+        dosyalar, kokler = [], self._kokler()
+        for klasor in [os.path.join(kok, k) for kok in kokler for k in self._ls(kok)]:
             if not os.path.isdir(klasor):
                 continue
-            for f in os.listdir(klasor):
+            for f in self._ls(klasor):
                 yol = os.path.join(klasor, f)
                 try:
                     m = os.path.getmtime(yol)
@@ -408,26 +511,24 @@ class Kayitci:
             json.dump(sorted(self._saglam), f)
         os.replace(gec, self._saglam_yolu)
         dosyalar.sort(key=lambda x: (not self.ikincil(os.path.basename(os.path.dirname(x[1]))), x[0]))
-        while dosyalar and shutil.disk_usage(self.kok).free < MIN_BOS_GB * 1024 ** 3:
-            _, yol = dosyalar.pop(0)
-            try:
-                os.remove(yol)
-            except OSError:
-                pass
+        for kok, sinir in zip(kokler, (MIN_BOS_GB, IKINCI_BOS_GB)):   # her disk kendi kayitlariyla bosaltilir
+            burada = [y for _, y in dosyalar if y.startswith(kok + os.sep)]
+            while burada and shutil.disk_usage(kok).free < sinir * 1024 ** 3:
+                try:
+                    os.remove(burada.pop(0))
+                except OSError:
+                    pass
 
     # ---- ekran icin ----
     def parcalar(self, kid, gun_basi, gun_sonu):
         """O gunun parcalari: [{dosya, t, sure}] (sure = dosyanin bitis zamani - baslangic)."""
         out = []
-        klasor = os.path.join(self.kok, kid)
-        if not _ID_RE.match(kid or "") or not os.path.isdir(klasor):
+        if not _ID_RE.match(kid or ""):
             return out
-        for f in os.listdir(klasor):
-            if not _DOSYA_RE.match(f):
-                continue
+        for f, yol in self._kayitlar(kid).items():
             try:
                 t = _zaman(f)
-                sure = max(1, min(PARCA_SN + 30, os.path.getmtime(os.path.join(klasor, f)) - t))
+                sure = max(1, min(PARCA_SN + 30, os.path.getmtime(yol) - t))
             except (OSError, ValueError):
                 continue
             if t + sure >= gun_basi and t < gun_sonu:
@@ -440,10 +541,7 @@ class Kayitci:
 
     def gunler(self, kid):
         """Kaydi olan gunler (YYYY-mm-dd), yeniden eskiye."""
-        klasor = os.path.join(self.kok, kid)
-        if not _ID_RE.match(kid or "") or not os.path.isdir(klasor):
-            return []
-        g = {f"{f[0:4]}-{f[4:6]}-{f[6:8]}" for f in os.listdir(klasor) if _DOSYA_RE.match(f)}
+        g = {f"{f[0:4]}-{f[4:6]}-{f[6:8]}" for f in self._kayitlar(kid)}
         return sorted(g, reverse=True)
 
     def hareketler(self, kid, gun_basi, gun_sonu):
@@ -459,13 +557,11 @@ class Kayitci:
 
     def toplu_sil(self, kid, t0=None, t1=None, hareket_kalsin=False):
         """Bir kameranin kayitlarini sil (t0-t1 araligi ya da hepsi). Su an yazilan parca silinmez. Silinen sayisi."""
-        klasor = os.path.join(self.kok, kid)
+        klasor = os.path.join(self.kok, kid or "")
         if not _ID_RE.match(kid or "") or not os.path.isdir(klasor):
             return 0
         n = 0
-        for f in os.listdir(klasor):
-            if not _DOSYA_RE.match(f):
-                continue
+        for f, yol in [(f, os.path.join(k, f)) for k in self.klasorler(kid) for f in self._ls(k) if _DOSYA_RE.match(f)]:
             try:
                 t = _zaman(f)
             except ValueError:
@@ -473,7 +569,7 @@ class Kayitci:
             if t0 is not None and not (t0 <= t < t1):
                 continue
             try:
-                os.remove(os.path.join(klasor, f))
+                os.remove(yol)
                 n += 1
             except OSError:
                 pass
@@ -493,8 +589,7 @@ class Kayitci:
     def yol(self, kid, dosya):
         if not _ID_RE.match(kid or "") or not _DOSYA_RE.match(dosya or ""):
             return None
-        yol = os.path.join(self.kok, kid, dosya)
-        return yol if os.path.isfile(yol) else None
+        return next((y for y in (os.path.join(k, dosya) for k in self.klasorler(kid)) if os.path.isfile(y)), None)
 
     def durum(self):
         try:
@@ -503,17 +598,13 @@ class Kayitci:
         except OSError:
             bos = None
         boyut, en_eski = 0, None
-        for kid in os.listdir(self.kok):
-            klasor = os.path.join(self.kok, kid)
-            if not os.path.isdir(klasor):
-                continue
-            for f in os.listdir(klasor):
-                if _DOSYA_RE.match(f):
-                    try:
-                        boyut += os.path.getsize(os.path.join(klasor, f))
-                        t = _zaman(f)
-                        en_eski = t if en_eski is None else min(en_eski, t)
-                    except (OSError, ValueError):
-                        pass
+        for kid in self._ls(self.kok):
+            for f, yol in self._kayitlar(kid).items():
+                try:
+                    boyut += os.path.getsize(yol)
+                    t = _zaman(f)
+                    en_eski = t if en_eski is None else min(en_eski, t)
+                except (OSError, ValueError):
+                    pass
         return {"ffmpeg": self.ffmpeg_var(), "bos_gb": bos, "kayit_gb": round(boyut / 1024 ** 3, 1),
                 "en_eski": int(en_eski) if en_eski else None, "sakla_gun": SAKLA_GUN, "min_bos_gb": MIN_BOS_GB}
