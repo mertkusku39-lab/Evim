@@ -818,6 +818,9 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       <div class="kic">
       <div class="note">Kamera hareket görünce insan, kedi, köpek, kuş/tavuk (kümes ve kanarya hariç) ya da yeni gelen araç varsa bildirim (salon hariç). Tuşu kapatırsan bildirim gelmez, rapora yazılmaya devam eder.</div>
       <div class="note" id="tnNote">Yükleniyor…</div>
+      <!-- Mert 2027-01-01: kendisi koydeyken "insan goruldu" bildirimi gelmesin -->
+      <div class="row" style="margin:10px 0"><div class="tx"><div class="nm" style="font-size:14px">Ben köydeyken insan bildirimi gelmesin</div><div class="sub" id="ksKisa" style="white-space:normal"></div></div>
+        <div class="sw" id="ksSw" role="switch" onclick="event.stopPropagation();tanimaTap('koyde_sus')"></div></div>
       <button class="alanBtn" onclick="deneAc()">Şimdi dene</button>
       </div>
     </div>
@@ -1151,6 +1154,8 @@ function renderTanima() {
     + (Object.keys(o.bulunan).map(k => ADI[k]).join(", ") || "bir şey yok") : "";
   const sur = Object.entries(t.surekli || {}).map(([ad, d]) => " · " + ad + " sürekli izleniyor (son bakış " + new Date(d.t * 1000).toTimeString().slice(0, 8)
     + ((d.gordu || []).length ? ", görülen: " + d.gordu.map(k => ADI[k] || k).join(", ") : "") + ((d.duran || []).length ? ", hareketsiz (sayılmadı): " + d.duran.map(k => ADI[k] || k).join(", ") : "") + (d.not ? ", " + d.not : "") + ")").join("");
+  $("ksSw").className = "sw" + (t.koyde_sus ? " on" : "");
+  $("ksKisa").textContent = !t.koyde_sus ? "Kapalı, köyde de gelir" : t.koyde ? "Şu an köydesin, gelmiyor. Rapora yazılıyor." : t.koyde === false ? "Şu an köyde değilsin, bildirim gelir" : t.koy_belli ? "Yerin şu an bilinmiyor, bildirim gelir" : "Köyün yeri belli değil: köydeyken Konum > Arabam'da \"Burası köy\"e bas";
   $("tnKisa").textContent = !t.tanima ? "Kapalı" : t.tanima_bildirim ? "Açık · " + sayi + " kamera" : "Bildirim kapalı · rapora yazılıyor";
   $("tnNote").textContent = (!t.tanima ? "Kapalı" : (t.tanima_bildirim ? "Açık · " : "Bildirim kapalı, izleme ve rapor sürüyor · ") + sayi + " kamera") + (t.tanima ? sur : "") + sonOlay + (t.hata ? " · Hata: " + t.hata : "");
   const b = t.bebek || {};
@@ -1166,7 +1171,7 @@ async function loadTanima() {
 }
 async function tanimaTap(key) {
   if (!tn) return;
-  const alan = key === "kamera_bildirim" ? "tanima_bildirim" : ["kumes_isik", "garaj_kapi_bildirim"].includes(key) ? key : "bebek_on";
+  const alan = key === "kamera_bildirim" ? "tanima_bildirim" : ["kumes_isik", "garaj_kapi_bildirim", "koyde_sus"].includes(key) ? key : "bebek_on";
   // izleme kapaliysa tus kapali gorunur: dokununca sunucu izlemeyi de acar
   const kapali = (key === "kamera_bildirim" && !tn.tanima) || (key === "garaj_kapi_bildirim" && !(tn.tanima && tn.garaj_kapi));
   const v = kapali || !tn[alan];

@@ -642,6 +642,8 @@ AYARLAR = [
      "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 4 gün saklanır. Laptopta yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
+    ("koyde_sus", "Arka plan", "Ben köydeyken insan görüldü bildirimi gelmesin",
+     "Arabandaki Samsung etiketi köydeyken kameraların \"insan görüldü\" bildirimi telefona gelmez. Kedi, köpek, araç ve garaj kapısı bildirimleri gelir; insan yine olay listesine ve rapora saatiyle yazılır. Köyün yeri Konum > Arabam sayfasındaki \"Burası köy\" ile öğretilir."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
      "Gece 23:00 ile 06:00 arasında kümes kamerasının canlı görüntüsünde insan görülürse kümes projektörü 1 ve 2 yanar, insan 2 dakika görünmeyince söner. Zaten açık olan projektöre dokunmaz. \"Kameraları izle\" açık olmalı."),
     ("garaj_isik", "Arka plan", "Garaj açılınca bahçe ampulü kırmızı · hava karanlıkken",
@@ -4714,7 +4716,7 @@ def api_rapor_konum_tani():
     if request.args.get("tazele"):
         KONUM.liste_t = 0
         threading.Thread(target=KONUM.tazele, daemon=True).start()
-    return jsonify(dict(KONUM.tani(), yakit={k: ARABA_YOL.a.get(k) for k in ("fiyat", "fiyat_t", "fiyat_hata")}, nokta=len(ARABA_YOL.n)))
+    return jsonify(dict(KONUM.tani(), koyde=mert_koyde(), koy_belli="koy" in (ARABA.d.get("yerler") or {}), etiket_yas_dk=ARABA.d.get("son") and round((time.time() - ARABA.d["son"]["t"]) / 60), yakit={k: ARABA_YOL.a.get(k) for k in ("fiyat", "fiyat_t", "fiyat_hata")}, nokta=len(ARABA_YOL.n)))
 
 
 @app.route("/api/telefon/konum", methods=["GET", "POST"])
@@ -4740,6 +4742,39 @@ def api_telefon_konum():
     for c in d["cihazlar"]:
         c["yer"] = c["son"] and ARABA.yer_adi(c["son"])
     return jsonify(dict(d, simdi=time.time()))
+
+
+KOYDE_M, KOYDE_ETIKET, KOYDE_TELEFON = 500, 6 * 3600, 20 * 60   # metre; etiketin ve telefonun konumu en cok bu kadar eski olabilir
+
+
+def mert_koyde(now=None):
+    """True / False / None (bilinmiyor). Mert 2027-01-01: "Samsung tag'tan bakiyorsun ya, ben koydeysem insan goruldu bildirimi gelmesin".
+    Telefonun taze konumu varsa o gecerli (araba koyde kalip kendisi gitmis olabilir), yoksa arabadaki etiket."""
+    from smarttag import uzaklik
+    now = now or time.time()
+    with ARABA.kilit:
+        Y = [y for a, y in (ARABA.d.get("yerler") or {}).items() if a == "koy"] + [f for f in ARABA.d.get("favori") or [] if "koy" in _tr_ascii(f.get("ad") or "")]
+        son, bagli = dict(ARABA.d.get("son") or {}), ARABA.bagli()
+    if not Y:
+        return None
+
+    def orada(k):
+        return min(uzaklik(k["lat"], k["lon"], y["lat"], y["lon"]) for y in Y) <= KOYDE_M
+    T = [c["son"] for c in KONUM.durum()["cihazlar"] if c["tur"] == "telefon" and not c["gizli"] and c["son"] and now - c["son"]["t"] < KOYDE_TELEFON and (c["son"].get("hassas") or 0) <= 500]
+    if T:
+        return any(orada(k) for k in T)
+    if not bagli or not son or now - son["t"] > KOYDE_ETIKET:
+        return None
+    return orada(son)
+
+
+def _koyde_sus():
+    """Insan bildirimi susturulsun mu. Bilinmiyorsa ya da hata olursa susturma: bildirim gelsin."""
+    try:
+        return ayar("koyde_sus") and mert_koyde() is True
+    except Exception as e:  # noqa: BLE001
+        print("koyde mi:", type(e).__name__)
+        return False
 
 
 def _araba_loop():
@@ -11326,6 +11361,7 @@ IZCI = KameraIzci(TANIMA, _tanima_kameralar, lambda cid: _last_motion.get(cid), 
                   lambda: simdi_tr().strftime("%H:%M"),
                   lambda: (_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"))
 IZCI.sicaklik = lambda: _sicaklik()
+IZCI.sus = lambda s: s == "person" and _koyde_sus()
 if KAYIT is not None:
     IZCI.kuyruk = {k: (lambda k=k: KAYIT.canli_yol(k)) for k in XIAOMI_AD}
 
@@ -12489,7 +12525,7 @@ def api_bebek_alan():
 @login_required
 def api_kamera_tanima():
     d = IZCI.durum()
-    d.update(tanima=ayar("kamera_tanima"), tanima_bildirim=ayar("kamera_bildirim"), garaj_kapi_bildirim=ayar("garaj_kapi_bildirim"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"),
+    d.update(tanima=ayar("kamera_tanima"), tanima_bildirim=ayar("kamera_bildirim"), garaj_kapi_bildirim=ayar("garaj_kapi_bildirim"), bebek_on=ayar("bebek_izleme"), kumes_isik=ayar("kumes_isik"), koyde_sus=ayar("koyde_sus"), koyde=mert_koyde(), koy_belli="koy" in (ARABA.d.get("yerler") or {}),
              garaj_kapi=ayar("garaj_kapi"), garaj=GKAPI.ozet(), kumes_isik_not=(_kisik["not"] or "") + (" · Hata: " + _kisik["hata"] if _kisik["hata"] else ""),
              alan=(_load_json(os.path.join(DATA_DIR, "bebek_alan.json")) or {}).get("alan"),
              kameralar=[{"id": c, "ad": a, "salon": s} for c, a, s in _tuya_kameralar()], xiaomi=_xiaomi_kameralar())
@@ -12539,7 +12575,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim", "komut_kapi", "komut_bildirim")
+TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim", "koyde_sus", "komut_kapi", "komut_bildirim")
 
 
 @app.route("/api/telefon/ayar", methods=["GET", "POST"])

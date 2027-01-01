@@ -748,6 +748,8 @@ class KameraIzci:
     ESIK_ALT = 0.004       # kipirti esigi en az %0,4 (asagida tabana gore uyarlanir)
     HAREKET_ORAN_TAM = 0.012   # tum goruntude (alan cizilmediyse) %1,2 (Mert 2026-12-17: uyurken %0,4 olculdu)
 
+    sus = None      # sus(sinif) -> True: bu sinifin bildirimi su an gitmesin
+
     def __init__(self, tanima, kameralar, son_hareket, adres, bildir, acik, saat, alan=lambda: None):
         self.alan = alan      # besik alani [x, y, w, h] (0-1) ya da None
         self.t = tanima
@@ -978,6 +980,8 @@ class KameraIzci:
             if s == "bird" and cid in self.kuyruk:   # tavuk sadece olay listesine yazilir, telefon surekli otmesin
                 continue
             if time.time() - self.son_bildirim.get((cid, s), 0) < 600:
+                continue
+            if self.sus and self.sus(s):      # Mert 2027-01-01: kendisi koydeyken insan bildirimi gelmesin (olay ve rapor yukarida yazildi)
                 continue
             self.son_bildirim[(cid, s)] = time.time()
             self.bildir(f"{ad}: {ADLAR[s]} görüldü", f"{self.saat()} · %{int(p * 100)} emin",
