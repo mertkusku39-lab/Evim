@@ -9,7 +9,7 @@ import zipfile
 YER = "/mnt/evim-yedek"
 IKINCI = "/mnt/evim-disk"      # Mert 2026-12-29: 64 GB'lik disk cikinca yedek buyuk USB diskte kendi klasorune yazilir; oteki dosyalara dokunulmaz
 KLASOR = "Evim yedek"
-ATLA_KLASOR = {"dosyalar", "dosyalar_cop", "dosyalar_kucuk", "rapor_kare", "kayitlar", "koy3d", "ev3d"}
+ATLA_KLASOR = {"dosyalar", "dosyalar_cop", "dosyalar_kucuk", "rapor_kare", "kayitlar", "koy3d", "ev3d", "ev3dk"}
 ATLA_SON = (".onnx", ".tmp", ".yedek", "samsung_bul.json")      # samsung_bul: hesabin kalici izni laptoptan disari kopyalanmaz
 AD = re.compile(r"^evim-(\d{4})-(\d{2})-(\d{2})\.zip$")
 GUN, AY = 30, 12

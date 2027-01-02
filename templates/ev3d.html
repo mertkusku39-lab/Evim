@@ -32,14 +32,16 @@ button{font:inherit;color:inherit;border:1px solid var(--cz);background:var(--ca
 <div id="koyYer"><svg viewBox="0 0 24 24"><path d="M3 11.500L12 4l9 7.500M5.500 9.800V20h13V9.800M10 20v-5.500h4V20"/></svg><b>Köy evi hazırlanıyor</b><p>Fotoğraflar gelince köyün 3D modeli burada olacak.</p><a class="git" href="/telefon#koyev">Köy sayfasına git</a></div>
 <div id="alt"><section id="pan" hidden></section><nav id="odalar"></nav></div>
 <div id="yuk"><span>Ev yükleniyor</span><div><i></i></div></div><div id="not" role="status"></div>
-<script>const V = "{{ v }}";</script>
+<script>const SUR = { burgaz: "{{ v }}", koy: "{{ vk }}" };</script>
 <script src="/static/three-r128.min.js"></script><script src="/static/three-orbit.js"></script><script src="/static/ev3d.js?v=1"></script>
 <script>{% raw %}{
 const g = i => document.getElementById(i), IK = {
  lamba: '<path d="M9 18h6M10 21h4M8.500 15c-1.700-1.300-2.500-3-2.500-5a6 6 0 0 1 12 0c0 2-.8 3.700-2.500 5z"/>', serit: '<path d="M3 15c3-8 6 2 9-4s6-1 9-5"/><path d="M5 20h.01M10 19h.01M15 18h.01M20 15h.01"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
  klima: '<rect x="3" y="5" width="18" height="7" rx="2"/><path d="M7 16v2M12 16v3M17 16v2"/>', kamera: '<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3"/>', ketil: '<path d="M7 9h9l1 11H6zM9 9c0-3 5-3 5 0M16 11c4 0 4 5 .6 6"/>', kombi: '<rect x="6" y="3" width="12" height="16" rx="2"/><path d="M12 15c-2 0-3-2-1-4 .3 1 2 1.300 2 2.600 0 .9-.5 1.400-1 1.400zM9 22v-3M15 22v-3"/>',
- kapi: '<path d="M6 21V4h12v17M3 21h18M14.500 12.500h.01"/>', fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-3-6 3-8 4-5s-2 4-3 6M14 13c6-3 8 3 5 4s-4-2-6-3M11 14c-1 7-7 6-6 3s4-3 6-4"/>', hareket: '<circle cx="13" cy="4.500" r="1.800"/><path d="M12 9l-4 2v3M12 9l1 6-3 6M13 15l3 6M12 9l3 3h3"/>', priz: '<circle cx="12" cy="12" r="8"/><path d="M9.500 12h.01M14.500 12h.01"/>', akim: '<path d="M13 3L6 13h5l-1 8 7-10h-5z"/>' };
-const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IK[k]}</svg>`, adres = ad => `/ev3d/dosya?ad=${ad}&v=${V}`;
+ kapi: '<path d="M6 21V4h12v17M3 21h18M14.500 12.500h.01"/>', pompa: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4.500"/><path d="M12 7.500v9M7.500 12h9"/>', fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-3-6 3-8 4-5s-2 4-3 6M14 13c6-3 8 3 5 4s-4-2-6-3M11 14c-1 7-7 6-6 3s4-3 6-4"/>', hareket: '<circle cx="13" cy="4.500" r="1.800"/><path d="M12 9l-4 2v3M12 9l1 6-3 6M13 15l3 6M12 9l3 3h3"/>', priz: '<circle cx="12" cy="12" r="8"/><path d="M9.500 12h.01M14.500 12h.01"/>', akim: '<path d="M13 3L6 13h5l-1 8 7-10h-5z"/>' };
+let yer = "burgaz"; try { yer = localStorage.ev3d === "koy" ? "koy" : "burgaz"; } catch (e) { /* */ }
+const V = SUR[yer], KOY = yer === "koy", HAZIR = !KOY || !!V;      // koy paketi gelmediyse "hazirlaniyor"
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IK[k]}</svg>`, adres = ad => `/ev3d/dosya?ad=${ad}&v=${V}${KOY ? "&ev=koy" : ""}`;
 let P = null, ODA = {}, C = {}, DER = {}, E = null, secili = null, vur = null, soru = null, gunduz = false, elle = false, donuyor = false, bekle = {}, U = [];
 const ISIK = {};      // cihaz -> isik haritasi
 const acik = k => !!(C[k] && C[k].on), sayi = x => x.toFixed(1).replace(".", ",");
@@ -69,38 +71,37 @@ function ciz() {
   const od = ["", ...P.sira].map(i => `<button data-o="${i}" class="${(secili || "") === i ? "on" : ""}">${i ? ODA[i].ad || i : "Tüm ev"}</button>`).join("");
   if (od !== ciz.od) { const x = g("odalar").scrollLeft; g("odalar").innerHTML = ciz.od = od; g("odalar").scrollLeft = x; }
   U.forEach(u => { if (u.k) { u.b.classList.toggle("on", acik(u.k)); u.b.classList.toggle("kop", !!C[u.k] && !C[u.k].bag); u.b.classList.toggle("sec", vur === u.k); } else { const t = DER[ODA[u.oda].d]; u.b.querySelector("em").textContent = t ? sayi(t.d) + "°" : ""; u.b.querySelector("em").style.display = t ? "" : "none"; } });
-  if (yer === "burgaz") { const n = Object.keys(ISIK).filter(acik).length; g("alty").textContent = n ? n + " ışık açık" : "Işıklar kapalı"; }
+  if (HAZIR) { const n = Object.keys(ISIK).filter(acik).length; g("alty").textContent = n ? n + " ışık açık" : "Işıklar kapalı"; }
   const o = ODA[secili], p = g("pan"), t = o && DER[o.d], ic = !o ? "" : `<div class="ust"><div><h2>${o.ad || secili}</h2><p>${t ? `<b>${sayi(t.d)}°</b>${t.n != null ? " · nem %" + Math.round(t.n) : ""}` : o.c.length ? "" : "Burada henüz cihaz yok"}</p></div><button class="yv" data-kapat="1" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` + o.c.map(satir).join("");
   p.hidden = !o; if (ic !== ciz.ic) { const y = p.scrollTop; p.innerHTML = ciz.ic = ic; p.scrollTop = y; }
   const a = innerWidth < 720 ? g("alt").offsetHeight - 10 : 60; if (a !== ciz.a) E.alt(ciz.a = a); yerles();
 }
 function git(id, sn = 1.1) {
   secili = id && ODA[id] ? id : null; vur = soru = null; donuyor = false; ciz(); const dar = innerWidth < innerHeight, a0 = dar ? .28 : -1.32;
-  if (!secili) return E.git(...P.orta, [a0, dar ? .5 : .62], E.sigdir(dar ? 15.6 : 18, dar ? 17 : 14.5), sn);
-  const s = P.sinir[secili], z = ODA[secili].y; E.git(z[0], z[1] + .2, [a0, .6], E.sigdir((dar ? s[0] : s[1]) + 1.2, (dar ? s[1] : s[0]) + 1), sn);
+  if (!secili) return E.git(...P.orta, [a0, dar ? .5 : .62], E.sigdir(...(P.sig || [15.6, 17, 18, 14.5]).slice(dar ? 0 : 2, dar ? 2 : 4)), sn);
+  const s = P.sinir[secili], z = ODA[secili].y; E.git(z[0], z[1] + .2, [ODA[secili].a === undefined ? a0 : ODA[secili].a, .6], E.sigdir((dar ? s[0] : s[1]) + 1.2, (dar ? s[1] : s[0]) + 1), sn);
 }
-let yer = "burgaz"; try { yer = localStorage.ev3d || yer; } catch (e) { /* */ }
-function evSec(y) {      // Mert 2027-01-02: "3d kismini 2 ye bol koy burgaz yap"
-  yer = y === "koy" ? "koy" : "burgaz"; try { localStorage.ev3d = yer; } catch (e) { /* */ } donuyor = false; document.body.classList.toggle("koy", yer === "koy");
-  document.querySelectorAll("[data-ev]").forEach(b => { b.classList.toggle("on", b.dataset.ev === yer); b.setAttribute("aria-selected", b.dataset.ev === yer); });
-  if (yer === "koy") g("alty").textContent = ""; else if (E) { git(null, 0); } else if (!baslat.b) baslat();
+function evSec(y) {      // Mert 2027-01-02: "3d kismini 2 ye bol koy burgaz yap"; oteki evin modeli sayfa yenilenerek acilir
+  if (y !== yer) { try { localStorage.ev3d = y; } catch (e) { return not("Tarayıcı seçimi saklamıyor"); } return location.reload(); }
+  document.body.classList.toggle("koy", !HAZIR); document.querySelectorAll("[data-ev]").forEach(b => { b.classList.toggle("on", b.dataset.ev === yer); b.setAttribute("aria-selected", b.dataset.ev === yer); });
+  if (HAZIR && !baslat.b) baslat();
 }
 async function gonder(u, b) { const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }); let j = null; try { j = await r.json(); } catch (e) { /* */ } if (!r.ok || !j || j.error) throw new Error(j && j.error || "sunucuya ulaşılamadı"); }
 async function bas(k) {     // ekranda hemen degisir; olmazsa geri doner
   const d = C[k]; if (!d) return; if (!d.bag) return not("Çevrim dışı"); const v = !d.on, eski = d.yazi; d.on = v; d.yazi = v ? "Açık" : "Kapalı"; bekle[k] = Date.now() + 6000; isiklar(); ciz();
-  try { await gonder(k === "ketil" ? "/api/telefon/kettle" : k === "kombi" ? "/api/telefon/kombi" : "/api/telefon/burgaz-isik", k === "ketil" || k === "kombi" ? { on: v } : { id: d.id, code: d.code, on: v }); }
+  try { if (d.tus) await Promise.all(d.tus.map(t => gonder("/api/anne/isiklar", { id: t[0], code: t[1], on: v }))); else await gonder(k === "ketil" ? "/api/telefon/kettle" : k === "kombi" ? "/api/telefon/kombi" : "/api/telefon/burgaz-isik", k === "ketil" || k === "kombi" ? { on: v } : { id: d.id, code: d.code, on: v }); }
   catch (e) { const s = C[k]; s.on = !v; s.yazi = eski; bekle[k] = 0; isiklar(); ciz(); not("Olmadı: " + e.message); }
 }
 async function yukle() {
-  if (document.hidden || yer === "koy") return;
-  let j; try { const r = await fetch("/api/telefon/ev3d", { cache: "no-store" }); if (r.status === 401 || r.redirected) return location.reload(); if (!r.ok) throw 0; j = await r.json(); } catch (e) { g("alty").textContent = "Bağlantı yok, tekrar deneniyor"; return; }
+  if (document.hidden || !HAZIR) return;
+  let j; try { const r = await fetch("/api/telefon/ev3d" + (KOY ? "?ev=koy" : ""), { cache: "no-store" }); if (r.status === 401 || r.redirected) return location.reload(); if (!r.ok) throw 0; j = await r.json(); } catch (e) { g("alty").textContent = "Bağlantı yok, tekrar deneniyor"; return; }
   for (const k in j.c) if ((bekle[k] || 0) > Date.now() && C[k]) j.c[k] = C[k]; C = j.c; DER = j.derece;
   if (!elle) gunduz = gunes() > -4; if (E) { isiklar(); ciz(); }
 }
 document.addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return; const v = b.dataset;
   if (v.ev) evSec(v.ev); else if (v.o !== undefined) git(v.o); else if (v.kapat) git(null); else if (v.ac) bas(v.ac); else if (v.sor) { soru = v.sor; ciz(); setTimeout(() => { if (soru === v.sor) { soru = null; ciz(); } }, 8000); } else if (v.evet) { soru = null; bas(v.evet); }
   else if (v.tv) { b.disabled = true; b.textContent = "Gönderiliyor"; try { await gonder("/api/telefon/tv", { tus: "guc" }); not("Televizyona gönderildi"); } catch (x) { not("Olmadı: " + x.message); } ciz.ic = ""; ciz(); } });
-g("geri").onclick = () => { if (secili && yer === "burgaz") git(null); else location.href = "/telefon"; };
+g("geri").onclick = () => { if (secili) git(null); else location.href = "/telefon"; };
 g("gun").onclick = () => { elle = true; gunduz = !gunduz; isiklar(); };
 g("don").onclick = () => { donuyor = !donuyor; if (donuyor) { const z = secili ? ODA[secili].y : P.don; let once = performance.now(), a = E.yon(); const u = E.uzak(); (function d(t) { if (!donuyor) return; a += Math.min(.05, Math.max(0, t - once) / 1000) * .35; once = t; E.git(z[0], z[1], [a, .75], u, 0); requestAnimationFrame(d); })(once); } };
 async function baslat() { baslat.b = true; try {
@@ -108,7 +109,7 @@ async function baslat() { baslat.b = true; try {
   const al = async u => { const r = await fetch(adres(u)); if (!r.ok) throw new Error("model inmedi"); return r.json(); }, ilk = yukle();
   const [o, cam, kat] = await Promise.all(["oda.json", "cam.json", "kat.json"].map(al)); P = o; ODA = o.oda; for (const x of Object.values(ODA)) for (const c of x.c) if (c[4]) ISIK[c[0]] = c[4];
   E = await ev3dKur(g("ev"), { adres, cam, lambalar: kat, ilerle: v => { const i = g("yuk") && g("yuk").querySelector("i"); if (i) i.style.width = Math.round(v * 100) + "%"; }, cizildi: () => { if (U.length) yerles(); }, oda: id => { if (id && ODA[id]) { if (id !== secili) git(id); } else if (secili) git(null); }, tut: () => { donuyor = false; } });
-  await ilk; uclar(); isiklar(); git(null, 0); window.EV = E; g("yuk").style.opacity = 0; setTimeout(() => g("yuk").remove(), 600); addEventListener("resize", () => { if (yer === "burgaz") git(secili, 0); });
+  await ilk; uclar(); isiklar(); git(null, 0); window.EV = E; g("yuk").style.opacity = 0; setTimeout(() => g("yuk").remove(), 600); addEventListener("resize", () => { git(secili, 0); });
   setInterval(yukle, 8000); document.addEventListener("visibilitychange", yukle);
 } catch (x) { g("yuk").textContent = "Açılamadı: " + x.message; } }
 evSec(yer);
