@@ -3427,9 +3427,9 @@ EV3D_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for
 
 # Koy evinin modeli (Mert 2027-01-02: "3d kismini 2 ye bol koy burgaz yap"), ayri paket
 EV3DK_DIR = os.path.join(DATA_DIR, "ev3dk")
-EV3DK_SHA = "a66b267c027b336b80db5d8dc68dea2de2254f647413f7ce3b196ba1f967b388"
-EV3DK_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "spot", "somine", "veranda")} | {f"k_{k}.jpg" for k in (
-    "tasb", "kzemin", "dantel", "h_kamelya", "h_kirmizi", "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz", "mermer", "fayans", "bordur", "benek", "h_yama", "battaniye")}
+EV3DK_SHA = "38e86e83e7a66146ac20083c86758c97fcc894e69935ffa428ead773061284b7"
+EV3DK_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "spot", "somine", "veranda", "yol", "cim", "kumes", "projektor")} | {f"k_{k}.jpg" for k in (
+    "cim", "yol", "toprak", "kiremit", "yosun", "cali", "kesme", "tasb", "kzemin", "dantel", "h_kamelya", "h_kirmizi", "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz", "mermer", "fayans", "bordur", "benek", "h_yama", "battaniye")}
 
 
 def ev3d_surum(klasor=EV3D_DIR):
@@ -3543,11 +3543,22 @@ def _ev3dk_durum():
             bag, on = x["online"] is not False, any(t["on"] for t in x["tuslar"])
             out[k] = {"on": bool(on and bag), "bag": bag, "yazi": "Çevrim dışı" if not bag else "Açık" if on else "Kapalı", "tip": "ac",
                       "tus": [[x["id"], t["code"]] for t in x["tuslar"]]}
-    x = next((x for x in isik if "kamelya" in _tr_ascii(x["ad"])), None)      # kamelyanin icini aydinlatan tus: sacak alti
-    t = next((t for t in x["tuslar"] if t["code"] == "switch_3"), None) if x else None
-    if t:
-        bag, on = x["online"] is not False, bool(t["on"])
-        out["veranda"] = {"on": on and bag, "bag": bag, "yazi": "Çevrim dışı" if not bag else "Açık" if on else "Kapalı", "tip": "ac", "tus": [[x["id"], "switch_3"]]}
+    # kamelyanin icini aydinlatan tus sacak alti; digerleri bahce lambalari (KOY3D_LAMBA ile ayni tuslar, Mert 2027-01-02 "evin disini da ekle")
+    for k, desen, kod in (("veranda", "kamelya", ("switch_3",)), ("yol", "bahce yol", ("switch_1",)), ("agac", "bahce yol", ("switch_2",)),
+                          ("cim", "koy bahce isik", ("switch_2",)), ("projektor", "koy bahce isik", ("switch_3",)),
+                          ("kumes", "kumes tarafi", ("switch_1", "switch_2", "switch_3"))):
+        x = next((x for x in isik if desen in _tr_ascii(x["ad"])), None)
+        t = [t for t in x["tuslar"] if t["code"] in kod] if x else []
+        if t:
+            bag, on = x["online"] is not False, any(u["on"] for u in t)
+            out[k] = {"on": bool(on and bag), "bag": bag, "yazi": "Çevrim dışı" if not bag else "Açık" if on else "Kapalı", "tip": "ac", "tus": [[x["id"], u["code"]] for u in t]}
+    for k, d in (("kuyu", min((d for d in devs if "well" in d), key=lambda d: d.get("online") is False, default=None)), ("hidrofor", _koy_pump(devs))):      # yalniz durum
+        if d:
+            bag, on = d.get("online") is not False, bool(d["well" if k == "kuyu" else "pump"].get("running"))
+            out[k] = {"on": on and bag, "bag": bag, "tip": "", "yazi": "Çevrim dışı" if not bag else "Çalışıyor" if on else "Çalışmıyor" if d.get("on") else "Kapalı"}
+    if ayar("garaj_kapi"):
+        q = GKAPI.canli()      # kumes kamerasindan, yalniz durum
+        out["garaj"] = {"on": bool(q["acik"]), "bag": True, "tip": "", "yazi": ("Bilinmiyor" if q["acik"] is None else "Açık" if q["acik"] else "Kapalı") + (f", son açılış {_zaman_tr(q['t'])}" if q["t"] else "")}
     kl = klima_settings()
     on = bool(kl.get("ac_on"))
     out["klima"] = {"on": on, "bag": True, "yazi": "Kapalı" if not on else "Açık, sıcak" if kl.get("mode") == "heat" else "Açık, soğuk", "tip": ""}

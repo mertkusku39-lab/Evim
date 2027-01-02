@@ -1,7 +1,7 @@
 // Burgaz evi, donen 3D model. Isiklar onceden hesaplandi (her lamba ayri bir isik haritasi), telefon sadece toplar.
 // kur(kutu, {adres: ad -> dosya adresi, lambalar: {ad: katsayi}}) -> {lamba(ad, 0-1), gun(0-1), uc(x, y, z, uzaklik), ekran(x, y, z), ...}
 async function ev3dKur(kutu, sec) {
-  const T = THREE, adres = sec.adres || (u => u), ilerle = sec.ilerle || (() => {});
+  const T = THREE, yer0 = sec.yer || 0, alan = sec.alan || 9, adres = sec.adres || (u => u), ilerle = sec.ilerle || (() => {});
   const al = async u => { const r = await fetch(adres(u)); if (!r.ok) throw new Error("Model inmedi"); return r.arrayBuffer(); };
   const b = await al("ev.bin"); ilerle(.3);
   const hn = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hn)));
@@ -28,7 +28,7 @@ async function ev3dKur(kutu, sec) {
         r *= pow(texture2D(dok, vU).rgb, vec3(2.2));
       #endif
         vec3 t = vec3(0.); ${LAMBA.map((_, i) => `t += a(texture2D(isik[${i}], vL).rgb) * guc[${i}];`).join(" ")}
-        t *= smoothstep(-.04, -.008, vZ); vec3 c = r * t * poz; c = c * (1. + c * .12) / (1. + c * .55) * 1.28; gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.); }` });
+        t *= smoothstep(${(yer0 - .04).toFixed(3)}, ${(yer0 - .008).toFixed(3)}, vZ); vec3 c = r * t * poz; c = c * (1. + c * .12) / (1. + c * .55) * 1.28; gl_FragColor = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.); }` });
   let bas = 0; const M = []; let di = 0;
   h.g.forEach(([ad, n], i) => { g.addGroup(bas, n, i); bas += n; M.push(mal(ad ? D[di++] : null)); });
   const ag = new T.Mesh(g, M); ag.frustumCulled = false; ev.add(ag);
@@ -39,7 +39,7 @@ async function ev3dKur(kutu, sec) {
   const gc = document.createElement("canvas"); gc.width = gc.height = 256; const c = gc.getContext("2d"), cz = p => { c.beginPath(); p.forEach(q => c.lineTo((q[0] / 100 + 4) * 12.5, (q[1] / 100 + 2.2) * 12.5)); c.fill(); };
   c.filter = "blur(9px)"; c.fillStyle = "#000"; [...h.plan.duvar, ...h.plan.parapet, ...Object.values(h.plan.zemin)].forEach(cz);
   const gt = new T.CanvasTexture(gc), yer = new T.Mesh(new T.PlaneGeometry(20.48, 20.48), new T.MeshBasicMaterial({ map: gt, transparent: true, opacity: .5, depthWrite: false }));
-  gt.flipY = false; yer.position.set(6.24, 8.04, -.09); ev.add(yer);
+  gt.flipY = false; yer.position.set(6.24, 8.04, -.09); if (!yer0) ev.add(yer);      // bahceli modelde golge zaten haritada
   // kamera
   const k = new T.OrbitControls(kam, r.domElement); Object.assign(k, { enableDamping: true, dampingFactor: .09, rotateSpeed: .75, zoomSpeed: .9, screenSpacePanning: false, minDistance: 3.2, maxDistance: 62, minPolarAngle: .05, maxPolarAngle: 1.32 });
   const S = (x, y, z) => new T.Vector3(x - 6.03, z, 7.75 - y); let uc = null, kir = true, W = 1, H = 1, alt = 0;
@@ -58,7 +58,7 @@ async function ev3dKur(kutu, sec) {
     if (uc) { uc.t = Math.min(1, uc.t + dt / uc.sn); const e = uc.t < .5 ? 4 * uc.t ** 3 : 1 - (-2 * uc.t + 2) ** 3 / 2; k.target.lerpVectors(uc.h0, uc.h1, e);
       const s = new T.Spherical(uc.s0.radius * Math.pow(uc.u1 / uc.s0.radius, e), uc.s0.phi + (uc.f1 - uc.s0.phi) * e, uc.s0.theta + uc.da * e); kam.position.copy(k.target).add(new T.Vector3().setFromSpherical(s)); if (uc.t === 1) uc = null; kir = true; }
     guc.value.forEach((v, i) => { const d = hedefG[i] - v; if (Math.abs(d) > .002) { guc.value[i] = v + d * Math.min(1, dt * 7); kir = true; } else guc.value[i] = hedefG[i]; });
-    k.update(); k.target.y = Math.max(0, Math.min(1.2, k.target.y)); k.target.x = Math.max(-7, Math.min(7, k.target.x)); k.target.z = Math.max(-9, Math.min(9, k.target.z));
+    k.update(); k.target.y = Math.max(0, Math.min(1.2, k.target.y)); k.target.x = Math.max(-7, Math.min(7, k.target.x)); k.target.z = Math.max(-alan, Math.min(9, k.target.z));
     if (kir) { kir = false; r.render(sahne, kam); if (sec.cizildi) sec.cizildi(); }
   })(0);
   const yy = new T.Vector3(), isn = new T.Raycaster(), yuz = new T.Plane(new T.Vector3(0, 1, 0), -.1);

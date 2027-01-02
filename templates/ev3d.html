@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;border:1px solid var(--cz);background:var(--ca
 <div id="alt"><section id="pan" hidden></section><nav id="odalar"></nav></div>
 <div id="yuk"><span>Ev yükleniyor</span><div><i></i></div></div><div id="not" role="status"></div>
 <script>const SUR = { burgaz: "{{ v }}", koy: "{{ vk }}" };</script>
-<script src="/static/three-r128.min.js"></script><script src="/static/three-orbit.js"></script><script src="/static/ev3d.js?v=1"></script>
+<script src="/static/three-r128.min.js"></script><script src="/static/three-orbit.js"></script><script src="/static/ev3d.js?v=2"></script>
 <script>{% raw %}{
 const g = i => document.getElementById(i), IK = {
  lamba: '<path d="M9 18h6M10 21h4M8.500 15c-1.700-1.300-2.500-3-2.500-5a6 6 0 0 1 12 0c0 2-.8 3.700-2.500 5z"/>', serit: '<path d="M3 15c3-8 6 2 9-4s6-1 9-5"/><path d="M5 20h.01M10 19h.01M15 18h.01M20 15h.01"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
@@ -108,7 +108,7 @@ async function baslat() { baslat.b = true; try {
   if (!V) throw new Error("model sunucuda yok");
   const al = async u => { const r = await fetch(adres(u)); if (!r.ok) throw new Error("model inmedi"); return r.json(); }, ilk = yukle();
   const [o, cam, kat] = await Promise.all(["oda.json", "cam.json", "kat.json"].map(al)); P = o; ODA = o.oda; for (const x of Object.values(ODA)) for (const c of x.c) if (c[4]) ISIK[c[0]] = c[4];
-  E = await ev3dKur(g("ev"), { adres, cam, lambalar: kat, ilerle: v => { const i = g("yuk") && g("yuk").querySelector("i"); if (i) i.style.width = Math.round(v * 100) + "%"; }, cizildi: () => { if (U.length) yerles(); }, oda: id => { if (id && ODA[id]) { if (id !== secili) git(id); } else if (secili) git(null); }, tut: () => { donuyor = false; } });
+  E = await ev3dKur(g("ev"), { adres, cam, yer: P.yer, alan: P.alan, lambalar: kat, ilerle: v => { const i = g("yuk") && g("yuk").querySelector("i"); if (i) i.style.width = Math.round(v * 100) + "%"; }, cizildi: () => { if (U.length) yerles(); }, oda: id => { if (id && ODA[id]) { if (id !== secili) git(id); } else if (secili) git(null); }, tut: () => { donuyor = false; } });
   await ilk; uclar(); isiklar(); git(null, 0); window.EV = E; g("yuk").style.opacity = 0; setTimeout(() => g("yuk").remove(), 600); addEventListener("resize", () => { git(secili, 0); });
   setInterval(yukle, 8000); document.addEventListener("visibilitychange", yukle);
 } catch (x) { g("yuk").textContent = "Açılamadı: " + x.message; } }
