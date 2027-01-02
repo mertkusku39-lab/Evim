@@ -645,6 +645,8 @@ AYARLAR = [
      "Evin kamelya girişi, Kümes önü çimler ve Ev arka giriş kameraları sürekli kaydedilir, en fazla 5 gün saklanır. Diskte yer azalırsa önce bunların en eski kayıtları silinir. Kapatılırsa bu kameralarda insan ve hayvan algılama da durur."),
     ("kamera_bildirim", "Arka plan", "Kameralarda insan, kedi, köpek bildirimi",
      "Kamerada insan, kedi ya da köpek görülünce telefona bildirim gider (aynı kamera ve aynı şey için 10 dakikada bir). Kapatılırsa sadece bildirim gelmez, rapor ve olay listesi sürer. \"Kameraları izle\" açık olmalı."),
+    ("yuz_tanima", "Arka plan", "Yüz tanıma denemesi · Evin kamelya girişi",
+     "Kameralar sayfasından fotoğrafını eklersen, bu kamera insan görünce laptop kayıtta yüzüne bakar ve tanırsa bildirir. Fotoğraf saklanmaz, yüzün sayısal izi sadece laptopta durur. Başkalarının yüzünden hiçbir şey saklanmaz. Kapı açmaz."),
     ("koyde_sus", "Arka plan", "Ben köydeyken insan görüldü bildirimi gelmesin",
      "Arabandaki Samsung etiketi köydeyken kameraların \"insan görüldü\" bildirimi telefona gelmez. Kedi, köpek, araç ve garaj kapısı bildirimleri gelir; insan yine olay listesine ve rapora saatiyle yazılır. Köyün yeri Konum > Arabam sayfasındaki \"Burası köy\" ile öğretilir."),
     ("kumes_isik", "Arka plan", "Kümeste insan görülünce projektörler · 23:00-06:00",
@@ -8018,6 +8020,7 @@ def api_gold():
 # (2026-12-22'den beri /api/hatirlatma Notlar'daki Hatirlatmalarim'in; ayni adres oldugu icin Burgaz listesi bos kaliyordu).
 import odeme  # noqa: E402
 import tanima_duzelt  # noqa: E402
+import yuz  # noqa: E402
 import yedek as YEDEK  # noqa: E402
 import iphone_ayla as IPHONE_AYLA  # noqa: E402
 from nobetci import Nobetci  # noqa: E402
@@ -10487,7 +10490,7 @@ def page_backup():
                 if _kilit_icinde(os.path.realpath(root)):   # sifreli klasorun ici yedekle disari cikmasin
                     dirs[:] = []
                     continue
-                for f in (x for x in files if not x.startswith("samsung_bul")):      # Samsung hesabinin kalici izni yedege girmez
+                for f in (x for x in files if not x.startswith(("samsung_bul", "yuz"))):      # Samsung hesabinin kalici izni ve yuz izi yedege girmez
                     full = os.path.join(root, f)
                     z.write(full, os.path.relpath(full, HERE).replace(os.sep, "/"))
     buf.seek(0)
@@ -11757,9 +11760,87 @@ def _olay_cb(cid, ad, bulunan, kare=None, t=None, yer=None):
     if _guvercin_kam(ad) and "person" in bulunan:
         _guvercin_gordu(t or time.time())
     _tanima_olay_kaydet(cid, ad, bulunan, kare, t, yer)
+    if cid == YUZ_KAM and "person" in bulunan:
+        _yuz_gordu(t or time.time())
 
 
 IZCI.olay_cb = _olay_cb
+
+
+# --- Yuz tanima denemesi (Mert 2027-01-02): tek Xiaomi kamerasi (yoldan gecerken yuz en buyuk orada), sadece fotografini ekleyen kisi.
+# Ayrintisi yuz.py'de. Kapi ya da cihaz acmaz, sadece "Mert tanindi" der.
+YUZ_KAM = "Kamera_1"
+YUZ = yuz.Yuz(DATA_DIR, _load_json, _save_json)
+_yuz_is = {"t0": 0, "son": 0, "sus": 0}
+
+
+def _yuz_gordu(now):
+    if now < _yuz_is["sus"]:
+        return
+    if not _yuz_is["t0"]:
+        _yuz_is["t0"] = now
+    _yuz_is["son"] = now
+
+
+def _yuz_bak(t0, son):
+    """Gecis bitince kayittan saniyede 2 tam boy kareye bakar, kisiyi ve olayi yazar."""
+    kareler = [k for _, k in _kayit_kareler(YUZ_KAM, t0 - 8, min(son + 6, t0 + 32), suz="fps=2")]
+    k = YUZ.karar(kareler)
+    YUZ.yazdi(t0, XIAOMI_AD[YUZ_KAM], dict(k, kare=len(kareler)))
+    if k["kim"]:
+        _yuz_is["sus"] = time.time() + 300      # ayni kisi bahcede dolasirken laptop bosuna yorulmasin
+        with _tolay_lock:
+            d = _load_json(TANIMA_OLAY_PATH) or {}
+            for o in d.get("olaylar") or []:
+                if o.get("cid") == YUZ_KAM and o["t"] - 5 <= t0 <= o.get("son", o["t"]) + 5:
+                    o["kim"] = k["kim"]
+            _save_json(TANIMA_OLAY_PATH, d)
+        bildirim(f"{k['kim']} tanındı", f"{XIAOMI_AD[YUZ_KAM]} kamerası, {time.strftime('%H:%M', time.gmtime(t0 + 3 * 3600))} (yüz tanıma denemesi)", "yuz", sayfa="kam")
+    return k
+
+
+def _yuz_loop():
+    try:
+        YUZ._model()      # ilk fotograf eklenirken beklenmesin
+    except Exception as e:  # noqa: BLE001
+        print("yuz modeli:", e)
+    while True:
+        time.sleep(5)
+        now, t0 = time.time(), _yuz_is["t0"]
+        if not t0 or (now - _yuz_is["son"] < 20 and now - t0 < 50):
+            continue
+        son, _yuz_is["t0"] = _yuz_is["son"], 0
+        if not ayar("yuz_tanima") or KAYIT is None or not YUZ.var():
+            continue
+        try:
+            _yuz_bak(t0, son)
+            YUZ.hata = ""
+        except Exception as e:  # noqa: BLE001
+            YUZ.hata = type(e).__name__ + ": " + str(e)[:120]
+            print("yuz tanima:", YUZ.hata)
+
+
+@app.route("/api/telefon/yuz", methods=["GET", "POST"])
+@login_required
+def api_telefon_yuz():
+    """GET durum; POST image/jpeg = fotograf ekle (saklanmaz, sadece sayisal izi); POST {sil: 1} = yuzu ve gecmisi sil."""
+    if request.method == "POST":
+        if request.is_json:
+            if (request.get_json(silent=True) or {}).get("sil"):
+                YUZ.sil("Mert")
+        else:
+            if (request.content_length or 0) > 6 * 1024 * 1024 or not request.content_length:
+                return jsonify(error="Fotoğraf çok büyük"), 413
+            veri = request.get_data(cache=False)
+            if veri[:3] != b"\xff\xd8\xff":
+                return jsonify(error="Fotoğraf okunamadı"), 400
+            try:
+                YUZ.ekle("Mert", veri)
+            except ValueError as e:
+                return jsonify(error=str(e)), 422
+            except Exception as e:  # noqa: BLE001
+                return jsonify(error="Olmadı: " + str(e)[:140]), 502
+    return jsonify(dict(YUZ.durum(), acik=ayar("yuz_tanima"), kamera=XIAOMI_AD[YUZ_KAM]))
 
 TANIMA_DUZELT_PATH = os.path.join(DATA_DIR, "tanima_duzelt.json")
 DUZELT = tanima_duzelt.Duzelt(lambda: _load_json(TANIMA_DUZELT_PATH), lambda k: _save_json(TANIMA_DUZELT_PATH, k))
@@ -11893,7 +11974,7 @@ GKAPI = garaj_kapi.GarajKapi(lambda: _load_json(GARAJ_KAPI_PATH), lambda k: _sav
 _garaj_gec = {"son": "", "kay": (0, 0)}
 
 
-def _kayit_kareler(cid, t0, t1):
+def _kayit_kareler(cid, t0, t1, suz="fps=1,scale=960:-2"):
     """[t0, t1] arasi kayittan saniyede bir kare: [(t, jpeg)]. Suren parcanin .ts dosyasindan da okunur."""
     out = []
     for p in KAYIT.parcalar(cid, t0, t1):
@@ -11907,7 +11988,7 @@ def _kayit_kareler(cid, t0, t1):
         bas = max(t0, p["t"])
         sure = min(t1, p["t"] + p["sure"]) - bas
         r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-skip_loop_filter", "all", "-ss", str(bas - p["t"]), "-i", yol,
-                            "-t", str(sure), "-an", "-vf", "fps=1,scale=960:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
+                            "-t", str(sure), "-an", "-vf", suz, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
                            capture_output=True, timeout=240, preexec_fn=lambda: os.nice(5)).stdout
         for i, k in enumerate(x for x in r.split(b"\xff\xd8\xff") if x):
             out.append((int(bas) + i, b"\xff\xd8\xff" + k))
@@ -12203,7 +12284,7 @@ def api_telefon_kamera_olaylar():
         klip, neden = _tolay_klip(o)
         out.append({"t": o["t"], "son": o.get("son", o["t"]), "cid": o["cid"], "kamera": o["ad"],
                     "ne": [ADLAR.get(k, k) for k, _ in sorted(o["s"].items(), key=lambda x: -x[1])],
-                    "siniflar": sorted(o["s"], key=lambda k: -o["s"][k]), "klip": klip, "neden": neden})
+                    "siniflar": sorted(o["s"], key=lambda k: -o["s"][k]), "klip": klip, "neden": neden, "kim": o.get("kim")})
     return jsonify(olaylar=out, simdi=int(time.time()))
 
 
@@ -12998,7 +13079,7 @@ def api_kamera_tanima_dene():
     return jsonify(kamera=kam[1], kare=base64.b64encode(kare).decode(), bulunan=bulunan, kb=len(kare) // 1024)
 
 
-TELEFON_AYARLAR = ("ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim", "koyde_sus", "komut_kapi", "komut_bildirim")
+TELEFON_AYARLAR = ("yuz_tanima", "ev_soguk", "banyo_isitici_zaman", "kettle_gece", "banyo_aksam", "kamera_bildirim", "bebek_izleme", "kumes_isik", "garaj_kapi_bildirim", "koyde_sus", "komut_kapi", "komut_bildirim")
 
 
 @app.route("/api/telefon/ayar", methods=["GET", "POST"])
@@ -13429,7 +13510,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/ev3d", "/ev3d/dosya", "/api/telefon/ev3d", "/api/ev3d/paket", "/api/ev3dk/paket", "/api/telefon/kombi", "/static/three-r128.min.js", "/static/three-orbit.js", "/static/ev3d.js", "/baslatici", "/isi-pompasi", "/api/telefon/isi-pompasi", "/kart-yukle", "/kart-yukle/dosya", "/api/telefon/isi-kod", "/api/kart-yukle/kod", "/static/esptool-js.js", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/api/telefon/yuz", "/ev3d", "/ev3d/dosya", "/api/telefon/ev3d", "/api/ev3d/paket", "/api/ev3dk/paket", "/api/telefon/kombi", "/static/three-r128.min.js", "/static/three-orbit.js", "/static/ev3d.js", "/baslatici", "/isi-pompasi", "/api/telefon/isi-pompasi", "/kart-yukle", "/kart-yukle/dosya", "/api/telefon/isi-kod", "/api/kart-yukle/kod", "/static/esptool-js.js", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/guvercin-klip", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-ogret", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
@@ -13510,6 +13591,7 @@ if __name__ == "__main__":
         threading.Thread(target=_kumes_isik_loop, daemon=True).start()
         threading.Thread(target=_garaj_araba_loop, daemon=True).start()
         threading.Thread(target=_guvercin_klip_loop, daemon=True).start()
+        threading.Thread(target=_yuz_loop, daemon=True).start()
         threading.Thread(target=_yarim_loop, daemon=True).start()
         threading.Thread(target=KOY_TELEFON.dongu, daemon=True).start()
         threading.Thread(target=IPHONE_AYLA.dongu, args=(DATA_DIR, lambda: ayar("burcin_duzen")), daemon=True).start()

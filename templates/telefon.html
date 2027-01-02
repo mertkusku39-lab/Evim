@@ -817,6 +817,21 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
       </div>
       <div class="kic"><div id="gzKutu"></div><div class="note">Bahçe, Kamelya ve Kümes önü kameralarının gördüğü yerler, yaklaşık 1 metre hatayla. Kamera görmeyen yerde çizgi düz gider. 7 gün saklanır.</div></div>
     </div>
+    <!-- Mert 2027-01-02: Xiaomi kamerada yuz tanima denemesi -->
+    <div class="card kat" data-k="yz">
+      <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
+        <span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M9 9.500v1M15 9.500v1M9 15c1.800 1.400 4.200 1.400 6 0"/></svg></span>
+        <div class="tx"><div class="nm">Yüz tanıma</div><div class="sub" id="yzKisa">Deneme</div></div>
+        <div class="sw" id="yzSw" role="switch" onclick="event.stopPropagation();yzTus()"></div><svg class="ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="kic">
+      <div class="note">Yüzünün önden net göründüğü 3-4 fotoğraf ekle, biri gözlüklü ya da şapkalı olabilir. "Evin kamelya girişi" kamerası seni görünce yüzüne bakılır, tanırsa bildirim gelir. Fotoğraf saklanmaz, yüzünün sayısal izi sadece laptopta durur.</div>
+      <input type="file" id="yzDosya" accept="image/*" multiple style="display:none" onchange="yzEkle(this)">
+      <button class="alanBtn" id="yzBtn" onclick="$('yzDosya').click()">Fotoğraf ekle</button>
+      <div class="note" id="yzNote" style="white-space:pre-line"></div>
+      <button class="alanBtn" id="yzSil" style="display:none" onclick="yzSil()">Yüzümü sil</button>
+      </div>
+    </div>
     <!-- Mert 2026-12-17: kamera goruntu tanima bildirimleri -->
     <div class="card kat" data-k="tn">
       <div class="row" role="button" aria-expanded="false" onclick="katAc(this.parentNode)">
@@ -1193,6 +1208,34 @@ async function tanimaTap(key) {
   } catch (e) { tn[alan] = !v; renderTanima(); alert("Kaydedilemedi, bağlantıyı kontrol et."); }
 }
 loadTanima(); setInterval(loadTanima, 15000);
+// Mert 2027-01-02: yuz tanima denemesi
+let YZ = null, yzIs = "";
+function yzCiz() {
+  if (!YZ) return;
+  const n = (YZ.kisiler || {}).Mert || 0, L = YZ.gecmis || [], son = L.find(x => x.kim);
+  $("yzSw").className = "sw" + (YZ.acik && n ? " on" : ""); $("yzSil").style.display = n ? "" : "none"; $("yzBtn").textContent = yzIs || "Fotoğraf ekle"; $("yzBtn").disabled = !!yzIs;
+  $("yzKisa").textContent = !n ? "Deneme · fotoğraf eklenmedi" : !YZ.acik ? "Kapalı" : son ? son.kim + " · " + kolZaman(son.t) : "Açık · henüz görülmedi";
+  $("yzNote").textContent = (n ? n + " fotoğraf ekli." : "Henüz fotoğraf yok.") + (L.length ? "\n" + L.map(x => kolZaman(x.t) + "  " + (x.kim ? x.kim + " tanındı (%" + Math.round(x.puan * 100) + ")" : !x.yuz ? "Yüz görünmedi" : x.puan == null ? "Yüz çok küçük kaldı" : "Tanımadım (%" + Math.max(0, Math.round(x.puan * 100)) + ")")).join("\n") : "") + (YZ.hata ? "\nHata: " + YZ.hata : "");
+}
+async function yzYukle() { try { const r = await fetch("/api/telefon/yuz", { cache: "no-store" }); if (r.ok) { YZ = await r.json(); yzCiz(); } } catch (e) { /* sonra */ } }
+const yzKucult = f => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onerror = () => no(new Error("Fotoğraf açılamadı")); i.onload = () => { const o = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.round(i.width * o); c.height = Math.round(i.height * o); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error("Fotoğraf açılamadı")), "image/jpeg", .92); }; i.src = u; });
+async function yzEkle(el) {
+  const L = [...el.files].slice(0, 8); el.value = ""; let tamam = 0, ne = "";
+  for (let k = 0; k < L.length; k++) {
+    yzIs = "Bakılıyor " + (k + 1) + " / " + L.length + "…"; yzCiz();
+    try { const r = await fetch("/api/telefon/yuz", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: await yzKucult(L[k]) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Gönderilemedi"); YZ = j; tamam++; } catch (e) { ne = e.message; }
+  }
+  yzIs = ""; yzCiz(); if (L.length) toast(ne ? (tamam ? tamam + " eklendi. " : "") + ne : tamam + " fotoğraf eklendi");
+}
+async function yzSil() {
+  if (!confirm("Yüz kaydın ve deneme geçmişi silinsin mi?")) return;
+  try { const r = await fetch("/api/telefon/yuz", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"sil":1}' }); if (!r.ok) throw 0; YZ = await r.json(); yzCiz(); toast("Silindi"); } catch (e) { toast("Silinemedi, bağlantıyı kontrol et."); }
+}
+async function yzTus() {
+  if (!YZ) return; if (!(YZ.kisiler || {}).Mert) return toast("Önce fotoğraf ekle");
+  const v = !YZ.acik; YZ.acik = v; yzCiz();
+  try { const r = await fetch("/api/telefon/ayar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "yuz_tanima", on: v }) }); if (!r.ok) throw 0; } catch (e) { YZ.acik = !v; yzCiz(); toast("Kaydedilemedi, bağlantıyı kontrol et."); }
+}
 // Mert 2026-12-17: battaniye altindaki bebek insan olarak taninmiyor -> besik alani cizilir, oradaki kipirtiya bakilir
 let alanYeni = null;
 function alanCiz(a) {
@@ -2264,6 +2307,7 @@ function katAc(kart, ac) {
   if (ac && kart.dataset.k === "kol") { kolN = 8; kolCiz(); }
   if (ac && kart.dataset.k === "so") { soEd = enEd = null; soYukle().catch(x => toast(x.message)); }
   if (ac && kart.dataset.k === "rap") rapCiz();
+  if (ac && kart.dataset.k === "yz") yzYukle();
   if (ac && kart.dataset.k === "gz") (GZ = GZ || Guzergah($("gzKutu"), { tarih: gzGun })).yenile();
   if (ac && kart.getBoundingClientRect().top < 120) kart.scrollIntoView({ block: "start" });
 }
@@ -2295,7 +2339,7 @@ function kolCiz() {
     const r = document.createElement("div"); r.className = "kol" + (o.klip ? "" : " yok");
     const sure = o.son - o.t;
     r.innerHTML = '<span class="koli' + (o.siniflar[0] === "person" ? " insan" : "") + '">' + (KOL_IKON[o.siniflar[0]] || "👁") + '</span><div class="kolt"><b></b><small></small></div><span class="kolz"></span>';
-    r.querySelector("b").textContent = kolBas(o.ne.join(", ")) + " algılandı";
+    r.querySelector("b").textContent = (o.kim ? o.kim + " tanındı" : kolBas(o.ne.join(", ")) + " algılandı");
     r.querySelector("small").textContent = o.kamera + " · " + (o.klip ? (sure >= 60 ? Math.round(sure / 60) + " dk sürdü · " : "") + "dokun, izle" : (o.neden || "kayıt yok"));
     r.querySelector(".kolz").textContent = kolZaman(o.t);
     r.onclick = () => o.klip ? kolOyna(o) : toast(o.neden || "Bu ana ait kayıt yok");
@@ -2424,7 +2468,7 @@ async function rapYukle() {
   } catch (e) { /* */ }
 }
 rapYukle(); setInterval(rapYukle, 120000);
-kolYukle(); setInterval(kolYukle, 60000);
+kolYukle(); setInterval(kolYukle, 60000); yzYukle(); setInterval(() => { if (!document.hidden && !yzIs) yzYukle(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { kolYukle(); rapYukle(); } });
 </script>
 </body>
