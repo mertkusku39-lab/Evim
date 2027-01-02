@@ -3425,9 +3425,9 @@ EV3D_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for
 
 # Koy evinin modeli (Mert 2027-01-02: "3d kismini 2 ye bol koy burgaz yap"), ayri paket
 EV3DK_DIR = os.path.join(DATA_DIR, "ev3dk")
-EV3DK_SHA = "419f0730ba1dfefa94c85c4d887c8310c22d38133aaee43c8f69e035184f7904"
+EV3DK_SHA = "fa1b2f57f3665a2bcf585d9e294ed43421c0800112e94e8715ed80a6086c6612"
 EV3DK_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "spot", "somine")} | {f"k_{k}.jpg" for k in (
-    "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz")}
+    "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz", "mermer", "benek", "h_yama", "battaniye")}
 
 
 def ev3d_surum(klasor=EV3D_DIR):
