@@ -909,6 +909,8 @@ document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault();},
   <button data-p="sul"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7C9 7 6 10.3 6 14a6 6 0 0 0 12 0c0-3.7-3-7-6-11.3z"/></svg><span>Sulama</span><i class="tdot" id="sulDot"></i></button>
   <button data-p="kam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Köy<br>kameralar</span></button>
   <button data-p="bkam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Burgaz<br>kameralar</span><i class="tdot" id="bbDot"></i></button>
+  <!-- Mert 2027-01-02: "3d diye ayri bir yere koyariz": kendi sayfasi, /ev3d -->
+  <button data-p="ev3d"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.500l8.500 4.800v9.400L12 21.500l-8.500-4.800V7.300z"/><path d="M3.500 7.300L12 12l8.500-4.700M12 12v9.500"/></svg><span>3D</span></button>
   <button data-p="ajan"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="4"/><path d="M12 8V4.5M9 13v1M15 13v1M1.8 12.5v3M22.2 12.5v3"/><circle cx="12" cy="3.4" r="1"/></svg><span>Ajanlar</span></button>
   <button data-p="konum"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.500c-5-5.500-7-8.700-7-12a7 7 0 0 1 14 0c0 3.300-2 6.500-7 12z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Konum</span></button>
   <button data-p="fon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Fonlar</span></button>
@@ -1935,6 +1937,7 @@ async function fonKaydet(b) {
 setInterval(() => { if ($("pg-fon").classList.contains("show")) loadFon(); }, 600000);
 let arGirdi = false, koyGirdi = false;   // karttan girildiyse Geri tarayicinin geri tusu gibi calisir
 function sayfa(p) {   // alt sekmeler: Ana sayfa / Otomasyon (Mert 2026-12-17); secim hatirlanir
+  if (p === "ev3d") { location.href = "/ev3d"; return; }
   p = ["oto", "klima", "kam", "bkam", "sul", "fon", "koyev", "koy", "kapi", "kelek", "kmot", "bfat", "ajan", "araba", "konum", "sunucu"].includes(p) ? p : "ana";
   const ust = { koy: "koyev", kapi: "koyev", kelek: "koyev", kmot: "koyev", bfat: "ana", araba: "konum" }[p] || p;   // karttan acilan sayfanin menudeki yeri
   if (p === "oto" && window.Cihazlar) Cihazlar.ciz($("cihazKart"));

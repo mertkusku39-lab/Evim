@@ -3416,6 +3416,125 @@ def api_burgaz3d():
     return jsonify(v=burgaz3d_surum())
 
 
+# --- donen 3D ev (Mert 2027-01-02: "3d diye ayri bir yere koyariz, simdiki duzeni bozma") ---
+# Model, isik haritalari ve oda yerleri depoda degil: pakette gelir, veri/ev3d/ icinde durur, yalniz giris yapana verilir.
+EV3D_DIR = os.path.join(DATA_DIR, "ev3d")
+EV3D_SHA = "cea5ae6228750c70ff4420d3a9ac85b221f355cb8e8b97fd0c4602d14695a701"
+EV3D_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "ampul", "serit", "yatak", "ayna")} | {f"t{i}.jpg" for i in range(16)}
+
+
+def ev3d_surum():
+    try:
+        with open(os.path.join(EV3D_DIR, "surum"), encoding="utf-8") as f:
+            return f.read(12)
+    except OSError:
+        return ""
+
+
+@app.route("/api/ev3d/paket", methods=["POST"])
+def api_ev3d_paket():
+    return _gorsel_paketi(ev3d_surum(), EV3D_SHA, EV3D_DIR, EV3D_DOSYA)
+
+
+@app.route("/ev3d")
+@login_required
+def ev3d_sayfa():
+    return render_template("ev3d.html", v=ev3d_surum())
+
+
+@app.route("/ev3d/dosya")
+@login_required
+def ev3d_dosya():
+    ad = request.args.get("ad", "")
+    if ad not in EV3D_DOSYA or not os.path.exists(os.path.join(EV3D_DIR, ad)):
+        return "", 404
+    r = send_file(os.path.join(EV3D_DIR, ad), max_age=30 * 86400)   # adreste surum var
+    if ad == "ev.bin":
+        r.headers["Content-Encoding"] = "gzip"                      # pakette sikistirilmis durur
+    return r
+
+
+def _ev3d_once(t):
+    s = max(0, int(time.time() - t))
+    return "az önce" if s < 60 else f"{s // 60} dk önce" if s < 3600 else f"{s // 3600} saat önce" if s < 86400 else f"{s // 86400} gün önce"
+
+
+def _ev3d_durum():
+    """Her cihaz: {on, bag (cevrim ici mi), yazi, tip}. tip: ac (dokununca), sor (once sorulur), tv, kamera, "" (yalniz durum)."""
+    ev, out = _burgaz_ev_resim(), {}
+    devs = [d for d in get_devices() if not is_koy(d["name"])]
+    acik = lambda b, on: "Çevrim dışı" if not b else "Açık" if on else "Kapalı"      # noqa: E731
+
+    def ekle(k, on, bag, yazi=None, tip=""):
+        out[k] = {"on": bool(on and bag), "bag": bool(bag), "yazi": yazi if bag and yazi else acik(bag, on), "tip": tip}
+
+    for k, x in ev["isik"].items():
+        if x:
+            ekle(k, x["on"], x["online"], tip="ac")
+            out[k].update(id=x["id"], code=x["code"])
+    fan = next((x for x in _burgaz_isiklar() if x.get("fan")), None)
+    if fan:
+        ekle("fan", fan["on"], fan["online"], tip="ac")
+        out["fan"].update(id=fan["id"], code=fan["code"])
+    kl = _load_json(_bz_klima_path()) or {}
+    ekle("klima", kl.get("on"), True, ("Açık" + (f", {kl['temp']}°" if kl.get("temp") else "")) if kl.get("on") else "Kapalı")   # buradan acilmaz (Mert 2026-12-30)
+    out["tv"] = {"on": False, "bag": True, "yazi": "Açık mı bilinmiyor", "tip": "tv"}
+    out["kamera"] = {"on": False, "bag": True, "yazi": "Burgaz kameralar sayfasında", "tip": "kamera"}
+    d = kettle_priz()
+    if d:
+        w = d.get("power") if isinstance(d.get("power"), (int, float)) else 0
+        ekle("ketil", d.get("on"), d.get("online") is not False, f"Kaynatıyor, {int(w)} W" if d.get("on") and w > KETTLE_W else None, "sor")
+    d = _burgaz_kombi()
+    if d:
+        ekle("kombi", d.get("on"), d.get("online") is not False, "Isıtıyor" if d.get("on") and d.get("heating") else None, "sor" if d.get("switch_code") else "")
+    d = next((d for d in devs if "banyo" in _tr_ascii(d["name"]) and (d.get("switch_code") or d.get("gangs"))), None)
+    if d:
+        ekle("banyo", any(g["on"] for g in d["gangs"]) if d.get("gangs") else d.get("on"), d.get("online") is not False)
+    son = {x["id"]: x.get("last") or 0 for x in _lastseen["data"] or []}
+    for k, desen in (("hsalon", "insan"), ("hmutfak", "mutfak"), ("hbanyo", r"(^|[^a-z])wc |banyo")):
+        d = next((d for d in devs if "motion" in d and re.search(desen, _tr_ascii(d["name"]))), None)
+        if d:
+            t = max(son.get(d["id"], 0), _last_motion.get(d["id"], 0))
+            ekle(k, d.get("motion_now"), d.get("online") is not False, "Şu an biri var" if d.get("motion_now") else "Son: " + _ev3d_once(t) if t else "Son hareket bilinmiyor")
+    kapi = next((x for x in api_bz_door_state().get_json()["doors"] if "garaj" not in _tr_ascii(x["name"])), None)
+    if kapi:
+        t = kapi["son"] and datetime.datetime.fromtimestamp(kapi["son"], datetime.timezone(datetime.timedelta(hours=3)))
+        ne = t and (f"{t:%H:%M}" if t.date() == simdi_tr().date() else f"{t:%d.%m %H:%M}")
+        ekle("kapi", kapi["open"], kapi["online"], ("Açık" if kapi["open"] else "Kapalı") + (f", son açılış {ne}" if ne else ""))
+    if ev["akim"] is not None:
+        ekle("akim", False, True, f"{ev['akim']:.1f} A".replace(".", ","))
+    derece = {}
+    for k in ("salon", "yatak"):
+        d = _oda_sensor(k)
+        if d and d.get("online") is not False and d.get("temp") is not None:
+            derece[k] = {"d": round(float(d["temp"]), 1), "n": d.get("humidity")}
+    return {"v": ev3d_surum(), "c": out, "derece": derece}
+
+
+@app.route("/api/telefon/ev3d")
+@login_required
+def api_telefon_ev3d():
+    return jsonify(_ev3d_durum())
+
+
+def _burgaz_kombi():
+    devs = [d for d in get_devices() if not is_koy(d["name"])]
+    return next((d for d in devs if "kombi" in _tr_ascii(d["name"])), None) or next((d for d in devs if d.get("category") == "wk"), None)
+
+
+@app.route("/api/telefon/kombi", methods=["POST"])
+@login_required
+def api_telefon_kombi():
+    """3D ev sayfasi: kombiyi ac/kapat; sayfa once "Emin misin?" sorar (Mert 2026-12-30: her yerde)."""
+    d, b = _burgaz_kombi(), request.get_json(silent=True) or {}
+    if not d or not d.get("switch_code"):
+        return jsonify(error="Kombi bulunamadı"), 404
+    if d.get("online") is False:
+        return jsonify(error="Kombi çevrim dışı"), 409
+    send_command(d["id"], d["switch_code"], bool(b.get("on")))
+    return jsonify(ok=True)
+
+
 @app.route("/koy3d/resim")
 @login_required
 def koy3d_resim():
@@ -13255,7 +13374,7 @@ def page_tv_test():
 # Funnel 127.0.0.1:5001'e yonlenir. Bu port SADECE telefon sayfasini, giris (PIN) sayfasini ve o sayfanin
 # iki tusunun API'sini verir; garaj, kapi, kamera, isiklar ve diger her sey 404. Ana port (5000) degismez.
 DISARI_PORT = int(CONFIG.get("disari_port", 5001))
-DISARI_IZINLI = ("/telefon", "/baslatici", "/isi-pompasi", "/api/telefon/isi-pompasi", "/kart-yukle", "/kart-yukle/dosya", "/api/telefon/isi-kod", "/api/kart-yukle/kod", "/static/esptool-js.js", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
+DISARI_IZINLI = ("/telefon", "/ev3d", "/ev3d/dosya", "/api/telefon/ev3d", "/api/ev3d/paket", "/api/telefon/kombi", "/static/three-r128.min.js", "/static/three-orbit.js", "/static/ev3d.js", "/baslatici", "/isi-pompasi", "/api/telefon/isi-pompasi", "/kart-yukle", "/kart-yukle/dosya", "/api/telefon/isi-kod", "/api/kart-yukle/kod", "/static/esptool-js.js", "/api/isi-pompasi", "/api/isi-pompasi/program", "/api/rapor/isi", "/api/telefon/araba", "/api/telefon/araba-yol", "/static/arabam.js", "/api/telefon/konum", "/static/konum.js", "/static/sunucu.js", "/static/leaflet.js", "/static/leaflet.css", "/api/telefon/kayit-hepsi", "/api/rapor/salon-hiz", "/api/telefon/ajanlar", "/static/cihazlar.js", "/static/ajanlar.js", "/static/ajan-ofis.jpg", "/static/ajan-ofis-gunduz.jpg", "/static/ajan-mudur.jpg", "/static/ajan-bahce.jpg", "/api/rapor/mudur", "/api/rapor/konum-tani", "/api/rapor/ilac", "/api/rapor/bahce", "/api/rapor/ajan-yaz", "/api/rapor/sulama-sure", "/api/telefon/su-bekci", "/api/telefon/cihazlar", "/static/salon-pin.js", "/api/telefon/salon-pin", "/api/rapor/salon-pin", "/api/telefon/guzergah", "/api/koy-telefon/nabiz", "/api/telefon/koy-telefon", "/api/telefon/hidrofor-kuyu", "/api/telefon/koy-elektrik", "/api/telefon/burgaz-enerji", "/api/enerji-ajanda", "/api/enerji-gun", "/api/enerji-yil", "/static/ajanda.js", "/static/ajanda.css", "/static/koy3d.js", "/static/ev-gorsel.js", "/static/guzergah.js", "/koy3d/resim", "/burgaz3d/resim", "/api/anne/koy3d", "/api/anne/koy-kapi/garaj", "/api/anne/koy-kapi/tekli", "/api/anne/isiklar", "/api/anne/koy-hepsi-kapat", "/api/rapor/suluk", "/api/rapor/yedek-not", "/api/telefon/suluk", "/api/telefon/suluk-foto", "/api/koy3d/paket", "/api/burgaz3d/paket", "/api/widget/derece", "/api/widget/su", "/api/telefon/ev-soguk", "/api/telefon/fonlar", "/giris", "/api/surum", "/api/kamera-tanima", "/api/kamera-tanima/dene", "/api/telefon/kamera", "/g2r/api/stream.m3u8", "/g2r/api/frame.jpeg", "/g2r/api/hls/playlist.m3u8", "/g2r/api/hls/init.mp4", "/g2r/api/hls/segment.m4s", "/api/telefon/sulama", "/api/telefon/sulama-komut", "/api/telefon/sulama-program", "/api/telefon/sulama-engel", "/api/telefon/sulama-engel-kare", "/api/telefon/ampul-renk", "/api/telefon/tv", "/api/bebek/kare", "/api/bebek/alan", "/api/banyo", "/api/kettle-gece", "/api/telefon/ayar", "/api/telefon/dis-kapi", "/api/telefon/kettle", "/api/telefon/banyo", "/api/telefon/fatura", "/api/telefon/burgaz-isik", "/api/telefon/koy-akim", "/api/telefon/ev-durum", "/api/telefon/sunucu", "/api/telefon/klima/koy/heat", "/api/telefon/klima/koy/cool",
                  "/api/telefon/klima/koy/off", "/api/telefon/kamera-olaylar", "/api/telefon/garaj-kayit", "/api/telefon/guvercin-klip", "/api/telefon/kayit", "/api/telefon/rapor", "/api/rapor/paket", "/api/rapor/tanima-duzelt", "/api/rapor/yaz", "/api/rapor/nobet", "/api/rapor/kumes-kareler", "/api/rapor/koy-bos", "/api/rapor/araba-ogret", "/api/rapor/araba-tani", "/api/rapor/gaz", "/api/rapor/koy-fatura", "/api/telefon/klima/ev/on", "/api/telefon/klima/ev/off", "/api/guncelle", "/api/push", "/telefon-sw.js",
                  "/static/telefon.json", "/static/icon-192.png", "/static/icon-512.png", "/favicon.ico")
 
