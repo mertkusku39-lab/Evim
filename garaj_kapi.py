@@ -51,6 +51,12 @@ def karar(olcum):
     # Kapali kapi duz bir levhadir; acilinca arkasindaki sokak hem cok daha parlak hem karisik gorunur (olculen: duz 3-8, sokak 60-100).
     if oran[1] >= 1.2 and sum(1 for o, y in zip(oran[2:], yay[2:]) if o > 1.6 and y >= KARISIK or o > 2) >= 2:
         return "acik", ""
+    # Mert 2027-01-02 13:37: gunes camda yayilinca acik kapinin arkasi da solgun (1,5 kat, yayilim 15-50) gorunuyor, acilis kacmisti.
+    # Kapali kapi ayni solgunlukta en cok 1,36 kat (29 Aralik ogleden sonra ve 2 Ocak kayitlari, 130 kare).
+    if oran[1] >= 1.15 and min(oran[3:]) >= 1.45 and yay[3] >= 14 and yay[2] >= 30:
+        return "acik", ""
+    if oran[1] >= 1.15 and all(0.9 <= o <= 1.2 for o in oran[2:]) and yay[2] <= 25 and max(yay[3:]) <= 10:
+        return "kapali", ""       # solgun ama levha dumduz ve direk secilebiliyor
     duz = all(0.7 <= o <= 1.55 for o in oran[2:]) and yay[3] <= 15 and yay[4] <= 22 and yay[2] <= 38
     if yesil[0] < 0.07 or oran[1] < 1.2:
         if oran[1] >= 1.35 and duz:       # solgun goruntu: direk yerinde, levha duz
@@ -77,7 +83,7 @@ YANLIS = ((1798549400, 1798549430), (1798549850, 1798549860), (1798549985, 17985
 # 31 Aralik ve 1 Ocak araba satirlari (kayitlara bakildi): iki yon ters, iki satirda gecen araba yok (None), bir cikis yazilmamis
 ARABA_DUZELT = {(1798723379, "beyaz araba çıktı"): "beyaz araba girdi", (1798814738, "beyaz araba girdi"): "beyaz araba çıktı",
                 (1798723438, "beyaz araba geçti"): None, (1798815043, "beyaz araba geçti"): None}
-ARABA_EKSIK = ((1798804756, "beyaz araba çıktı"),)
+ARABA_EKSIK = ((1798804756, "beyaz araba çıktı"), (1798886220, "acik"), (1798886222, "mavi araba çıktı"), (1798886280, "kapali"))   # 2 Ocak 13:37: solgun goruntude kacan acilis
 
 
 def olay_duzelt(L):
