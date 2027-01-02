@@ -3425,9 +3425,9 @@ EV3D_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for
 
 # Koy evinin modeli (Mert 2027-01-02: "3d kismini 2 ye bol koy burgaz yap"), ayri paket
 EV3DK_DIR = os.path.join(DATA_DIR, "ev3dk")
-EV3DK_SHA = "fa1b2f57f3665a2bcf585d9e294ed43421c0800112e94e8715ed80a6086c6612"
-EV3DK_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "spot", "somine")} | {f"k_{k}.jpg" for k in (
-    "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz", "mermer", "benek", "h_yama", "battaniye")}
+EV3DK_SHA = "a66b267c027b336b80db5d8dc68dea2de2254f647413f7ce3b196ba1f967b388"
+EV3DK_DOSYA = {"ev.bin", "cam.json", "kat.json", "oda.json"} | {f"lm_{k}.jpg" for k in ("gunduz", "gece", "spot", "somine", "veranda")} | {f"k_{k}.jpg" for k in (
+    "tasb", "kzemin", "dantel", "h_kamelya", "h_kirmizi", "laminat", "karo", "ekose", "yaprak", "ortu", "h_buyuk", "h_kucuk", "h_yolluk", "h_mutfak", "h_gri", "tas", "granit", "ceviz", "mermer", "fayans", "bordur", "benek", "h_yama", "battaniye")}
 
 
 def ev3d_surum(klasor=EV3D_DIR):
@@ -3541,6 +3541,11 @@ def _ev3dk_durum():
             bag, on = x["online"] is not False, any(t["on"] for t in x["tuslar"])
             out[k] = {"on": bool(on and bag), "bag": bag, "yazi": "Çevrim dışı" if not bag else "Açık" if on else "Kapalı", "tip": "ac",
                       "tus": [[x["id"], t["code"]] for t in x["tuslar"]]}
+    x = next((x for x in isik if "kamelya" in _tr_ascii(x["ad"])), None)      # kamelyanin icini aydinlatan tus: sacak alti
+    t = next((t for t in x["tuslar"] if t["code"] == "switch_3"), None) if x else None
+    if t:
+        bag, on = x["online"] is not False, bool(t["on"])
+        out["veranda"] = {"on": on and bag, "bag": bag, "yazi": "Çevrim dışı" if not bag else "Açık" if on else "Kapalı", "tip": "ac", "tus": [[x["id"], "switch_3"]]}
     kl = klima_settings()
     on = bool(kl.get("ac_on"))
     out["klima"] = {"on": on, "bag": True, "yazi": "Kapalı" if not on else "Açık, sıcak" if kl.get("mode") == "heat" else "Açık, soğuk", "tip": ""}
@@ -3556,6 +3561,10 @@ def _ev3dk_durum():
     a = koy_analizor()
     if a and a.get("current") is not None and a.get("online") is not False:
         out["akim"] = {"on": False, "bag": True, "tip": "", "yazi": f"{a['current']:.1f} A".replace(".", ",")}
+    ter = next((x for x in devs if x.get("heater")), None)      # banyodaki termosifon, yalniz durum
+    if ter:
+        bag, on = ter.get("online") is not False, bool(ter.get("on"))
+        out["termosifon"] = {"on": on and bag, "bag": bag, "tip": "", "yazi": "Çevrim dışı" if not bag else "Kapalı" if not on else "Isıtıyor" if ter.get("heating") else "Açık, su sıcak"}
     out["pompa"] = {"on": False, "bag": False, "tip": "", "yazi": "Kartı henüz takılmadı"}
     d, derece = klima_sensor_temp(klima_settings(), devs), {}
     if d and d.get("online") is not False:
